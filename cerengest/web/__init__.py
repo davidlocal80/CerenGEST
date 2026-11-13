@@ -7,6 +7,7 @@ token por sesión, para que ninguna web externa pueda enviar órdenes al program
 from __future__ import annotations
 
 import secrets
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from flask import Flask, abort, flash, redirect, render_template, request, url_f
 
 from .. import contabilidad as cont
 from .. import copias, entidad
+from .. import horas as horas_mod
 from .. import presupuestos as presupuestos_mod
 from .. import expedientes as exp
 from .. import terceros as ter
@@ -305,6 +307,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             todos_tecnicos=ter.tecnicos_activos(con),
             presupuestos=con.execute(
                 "SELECT * FROM presupuestos WHERE expediente_id = ? ORDER BY version DESC", (id_expediente,)).fetchall(),
+            horas_exp=horas_mod.de_expediente(con, id_expediente),
+            partes_exp=horas_mod.partes(con, expediente_id=id_expediente, limite=20),
+            equipo=horas_mod.equipo(con), hoy=date.today().isoformat(),
             hitos=con.execute(
                 "SELECT * FROM hitos_facturacion WHERE expediente_id = ? AND estado <> 'anulado' ORDER BY orden",
                 (id_expediente,)).fetchall(),
@@ -389,4 +394,5 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import fase2
 
     fase2.registrar(app, con, ejecutar, volver)
+    fase2.registrar_horas(app, con, ejecutar, volver)
     return app

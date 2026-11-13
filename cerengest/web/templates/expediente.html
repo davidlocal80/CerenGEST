@@ -81,6 +81,43 @@
 </table></div>
 {% endif %}
 
+<h2>Horas</h2>
+<div class="dos">
+  <div class="tabla"><table>
+    <tr><th>Tipo</th><th class="num">Presupuestadas</th><th class="num">Reales</th></tr>
+    {% for t in ('TECNICO', 'IMPREVISTO', 'VIAJE') %}
+    <tr><td>{{ ETIQUETAS_TIPO_HORA[t] }}</td>
+      <td class="num">{{ horas_exp.presupuestadas[t] | horas if horas_exp.presupuestadas else '—' }}</td>
+      <td class="num">{{ horas_exp.reales[t] | horas }}</td></tr>
+    {% endfor %}
+    <tr><th>Total</th><th class="num">{{ horas_exp.total_presupuestado | horas if horas_exp.total_presupuestado else '—' }}</th>
+      <th class="num">{{ horas_exp.total_real | horas }}</th></tr>
+    {% if horas_exp.consumido is not none %}<tr><td colspan="2">Consumido del presupuesto</td>
+      <td class="num {{ 'aviso error' if horas_exp.consumido > 1 }}">{{ horas_exp.consumido | pct }}</td></tr>{% endif %}
+    {% if horas_exp.coste_cent %}<tr><td colspan="2">Coste del personal</td><td class="num">{{ horas_exp.coste_cent | euros }}</td></tr>{% endif %}
+  </table></div>
+  {% if equipo %}
+  <form class="panel" method="post" action="{{ url_for('horas_registrar') }}">
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="destino" value="e:{{ e.id }}">
+    <h2 style="margin-top:0">Apuntar horas</h2>
+    <div class="campos">
+      <label>Día<input type="date" name="fecha" value="{{ hoy }}" max="{{ hoy }}"></label>
+      <label>Persona<select name="persona_id">{% for p in equipo %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}</select></label>
+      <label>Tipo<select name="tipo">{% for t in ('TECNICO', 'IMPREVISTO', 'VIAJE') %}<option value="{{ t }}">{{ ETIQUETAS_TIPO_HORA[t] }}</option>{% endfor %}</select></label>
+      <label>Horas<input name="horas" placeholder="1,5" required></label>
+      <label class="ancho">Nota<input name="nota"></label>
+    </div>
+    <p><button>Apuntar</button></p>
+  </form>
+  {% endif %}
+</div>
+{% if partes_exp %}
+<details class="panel"><summary>Últimos partes de este expediente</summary>
+  <table>{% for p in partes_exp %}<tr><td>{{ p.fecha | fecha }}</td><td>{{ p.persona }}</td><td>{{ ETIQUETAS_TIPO_HORA[p.tipo] }}</td>
+    <td class="num">{{ p.horas | horas }}</td><td>{{ p.nota or '' }}</td></tr>{% endfor %}</table>
+</details>
+{% endif %}
+
 <h2>Ficha de datos generales</h2>
 <div class="pestanas">
   {% for k, v in ETIQUETAS_FASE.items() %}

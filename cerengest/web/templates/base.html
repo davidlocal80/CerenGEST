@@ -18,7 +18,8 @@
       <a href="{{ url_for('terceros') }}" class="{{ 'activo' if seccion.startswith('tercero') }}">Clientes y proveedores</a>
       <a href="{{ url_for('tecnicos') }}" class="{{ 'activo' if seccion.startswith('tecnico') }}">Técnicos</a>
       <a href="{{ url_for('calculadora_config') }}" class="{{ 'activo' if seccion.startswith('calculadora') }}">Calculadora</a>
-      <span>Horas <small>(fase 2)</small></span>
+      <a href="{{ url_for('horas_pantalla') }}" class="{{ 'activo' if seccion.startswith('horas') }}">Horas</a>
+      <a href="{{ url_for('equipo_pantalla') }}" class="{{ 'activo' if seccion.startswith('equipo') }}">Equipo</a>
       <span>Facturas <small>(fases 5–6)</small></span>
       <span>Bancos <small>(fase 7)</small></span>
       <a href="{{ url_for('contabilidad') }}" class="{{ 'activo' if seccion.startswith('contabilidad') or seccion.startswith('asiento') }}">Contabilidad</a>

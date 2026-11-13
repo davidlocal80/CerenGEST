@@ -87,11 +87,23 @@ def completar_demo_fase2(con, id_vivienda: str | None = None, id_cee: str | None
     from . import presupuestos as pres
     from .calculadora_config import CONFIG_DEMO
 
+    from . import horas
+
     calc.cargar_configuracion(con, CONFIG_DEMO, date.today().year)
+    yo = horas.crear_persona(con, "Arquitecto del estudio", "Arquitecto titular", 30, "31,50")
+    colab = horas.crear_persona(con, "Delineante (ejemplo)", "Delineación", 20, "25")
+    dia = lambda n: (date.today() - timedelta(days=n)).isoformat()  # noqa: E731
+    horas.registrar(con, dia(2), yo, "1,5", actividad="GESTION", nota="Facturas y correo")
+    horas.registrar(con, dia(3), yo, 2, actividad="COMERCIAL", nota="Visita a cliente")
     if id_cee:
         p = pres.crear(con, id_cee, calc.Entrada(tipo="CEE_PISO", superficie=D(85), km_ida=D(5)))
         pres.enviar(con, p)
         pres.aceptar(con, p)
+        horas.registrar(con, dia(9), yo, 2, expediente_id=id_cee, nota="Visita y toma de datos")
+        horas.registrar(con, dia(8), colab, 3, expediente_id=id_cee, nota="Modelización CE3X")
+        horas.registrar(con, dia(7), yo, "1,5", expediente_id=id_cee, nota="Informe y registro")
+        horas.registrar(con, dia(9), yo, "0,5", expediente_id=id_cee, tipo="VIAJE")
+        exp.cambiar_estado(con, id_cee, "terminado")
     if id_informe:
         hace = (date.today() - timedelta(days=20)).isoformat()
         p = pres.crear(con, id_informe, calc.Entrada(tipo="INFORME", unidades=D(4), km_ida=D(12)), fecha=hace)
@@ -100,3 +112,5 @@ def completar_demo_fase2(con, id_vivienda: str | None = None, id_cee: str | None
         pres.crear(con, id_vivienda, calc.Entrada(
             tipo="PROYECTO_DO", superficie=D("186.4"), visitas=D(20), km_ida=D(15), pem=D(245000),
             subuso="Unifamiliar aislada", niveles={"Topográfica": "Desniveles mínimos"}, plazo_semanas=D(16)))
+        horas.registrar(con, dia(4), yo, 5, expediente_id=id_vivienda, nota="Anteproyecto")
+        horas.registrar(con, dia(1), colab, 6, expediente_id=id_vivienda, nota="Planos de estado actual")

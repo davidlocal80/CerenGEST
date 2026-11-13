@@ -202,3 +202,56 @@ def _euros_decimal(v) -> str:
     from . import euros
 
     return euros(calc.centimos(Decimal(str(v))))
+
+
+def registrar_horas(app, con, ejecutar, volver):
+    from .. import horas
+
+    app.jinja_env.globals.update(ETIQUETAS_TIPO_HORA=horas.ETIQUETAS_TIPO)
+
+    def _expedientes_abiertos():
+        return con.execute("SELECT id, codigo, titulo FROM expedientes WHERE estado IN ('presupuesto', 'encargo')"
+                           " ORDER BY codigo DESC").fetchall()
+
+    @app.get("/horas")
+    def horas_pantalla():
+        hoy = date.today()
+        mes = request.args.get("mes") or hoy.strftime("%Y-%m")
+        persona = request.args.get("persona") or ""
+        return render_template(
+            "horas.html", hoy=hoy.isoformat(), mes=mes, persona=persona, equipo=horas.equipo(con),
+            expedientes=_expedientes_abiertos(),
+            actividades=con.execute("SELECT * FROM actividades WHERE activo = 1 ORDER BY codigo").fetchall(),
+            partes=horas.partes(con, persona_id=persona or None, mes=mes),
+            resumen=horas.resumen_mensual(con, int(mes[:4])), calibracion=horas.calibracion(con),
+            anio=int(mes[:4]))
+
+    @app.post("/horas")
+    def horas_registrar():
+        f = request.form
+        destino = f.get("destino", "")
+        expediente_id, actividad = (destino[2:], None) if destino.startswith("e:") else (None, destino[2:] or None)
+        ejecutar(horas.registrar, con, f.get("fecha", ""), f.get("persona_id", ""), f.get("horas", ""),
+                 expediente_id=expediente_id, actividad=actividad, tipo=f.get("tipo", "TECNICO"),
+                 nota=f.get("nota") or None, ok="Horas apuntadas.")
+        return volver()
+
+    @app.post("/horas/<id_parte>/borrar")
+    def horas_borrar(id_parte):
+        ejecutar(horas.borrar, con, id_parte, ok="Parte borrado.")
+        return volver()
+
+    @app.get("/equipo")
+    def equipo_pantalla():
+        return render_template("equipo.html", equipo=horas.equipo(con, solo_activos=False))
+
+    @app.post("/equipo")
+    def equipo_guardar():
+        f = request.form
+        if f.get("id"):
+            ejecutar(horas.modificar_persona, con, f["id"], rol=f.get("rol", ""), horas_semana=f.get("horas_semana"),
+                     coste_hora=f.get("coste_hora", ""), activo=bool(f.get("activo")), ok="Guardado.")
+        else:
+            ejecutar(horas.crear_persona, con, f.get("nombre", ""), f.get("rol"), f.get("horas_semana") or 40,
+                     f.get("coste_hora") or None, ok="Persona añadida al equipo.")
+        return volver()

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block titulo %}Equipo{% endblock %}
+{% block contenido %}
+<h1>Equipo</h1>
+<p class="sub">Personas que apuntan horas. Las horas facturables por semana sirven para calcular plazos; el coste por hora, para saber lo que cuesta cada expediente.</p>
+
+<details class="panel" {{ 'open' if not equipo }}>
+  <summary>Añadir persona</summary>
+  <form method="post" action="{{ url_for('equipo_guardar') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label>Nombre<input name="nombre" required></label>
+      <label>Rol<input name="rol" placeholder="Delineación, becario/a…"></label>
+      <label>Horas facturables por semana<input name="horas_semana" value="40"></label>
+      <label>Coste por hora (€)<input name="coste_hora" placeholder="25,00"></label>
+    </div>
+    <p><button class="primario">Añadir</button></p>
+  </form>
+</details>
+
+{% for p in equipo %}<form id="p-{{ p.id }}" method="post" action="{{ url_for('equipo_guardar') }}">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="id" value="{{ p.id }}"></form>{% endfor %}
+<div class="tabla"><table>
+  <tr><th>Nombre</th><th>Rol</th><th class="num">h facturables / semana</th><th class="num">Coste €/h</th><th>Activo</th><th></th></tr>
+  {% for p in equipo %}{% set f = 'p-' ~ p.id %}
+  <tr class="{{ '' if p.activo else 'anulado' }}">
+    <td>{{ p.nombre }}</td>
+    <td><input form="{{ f }}" name="rol" value="{{ p.rol or '' }}"></td>
+    <td class="num"><input form="{{ f }}" name="horas_semana" value="{{ p.horas_semana | numero }}" size="4" style="text-align:right"></td>
+    <td class="num"><input form="{{ f }}" name="coste_hora" value="{{ (p.coste_hora_cent / 100) | numero if p.coste_hora_cent is not none }}" size="6" style="text-align:right"></td>
+    <td><input form="{{ f }}" type="checkbox" name="activo" value="1" {{ 'checked' if p.activo }}></td>
+    <td><button form="{{ f }}">Guardar</button></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="sub">Todavía no hay nadie.</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

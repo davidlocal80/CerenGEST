@@ -32,7 +32,7 @@ def _get(c, url):
 def test_todas_las_pantallas(cliente):
     c, con = cliente
     for url in ["/", "/terceros", "/tecnicos", "/expedientes", "/contabilidad", "/presupuestos",
-                "/calculadora", "/calculadora?tipo=PROYECTO_DO"]:
+                "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/equipo"]:
         _get(c, url)
     for (id_e,) in con.execute("SELECT id FROM expedientes"):
         _get(c, f"/expedientes/{id_e}")
@@ -100,3 +100,21 @@ def test_editar_plantilla(cliente):
     c.post("/calculadora/parametros", headers={"Host": "127.0.0.1"}, data={"_token": token, "anio": "2026",
                                                                            "tarifa_manual": "55"})
     assert con.execute("SELECT valor FROM calc_parametros WHERE anio = 2026 AND clave = 'tarifa_manual'").fetchone()[0] == "55"
+
+
+def test_apuntar_horas_desde_la_pantalla(cliente):
+    from datetime import date
+
+    c, con = cliente
+    token = _token(_get(c, "/horas"))
+    persona = con.execute("SELECT id FROM personas_equipo LIMIT 1").fetchone()[0]
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
+    antes = con.execute("SELECT count(*) FROM partes_horas").fetchone()[0]
+    c.post("/horas", headers={"Host": "127.0.0.1"}, data={
+        "_token": token, "fecha": date.today().isoformat(), "persona_id": persona, "destino": f"e:{id_e}",
+        "tipo": "IMPREVISTO", "horas": "2,5"})
+    c.post("/horas", headers={"Host": "127.0.0.1"}, data={
+        "_token": token, "fecha": date.today().isoformat(), "persona_id": persona, "destino": "a:FORMACION",
+        "horas": "1"})
+    assert con.execute("SELECT count(*) FROM partes_horas").fetchone()[0] == antes + 2
+    assert "Calibración" in _get(c, "/horas")
