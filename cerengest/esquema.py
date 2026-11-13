@@ -295,10 +295,185 @@ CREATE TABLE sync_control (
 INSERT INTO sync_control (id, aplicando) VALUES (1, 0);
 """
 
+# Fase 2: calculadora de honorarios, presupuestos y horas.
+_M3 = """
+-- Parámetros de la calculadora por año (tarifa, km, RC, IVA, redondeo...).
+CREATE TABLE calc_parametros (
+    anio   INTEGER NOT NULL,
+    clave  TEXT NOT NULL,
+    valor  TEXT NOT NULL,
+    PRIMARY KEY (anio, clave)
+);
+
+-- Coste hora del despacho: personal e indirectos, por año.
+CREATE TABLE calc_coste_personal (
+    id               TEXT PRIMARY KEY,
+    anio             INTEGER NOT NULL,
+    grupo            TEXT NOT NULL,
+    coste_anual      REAL NOT NULL,
+    jornada_h        REAL NOT NULL,
+    pct_facturable   REAL NOT NULL,
+    personas         REAL NOT NULL DEFAULT 1
+);
+CREATE TABLE calc_coste_indirecto (
+    id            TEXT PRIMARY KEY,
+    anio          INTEGER NOT NULL,
+    concepto      TEXT NOT NULL,
+    importe       REAL NOT NULL,
+    periodicidad  TEXT NOT NULL CHECK (periodicidad IN ('mensual', 'trimestral', 'anual'))
+);
+
+CREATE TABLE tipos_encargo (
+    codigo          TEXT PRIMARY KEY,           -- IEE_ITE, PROYECTO_DO...
+    descripcion     TEXT NOT NULL,
+    viajes_defecto  REAL NOT NULL DEFAULT 0,
+    unidades        TEXT,                        -- qué son las «unidades»
+    grupo_fases     TEXT NOT NULL DEFAULT 'TRABAJO',
+    contraste       TEXT,
+    activo          INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE fases_facturacion (
+    grupo   TEXT NOT NULL,
+    orden   INTEGER NOT NULL,
+    nombre  TEXT NOT NULL,
+    pct     REAL NOT NULL,
+    PRIMARY KEY (grupo, orden)
+);
+
+CREATE TABLE plantillas_tareas (
+    id            TEXT PRIMARY KEY,
+    tipo          TEXT NOT NULL REFERENCES tipos_encargo(codigo),
+    orden         INTEGER NOT NULL,
+    bloque        TEXT NOT NULL CHECK (bloque IN ('TECNICO', 'IMPREVISTO')),
+    tarea         TEXT NOT NULL,
+    horas_fijas   REAL NOT NULL DEFAULT 0,
+    horas_unidad  REAL NOT NULL DEFAULT 0,
+    unidad        TEXT NOT NULL DEFAULT 'FIJO' CHECK (unidad IN ('FIJO', 'UD', 'M2', 'HA', 'VISITA')),
+    nota          TEXT,
+    fase_arq      TEXT                          -- EP_AP, BASICO, EJECUCION, DO, LIQ, IMPREVISTOS
+);
+CREATE INDEX plantillas_tipo ON plantillas_tareas(tipo, orden);
+
+-- Factores de complejidad y rendimiento (ArquiCOSTES).
+CREATE TABLE calc_factores (
+    factor      TEXT NOT NULL,
+    nivel       TEXT NOT NULL,
+    grupo       TEXT NOT NULL CHECK (grupo IN ('complejidad', 'rendimiento')),
+    orden       INTEGER NOT NULL,
+    incremento  REAL NOT NULL,
+    PRIMARY KEY (factor, nivel)
+);
+
+-- Contraste ArquiCOSTES para PROYECTO_DO.
+CREATE TABLE arq_subusos (
+    subuso  TEXT PRIMARY KEY,
+    k       REAL NOT NULL
+);
+CREATE TABLE arq_fases (
+    orden    INTEGER PRIMARY KEY,
+    nombre   TEXT NOT NULL,
+    pct      REAL NOT NULL,
+    incluir  INTEGER NOT NULL DEFAULT 1,
+    grupo    TEXT NOT NULL
+);
+CREATE TABLE arq_distancias (
+    desde_km    REAL PRIMARY KEY,
+    tramo       TEXT NOT NULL,
+    incremento  REAL NOT NULL
+);
+
+-- Presupuestos: cada uno guarda los datos de entrada y el resultado congelado.
+CREATE TABLE presupuestos (
+    id               TEXT PRIMARY KEY,
+    expediente_id    TEXT NOT NULL REFERENCES expedientes(id),
+    version          INTEGER NOT NULL,
+    fecha            TEXT NOT NULL,
+    estado           TEXT NOT NULL DEFAULT 'borrador'
+                     CHECK (estado IN ('borrador', 'enviado', 'aceptado', 'rechazado', 'sustituido')),
+    validez_dias     INTEGER NOT NULL DEFAULT 30,
+    fecha_envio      TEXT,
+    fecha_respuesta  TEXT,
+    responsable_id   TEXT REFERENCES personas_equipo(id),
+    entrada          TEXT NOT NULL,     -- JSON con los datos de la calculadora
+    resultado        TEXT NOT NULL,     -- JSON con el cálculo completo
+    horas_total      REAL NOT NULL,
+    base_cent        INTEGER NOT NULL,
+    iva_cent         INTEGER NOT NULL,
+    suplidos_cent    INTEGER NOT NULL DEFAULT 0,
+    total_cent       INTEGER NOT NULL,
+    notas            TEXT,
+    creado           TEXT NOT NULL,
+    modificado       TEXT NOT NULL
+);
+CREATE INDEX presupuestos_expediente ON presupuestos(expediente_id, version);
+CREATE INDEX presupuestos_estado ON presupuestos(estado);
+
+-- Hitos de facturación del presupuesto aceptado (se facturarán en la fase 5).
+CREATE TABLE hitos_facturacion (
+    id              TEXT PRIMARY KEY,
+    expediente_id   TEXT NOT NULL REFERENCES expedientes(id),
+    presupuesto_id  TEXT NOT NULL REFERENCES presupuestos(id),
+    orden           INTEGER NOT NULL,
+    nombre          TEXT NOT NULL,
+    pct             REAL NOT NULL,
+    importe_cent    INTEGER NOT NULL,
+    estado          TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'facturado', 'anulado')),
+    factura_ref     TEXT
+);
+CREATE INDEX hitos_expediente ON hitos_facturacion(expediente_id);
+
+-- Equipo y partes de horas.
+CREATE TABLE personas_equipo (
+    id               TEXT PRIMARY KEY,
+    nombre           TEXT NOT NULL,
+    rol              TEXT,
+    horas_semana     REAL NOT NULL DEFAULT 40,   -- horas facturables por semana
+    coste_hora_cent  INTEGER,
+    usuario_id       TEXT REFERENCES usuarios(id),
+    activo           INTEGER NOT NULL DEFAULT 1,
+    creado           TEXT NOT NULL
+);
+
+CREATE TABLE actividades (
+    codigo       TEXT PRIMARY KEY,               -- GESTION, COMERCIAL, FORMACION
+    descripcion  TEXT NOT NULL,
+    activo       INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE partes_horas (
+    id             TEXT PRIMARY KEY,
+    fecha          TEXT NOT NULL,
+    persona_id     TEXT NOT NULL REFERENCES personas_equipo(id),
+    expediente_id  TEXT REFERENCES expedientes(id),
+    actividad      TEXT REFERENCES actividades(codigo),
+    tipo           TEXT NOT NULL CHECK (tipo IN ('TECNICO', 'IMPREVISTO', 'VIAJE', 'GESTION')),
+    horas          REAL NOT NULL CHECK (horas > 0 AND horas <= 24),
+    nota           TEXT,
+    creado         TEXT NOT NULL,
+    CHECK ((expediente_id IS NULL) <> (actividad IS NULL))
+);
+CREATE INDEX partes_expediente ON partes_horas(expediente_id);
+CREATE INDEX partes_persona_fecha ON partes_horas(persona_id, fecha);
+"""
+
+
+def _semillas_m3(con) -> None:
+    con.executemany(
+        "INSERT INTO actividades (codigo, descripcion) VALUES (?, ?)",
+        [
+            ("GESTION", "Administración, facturas, correo general"),
+            ("COMERCIAL", "Presupuestos, visitas comerciales, web"),
+            ("FORMACION", "Cursos, jornadas, estudio de normativa"),
+        ],
+    )
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
     (_M2, None),
+    (_M3, _semillas_m3),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
