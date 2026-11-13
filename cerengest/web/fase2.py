@@ -125,7 +125,11 @@ def registrar(app, con, ejecutar, volver):
         if not cfg.tipos:
             flash("Antes de presupuestar hay que configurar al menos un tipo de encargo en la calculadora.", "error")
             return redirect(url_for("calculadora_config"))
-        tipo = request.args.get("tipo") or (e["tipo_encargo"] if e["tipo_encargo"] in cfg.tipos else next(iter(cfg.tipos)))
+        from .. import categorias as cat
+
+        de_su_categoria = [t for t in cfg.tipos if e["categoria"] and cat.de_tipo(t) == e["categoria"]]
+        tipo = (request.args.get("tipo") or (e["tipo_encargo"] if e["tipo_encargo"] in cfg.tipos else None)
+                or (de_su_categoria[0] if de_su_categoria else next(iter(cfg.tipos))))
         from .. import expedientes as exp
 
         pem_ficha = exp.ficha(con, id_expediente).get("obra.pem")
@@ -336,7 +340,11 @@ def registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas=None, ca
             datos = {k: request.form.get(k, "") for k in docs.DATOS_ESTUDIO}
             ejecutar(docs.guardar_datos_estudio, con, ok="Datos del estudio guardados.", **datos)
             return volver()
+        from .. import categorias as cat
+
+        uso = dict(con.execute("SELECT categoria, count(*) FROM expedientes GROUP BY categoria").fetchall())
         return render_template("estudio.html", estudio=docs.datos_estudio(con), carpeta_plantillas=carpeta_plantillas,
+                               categorias=cat.lista(con, todas=True), uso_categorias=uso,
                                plantillas=docs.plantillas_disponibles(carpeta_plantillas) if carpeta_plantillas else [])
 
 

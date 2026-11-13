@@ -115,10 +115,17 @@ def _ficha_formateada(con, id_expediente: str, fase: str) -> dict[str, str]:
     return plano
 
 
+def _r2(x: Decimal) -> Decimal:
+    from decimal import ROUND_HALF_UP
+
+    return x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
 def _datos_presupuesto(p) -> dict:
     r = json.loads(p["resultado"])
     entrada = json.loads(p["entrada"])
     incluidas = [l for l in r["lineas"] if Decimal(l["horas_finales"]) > 0]
+    tipo_iva = Decimal(r["iva"]) / Decimal(r["base"]) if Decimal(r["base"]) else Decimal(0)
     return {
         "version": p["version"], "fecha": fecha_larga(date.fromisoformat(p["fecha"])),
         "validez_dias": p["validez_dias"], "tipo": r["tipo"], "descripcion_tipo": r["descripcion_tipo"],
@@ -129,7 +136,10 @@ def _datos_presupuesto(p) -> dict:
         "rc": euros(r["rc"]), "kilometraje": euros(r["kilometraje"]), "base": euros(r["base"]),
         "iva": euros(r["iva"]), "iva_pct": porcentaje(Decimal(r["iva"]) / Decimal(r["base"])) if Decimal(r["base"]) else "",
         "suplidos": euros(r["suplidos"]) if Decimal(r["suplidos"]) else "", "total": euros(r["total"]),
-        "fases": [{"nombre": f["nombre"], "pct": porcentaje(f["pct"]), "importe": euros(f["importe"])} for f in r["fases"]],
+        "fases": [{"nombre": f["nombre"], "pct": porcentaje(f["pct"]), "importe": euros(f["importe"]),
+                   "iva": euros(_r2(Decimal(f["importe"]) * tipo_iva)),
+                   "total": euros(Decimal(f["importe"]) + _r2(Decimal(f["importe"]) * tipo_iva))} for f in r["fases"]],
+        "notas": p["notas"] or "",
         "plazo_semanas": numero(entrada["plazo_semanas"]) if entrada.get("plazo_semanas") else "",
         "superficie": numero(entrada["superficie"]) if Decimal(entrada["superficie"]) else "",
         "unidades": numero(entrada["unidades"]) if Decimal(entrada["unidades"]) else "",

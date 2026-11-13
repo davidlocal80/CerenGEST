@@ -2,7 +2,8 @@
 {% block titulo %}Expedientes{% endblock %}
 {% block contenido %}
 <h1>Expedientes</h1>
-<p class="sub">Entra en uno para ver y editar su ficha de datos generales.</p>
+<p class="sub">Entra en uno para ver y editar su ficha de datos generales.
+  La lista de tipos de encargo se cambia en <a href="{{ url_for('estudio') }}#categorias">Estudio</a>.</p>
 
 <details class="panel">
   <summary>Nuevo expediente</summary>
@@ -11,7 +12,10 @@
     <div class="campos">
       <label>Código<input name="codigo" value="{{ codigo_sugerido }}" required></label>
       <label class="ancho">Título<input name="titulo" required placeholder="Vivienda unifamiliar en…"></label>
-      <label>Tipo de encargo<input name="tipo_encargo" placeholder="PROY_VIV, CEE_PISO…"></label>
+      <label>Tipo de encargo<select name="categoria" required>
+        <option value="">— elige —</option>
+        {% for k in categorias %}<option value="{{ k.codigo }}">{{ k.nombre }}</option>{% endfor %}
+      </select></label>
       <label>Cliente (será también promotor)<select name="cliente_id">
         <option value="">—</option>
         {% for c in clientes %}<option value="{{ c.id }}">{{ c.nombre }}</option>{% endfor %}
@@ -29,6 +33,10 @@
     <option value="">Todos</option>
     {% for k, v in ETIQUETAS_ESTADO.items() %}<option value="{{ k }}" {{ 'selected' if filtro == k }}>{{ v }}</option>{% endfor %}
   </select></label>
+  <label>Tipo<select name="categoria">
+    <option value="">Todos</option>
+    {% for k in todas_categorias %}<option value="{{ k.codigo }}" {{ 'selected' if filtro_cat == k.codigo }}>{{ k.nombre }}</option>{% endfor %}
+  </select></label>
   <button>Filtrar</button>
 </form>
 
@@ -37,7 +45,7 @@
   {% for e in expedientes %}
   <tr>
     <td><a href="{{ url_for('expediente', id_expediente=e.id) }}">{{ e.codigo }}</a></td>
-    <td>{{ e.titulo }}</td><td>{{ e.cliente or "" }}</td><td>{{ e.tipo_encargo or "" }}</td>
+    <td>{{ e.titulo }}</td><td>{{ e.cliente or "" }}</td><td>{{ e.categoria_nombre or "" }}</td>
     <td>{{ e.fecha_alta | fecha }}</td><td class="num">{{ e.importe_cent | euros }}</td>
     <td><span class="etiqueta {{ e.estado }}">{{ ETIQUETAS_ESTADO[e.estado] }}</span></td>
   </tr>

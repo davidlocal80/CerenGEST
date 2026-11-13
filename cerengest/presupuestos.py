@@ -14,6 +14,7 @@ import json
 from datetime import date, timedelta
 
 from . import calculadora as calc
+from . import categorias
 from .bd import ahora, nuevo_id, transaccion
 from .terceros import DatoInvalido
 
@@ -62,6 +63,8 @@ def crear(con, id_expediente: str, entrada: calc.Entrada, *, fecha: str | None =
         # El tipo de encargo del expediente se toma del primer presupuesto si no lo tenía.
         con.execute("UPDATE expedientes SET tipo_encargo = ?, modificado = ? WHERE id = ? AND tipo_encargo IS NULL",
                     (entrada.tipo, ahora(), id_expediente))
+        con.execute("UPDATE expedientes SET categoria = ?, modificado = ? WHERE id = ? AND categoria IS NULL",
+                    (categorias.de_tipo(entrada.tipo), ahora(), id_expediente))
     return id_p
 
 

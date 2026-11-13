@@ -1,159 +1,271 @@
-"""Crea las plantillas Word de ejemplo (presupuesto y hoja de encargo).
+"""Crea las plantillas Word del estudio (presupuesto y hoja de encargo).
 
-Son un punto de partida: ábrelas en Word y cambia logo, textos y formato como
-quieras, respetando los huecos {{ … }} y las líneas {%p … %}. Los textos legales
-de la hoja de encargo son de ejemplo y deben revisarse (o sustituirse por el
-modelo del Colegio).
+Siguen los modelos de CEREN (impresos/E25_*.docx y E23_135 hoja de encargo):
+Courier New 9, cabecera con los datos del estudio, «Presupuesto E25_xxx  fecha»,
+CLIENTE, CONCEPTO, CONDICIONES, HONORARIOS, FORMA DE PAGO y firma.
+
+Son un punto de partida: ábrelas en Word y cambia lo que quieras, respetando los
+huecos {{ … }} y las líneas {%p … %} / {%tr … %}. Si en la carpeta de plantillas
+hay un logo.jpg / logo.jpeg / logo.png, se pone arriba a la izquierda.
+
+Las facturas no tienen plantilla: las emite la aplicación Verifactu de la AEAT y
+CerenGEST solo las importa.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-PIE_ESTUDIO = ("{{ estudio.nombre }} · NIF {{ estudio.nif }} · {{ estudio.direccion }}, {{ estudio.cp }} "
-               "{{ estudio.municipio }} · {{ estudio.telefono }} · {{ estudio.email }}")
+LETRA = "Courier New"
+TAM = 9
+LOGOS = ("logo.png", "logo.jpg", "logo.jpeg")
+
+CABECERA = [
+    "{{ estudio.nombre }}",
+    "{{ estudio.direccion }} {{ estudio.cp }} {{ estudio.municipio }}",
+    "(CIF: {{ estudio.nif }})",
+    "Tel.: {{ estudio.telefono }}",
+    "Email: {{ estudio.email }}",
+    "{{ estudio.web }}",
+]
+LINEA = "." * 74
+
+# Firma: el proyectista asignado al expediente (si no hay, queda en blanco para firmar a mano).
+FIRMANTE = "{{ proyectista.nombre }}"
 
 
-def _documento():
+def _logo(carpeta: Path | None) -> Path | None:
+    if carpeta is None:
+        return None
+    return next((carpeta / n for n in LOGOS if (carpeta / n).exists()), None)
+
+
+def _documento(logo: Path | None):
     from docx import Document
-    from docx.shared import Pt
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Cm, Pt
 
     doc = Document()
-    estilo = doc.styles["Normal"]
-    estilo.font.name = "Calibri"
-    estilo.font.size = Pt(10.5)
-    seccion = doc.sections[0]
-    pie = seccion.footer.paragraphs[0]
-    pie.text = PIE_ESTUDIO
-    pie.runs[0].font.size = Pt(8)
+    s = doc.sections[0]
+    s.page_width, s.page_height = Cm(21), Cm(29.7)
+    s.left_margin = s.right_margin = Cm(3)
+    s.top_margin, s.bottom_margin = Cm(1.75), Cm(2)
+    for nombre in ("Normal", "List Bullet", "Table Grid"):
+        estilo = doc.styles[nombre]
+        estilo.font.name = LETRA
+        estilo.font.size = Pt(TAM)
+        rpr = estilo.element.get_or_add_rPr()
+        fuentes = rpr.find("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rFonts")
+        if fuentes is not None:
+            for a in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+                fuentes.set("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}" + a.split(":")[1], LETRA)
+    doc.styles["Normal"].paragraph_format.space_after = Pt(0)
+    if logo:
+        doc.add_paragraph().add_run().add_picture(str(logo), width=Cm(6))
+    for i, linea in enumerate(CABECERA):
+        p = doc.add_paragraph()
+        r = p.add_run(linea)
+        r.bold = i in (0, len(CABECERA) - 1)
+    doc.add_paragraph(LINEA)
+    pie = s.footer.paragraphs[0]
+    pie.text = "{{ estudio.web }} · {{ estudio.email }} · {{ estudio.telefono }}"
+    pie.alignment = WD_ALIGN_PARAGRAPH.CENTER
     return doc
 
 
-def _titulo(doc, texto):
-    p = doc.add_paragraph()
-    r = p.add_run(texto)
-    r.bold = True
+def _p(doc, texto="", *, negrita=False, justificado=True, antes=0):
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Pt
 
-    r.font.size = Pt(15)
+    p = doc.add_paragraph()
+    if texto:
+        p.add_run(texto).bold = negrita
+    if justificado:
+        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    p.paragraph_format.space_before = Pt(antes)
     return p
 
 
-def _tabla(doc, filas, negrita_ultima=True):
+def _apartado(doc, titulo):
+    return _p(doc, titulo, negrita=True, antes=10)
+
+
+def _tabla_honorarios(doc, filas_fijas):
+    """Una fila por fase (nombre e importe sin IVA) y después las filas fijas (base, IVA, tasas, total)."""
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Cm
+
     t = doc.add_table(rows=0, cols=2)
     t.style = "Table Grid"
-    for i, (a, b) in enumerate(filas):
-        celdas = t.add_row().cells
-        celdas[0].text, celdas[1].text = a, b
-        if negrita_ultima and i == len(filas) - 1:
-            for c in celdas:
-                c.paragraphs[0].runs[0].bold = True
+    for a, b in [("{%tr for f in presupuesto.fases %}", ""), ("{{ f.nombre }}", "{{ f.importe }}"),
+                 ("{%tr endfor %}", "")] + filas_fijas:
+        c = t.add_row().cells
+        c[0].text, c[1].text = a, b
+        c[1].paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        if a == "TOTAL":
+            for celda in c:
+                celda.paragraphs[0].runs[0].bold = True
+    for fila in t.rows:
+        fila.cells[0].width, fila.cells[1].width = Cm(11), Cm(4)
     return t
 
 
-def crear_presupuesto(destino: Path) -> None:
-    doc = _documento()
-    doc.add_paragraph().add_run("{{ estudio.nombre }}").bold = True
-    _titulo(doc, "PRESUPUESTO DE HONORARIOS")
-    doc.add_paragraph("Expediente {{ expediente.codigo }} · versión {{ presupuesto.version }} · {{ presupuesto.fecha }}")
+def _firma(doc, izquierda, derecha=None):
+    t = doc.add_table(rows=1, cols=2 if derecha else 1)
+    for celda, lineas in zip(t.rows[0].cells, (izquierda, derecha)):
+        celda.text = "\n".join(lineas)
+        celda.paragraphs[0].paragraph_format.keep_together = True
+    t.rows[0]._tr.get_or_add_trPr().append(_no_partir())
+    return t
 
-    doc.add_paragraph().add_run("Cliente").bold = True
-    doc.add_paragraph("{{ promotor.nombre }} · NIF {{ promotor.nif }}\n{{ promotor.direccion }} "
-                      "{{ promotor.cp }} {{ promotor.municipio }}")
 
-    doc.add_paragraph().add_run("Objeto del encargo").bold = True
-    doc.add_paragraph("{{ expediente.titulo }} ({{ presupuesto.descripcion_tipo }})")
-    doc.add_paragraph("Emplazamiento: {{ emplazamiento.direccion }} {{ emplazamiento.cp }} "
-                      "{{ emplazamiento.municipio }}{% if emplazamiento.ref_catastral %} · "
-                      "Ref. catastral {{ emplazamiento.ref_catastral }}{% endif %}")
+def _no_partir():
+    from docx.oxml import OxmlElement
 
-    doc.add_paragraph().add_run("Trabajos incluidos").bold = True
-    doc.add_paragraph("{%p for t in presupuesto.tareas_tecnicas %}")
+    return OxmlElement("w:cantSplit")
+
+
+def crear_presupuesto(destino: Path, logo: Path | None = None) -> None:
+    doc = _documento(logo)
+    _p(doc, "Presupuesto {{ expediente.codigo }}{% if presupuesto.version > 1 %} (v{{ presupuesto.version }})"
+            "{% endif %}\t\t\t\t{{ presupuesto.fecha }}", negrita=True, justificado=False, antes=6)
+
+    _apartado(doc, "CLIENTE:")
+    _p(doc, "\t{{ promotor.nombre }}")
+    _p(doc, "{%p if promotor.telefono %}")
+    _p(doc, "\tTel. {{ promotor.telefono }}")
+    _p(doc, "{%p endif %}")
+
+    _apartado(doc, "CONCEPTO:")
+    _p(doc, "{{ expediente.titulo }}{% if presupuesto.descripcion_tipo %} ({{ presupuesto.descripcion_tipo }})"
+            "{% endif %}, en {{ emplazamiento.direccion }}{% if emplazamiento.municipio %}, "
+            "{{ emplazamiento.municipio }}{% endif %}{% if emplazamiento.provincia %} ({{ emplazamiento.provincia }})"
+            "{% endif %}.", negrita=True)
+    _p(doc, "{%p if emplazamiento.ref_catastral %}")
+    _p(doc, "Referencia catastral: {{ emplazamiento.ref_catastral }}.")
+    _p(doc, "{%p endif %}")
+    _p(doc, "{%p if obra.sup_construida %}")
+    _p(doc, "Superficie construida aproximada: {{ obra.sup_construida }} m².")
+    _p(doc, "{%p endif %}")
+
+    _apartado(doc, "CONDICIONES:")
+    _p(doc, "El contenido documental de este trabajo profesional será el establecido en la legislación vigente. "
+            "Se incluyen los siguientes trabajos:")
+    _p(doc, "{%p for t in presupuesto.tareas_tecnicas %}")
     doc.add_paragraph("{{ t.tarea }}", style="List Bullet")
-    doc.add_paragraph("{%p endfor %}")
+    _p(doc, "{%p endfor %}")
+    _p(doc, "{%p if presupuesto.notas %}")
+    _p(doc, "{{ presupuesto.notas }}", antes=6)
+    _p(doc, "{%p endif %}")
+    _p(doc, "Los honorarios no incluyen ningún tipo de tasa administrativa distinta de las indicadas.", antes=6)
 
-    doc.add_paragraph().add_run("Honorarios").bold = True
-    _tabla(doc, [("Honorarios (base imponible)", "{{ presupuesto.base }}"),
-                 ("IVA ({{ presupuesto.iva_pct }})", "{{ presupuesto.iva }}"),
-                 ("Suplidos: tasas y visado (sin IVA){% if not presupuesto.suplidos %} — no incluidos{% endif %}",
-                  "{{ presupuesto.suplidos }}"),
-                 ("TOTAL", "{{ presupuesto.total }}")])
+    _apartado(doc, "HONORARIOS:")
+    _tabla_honorarios(doc, [("Base imponible", "{{ presupuesto.base }}"),
+                            ("IVA ({{ presupuesto.iva_pct }})", "{{ presupuesto.iva }}"),
+                            ("{%tr if presupuesto.suplidos %}", ""),
+                            ("Tasas y suplidos (sin IVA)", "{{ presupuesto.suplidos }}"),
+                            ("{%tr endif %}", ""),
+                            ("TOTAL", "{{ presupuesto.total }}")])
+    doc.add_paragraph("Se aplicará el IVA correspondiente en la fecha de devengo.", style="List Bullet")
+    doc.add_paragraph("El presupuesto tiene una validez de {{ presupuesto.validez_dias }} días.", style="List Bullet")
+    _p(doc, "{%p if presupuesto.plazo_semanas %}")
+    doc.add_paragraph("Plazo estimado de entrega: {{ presupuesto.plazo_semanas }} semanas desde la aceptación.",
+                      style="List Bullet")
+    _p(doc, "{%p endif %}")
 
-    doc.add_paragraph().add_run("Forma de pago").bold = True
-    doc.add_paragraph("{%p for f in presupuesto.fases %}")
-    doc.add_paragraph("{{ f.nombre }}: {{ f.pct }} ({{ f.importe }} + IVA)", style="List Bullet")
-    doc.add_paragraph("{%p endfor %}")
+    _apartado(doc, "FORMA DE PAGO:")
+    _p(doc, "En caso de aceptación del presupuesto, se fijarían las siguientes fases de pago:")
+    _p(doc, "{%p for f in presupuesto.fases %}")
+    doc.add_paragraph("{{ f.nombre }}: {{ f.pct }}, {{ f.importe }} + IVA.", style="List Bullet")
+    _p(doc, "{%p endfor %}")
+    _p(doc, "{%p if estudio.iban %}")
+    _p(doc, "Mediante transferencia bancaria a la cuenta {{ estudio.iban }}.", antes=6)
+    _p(doc, "{%p endif %}")
 
-    doc.add_paragraph("{% if presupuesto.plazo_semanas %}Plazo estimado de entrega: {{ presupuesto.plazo_semanas }} "
-                      "semanas desde la aceptación. {% endif %}Validez de esta oferta: {{ presupuesto.validez_dias }} días.")
-    doc.add_paragraph("\nConforme, el cliente:\n\n\nFdo.: {{ promotor.nombre }}                 Fecha: ____________")
+    # Lugar, fecha y firma siempre juntos (no se separan en dos páginas)
+    lugar = _p(doc, "En {{ estudio.municipio }}, a {{ presupuesto.fecha }}", justificado=False, antes=18)
+    lugar.paragraph_format.keep_with_next = True
+    firma = _p(doc, "\n\n" + FIRMANTE + "\n{{ estudio.nombre }}", justificado=False)
+    firma.paragraph_format.keep_together = True
     doc.save(destino)
 
 
-def crear_hoja_encargo(destino: Path) -> None:
-    doc = _documento()
-    doc.add_paragraph().add_run("{{ estudio.nombre }}").bold = True
-    _titulo(doc, "HOJA DE ENCARGO PROFESIONAL")
-    doc.add_paragraph("Expediente {{ expediente.codigo }} · {{ fecha }}").runs[0].italic = True
-    doc.add_paragraph("[Texto de ejemplo: revisa estas cláusulas o sustitúyelas por el modelo de tu Colegio.]")
+def crear_hoja_encargo(destino: Path, logo: Path | None = None) -> None:
+    doc = _documento(logo)
+    _p(doc, "NOTA ENCARGO que presenta el {{ proyectista.titulacion or 'Arquitecto' }} "
+            "{{ proyectista.nombre }}, mayor de edad, inscrito en el {{ proyectista.colegio }} con el nº "
+            "{{ proyectista.num_colegiado }} y provisto del documento nacional de identidad nº {{ proyectista.nif }}, "
+            "quien tiene su domicilio profesional en {{ estudio.municipio }}, {{ estudio.direccion }}, en nombre de "
+            "{{ estudio.nombre }}, con CIF {{ estudio.nif }}; a {{ promotor.nombre }}, mayor de edad, titular del "
+            "documento de identidad nº {{ promotor.nif }}, con domicilio en {{ promotor.direccion }}, "
+            "{{ promotor.municipio }}{% if representante.nombre %}, representado por {{ representante.nombre }} "
+            "(NIF {{ representante.nif }}){% endif %}, a quien en adelante se denominará el Cliente, por la "
+            "realización de los trabajos profesionales que más abajo se detallan.", antes=10)
 
-    doc.add_paragraph().add_run("REUNIDOS").bold = True
-    doc.add_paragraph("De una parte, {{ promotor.nombre }}, con NIF {{ promotor.nif }} y domicilio en "
-                      "{{ promotor.direccion }}, {{ promotor.cp }} {{ promotor.municipio }}, en calidad de PROMOTOR."
-                      "{% if representante.nombre %} Le representa {{ representante.nombre }}, NIF "
-                      "{{ representante.nif }}.{% endif %}")
-    doc.add_paragraph("De otra parte, {{ estudio.nombre }}, con NIF {{ estudio.nif }} y domicilio en "
-                      "{{ estudio.direccion }}, {{ estudio.cp }} {{ estudio.municipio }}, que actúa por medio de "
-                      "{{ proyectista.nombre }}, {{ proyectista.titulacion }}, colegiado/a nº "
-                      "{{ proyectista.num_colegiado }} del {{ proyectista.colegio }}.")
+    _apartado(doc, "Concepto.")
+    _p(doc, "El Arquitecto acepta realizar, junto con los colaboradores que estime conveniente o necesario emplear, "
+            "el siguiente trabajo profesional:")
+    _p(doc, "{{ expediente.titulo }}{% if obra.sup_construida %}, de unos {{ obra.sup_construida }} m² de superficie "
+            "construida{% endif %}, en {{ emplazamiento.direccion }}, {{ emplazamiento.municipio }}"
+            "{% if emplazamiento.provincia %}, provincia de {{ emplazamiento.provincia }}{% endif %}.", negrita=True)
+    _p(doc, "El contenido documental de este trabajo profesional será el establecido en la legislación vigente.",
+       antes=6)
+    _p(doc, "{%p if presupuesto.notas %}")
+    _p(doc, "{{ presupuesto.notas }}", antes=6)
+    _p(doc, "{%p endif %}")
+    _p(doc, "Los honorarios no incluyen ningún tipo de tasa administrativa.", antes=6)
 
-    doc.add_paragraph().add_run("OBJETO DEL ENCARGO").bold = True
-    doc.add_paragraph("{{ expediente.titulo }}. Tipo de trabajo: {{ presupuesto.descripcion_tipo }}.")
-    doc.add_paragraph("Emplazamiento: {{ emplazamiento.direccion }}, {{ emplazamiento.cp }} {{ emplazamiento.municipio }} "
-                      "({{ emplazamiento.provincia }}). Referencia catastral: {{ emplazamiento.ref_catastral }}.")
-    doc.add_paragraph("{% if obra.sup_construida %}Superficie construida: {{ obra.sup_construida }} m². {% endif %}"
-                      "{% if obra.pem %}Presupuesto de ejecución material estimado: {{ obra.pem }}.{% endif %}")
+    _apartado(doc, "Retribución.")
+    t = doc.add_table(rows=0, cols=2)
+    for a, b in (("BASE IMPONIBLE", "{{ presupuesto.base }}"), ("IVA", "{{ presupuesto.iva }}"),
+                 ("{%tr if presupuesto.suplidos %}", ""), ("TASAS Y SUPLIDOS", "{{ presupuesto.suplidos }}"),
+                 ("{%tr endif %}", ""), ("TOTAL", "{{ presupuesto.total }}")):
+        c = t.add_row().cells
+        c[0].text, c[1].text = a, b
 
-    doc.add_paragraph().add_run("TÉCNICOS QUE INTERVIENEN").bold = True
-    for papel, texto in (("proyectista", "Proyecto"), ("director_obra", "Dirección de obra"),
-                         ("director_ejecucion", "Dirección de ejecución"),
-                         ("coordinador_seguridad", "Coordinación de seguridad y salud")):
-        doc.add_paragraph(f"{{%p if {papel}.nombre %}}")
-        doc.add_paragraph(f"{texto}: {{{{ {papel}.nombre }}}}, {{{{ {papel}.titulacion }}}}, "
-                          f"col. nº {{{{ {papel}.num_colegiado }}}}", style="List Bullet")
-        doc.add_paragraph("{%p endif %}")
+    _apartado(doc, "Forma de pago.")
+    _p(doc, "{%p for f in presupuesto.fases %}")
+    doc.add_paragraph("{{ f.nombre }}: {{ f.pct }} del total, {{ f.importe }} + IVA ({{ f.iva }}), es decir, "
+                      "{{ f.total }}.", style="List Bullet")
+    _p(doc, "{%p endfor %}")
+    _p(doc, "La primera cantidad se abonará a la firma de esta hoja de encargo, en concepto de provisión de fondos, "
+            "y se descontará del precio total.", antes=6)
+    _p(doc, "{%p if estudio.iban %}")
+    _p(doc, "Se realizará una transferencia al siguiente número de cuenta: IBAN {{ estudio.iban }}", antes=6)
+    _p(doc, "{%p endif %}")
 
-    doc.add_paragraph().add_run("HONORARIOS Y FORMA DE PAGO").bold = True
-    doc.add_paragraph("Honorarios: {{ presupuesto.base }} más IVA ({{ presupuesto.iva }}), total {{ presupuesto.total }}"
-                      "{% if presupuesto.suplidos %}, más suplidos por {{ presupuesto.suplidos }}{% endif %}, "
-                      "según el presupuesto versión {{ presupuesto.version }} de {{ presupuesto.fecha }}. "
-                      "Se facturarán así:")
-    doc.add_paragraph("{%p for f in presupuesto.fases %}")
-    doc.add_paragraph("{{ f.nombre }}: {{ f.pct }} ({{ f.importe }} + IVA)", style="List Bullet")
-    doc.add_paragraph("{%p endfor %}")
-
-    doc.add_paragraph().add_run("OTRAS CONDICIONES").bold = True
-    doc.add_paragraph("Los trabajos no incluidos expresamente en este encargo, las modificaciones solicitadas por el "
-                      "promotor una vez aprobada cada fase y los requerimientos derivados de cambios normativos se "
-                      "presupuestarán aparte. Las tasas, licencias, visados y estudios externos (geotécnico, topográfico…) "
-                      "corren a cargo del promotor salvo que se indique lo contrario.")
-    doc.add_paragraph("Protección de datos: los datos personales se tratarán únicamente para la gestión de este encargo y "
-                      "el cumplimiento de obligaciones legales, y se conservarán durante los plazos legalmente exigibles.")
-
-    doc.add_paragraph("\nEn {{ estudio.municipio }}, a {{ fecha }}.\n\n")
-    _tabla(doc, [("EL PROMOTOR", "EL ARQUITECTO / EL ESTUDIO"),
-                 ("\n\n\nFdo.: {{ promotor.nombre }}", "\n\n\nFdo.: {{ proyectista.nombre }}")], negrita_ultima=False)
+    _p(doc, "{{ estudio.municipio }}, a {{ fecha }}", justificado=False, antes=18).paragraph_format.keep_with_next = True
+    _firma(doc, ["El Arquitecto", "", "", "", FIRMANTE, "{{ estudio.nombre }}"],
+           ["El Cliente", "", "", "", "{{ promotor.nombre }}", "Aceptado el presupuesto y conforme",
+            "con las condiciones expuestas."])
     doc.save(destino)
+
+
+PLANTILLAS = (("presupuesto.docx", crear_presupuesto), ("hoja_encargo.docx", crear_hoja_encargo))
 
 
 def crear_si_faltan(carpeta: Path | str) -> list[Path]:
-    """Crea las plantillas de ejemplo que no existan. No sobrescribe nunca."""
+    """Crea las plantillas que no existan. No sobrescribe nunca."""
     carpeta = Path(carpeta)
     carpeta.mkdir(parents=True, exist_ok=True)
     creadas = []
-    for nombre, funcion in (("presupuesto.docx", crear_presupuesto), ("hoja_encargo.docx", crear_hoja_encargo)):
+    for nombre, funcion in PLANTILLAS:
         ruta = carpeta / nombre
         if not ruta.exists():
-            funcion(ruta)
+            funcion(ruta, _logo(carpeta))
             creadas.append(ruta)
     return creadas
+
+
+def renovar(carpeta: Path | str) -> list[Path]:
+    """Vuelve a crear las plantillas guardando antes las actuales en «anteriores/»."""
+    from datetime import datetime
+
+    carpeta = Path(carpeta)
+    copia = carpeta / "anteriores"
+    for nombre, _ in PLANTILLAS:
+        ruta = carpeta / nombre
+        if ruta.exists():
+            copia.mkdir(parents=True, exist_ok=True)
+            ruta.replace(copia / f"{ruta.stem}_{datetime.now():%Y-%m-%d_%H%M%S}{ruta.suffix}")
+    return crear_si_faltan(carpeta)

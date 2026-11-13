@@ -55,8 +55,8 @@ def test_presupuesto_y_hoja_de_encargo(demo):
     assert "{{" not in texto and "{%" not in texto
     (hoja,) = docs.generar(con, tmp / "plantillas" / "hoja_encargo.docx", id_e, tmp / "salida", pdf=False)
     texto = _texto(hoja)
-    assert "Arquitecto del estudio" in texto and "Dirección de ejecución: Aparejadora colaboradora" in texto
-    assert "Coordinación de seguridad" not in texto  # sin técnico asignado, no sale
+    assert "NOTA ENCARGO" in texto and "Arquitecto del estudio" in texto and "María López García" in texto
+    assert "es decir," in texto and "{{" not in texto and "{%" not in texto
     assert con.execute("SELECT count(*) FROM documentos WHERE expediente_id = ?", (id_e,)).fetchone()[0] == 2
 
 
@@ -90,3 +90,24 @@ def test_pdf_con_word(demo):
     except DatoInvalido as exc:
         pytest.skip(str(exc))
     assert pdf.exists() and pdf.read_bytes().startswith(b"%PDF")
+
+
+def test_formato_de_los_modelos_del_estudio(demo):
+    con, tmp = demo
+    (docx,) = docs.generar(con, tmp / "plantillas" / "presupuesto.docx", _id(con, "E26_001"), tmp / "salida",
+                           pdf=False, hoy=date(2026, 11, 13))
+    texto = _texto(docx)
+    for apartado in ("Presupuesto E26_001", "CLIENTE:", "CONCEPTO:", "CONDICIONES:", "HONORARIOS:",
+                     "FORMA DE PAGO:", "Base imponible", "TOTAL", "Estudio Demo C.B."):
+        assert apartado in texto, apartado
+    assert Document(str(docx)).styles["Normal"].font.name == "Courier New"
+
+
+def test_logo_y_renovar(tmp_path):
+    from PIL import Image
+
+    Image.new("RGB", (200, 60), "white").save(tmp_path / "logo.png")
+    plantillas_ejemplo.crear_si_faltan(tmp_path)
+    assert len(Document(str(tmp_path / "presupuesto.docx")).inline_shapes) == 1
+    assert len(plantillas_ejemplo.renovar(tmp_path)) == 2
+    assert len(list((tmp_path / "anteriores").glob("*.docx"))) == 2

@@ -23,7 +23,7 @@ PAPELES_TECNICO = (
 FASES = ("", "basico", "ejecucion", "final_obra")
 
 _CAMPOS_EXPEDIENTE = {
-    "codigo", "titulo", "tipo_encargo", "estado", "cliente_id", "procedencia",
+    "codigo", "titulo", "tipo_encargo", "categoria", "estado", "cliente_id", "procedencia",
     "fecha_alta", "fecha_visita", "importe_cent", "notas",
 }
 
@@ -37,6 +37,12 @@ def crear_expediente(con, codigo: str, titulo: str, **datos) -> str:
         raise DatoInvalido("El código y el título del expediente son obligatorios.")
     if datos.get("estado", "presupuesto") not in ESTADOS:
         raise DatoInvalido(f"Estado no válido: {datos['estado']}.")
+    from . import categorias
+
+    if not datos.get("categoria"):
+        datos["categoria"] = categorias.de_tipo(datos.get("tipo_encargo"))
+    if datos["categoria"] and not categorias.existe(con, datos["categoria"]):
+        raise DatoInvalido(f"Categoría de encargo desconocida: {datos['categoria']}.")
     datos.setdefault("fecha_alta", date.today().isoformat())
     datos.update(id=nuevo_id(), creado=ahora(), modificado=ahora())
     columnas = ", ".join(datos)
@@ -46,6 +52,17 @@ def crear_expediente(con, codigo: str, titulo: str, **datos) -> str:
             raise DatoInvalido(f"Ya existe el expediente {datos['codigo']}.")
         con.execute(f"INSERT INTO expedientes ({columnas}) VALUES ({huecos})", list(datos.values()))
     return datos["id"]
+
+
+def cambiar_categoria(con, id_expediente: str, categoria: str | None) -> None:
+    from . import categorias
+
+    categoria = categoria or None
+    if categoria and not categorias.existe(con, categoria):
+        raise DatoInvalido(f"Categoría de encargo desconocida: {categoria}.")
+    with transaccion(con):
+        con.execute("UPDATE expedientes SET categoria = ?, modificado = ? WHERE id = ?",
+                    (categoria, ahora(), id_expediente))
 
 
 def cambiar_estado(con, id_expediente: str, estado: str) -> None:
@@ -180,6 +197,8 @@ def ficha(con, id_expediente: str, fase: str = "") -> dict[str, str]:
         "expediente.codigo": exp["codigo"],
         "expediente.titulo": exp["titulo"],
         "expediente.tipo_encargo": exp["tipo_encargo"] or "",
+        "expediente.categoria": (con.execute("SELECT nombre FROM categorias_encargo WHERE codigo = ?",
+                                             (exp["categoria"],)).fetchone() or [""])[0],
         "expediente.fecha_alta": exp["fecha_alta"],
     }
 

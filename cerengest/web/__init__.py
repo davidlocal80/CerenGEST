@@ -13,6 +13,7 @@ from pathlib import Path
 
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
 
+from .. import categorias as cat
 from .. import contabilidad as cont
 from .. import copias, entidad
 from .. import horas as horas_mod
@@ -98,6 +99,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     app.jinja_env.filters.update(euros=euros, numero=numero, fecha=fecha, opcion=opcion)
     app.jinja_env.globals.update(
         ETIQUETAS_ESTADO=ETIQUETAS_ESTADO, ETIQUETAS_PAPEL=ETIQUETAS_PAPEL,
+        CATEGORIAS=lambda todas=False: cat.lista(con, todas=todas),
         ETIQUETAS_FASE=ETIQUETAS_FASE, ETIQUETAS_BLOQUE=ETIQUETAS_BLOQUE,
     )
 
@@ -246,8 +248,10 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     def expedientes():
         q = request.args.get("q", "").strip()
         filtro = request.args.get("estado", "")
-        sql = """SELECT e.*, t.nombre AS cliente FROM expedientes e
-                 LEFT JOIN terceros t ON t.id = e.cliente_id WHERE 1 = 1"""
+        filtro_cat = request.args.get("categoria", "")
+        sql = """SELECT e.*, t.nombre AS cliente, k.nombre AS categoria_nombre FROM expedientes e
+                 LEFT JOIN terceros t ON t.id = e.cliente_id
+                 LEFT JOIN categorias_encargo k ON k.codigo = e.categoria WHERE 1 = 1"""
         params: list = []
         if q:
             sql += " AND (e.codigo LIKE ? OR e.titulo LIKE ? OR t.nombre LIKE ?)"
@@ -255,15 +259,19 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         if filtro:
             sql += " AND e.estado = ?"
             params.append(filtro)
+        if filtro_cat:
+            sql += " AND e.categoria = ?"
+            params.append(filtro_cat)
         filas = con.execute(sql + " ORDER BY e.codigo DESC", params).fetchall()
         clientes = con.execute("SELECT id, nombre FROM terceros WHERE baja = 0 ORDER BY nombre COLLATE NOCASE").fetchall()
-        return render_template("expedientes.html", expedientes=filas, q=q, filtro=filtro,
+        return render_template("expedientes.html", expedientes=filas, q=q, filtro=filtro, filtro_cat=filtro_cat,
+                               categorias=cat.lista(con), todas_categorias=cat.lista(con, todas=True),
                                clientes=clientes, codigo_sugerido=exp.siguiente_codigo(con))
 
     @app.post("/expedientes/nuevo")
     def expediente_nuevo():
-        d = form("codigo", "titulo", "tipo_encargo", "cliente_id", "procedencia", "importe")
-        datos = {k: d[k] for k in ("tipo_encargo", "cliente_id", "procedencia") if d[k]}
+        d = form("codigo", "titulo", "categoria", "tipo_encargo", "cliente_id", "procedencia", "importe")
+        datos = {k: d[k] for k in ("categoria", "tipo_encargo", "cliente_id", "procedencia") if d[k]}
         if d["importe"]:
             importe, ok = ejecutar(cont.a_centimos, d["importe"])
             if not ok:
@@ -278,7 +286,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     @app.get("/expedientes/<id_expediente>")
     def expediente(id_expediente):
         e = con.execute(
-            """SELECT e.*, t.nombre AS cliente FROM expedientes e LEFT JOIN terceros t ON t.id = e.cliente_id
+            """SELECT e.*, t.nombre AS cliente, k.nombre AS categoria_nombre FROM expedientes e
+               LEFT JOIN terceros t ON t.id = e.cliente_id LEFT JOIN categorias_encargo k ON k.codigo = e.categoria
                WHERE e.id = ?""", (id_expediente,)
         ).fetchone() or abort(404)
         fase = request.args.get("fase", "")
@@ -336,6 +345,24 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     @app.post("/expedientes/<id_expediente>/estado")
     def expediente_estado(id_expediente):
         ejecutar(exp.cambiar_estado, con, id_expediente, request.form.get("estado", ""), ok="Estado cambiado.")
+        return volver()
+
+    @app.post("/expedientes/<id_expediente>/categoria")
+    def expediente_categoria(id_expediente):
+        ejecutar(exp.cambiar_categoria, con, id_expediente, request.form.get("categoria", ""), ok="Categoría cambiada.")
+        return volver()
+
+    @app.post("/categorias")
+    def categorias_guardar():
+        if nombre := request.form.get("nueva", "").strip():
+            ejecutar(cat.crear, con, nombre, ok=f"Categoría «{nombre}» añadida.")
+        else:
+            def guardar():
+                for k in cat.lista(con, todas=True):
+                    nuevo = request.form.get(f"nombre:{k['codigo']}")
+                    if nuevo is not None:
+                        cat.cambiar(con, k["codigo"], nombre=nuevo, activa=bool(request.form.get(f"activa:{k['codigo']}")))
+            ejecutar(guardar, ok="Categorías guardadas.")
         return volver()
 
     @app.post("/expedientes/<id_expediente>/persona")

@@ -5,16 +5,27 @@
 <div class="cabecera">
   <div>
     <h1>{{ e.codigo }} · {{ e.titulo }}</h1>
-    <p class="sub">{{ e.tipo_encargo or "Sin tipo" }} · alta {{ e.fecha_alta | fecha }}
+    <p class="sub">{{ e.categoria_nombre or "Sin tipo de encargo" }}{% if e.tipo_encargo %} ({{ e.tipo_encargo }}){% endif %}
+      · alta {{ e.fecha_alta | fecha }}
       {% if e.cliente %} · cliente {{ e.cliente }}{% endif %}
       {% if e.importe_cent %} · presupuesto {{ e.importe_cent | euros }}{% endif %}</p>
   </div>
+  <div class="fila">
+  <form class="fila" method="post" action="{{ url_for('expediente_categoria', id_expediente=e.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>Tipo de encargo<select name="categoria" onchange="this.form.submit()">
+      <option value="">—</option>
+      {% for k in CATEGORIAS(todas=True) if k.activa or k.codigo == e.categoria %}
+      <option value="{{ k.codigo }}" {{ 'selected' if e.categoria == k.codigo }}>{{ k.nombre }}</option>{% endfor %}
+    </select></label>
+  </form>
   <form class="fila" method="post" action="{{ url_for('expediente_estado', id_expediente=e.id) }}">
     <input type="hidden" name="_token" value="{{ token }}">
     <label>Estado<select name="estado" onchange="this.form.submit()">
       {% for k, v in ETIQUETAS_ESTADO.items() %}<option value="{{ k }}" {{ 'selected' if e.estado == k }}>{{ v }}</option>{% endfor %}
     </select></label>
   </form>
+  </div>
 </div>
 
 <div class="dos">

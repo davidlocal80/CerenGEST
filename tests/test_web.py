@@ -195,3 +195,22 @@ def test_apuntar_coste_de_obra_y_horquilla(cliente):
         "calidad": "media", "plantas": "2"})
     html = _get(c, f"/expedientes/{id_e}/pem")
     assert "Horquilla razonable" in html and "Obra del estudio" in html
+
+
+def test_tipo_de_encargo_desplegable(cliente):
+    c, con = cliente
+    html = _get(c, "/expedientes")
+    assert '<option value="ITE_IEE">ITE-IEE</option>' in html
+    c.post("/expedientes/nuevo", headers={"Host": "127.0.0.1"}, data={
+        "_token": _token(html), "codigo": "E26_050", "titulo": "Certificación BREEAM", "categoria": "BREEAM"})
+    id_e, categoria = con.execute("SELECT id, categoria FROM expedientes WHERE codigo = 'E26_050'").fetchone()
+    assert categoria == "BREEAM"
+    assert "E26_050" in _get(c, "/expedientes?categoria=BREEAM")
+    assert "E26_050" not in _get(c, "/expedientes?categoria=CEE")
+    html = _get(c, f"/expedientes/{id_e}")
+    c.post(f"/expedientes/{id_e}/categoria", headers={"Host": "127.0.0.1"},
+           data={"_token": _token(html), "categoria": "CONCURSOS"})
+    assert con.execute("SELECT categoria FROM expedientes WHERE id = ?", (id_e,)).fetchone()[0] == "CONCURSOS"
+    html = _get(c, "/estudio")
+    c.post("/categorias", headers={"Host": "127.0.0.1"}, data={"_token": _token(html), "nueva": "Interiorismo"})
+    assert "Interiorismo" in _get(c, "/expedientes")

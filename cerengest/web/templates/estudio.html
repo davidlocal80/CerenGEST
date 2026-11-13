@@ -15,6 +15,27 @@
   <p><button class="primario">Guardar</button></p>
 </form>
 
+<h2 id="categorias">Tipos de encargo</h2>
+<p class="sub">Es el desplegable que sale al crear un expediente. Una categoría desmarcada deja de ofrecerse,
+  pero los expedientes que ya la tienen la conservan.</p>
+<form method="post" action="{{ url_for('categorias_guardar') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="tabla"><table>
+    <tr><th>Nombre</th><th>En uso</th><th class="num">Expedientes</th></tr>
+    {% for k in categorias %}
+    <tr><td><input name="nombre:{{ k.codigo }}" value="{{ k.nombre }}"></td>
+      <td><input type="checkbox" name="activa:{{ k.codigo }}" value="1" {{ 'checked' if k.activa }}></td>
+      <td class="num">{{ uso_categorias.get(k.codigo, 0) }}</td></tr>
+    {% endfor %}
+  </table></div>
+  <p><button class="primario">Guardar cambios</button></p>
+</form>
+<form method="post" action="{{ url_for('categorias_guardar') }}" class="fila" style="margin-top:8px">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Nueva categoría<input name="nueva" placeholder="Peritaciones, Interiorismo…"></label>
+  <button>Añadir</button>
+</form>
+
 {% if carpeta_plantillas %}
 <h2>Plantillas Word</h2>
 <p class="sub">Están en <code>{{ carpeta_plantillas }}</code>. Ábrelas con Word y cámbialas a tu gusto (logo, textos, formato),
@@ -29,7 +50,8 @@
   <code>presupuesto.version</code>, <code>.fecha</code>, <code>.validez_dias</code>, <code>.descripcion_tipo</code>, <code>.base</code>,
   <code>.iva</code>, <code>.iva_pct</code>, <code>.suplidos</code>, <code>.total</code>, <code>.total_horas</code>, <code>.plazo_semanas</code><br>
   Listas para bucles: <code>presupuesto.tareas_tecnicas</code> (t.tarea), <code>presupuesto.tareas</code> (t.tarea, t.horas, t.importe),
-  <code>presupuesto.fases</code> (f.nombre, f.pct, f.importe).</p>
+  <code>presupuesto.fases</code> (f.nombre, f.pct, f.importe, f.iva, f.total) · <code>presupuesto.notas</code> · <code>expediente.categoria</code>.<br>
+  Si dejas un <code>logo.jpeg</code> o <code>logo.png</code> en la carpeta, las plantillas nuevas lo ponen en la cabecera.</p>
 </details>
 {% endif %}
 {% endblock %}

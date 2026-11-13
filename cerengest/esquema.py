@@ -517,6 +517,27 @@ CREATE TABLE obras_coste (
 CREATE INDEX obras_coste_tipologia ON obras_coste(tipologia, calidad);
 """
 
+# Categorías de encargo (desplegable del expediente) y categoría de cada expediente.
+_M7 = """
+CREATE TABLE categorias_encargo (
+    codigo  TEXT PRIMARY KEY,               -- EDIFICACION, CEE, ITE_IEE...
+    nombre  TEXT NOT NULL,                  -- lo que se ve en el desplegable
+    orden   INTEGER NOT NULL DEFAULT 0,
+    activa  INTEGER NOT NULL DEFAULT 1      -- 0 = ya no se ofrece al crear
+);
+ALTER TABLE expedientes ADD COLUMN categoria TEXT REFERENCES categorias_encargo(codigo);
+CREATE INDEX expedientes_categoria ON expedientes(categoria);
+"""
+
+
+def _semillas_m7(con) -> None:
+    from . import categorias
+
+    categorias.sembrar(con)
+    for id_e, tipo in con.execute("SELECT id, tipo_encargo FROM expedientes WHERE tipo_encargo IS NOT NULL").fetchall():
+        con.execute("UPDATE expedientes SET categoria = ? WHERE id = ?", (categorias.de_tipo(tipo), id_e))
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -525,6 +546,7 @@ MIGRACIONES = [
     (_M4, None),
     (_M5, None),
     (_M6, None),
+    (_M7, _semillas_m7),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
