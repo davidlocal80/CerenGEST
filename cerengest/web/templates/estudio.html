@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}Datos del estudio{% endblock %}
+{% block contenido %}
+<h1>Datos del estudio</h1>
+<p class="sub">Aparecen en los presupuestos, hojas de encargo y demás documentos generados desde plantillas.</p>
+<form class="panel" method="post">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="campos">
+    {% for clave, etiqueta in [('nombre', 'Nombre'), ('nif', 'NIF'), ('direccion', 'Dirección'), ('cp', 'C.P.'),
+       ('municipio', 'Municipio'), ('provincia', 'Provincia'), ('telefono', 'Teléfono'), ('email', 'Email'),
+       ('web', 'Web'), ('iban', 'IBAN para cobros')] %}
+    <label>{{ etiqueta }}<input name="{{ clave }}" value="{{ estudio[clave] or (info.nombre if clave == 'nombre' else '') }}"></label>
+    {% endfor %}
+  </div>
+  <p><button class="primario">Guardar</button></p>
+</form>
+
+{% if carpeta_plantillas %}
+<h2>Plantillas Word</h2>
+<p class="sub">Están en <code>{{ carpeta_plantillas }}</code>. Ábrelas con Word y cámbialas a tu gusto (logo, textos, formato),
+  respetando los huecos entre llaves dobles. Cualquier otro .docx que pongas en esa carpeta aparecerá para generar documentos.</p>
+<div class="tabla"><table>
+  <tr><th>Plantilla</th></tr>
+  {% for p in plantillas %}<tr><td>{{ p.name }}</td></tr>{% else %}<tr><td class="sub">No hay plantillas.</td></tr>{% endfor %}
+</table></div>
+<details class="panel" style="margin-top:14px"><summary>Huecos disponibles</summary>
+  <p class="sub">Además de los de la ficha (en cada expediente: «Ver los datos tal como los recibirían las plantillas»):</p>
+  <p><code>estudio.nombre</code>, <code>estudio.nif</code>, <code>estudio.direccion</code>… · <code>fecha</code> · <code>fecha_corta</code><br>
+  <code>presupuesto.version</code>, <code>.fecha</code>, <code>.validez_dias</code>, <code>.descripcion_tipo</code>, <code>.base</code>,
+  <code>.iva</code>, <code>.iva_pct</code>, <code>.suplidos</code>, <code>.total</code>, <code>.total_horas</code>, <code>.plazo_semanas</code><br>
+  Listas para bucles: <code>presupuesto.tareas_tecnicas</code> (t.tarea), <code>presupuesto.tareas</code> (t.tarea, t.horas, t.importe),
+  <code>presupuesto.fases</code> (f.nombre, f.pct, f.importe).</p>
+</details>
+{% endif %}
+{% endblock %}

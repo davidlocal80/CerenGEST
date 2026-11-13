@@ -18,6 +18,8 @@ RAIZ = Path(__file__).resolve().parents[2]
 CARPETA_DATOS = RAIZ / "datos"
 CARPETA_COPIAS = RAIZ / "copias"
 CARPETA_EXPORTACIONES = RAIZ / "exportaciones"
+CARPETA_PLANTILLAS = RAIZ / "plantillas"
+CARPETA_DOCUMENTOS = RAIZ / "exportaciones" / "documentos"  # con las carpetas de expediente irán allí
 
 
 def main() -> None:
@@ -44,8 +46,12 @@ def main() -> None:
     if copia:
         print(f"Copia de seguridad del día: {copia.ruta}")
 
+    from ..plantillas_ejemplo import crear_si_faltan
+
+    crear_si_faltan(CARPETA_PLANTILLAS)
     app = crear_app(con, recuperacion, clave=clave, carpeta_copias=CARPETA_COPIAS,
-                    carpeta_exportaciones=CARPETA_EXPORTACIONES)
+                    carpeta_exportaciones=CARPETA_EXPORTACIONES, carpeta_plantillas=CARPETA_PLANTILLAS,
+                    carpeta_documentos=CARPETA_DOCUMENTOS)
     url = f"http://127.0.0.1:{args.puerto}/"
     if not args.sin_navegador:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()

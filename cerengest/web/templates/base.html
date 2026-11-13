@@ -24,6 +24,7 @@
       <span>Bancos <small>(fase 7)</small></span>
       <a href="{{ url_for('contabilidad') }}" class="{{ 'activo' if seccion.startswith('contabilidad') or seccion.startswith('asiento') }}">Contabilidad</a>
       <span>Impuestos <small>(fase 8)</small></span>
+      <a href="{{ url_for('estudio') }}" class="{{ 'activo' if seccion == 'estudio' }}">Datos del estudio</a>
     </div>
   </nav>
   <main class="principal">

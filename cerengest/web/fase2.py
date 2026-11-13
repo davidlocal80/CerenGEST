@@ -255,3 +255,56 @@ def registrar_horas(app, con, ejecutar, volver):
             ejecutar(horas.crear_persona, con, f.get("nombre", ""), f.get("rol"), f.get("horas_semana") or 40,
                      f.get("coste_hora") or None, ok="Persona añadida al equipo.")
         return volver()
+
+
+def registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas=None, carpeta_documentos=None):
+    """Datos del estudio y generación de documentos desde plantillas Word."""
+    import os
+    from pathlib import Path
+
+    from .. import documentos as docs
+
+    def carpeta_de(id_expediente):
+        codigo = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_expediente,)).fetchone()[0]
+        return Path(carpeta_documentos) / codigo
+
+    @app.context_processor
+    def plantillas_ctx():
+        lista = docs.plantillas_disponibles(carpeta_plantillas) if (carpeta_plantillas and carpeta_documentos) else []
+        return {"plantillas_docx": [p.name for p in lista]}
+
+    @app.post("/expedientes/<id_expediente>/documento")
+    def documento_generar(id_expediente):
+        nombre = request.form.get("plantilla", "")
+        if not (carpeta_plantillas and carpeta_documentos) or Path(nombre).name != nombre:
+            abort(404)
+        plantilla = Path(carpeta_plantillas) / nombre
+        if not plantilla.exists():
+            abort(404)
+        archivos, ok = ejecutar(docs.generar, con, plantilla, id_expediente, carpeta_de(id_expediente),
+                                id_presupuesto=request.form.get("presupuesto_id") or None,
+                                pdf=bool(request.form.get("pdf")))
+        if ok:
+            flash("Generado: " + ", ".join(a.name for a in archivos), "ok")
+        return volver()
+
+    @app.post("/documentos/<id_documento>/abrir")
+    def documento_abrir(id_documento):
+        d = con.execute("SELECT * FROM documentos WHERE id = ?", (id_documento,)).fetchone() or abort(404)
+        if not carpeta_documentos:
+            abort(404)
+        ruta = carpeta_de(d["expediente_id"]) / d["archivo"]
+        if not ruta.exists():
+            flash(f"No se encuentra {ruta}: puede que se haya movido o borrado.", "error")
+        else:
+            os.startfile(ruta)  # se abre en este equipo con Word o el visor de PDF
+        return volver()
+
+    @app.route("/estudio", methods=["GET", "POST"])
+    def estudio():
+        if request.method == "POST":
+            datos = {k: request.form.get(k, "") for k in docs.DATOS_ESTUDIO}
+            ejecutar(docs.guardar_datos_estudio, con, ok="Datos del estudio guardados.", **datos)
+            return volver()
+        return render_template("estudio.html", estudio=docs.datos_estudio(con), carpeta_plantillas=carpeta_plantillas,
+                               plantillas=docs.plantillas_disponibles(carpeta_plantillas) if carpeta_plantillas else [])

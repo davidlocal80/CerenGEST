@@ -1,0 +1,10 @@
+{% if plantillas_docx %}
+<form class="fila panel" method="post" action="{{ url_for('documento_generar', id_expediente=e.id) }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  {% if p %}<input type="hidden" name="presupuesto_id" value="{{ p.id }}">{% endif %}
+  <label>Generar documento<select name="plantilla">{% for n in plantillas_docx %}<option>{{ n }}</option>{% endfor %}</select></label>
+  <label class="check"><input type="checkbox" name="pdf" value="1" checked> también en PDF</label>
+  <button>Generar</button>
+  <span class="sub">Los datos del estudio se editan en <a href="{{ url_for('estudio') }}">Datos del estudio</a>.</span>
+</form>
+{% endif %}

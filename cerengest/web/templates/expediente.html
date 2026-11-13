@@ -81,6 +81,20 @@
 </table></div>
 {% endif %}
 
+<h2>Documentos</h2>
+{% set p = none %}{% include '_generar_documento.html' %}
+{% if documentos %}
+<div class="tabla"><table>
+  <tr><th>Archivo</th><th>Plantilla</th><th>Generado</th><th></th></tr>
+  {% for d in documentos %}
+  <tr><td>{{ d.archivo }}</td><td>{{ d.plantilla }}</td><td>{{ d.generado | fecha }}</td>
+    <td><form method="post" action="{{ url_for('documento_abrir', id_documento=d.id) }}">
+      <input type="hidden" name="_token" value="{{ token }}"><button>Abrir</button></form></td></tr>
+  {% endfor %}
+</table></div>
+{% elif not plantillas_docx %}<p class="sub">Sin documentos.</p>
+{% endif %}
+
 <h2>Horas</h2>
 <div class="dos">
   <div class="tabla"><table>

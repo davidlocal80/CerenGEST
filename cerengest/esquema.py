@@ -469,11 +469,26 @@ def _semillas_m3(con) -> None:
     )
 
 
+# Documentos generados desde plantillas Word (presupuesto, hoja de encargo...).
+_M4 = """
+CREATE TABLE documentos (
+    id              TEXT PRIMARY KEY,
+    expediente_id   TEXT NOT NULL REFERENCES expedientes(id),
+    presupuesto_id  TEXT REFERENCES presupuestos(id),
+    plantilla       TEXT NOT NULL,      -- nombre del archivo de plantilla
+    archivo         TEXT NOT NULL,      -- nombre del archivo generado (sin ruta)
+    generado        TEXT NOT NULL,
+    usuario_id      TEXT
+);
+CREATE INDEX documentos_expediente ON documentos(expediente_id);
+"""
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
     (_M2, None),
     (_M3, _semillas_m3),
+    (_M4, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

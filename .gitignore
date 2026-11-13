@@ -25,3 +25,6 @@ exportaciones/
 
 # Configuración local de Claude Code
 .claude/settings.local.json
+
+# Plantillas Word del estudio (se crean al arrancar; las edita el estudio)
+plantillas/

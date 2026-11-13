@@ -88,7 +88,8 @@ def opcion(texto) -> str:
 # --- Aplicación -------------------------------------------------------------------
 
 def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None = None,
-              carpeta_copias: Path | None = None, carpeta_exportaciones: Path | None = None) -> Flask:
+              carpeta_copias: Path | None = None, carpeta_exportaciones: Path | None = None,
+              carpeta_plantillas: Path | None = None, carpeta_documentos: Path | None = None) -> Flask:
     app = Flask(__name__)
     app.secret_key = secrets.token_bytes(32)
     token = secrets.token_urlsafe(32)
@@ -308,6 +309,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             presupuestos=con.execute(
                 "SELECT * FROM presupuestos WHERE expediente_id = ? ORDER BY version DESC", (id_expediente,)).fetchall(),
             horas_exp=horas_mod.de_expediente(con, id_expediente),
+            documentos=con.execute("SELECT * FROM documentos WHERE expediente_id = ? ORDER BY generado DESC LIMIT 30",
+                                   (id_expediente,)).fetchall(),
             partes_exp=horas_mod.partes(con, expediente_id=id_expediente, limite=20),
             equipo=horas_mod.equipo(con), hoy=date.today().isoformat(),
             hitos=con.execute(
@@ -395,4 +398,5 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
     fase2.registrar(app, con, ejecutar, volver)
     fase2.registrar_horas(app, con, ejecutar, volver)
+    fase2.registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
     return app

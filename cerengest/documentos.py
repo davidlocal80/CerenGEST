@@ -1,0 +1,237 @@
+"""Documentos desde plantillas Word: presupuesto, hoja de encargo y, más adelante,
+memorias e impresos.
+
+Las plantillas son .docx normales que el estudio edita en Word, con huecos como
+`{{ promotor.nombre }}`, `{{ presupuesto.total }}` o bucles como
+`{%p for f in presupuesto.fases %}…{%p endfor %}` (sintaxis docxtpl/Jinja).
+CerenGEST rellena una copia y la guarda en PDF con Word (si está instalado).
+La plantilla original nunca se modifica.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+from . import entidad
+from . import expedientes as exp
+from .bd import ahora, nuevo_id, transaccion
+from .terceros import DatoInvalido
+
+MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+         "noviembre", "diciembre")
+DATOS_ESTUDIO = ("nombre", "nif", "direccion", "cp", "municipio", "provincia", "telefono", "email", "web", "iban")
+
+
+# --- Formatos -------------------------------------------------------------------------
+
+def _miles(entero: str) -> str:
+    signo, entero = ("-", entero[1:]) if entero.startswith("-") else ("", entero)
+    grupos = []
+    while len(entero) > 3:
+        grupos.insert(0, entero[-3:])
+        entero = entero[:-3]
+    return signo + ".".join([entero] + grupos)
+
+
+def euros(valor) -> str:
+    d = Decimal(str(valor)).quantize(Decimal("0.01"))
+    entero, _, dec = format(d, "f").partition(".")
+    return f"{_miles(entero)},{dec} €"
+
+
+def numero(valor, decimales: int | None = None) -> str:
+    d = Decimal(str(valor))
+    d = d.quantize(Decimal(1).scaleb(-decimales)) if decimales is not None else (
+        d.quantize(Decimal(1)) if d == d.to_integral_value() else d.normalize())
+    entero, _, dec = format(d, "f").partition(".")
+    return _miles(entero) + (f",{dec}" if dec else "")
+
+
+def porcentaje(valor) -> str:
+    return numero(Decimal(str(valor)) * 100) + " %"
+
+
+def fecha_larga(d: date) -> str:
+    return f"{d.day} de {MESES[d.month - 1]} de {d.year}"
+
+
+# --- Datos para las plantillas -------------------------------------------------------------
+
+def datos_estudio(con) -> dict:
+    meta = dict(con.execute("SELECT clave, valor FROM metadatos").fetchall())
+    return {k: meta.get(k, "") for k in DATOS_ESTUDIO}
+
+
+def guardar_datos_estudio(con, **datos) -> None:
+    desconocidos = set(datos) - set(DATOS_ESTUDIO)
+    if desconocidos:
+        raise DatoInvalido(f"Datos desconocidos: {', '.join(sorted(desconocidos))}.")
+    if datos.get("nif"):
+        from . import nif
+
+        try:
+            datos["nif"] = nif.validar(datos["nif"]).valor
+        except nif.NifInvalido as exc:
+            raise DatoInvalido(f"NIF del estudio: {exc}") from exc
+    if "nombre" in datos and not (datos["nombre"] or "").strip():
+        raise DatoInvalido("El nombre del estudio es obligatorio.")
+    with transaccion(con):
+        for clave, valor in datos.items():
+            con.execute("INSERT INTO metadatos (clave, valor) VALUES (?, ?)"
+                        " ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor", (clave, (valor or "").strip()))
+
+
+def _anidar(plano: dict[str, str]) -> dict:
+    """{"promotor.nombre": "X"} → {"promotor": {"nombre": "X"}}"""
+    anidado: dict = {}
+    for clave, valor in plano.items():
+        partes = clave.split(".")
+        d = anidado
+        for p in partes[:-1]:
+            d = d.setdefault(p, {})
+        d[partes[-1]] = valor
+    return anidado
+
+
+def _ficha_formateada(con, id_expediente: str, fase: str) -> dict[str, str]:
+    tipos = {f["campo"]: (f["tipo"], f["opciones"]) for f in con.execute("SELECT campo, tipo, opciones FROM campos_ficha")}
+    plano = exp.ficha(con, id_expediente, fase)
+    for campo, valor in list(plano.items()):
+        tipo = tipos.get(campo, (None, None))[0]
+        if not valor:
+            continue
+        if tipo == "importe":
+            plano[campo] = euros(valor)
+        elif tipo == "numero":
+            plano[campo] = numero(valor)
+        elif tipo == "lista":
+            plano[campo] = valor.replace("_", " ")
+        elif tipo == "fecha":
+            plano[campo] = fecha_larga(date.fromisoformat(valor))
+    return plano
+
+
+def _datos_presupuesto(p) -> dict:
+    r = json.loads(p["resultado"])
+    entrada = json.loads(p["entrada"])
+    incluidas = [l for l in r["lineas"] if Decimal(l["horas_finales"]) > 0]
+    return {
+        "version": p["version"], "fecha": fecha_larga(date.fromisoformat(p["fecha"])),
+        "validez_dias": p["validez_dias"], "tipo": r["tipo"], "descripcion_tipo": r["descripcion_tipo"],
+        "tareas": [{"tarea": l["tarea"], "horas": numero(l["horas_finales"], 1), "importe": euros(l["importe"]),
+                    "bloque": l["bloque"]} for l in incluidas],
+        "tareas_tecnicas": [{"tarea": l["tarea"]} for l in incluidas if l["bloque"] == "TECNICO"],
+        "total_horas": numero(r["total_horas"], 1), "honorarios": euros(r["honorarios"]),
+        "rc": euros(r["rc"]), "kilometraje": euros(r["kilometraje"]), "base": euros(r["base"]),
+        "iva": euros(r["iva"]), "iva_pct": porcentaje(Decimal(r["iva"]) / Decimal(r["base"])) if Decimal(r["base"]) else "",
+        "suplidos": euros(r["suplidos"]) if Decimal(r["suplidos"]) else "", "total": euros(r["total"]),
+        "fases": [{"nombre": f["nombre"], "pct": porcentaje(f["pct"]), "importe": euros(f["importe"])} for f in r["fases"]],
+        "plazo_semanas": numero(entrada["plazo_semanas"]) if entrada.get("plazo_semanas") else "",
+        "superficie": numero(entrada["superficie"]) if Decimal(entrada["superficie"]) else "",
+        "unidades": numero(entrada["unidades"]) if Decimal(entrada["unidades"]) else "",
+    }
+
+
+def datos(con, id_expediente: str, id_presupuesto: str | None = None, fase: str = "", hoy: date | None = None) -> dict:
+    """Todo lo que puede usar una plantilla, con nombres fijos y formato español."""
+    hoy = hoy or date.today()
+    contexto = _anidar(_ficha_formateada(con, id_expediente, fase))
+    contexto["estudio"] = datos_estudio(con)
+    contexto["entidad"] = {"nombre": entidad.info(con).nombre}
+    contexto["fecha"] = fecha_larga(hoy)
+    contexto["fecha_corta"] = hoy.strftime("%d/%m/%Y")
+    if id_presupuesto is None:
+        fila = con.execute("SELECT id FROM presupuestos WHERE expediente_id = ? ORDER BY estado = 'aceptado' DESC,"
+                           " version DESC LIMIT 1", (id_expediente,)).fetchone()
+        id_presupuesto = fila[0] if fila else None
+    if id_presupuesto:
+        p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_presupuesto,)).fetchone()
+        contexto["presupuesto"] = _datos_presupuesto(p)
+    return contexto
+
+
+# --- Generación -----------------------------------------------------------------------------
+
+def _nombre_seguro(texto: str) -> str:
+    return re.sub(r"[^\w\-]+", "_", texto).strip("_")
+
+
+def rellenar(plantilla: Path | str, contexto: dict, destino: Path | str) -> Path:
+    from docxtpl import DocxTemplate
+
+    plantilla, destino = Path(plantilla), Path(destino)
+    if not plantilla.exists():
+        raise DatoInvalido(f"No se encuentra la plantilla {plantilla.name}.")
+    from jinja2 import ChainableUndefined, Environment
+
+    doc = DocxTemplate(str(plantilla))
+    try:
+        # Un dato que falte (p. ej. sin representante) se deja en blanco en vez de dar error.
+        doc.render(contexto, jinja_env=Environment(undefined=ChainableUndefined, autoescape=True))
+    except Exception as exc:  # error de sintaxis en la plantilla
+        raise DatoInvalido(f"La plantilla {plantilla.name} tiene un hueco mal escrito: {exc}") from exc
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    doc.save(str(destino))
+    return destino
+
+
+def a_pdf(docx: Path | str, pdf: Path | str | None = None) -> Path:
+    """Guarda el .docx en PDF con Word (en segundo plano, sin tocar los Word abiertos)."""
+    import pythoncom
+    import win32com.client
+
+    docx = Path(docx).resolve()
+    pdf = Path(pdf).resolve() if pdf else docx.with_suffix(".pdf")
+    pythoncom.CoInitialize()
+    word = None
+    try:
+        try:
+            word = win32com.client.DispatchEx("Word.Application")
+        except Exception as exc:
+            raise DatoInvalido("No se ha podido abrir Word para hacer el PDF. El documento Word sí se ha generado.") from exc
+        word.Visible = False
+        word.DisplayAlerts = 0
+        doc = word.Documents.Open(str(docx), ReadOnly=True, AddToRecentFiles=False)
+        try:
+            doc.SaveAs2(str(pdf), FileFormat=17)  # 17 = PDF
+        finally:
+            doc.Close(False)
+            del doc
+    finally:
+        if word is not None:
+            word.Quit()
+            del word  # soltar la referencia antes de cerrar COM
+        pythoncom.CoUninitialize()
+    return pdf
+
+
+def generar(con, plantilla: Path | str, id_expediente: str, carpeta_salida: Path | str, *,
+            id_presupuesto: str | None = None, pdf: bool = True, hoy: date | None = None) -> list[Path]:
+    """Rellena la plantilla, guarda el .docx (y el PDF) y lo anota en el expediente."""
+    plantilla = Path(plantilla)
+    e = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_expediente,)).fetchone()
+    if e is None:
+        raise DatoInvalido("No existe ese expediente.")
+    contexto = datos(con, id_expediente, id_presupuesto, hoy=hoy)
+    sufijo = f"_v{contexto['presupuesto']['version']}" if "presupuesto" in contexto else ""
+    hoy = hoy or date.today()
+    base = f"{e['codigo']}_{_nombre_seguro(plantilla.stem)}{sufijo}_{hoy:%Y-%m-%d}"
+    docx = rellenar(plantilla, contexto, Path(carpeta_salida) / f"{base}.docx")
+    archivos = [docx]
+    if pdf:
+        archivos.append(a_pdf(docx))
+    with transaccion(con):
+        for archivo in archivos:
+            con.execute("INSERT INTO documentos (id, expediente_id, presupuesto_id, plantilla, archivo, generado)"
+                        " VALUES (?, ?, ?, ?, ?, ?)",
+                        (nuevo_id(), id_expediente, id_presupuesto, plantilla.name, archivo.name, ahora()))
+    return archivos
+
+
+def plantillas_disponibles(carpeta: Path | str) -> list[Path]:
+    carpeta = Path(carpeta)
+    return sorted(p for p in carpeta.glob("*.docx") if not p.name.startswith("~$")) if carpeta.exists() else []

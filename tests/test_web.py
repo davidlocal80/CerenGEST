@@ -32,7 +32,7 @@ def _get(c, url):
 def test_todas_las_pantallas(cliente):
     c, con = cliente
     for url in ["/", "/terceros", "/tecnicos", "/expedientes", "/contabilidad", "/presupuestos",
-                "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/equipo"]:
+                "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/equipo", "/estudio"]:
         _get(c, url)
     for (id_e,) in con.execute("SELECT id FROM expedientes"):
         _get(c, f"/expedientes/{id_e}")
@@ -118,3 +118,22 @@ def test_apuntar_horas_desde_la_pantalla(cliente):
         "horas": "1"})
     assert con.execute("SELECT count(*) FROM partes_horas").fetchone()[0] == antes + 2
     assert "Calibración" in _get(c, "/horas")
+
+
+def test_generar_documento_desde_el_expediente(tmp_path):
+    from cerengest.plantillas_ejemplo import crear_si_faltan
+
+    con, _ = crear_demo(tmp_path / "datos")
+    crear_si_faltan(tmp_path / "plantillas")
+    app = crear_app(con, carpeta_plantillas=tmp_path / "plantillas", carpeta_documentos=tmp_path / "docs")
+    c = app.test_client()
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_002'").fetchone()[0]
+    html = _get(c, f"/expedientes/{id_e}")
+    assert "hoja_encargo.docx" in html
+    r = c.post(f"/expedientes/{id_e}/documento", headers={"Host": "127.0.0.1"},
+               data={"_token": _token(html), "plantilla": "hoja_encargo.docx"})
+    assert r.status_code == 302
+    assert list((tmp_path / "docs" / "E26_002").glob("*.docx"))
+    assert c.post(f"/expedientes/{id_e}/documento", headers={"Host": "127.0.0.1"},
+                  data={"_token": _token(html), "plantilla": "../secreto.docx"}).status_code == 404
+    con.close()

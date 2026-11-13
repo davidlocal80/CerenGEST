@@ -37,6 +37,8 @@
   {% endif %}
 </div>
 
+{% if p %}{% include '_generar_documento.html' %}{% endif %}
+
 {% set tipo = cfg.tipos.get(entrada.tipo) %}
 <form method="post" action="{{ url_for('presupuesto_recalcular', id_presupuesto=p.id) if p else url_for('presupuesto_crear', id_expediente=e.id) }}">
 <input type="hidden" name="_token" value="{{ token }}">

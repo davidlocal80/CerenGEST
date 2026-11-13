@@ -40,7 +40,9 @@ VERSION_DIARIO = "1"
 TABLAS_SOLO_ANADIR = {"asientos", "apuntes"}
 # Datos de `metadatos` que son de la entidad (se sincronizan). El resto es
 # configuración local de cada equipo (carpeta, dispositivo, versión...).
-METADATOS_SINCRONIZADOS = ("id", "nombre", "tipo", "creada", "ejercicio_cerrado_hasta")
+METADATOS_SINCRONIZADOS = ("id", "nombre", "tipo", "creada", "ejercicio_cerrado_hasta",
+                           # Datos del estudio para documentos (fase 2)
+                           "nif", "direccion", "cp", "municipio", "provincia", "telefono", "email", "web", "iban")
 _NOMBRE_VALIDO = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
 
