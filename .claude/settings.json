@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true,
+    "defaultMode": "default"
+  }
+}

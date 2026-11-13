@@ -1,0 +1,25 @@
+[project]
+name = "cerengest"
+version = "0.1.0"
+description = "ERP del estudio CEREN Arquitectura C.B."
+requires-python = ">=3.12"
+dependencies = [
+    "sqlcipher3>=0.6.5",
+    "keyring>=25",
+    "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["cerengest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Archivos temporales de las pruebas dentro del proyecto (no en la carpeta temporal del sistema)
+addopts = "--basetemp=.pytest_tmp -p no:cacheprovider"

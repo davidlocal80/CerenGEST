@@ -1,0 +1,25 @@
+# Entorno de Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+.pytest_cache/
+.pytest_tmp/
+
+# Datos reales: nunca al historial
+datos_prueba/
+datos/
+copias/
+*.cgdb
+*.cgdb-*
+*.db
+*.sqlite
+*.log
+*.key
+*.xlsx
+*.xlsm
+*.xls
+
+# Configuración local de Claude Code
+.claude/settings.local.json

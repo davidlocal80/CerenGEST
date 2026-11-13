@@ -1,0 +1,41 @@
+# CerenGEST — decisiones (actualizado 13/11/2026)
+
+Documento completo de requisitos: https://claude.ai/artifact/ASGrZWPxf7L8FNn8uieJuC
+
+## Arquitectura
+- Arquitectura B: base de datos local + scripts Python + interfaz como aplicación web local (se abre en el navegador, sin servidor externo). Excel queda para la calculadora de honorarios, informes y exportaciones.
+- Base de datos: SQLite cifrada con SQLCipher. Una base por entidad (CEREN, David, familiares, empresa…), cada una con su clave. Migrable a PostgreSQL si algún día se pasa a servidor.
+- Sincronización: Dropbox (descartados Drive, OneDrive, Proton Drive y servidor en IONOS). En Dropbox solo hay diarios de cambios cifrados: una carpeta por usuario (sin límite de usuarios) y un archivo por dispositivo. Nunca se modifica un apunte, solo se añaden. Cada PC reconstruye su copia local cifrada al abrir y cada pocos minutos; foto consolidada mensual; año bloqueado al cierre.
+- Altas y bajas de usuarios: al retirar un acceso se genera clave nueva y se vuelve a cifrar la entidad.
+- Entidades autocontenidas y portables (pueden vivir fuera de Dropbox); exportación cifrada; copias automáticas 7 diarias / 4 semanales / 12 mensuales; exportación en abierto; clave de recuperación impresa.
+- Imputaciones entre entidades: la CB (o una UTE) publica cada trimestre y al cierre una imputación por socio, que llega como apunte de solo lectura a su entidad (130 y 100).
+- Seguridad: verificación en dos pasos obligatoria en Dropbox; certificado digital y clave de la API en el almacén de credenciales de Windows.
+- Equipos: PCs Windows + Android (captura y consulta). Correo: Outlook clásico de escritorio.
+
+## Fiscalidad y contabilidad
+- Contabilidad de partida doble desde el inicio; PGC activable en el futuro (ninguna sociedad lo necesita hoy).
+- Tipos de entidad: comunidad de bienes; persona física con actividad (estimación directa) con ámbito de economía personal en la misma entidad.
+- Emisión de facturas: aplicación gratuita Verifactu de la AEAT. El sistema NO emite facturas: las importa con el servicio web de consulta de registros VERI*FACTU.
+- Facturas a administraciones: Facturae generado desde la factura ya emitida, firmado con AutoFirma y subido a FACe — pendiente de validar el encaje legal.
+- Facturas recibidas: cadena de fuentes (XML de factura electrónica → consulta como destinatario en la AEAT → QR Verifactu → lector local → Claude por API, intercambiable y con tope de gasto mensual); siempre validación por un socio y entrada manual posible.
+- Reglas por apunte: IVA e IRPF independientes (gasolina 50 % IVA / 0 % IRPF; gastos sin factura solo tesorería; docencia exenta y prorrata; suplidos y tasas; formación de socios; gastos por cuenta del socio a su cuenta corriente y, si procede, a su entidad).
+- Cuadro de amortización conectado con facturas recibidas, 130, 100 y contabilidad.
+- Ingresos personales sin factura (dividendos, juego, ventas de objetos, donaciones, propinas, ahorros) clasificados con su tratamiento propuesto.
+- Impuestos: David revisa y presenta; el sistema prepara ficheros para la Sede (303, 390, 111, 115, 180, 190, 347, 184; 130 y datos del 100 por socio).
+- Personal: fichas, becarios (cotizan desde 2024), registro de jornada desde el control horario; nóminas importadas de gestoría o programa de nóminas al principio.
+
+## Automatizaciones elegidas (cuestionario 13/11/2026; ~5 h/semana)
+- Carpetas al presupuestar y paso a Encargos con estructura por tipo; correos de Outlook al expediente; fotos de obra al proyecto; nombres y versiones.
+- PDF de presupuesto; recordatorio de presupuestos sin respuesta; estadísticas por procedencia.
+- Checklist por tipo de encargo; plazos de licencias y visados; estado de trámites; actas de visita desde voz y fotos; facturar por hitos.
+- Cobros pendientes; previsión de tesorería e impuestos; obras firmadas para la RC; protección de datos; rentabilidad.
+- Impresos colegiales por fase; hojas de encargo.
+
+## Datos de partida (copias en datos_prueba/)
+- CUENTAS_CEREN_2025.xlsx: 65 facturas a 52 clientes en 2025.
+- HONORARIOS_2026_2.xlsx: calculadora, registro, planificación, partes de horas (pendiente de pulir).
+- CUENTAS_David_2025.xlsm: formato de autónomo + economía personal.
+
+## Orden de construcción
+1. Núcleo · 2. Presupuestos, expedientes, horas, carpetas, PDF de presupuesto y hoja de encargo · 3. Archivo · 4. Seguimiento de proyecto y obra · 5. Facturas emitidas · 6. Facturas recibidas · 7. Bancos y contabilidad · 8. Clasificación fiscal y modelos · 9. Paneles · 10. Personal y nóminas · 11. Facturae · 12. Resto de entidades.
+Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante el primer trimestre.
