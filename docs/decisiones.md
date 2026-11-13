@@ -74,3 +74,8 @@ Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante 
 - Dos modos de presupuestar, como en CASA: por tipo de encargo (superficie, uso, tipología, intervención y factores) o por horas (se introducen directamente las horas de documentación y de dirección de obra).
 - El importe definitivo del presupuesto lo fija el estudio antes de imprimirlo (las horas y el precio calculado son referencias); de él salen el documento, el IVA y los hitos. Fijado el importe, CerenGEST muestra las horas de dedicación rentables (para cubrir costes y con el beneficio objetivo) y las compara con las apuntadas.
 - Método CASA - Edificación (CACOA/COACYLE) deducido con ~100 simulaciones en la web, sin guardar nada: cerengest/casa.py, verificado con tests/test_casa.py.
+
+## Estimación del PEM (13/11/2026)
+- El PEM se estima con el método del estudio: partidas de superficie × módulo (distribuida ~1.700 €/m², no distribuida ~1.100, rehabilitación ~1.100, demolición ~100; porches al 50 %). Módulos editables por año.
+- Los costes de referencia de los colegios NO entran en la estimación: se muestran aparte, como comparación (desviación en %). COACYLE (Ávila, Burgos, Segovia, Soria, Valladolid): CRC = MBC del Catastro del municipio × Ct × Ci. COAL (León, Palencia, Salamanca, Zamora): Pu = Pb × a × b (Pb = 820 €/m² desde 2026), sin distribuir al 50 %, reformas × 0,6; visa sin más comprobaciones con ±10 %.
+- Módulos del Catastro: Anexo II de la Resolución de 27/10/2025 (valores de referencia 2026), en cerengest/referencias/catastro_modulos_2026.csv. Hay que actualizarlo cada año.
