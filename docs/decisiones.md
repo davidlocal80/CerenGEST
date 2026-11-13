@@ -3,7 +3,12 @@
 Documento completo de requisitos: https://claude.ai/artifact/ASGrZWPxf7L8FNn8uieJuC
 
 ## Arquitectura
-- Arquitectura B: base de datos local + scripts Python + interfaz como aplicación web local (se abre en el navegador, sin servidor externo). Excel queda para la calculadora de honorarios, informes y exportaciones.
+- Arquitectura B: base de datos local + scripts Python + interfaz como aplicación web local (se abre en el navegador, sin servidor externo). Excel queda para informes y exportaciones.
+- Calculadora de honorarios (cambio 13/11/2026): se pasa a CerenGEST (antes iba a seguir en Excel). Debe reproducir HONORARIOS_2026_2.xlsx: plantillas de tareas por tipo, parámetros anuales, factores de complejidad y rendimiento, viajes, RC, externalizados, redondeo y fases de facturación.
+- Documentos (presupuesto en PDF, hoja de encargo, más adelante memorias e impresos): plantillas Word editables por el estudio con huecos con nombre fijo; CerenGEST las rellena y Word las guarda en PDF.
+- Planificación y Gantt: fuera de la fase 2; de momento sigue en Excel.
+- Datos de desarrollo: por ahora se trabaja con datos ficticios; las importaciones reales (incluido el histórico de presupuestos desde 2013) se dejan para más adelante.
+- Encargos plurianuales: un expediente puede durar varios años y una factura puede referirse a un expediente de otro año. El año del código (E25_…) solo indica el alta.
 - Base de datos: SQLite cifrada con SQLCipher. Una base por entidad (CEREN, David, familiares, empresa…), cada una con su clave. Migrable a PostgreSQL si algún día se pasa a servidor.
 - Sincronización: Dropbox (descartados Drive, OneDrive, Proton Drive y servidor en IONOS). En Dropbox solo hay diarios de cambios cifrados: una carpeta por usuario (sin límite de usuarios) y un archivo por dispositivo. Nunca se modifica un apunte, solo se añaden. Cada PC reconstruye su copia local cifrada al abrir y cada pocos minutos; foto consolidada mensual; año bloqueado al cierre.
 - Detalle de la sincronización (implementado en la Fase 1):
@@ -20,6 +25,7 @@ Documento completo de requisitos: https://claude.ai/artifact/ASGrZWPxf7L8FNn8uie
 
 ## Fiscalidad y contabilidad
 - Contabilidad de partida doble desde el inicio; PGC activable en el futuro (ninguna sociedad lo necesita hoy).
+- Contabilidad para no contables (13/11/2026): cualquier empleado sin formación contable debe poder registrar movimientos. La interfaz no pide «debe» y «haber» ni códigos del PGC: se elige una operación en lenguaje llano («cobro de un cliente», «pago de un gasto con factura»…), la cuenta con un nombre sencillo («Banco», «Lo que nos deben los clientes»…) y el importe; CerenGEST genera el asiento. Los códigos PGC quedan por debajo, para el contable y los modelos fiscales.
 - Tipos de entidad: comunidad de bienes; persona física con actividad (estimación directa) con ámbito de economía personal en la misma entidad.
 - Emisión de facturas: aplicación gratuita Verifactu de la AEAT. El sistema NO emite facturas: las importa con el servicio web de consulta de registros VERI*FACTU.
 - Facturas a administraciones: Facturae generado desde la factura ya emitida, firmado con AutoFirma y subido a FACe — pendiente de validar el encaje legal.

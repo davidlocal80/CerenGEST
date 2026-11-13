@@ -6,7 +6,9 @@ Documento completo de requisitos: https://claude.ai/artifact/ASGrZWPxf7L8FNn8uie
 Resumen de decisiones: docs/decisiones.md
 
 ## Decisiones de arquitectura
-- Arquitectura B: base de datos local + scripts Python + interfaz como aplicación web local (navegador, sin servidor externo). Excel solo para calculadora de honorarios, informes y exportaciones.
+- Arquitectura B: base de datos local + scripts Python + interfaz como aplicación web local (navegador, sin servidor externo). Excel solo para informes y exportaciones; la calculadora de honorarios se integra en CerenGEST.
+- Documentos: plantillas Word editables con huecos de nombre fijo, rellenadas por CerenGEST y guardadas en PDF con Word.
+- Contabilidad usable por no contables: operaciones en lenguaje llano; CerenGEST genera el asiento.
 - Base de datos: SQLite cifrada (SQLCipher). Una base por entidad (CEREN, David, familiares…), cada una con su clave.
 - Sincronización: Dropbox. En Dropbox solo hay diarios de cambios cifrados: una carpeta por usuario y un archivo por dispositivo; nunca se modifican apuntes, solo se añaden. Cada PC reconstruye su copia local.
 - Entidades autocontenidas y portables; exportación cifrada, copias automáticas y clave de recuperación.
