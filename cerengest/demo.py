@@ -96,7 +96,7 @@ def completar_demo_fase2(con, id_vivienda: str | None = None, id_cee: str | None
     horas.registrar(con, dia(2), yo, "1,5", actividad="GESTION", nota="Facturas y correo")
     horas.registrar(con, dia(3), yo, 2, actividad="COMERCIAL", nota="Visita a cliente")
     if id_cee:
-        p = pres.crear(con, id_cee, calc.Entrada(tipo="CEE_PISO", superficie=D(85), km_ida=D(5)))
+        p = pres.crear(con, id_cee, calc.Entrada(tipo="CEE_PISO", modo="horas", horas_doc=D(5), km_ida=D(5)))
         pres.enviar(con, p)
         pres.aceptar(con, p)
         horas.registrar(con, dia(9), yo, 2, expediente_id=id_cee, nota="Visita y toma de datos")
@@ -106,11 +106,14 @@ def completar_demo_fase2(con, id_vivienda: str | None = None, id_cee: str | None
         exp.cambiar_estado(con, id_cee, "terminado")
     if id_informe:
         hace = (date.today() - timedelta(days=20)).isoformat()
-        p = pres.crear(con, id_informe, calc.Entrada(tipo="INFORME", unidades=D(4), km_ida=D(12)), fecha=hace)
+        p = pres.crear(con, id_informe, calc.Entrada(tipo="INFORME", modo="horas", horas_doc=D(9), km_ida=D(12)),
+                       fecha=hace)
         pres.enviar(con, p, hace)
     if id_vivienda:
         pres.crear(con, id_vivienda, calc.Entrada(
-            tipo="PROYECTO_DO", superficie=D("186.4"), visitas=D(20), km_ida=D(15), pem=D(245000),
-            subuso="Unifamiliar aislada", niveles={"Topográfica": "Desniveles mínimos"}, plazo_semanas=D(16)))
+            tipo="PROYECTO_DO", modo="superficie", visitas=D(20), km_ida=D(15), pem=D(245000),
+            usos=[{"superficie": D("186.4"), "uso": "Residencial", "tipologia": "Unifamiliar",
+                   "intervencion": "Nueva planta"}],
+            subuso="Unifamiliar aislada", factores_casa={"Topográfica": "Alto"}, plazo_semanas=D(16)))
         horas.registrar(con, dia(4), yo, 5, expediente_id=id_vivienda, nota="Anteproyecto")
         horas.registrar(con, dia(1), colab, 6, expediente_id=id_vivienda, nota="Planos de estado actual")

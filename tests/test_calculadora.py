@@ -123,3 +123,73 @@ def test_horas_rentables(cfg):
     # pero no se llega al 15 % de beneficio objetivo (69,4 h).
     assert round(r.rentabilidad["horas_equilibrio"], 1) == D("79.8")
     assert round(r.rentabilidad["horas_con_beneficio"], 1) == D("69.4")
+
+
+# --- Modos «superficie» y «horas» e importe definitivo -----------------------------------
+
+VIVIENDA = [{"superficie": D("186.4"), "uso": "Residencial", "tipologia": "Unifamiliar",
+             "intervencion": "Nueva planta"}]
+
+
+def test_modo_superficie_usa_casa_por_defecto(cfg):
+    r = calc.calcular(cfg, Entrada(tipo="PROYECTO_DO", modo="superficie", usos=VIVIENDA))
+    assert r.referencias["casa"] == D("362.27")
+    assert r.horas_tecnicas == D("362.27") and r.horas_imprevistos == 0
+    assert [l.tarea for l in r.lineas] == ["Documentación", "Dirección de obra"]
+    assert abs(r.lineas[0].horas_finales - D("253.59")) < D("0.01")
+    assert "arquicostes" not in r.referencias  # sin PEM no hay ArquiCOSTES
+
+
+def test_referencias_casa_arquicostes_y_media(cfg):
+    e = Entrada(tipo="PROYECTO_DO", modo="superficie", usos=VIVIENDA, pem=D(245000),
+                subuso="Unifamiliar aislada", fuente_horas="media")
+    r = calc.calcular(cfg, e)
+    ref = r.referencias
+    assert ref["arquicostes"] > ref["casa"]
+    assert ref["media"] == (ref["casa"] + ref["arquicostes"]) / 2
+    assert r.horas_tecnicas == ref["media"]
+    e.fuente_horas = "arquicostes"
+    assert calc.calcular(cfg, e).horas_tecnicas == ref["arquicostes"]
+
+
+def test_horas_propias(cfg):
+    e = Entrada(tipo="PROYECTO_DO", modo="superficie", usos=VIVIENDA, fuente_horas="propias", horas_propias=D(280))
+    assert calc.calcular(cfg, e).horas_tecnicas == 280
+    e.horas_propias = None
+    with pytest.raises(DatoInvalido, match="Escribe tus horas"):
+        calc.calcular(cfg, e)
+
+
+def test_factores_casa_y_reformas(cfg):
+    usos = [{**VIVIENDA[0], "intervencion": "Reforma general"}]
+    r = calc.calcular(cfg, Entrada(tipo="PROYECTO_DO", modo="superficie", usos=usos,
+                                   factores_casa={"Formal": "Alto", "Posicionamiento": "Medio"}))
+    assert abs(r.referencias["casa"] - D("271.7") * D("1.05")) < D("0.02")
+
+
+def test_modo_horas(cfg):
+    r = calc.calcular(cfg, Entrada(tipo="INFORME", modo="horas", horas_doc=D(12), horas_do=D(0), km_ida=D(10)))
+    assert r.horas_tecnicas == 12 and [l.tarea for l in r.lineas] == ["Documentación"]
+    with pytest.raises(DatoInvalido):
+        calc.calcular(cfg, Entrada(tipo="INFORME", modo="horas"))
+
+
+def test_importe_definitivo_manda(cfg):
+    e = Entrada(tipo="PROYECTO_DO", modo="superficie", usos=VIVIENDA, importe_definitivo=D(15000))
+    r = calc.calcular(cfg, e)
+    assert r.base == 15000 and r.base_calculada != 15000
+    assert r.ajuste == 15000 - r.base_calculada
+    assert r.iva == D(15000) * D("0.21")
+    assert sum(f["importe"] for f in r.fases) == 15000
+    # las horas rentables salen del importe definitivo
+    sin = calc.calcular(cfg, Entrada(tipo="PROYECTO_DO", modo="superficie", usos=VIVIENDA))
+    assert (r.rentabilidad["horas_con_beneficio"] > sin.rentabilidad["horas_con_beneficio"]) == (15000 > sin.base)
+    with pytest.raises(DatoInvalido):
+        calc.calcular(cfg, Entrada(tipo="INFORME", modo="horas", horas_doc=D(5), importe_definitivo=D(0)))
+
+
+def test_nuevos_campos_ida_y_vuelta_json():
+    e = Entrada(tipo="PROYECTO_DO", modo="superficie", usos=VIVIENDA, factores_casa={"Formal": "Alto"},
+                fases_casa={"Estudio previo": D("0.05")}, fuente_horas="propias", horas_propias=D(300),
+                importe_definitivo=D("9999.99"))
+    assert Entrada.desde_json(e.a_json()) == e

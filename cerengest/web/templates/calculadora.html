@@ -43,16 +43,29 @@
 <form method="post" action="{{ url_for('presupuesto_recalcular', id_presupuesto=p.id) if p else url_for('presupuesto_crear', id_expediente=e.id) }}">
 <input type="hidden" name="_token" value="{{ token }}">
 <fieldset {{ 'disabled' if not editable }} style="border:none;padding:0;margin:0">
+{% set modo = entrada.modo %}
+<div class="panel">
+  <h2 style="margin-top:0">Cómo se calculan las horas</h2>
+  <div style="display:flex;gap:20px;flex-wrap:wrap">
+    <label class="check"><input type="radio" name="modo" value="superficie" {{ 'checked' if modo == 'superficie' }} onchange="cgModo(this.value)">
+      Por tipo de encargo: superficie y uso (CASA / ArquiCOSTES)</label>
+    <label class="check"><input type="radio" name="modo" value="horas" {{ 'checked' if modo == 'horas' }} onchange="cgModo(this.value)">
+      Por horas: escribo las horas</label>
+    {% if modo == 'plantilla' %}<label class="check"><input type="radio" name="modo" value="plantilla" checked onchange="cgModo(this.value)">
+      Plantilla de tareas (método anterior)</label>{% endif %}
+  </div>
+</div>
+
 <div class="dos">
   <div class="panel">
     <h2 style="margin-top:0">Datos del encargo</h2>
     <div class="campos">
-      <label class="ancho">Tipo de encargo
+      <label class="ancho">Tipo de encargo (viajes por defecto y fases de facturación)
         <select name="tipo" {% if not p %}onchange="location.search='?tipo='+this.value"{% endif %}>
           {% for t in cfg.tipos.values() %}<option value="{{ t.codigo }}" {{ 'selected' if t.codigo == entrada.tipo }}>{{ t.codigo }} · {{ t.descripcion }}</option>{% endfor %}
         </select></label>
-      <label>Superficie (m²)<input name="superficie" value="{{ entrada.superficie | numero if entrada.superficie }}"></label>
-      <label>Unidades{% if tipo and tipo.unidades %} ({{ tipo.unidades }}){% endif %}<input name="unidades" value="{{ entrada.unidades | numero if entrada.unidades }}"></label>
+      <label data-modo="plantilla">Superficie (m²)<input name="superficie" value="{{ entrada.superficie | numero if entrada.superficie }}"></label>
+      <label data-modo="plantilla">Unidades{% if tipo and tipo.unidades %} ({{ tipo.unidades }}){% endif %}<input name="unidades" value="{{ entrada.unidades | numero if entrada.unidades }}"></label>
       <label>Visitas de obra<input name="visitas" value="{{ entrada.visitas | numero if entrada.visitas }}"></label>
       <label>Distancia de ida (km)<input name="km_ida" value="{{ entrada.km_ida | numero if entrada.km_ida }}"></label>
       <label>Nº de viajes<input name="viajes" value="{{ entrada.viajes | numero if entrada.viajes is not none }}"
@@ -61,30 +74,95 @@
       <label>Suplidos: tasas, visado (€)<input name="suplidos" value="{{ entrada.suplidos | numero if entrada.suplidos }}"></label>
       <label>Externalizado: coste (€)<input name="externalizado" value="{{ entrada.externalizado | numero if entrada.externalizado }}"></label>
       <label>Descuento comercial (%)<input name="descuento" value="{{ (entrada.descuento_pct * 100) | numero if entrada.descuento_pct }}"></label>
-      {% if entrada.tipo == 'PROYECTO_DO' %}
-      <label>PEM (€), para el contraste<input name="pem" value="{{ entrada.pem | numero if entrada.pem }}"></label>
-      <label>Subuso ArquiCOSTES<select name="subuso"><option value="">—</option>
-        {% for s in cfg.subusos %}<option {{ 'selected' if s == entrada.subuso }}>{{ s }}</option>{% endfor %}</select></label>
-      {% endif %}
       <label class="ancho">Notas<textarea name="notas" rows="2">{{ p.notas if p and p.notas else '' }}</textarea></label>
     </div>
   </div>
+  <div>
+    <div class="panel" data-modo="superficie">
+      <h2 style="margin-top:0">Superficie y usos</h2>
+      <p class="sub" style="margin-top:-4px">Una fila por uso o por tipo de intervención (nueva planta, reforma…).</p>
+      {% for i in range(4) %}{% set u = entrada.usos[i] if entrada.usos | length > i else none %}
+      <div class="campos" style="grid-template-columns: 90px minmax(0,1fr) minmax(0,1fr); margin-bottom:6px">
+        <input name="uso_sup:{{ i }}" value="{{ u.superficie | numero if u else '' }}" placeholder="m²" aria-label="Superficie {{ i + 1 }}">
+        <select name="uso_tip:{{ i }}" aria-label="Uso y tipología {{ i + 1 }}"><option value="">Uso y tipología…</option>
+          {% for uso, tips in CASA.TIPOLOGIAS.items() %}<optgroup label="{{ uso }}">
+            {% for t in tips %}<option value="{{ uso }}|{{ t }}" {{ 'selected' if u and u.uso == uso and u.tipologia == t }}>{{ uso }} · {{ t }}</option>{% endfor %}
+          </optgroup>{% endfor %}</select>
+        <select name="uso_int:{{ i }}" aria-label="Intervención {{ i + 1 }}">
+          {% for n, k in CASA.INTERVENCIONES.items() %}<option {{ 'selected' if u and u.intervencion == n }}>{{ n }}</option>{% endfor %}</select>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="panel" data-modo="horas">
+      <h2 style="margin-top:0">Horas</h2>
+      <div class="campos">
+        <label>Horas de documentación<input name="horas_doc" value="{{ entrada.horas_doc | numero if entrada.horas_doc }}"></label>
+        <label>Horas de dirección de obra<input name="horas_do" value="{{ entrada.horas_do | numero if entrada.horas_do }}"></label>
+      </div>
+      <p class="sub">Para trabajos sin superficie clara: certificados, informes, tasaciones, actuaciones puntuales…</p>
+    </div>
+  </div>
+</div>
+
+<div class="dos" data-modo="superficie">
   <div class="panel">
-    <h2 style="margin-top:0">Complejidad y rendimiento</h2>
-    <p class="sub" style="margin-top:-4px">Multiplican las horas de las tareas. Sin elegir = nivel básico.</p>
+    <h2 style="margin-top:0">Complejidad y rendimiento (CASA)</h2>
+    <p class="sub" style="margin-top:-4px">Complejidad: −2 % / 0 / +5 %. Rendimiento: −2 % / 0 / +3 %.</p>
     <div class="campos">
-      {% for factor in cfg.orden_factores %}
-      <label>{{ factor }} <span class="heredado">({{ cfg.grupo_factor[factor] }})</span>
-        <select name="factor:{{ factor }}">
-          {% for nivel, inc in cfg.factores[factor].items() %}
-          <option value="{{ nivel }}" {{ 'selected' if entrada.niveles.get(factor) == nivel }}>{{ nivel }}{% if inc %} (+{{ inc | pct }}){% endif %}</option>
-          {% endfor %}
-        </select></label>
+      {% for f in CASA.FACTORES_COMPLEJIDAD + CASA.FACTORES_RENDIMIENTO %}
+      <label>{{ f }}<select name="fc:{{ f }}">{% for n in CASA.NIVELES %}<option {{ 'selected' if entrada.factores_casa.get(f, 'Medio') == n }}>{{ n }}</option>{% endfor %}</select></label>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="panel">
+    <h2 style="margin-top:0">Fases incluidas (%)</h2>
+    <p class="sub" style="margin-top:-4px">Quita una fase (0 %) si no entra en el encargo: se restan sus horas.</p>
+    <div class="campos">
+      {% set fases_c = entrada.fases_casa or CASA.FASES_DEFECTO %}
+      {% for n, defecto in CASA.FASES_DEFECTO.items() %}
+      <label>{{ n }}<input name="fase:{{ n }}" value="{{ ((fases_c.get(n, 0)) * 100) | numero }}"></label>
       {% endfor %}
     </div>
   </div>
 </div>
 
+<details class="panel" data-modo="superficie plantilla" {{ 'open' if entrada.pem }}>
+  <summary>ArquiCOSTES (necesita el PEM)</summary>
+  <div class="campos">
+    <label>PEM (€)<input name="pem" value="{{ entrada.pem | numero if entrada.pem }}"></label>
+    <label>Subuso ArquiCOSTES<select name="subuso"><option value="">—</option>
+      {% for s in cfg.subusos %}<option {{ 'selected' if s == entrada.subuso }}>{{ s }}</option>{% endfor %}</select></label>
+    {% for factor in cfg.orden_factores %}
+    <label>{{ factor }} <span class="heredado">({{ cfg.grupo_factor[factor] }})</span>
+      <select name="factor:{{ factor }}">
+        {% for nivel, inc in cfg.factores[factor].items() %}
+        <option value="{{ nivel }}" {{ 'selected' if entrada.niveles.get(factor) == nivel }}>{{ nivel }}{% if inc %} (+{{ inc | pct }}){% endif %}</option>
+        {% endfor %}
+      </select></label>
+    {% endfor %}
+  </div>
+</details>
+
+{% if r and r.referencias is not none %}
+<div class="panel" data-modo="superficie">
+  <h2 style="margin-top:0">Horas de referencia: elige</h2>
+  <table>
+    {% for clave in ('casa', 'arquicostes', 'media') if clave in r.referencias %}
+    <tr><td><label class="check"><input type="radio" name="fuente_horas" value="{{ clave }}" {{ 'checked' if r.fuente_horas == clave }}> {{ FUENTES_HORAS[clave] }}</label></td>
+      <td class="num">{{ r.referencias[clave] | horas }} h</td>
+      <td class="num sub">≈ {{ (r.referencias[clave] | float * r.tarifa | float) | eur }} en honorarios</td></tr>
+    {% endfor %}
+    <tr><td><label class="check"><input type="radio" name="fuente_horas" value="propias" {{ 'checked' if r.fuente_horas == 'propias' }}> Mis horas</label></td>
+      <td class="num"><input name="horas_propias" size="7" style="text-align:right" value="{{ entrada.horas_propias | numero if entrada.horas_propias }}"> h</td><td></td></tr>
+  </table>
+  {% if r.casa %}<p class="sub">CASA: {{ r.casa.superficie_total | numero }} m² · {{ r.casa.horas_m2_base | numero }} h/m² base ·
+    complejidad ×{{ r.casa.factor_complejidad | numero }} · rendimiento ×{{ r.casa.factor_rendimiento | numero }} ·
+    {{ r.casa.horas_documentacion | horas }} h de documentación + {{ r.casa.horas_direccion | horas }} h de dirección de obra.</p>{% endif %}
+</div>
+{% else %}<input type="hidden" name="fuente_horas" value="{{ entrada.fuente_horas }}">
+{% endif %}
+
+<div data-modo="plantilla">
 {% if r %}
 <h2>Tareas</h2>
 <p class="sub">Quita las que no procedan o escribe otras horas en «Ajustadas». Abajo puedes añadir líneas propias.</p>
@@ -125,17 +203,43 @@
 </table></div>
 <input type="hidden" name="_tareas" value="{{ ordenes | join(',') }}">
 {% endif %}
+</div>
+
+{% if r %}
+<div class="panel">
+  <h2 style="margin-top:0">Importe del presupuesto</h2>
+  <div class="campos">
+    <label>Base calculada<input value="{{ r.base_calculada | eur if r.base_calculada else r.base | eur }}" disabled></label>
+    <label>Importe definitivo (base imponible, €)<input name="importe_definitivo" value="{{ entrada.importe_definitivo | numero if entrada.importe_definitivo }}"
+      placeholder="vacío = el calculado"></label>
+  </div>
+  {% if entrada.importe_definitivo %}<p class="sub">Ajuste sobre el calculado: {{ r.ajuste | eur }}
+    ({{ ((r.ajuste | float) / (r.base_calculada | float) * 100) | round(1) | numero }} %).</p>{% endif %}
+  <p class="sub">Es el importe que irá al documento y a los hitos de facturación. Las horas rentables se calculan con él.</p>
+</div>
+{% endif %}
 {% if editable %}<p><button class="primario">{{ 'Recalcular' if p else 'Calcular' }}</button></p>{% endif %}
 </fieldset>
 </form>
+<script>
+function cgModo(m) {
+  document.querySelectorAll('[data-modo]').forEach(function (el) {
+    el.style.display = el.dataset.modo.split(' ').indexOf(m) >= 0 ? '' : 'none';
+  });
+}
+cgModo('{{ entrada.modo }}');
+</script>
 
 {% if r %}
 <div class="dos">
   <div class="panel">
     <h2 style="margin-top:0">Resumen</h2>
     <table>
+      {% if r.modo == 'plantilla' %}
       <tr><td>Horas técnicas</td><td class="num">{{ r.horas_tecnicas | horas }} h</td></tr>
       <tr><td>Horas de imprevistos ({{ r.pct_imprevistos | pct }})</td><td class="num">{{ r.horas_imprevistos | horas }} h</td></tr>
+      {% else %}{% for l in r.lineas %}<tr><td>Horas de {{ l.tarea | lower }}</td><td class="num">{{ l.horas_finales | horas }} h</td></tr>{% endfor %}
+      {% endif %}
       <tr><td>Horas de viaje ({{ r.viajes | numero }} viajes)</td><td class="num">{{ r.horas_viaje | horas }} h</td></tr>
       <tr><th>Total horas</th><th class="num">{{ r.total_horas | horas }} h</th></tr>
       <tr><td>Honorarios por horas (a {{ r.tarifa | eur }}/h, factor {{ r.factor | numero }})</td><td class="num">{{ r.honorarios | eur }}</td></tr>
@@ -143,7 +247,9 @@
       <tr><td>Kilometraje</td><td class="num">{{ r.kilometraje | eur }}</td></tr>
       {% if r.externalizado | float %}<tr><td>Externalizado (+ gestión)</td><td class="num">{{ r.externalizado | eur }}</td></tr>{% endif %}
       {% if r.descuento | float %}<tr><td>Descuento</td><td class="num">{{ r.descuento | eur }}</td></tr>{% endif %}
-      <tr><th>Base imponible (redondeada)</th><th class="num">{{ r.base | eur }}</th></tr>
+      {% if r.ajuste | float %}<tr><td>Base calculada</td><td class="num">{{ r.base_calculada | eur }}</td></tr>
+      <tr><td>Ajuste al importe definitivo</td><td class="num">{{ r.ajuste | eur }}</td></tr>{% endif %}
+      <tr><th>{{ 'Importe definitivo (base imponible)' if r.ajuste | float else 'Base imponible (redondeada)' }}</th><th class="num">{{ r.base | eur }}</th></tr>
       <tr><td>IVA</td><td class="num">{{ r.iva | eur }}</td></tr>
       {% if r.suplidos | float %}<tr><td>Suplidos (sin IVA)</td><td class="num">{{ r.suplidos | eur }}</td></tr>{% endif %}
       <tr><th>TOTAL</th><th class="num">{{ r.total | eur }}</th></tr>
@@ -185,7 +291,7 @@
     </div>
   </div>
 </div>
-{% if r.arquicostes %}
+{% if r.arquicostes and r.modo == 'plantilla' %}
 <details class="panel" open>
   <summary>Contraste con ArquiCOSTES</summary>
   <p class="sub">k = {{ r.arquicostes.k | numero }} · horas base {{ r.arquicostes.horas_base | horas }} · al 100 % {{ r.arquicostes.horas_100 | horas }} ·

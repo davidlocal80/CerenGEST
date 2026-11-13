@@ -54,7 +54,31 @@ def entrada_desde_formulario(form, cfg: calc.Config) -> calc.Entrada:
             manuales.append({"bloque": form.get(f"manual_bloque:{i}", "TECNICO"),
                              "tarea": form.get(f"manual_tarea:{i}", "").strip() or "Línea manual", "horas": horas})
     descuento = _num(form.get("descuento"), Decimal(0))
+    usos = []
+    for i in range(4):
+        sup, tip = _num(form.get(f"uso_sup:{i}")), form.get(f"uso_tip:{i}", "")
+        if sup and tip:
+            uso, tipologia = tip.split("|", 1)
+            usos.append({"superficie": sup, "uso": uso, "tipologia": tipologia,
+                         "intervencion": form.get(f"uso_int:{i}", "Nueva planta")})
+        elif sup and not tip:
+            raise DatoInvalido(f"Fila {i + 1} de usos: elige el uso y la tipología.")
+    from .. import casa
+
+    factores_casa = {f: form.get(f"fc:{f}") for f in casa.FACTORES_COMPLEJIDAD + casa.FACTORES_RENDIMIENTO
+                     if form.get(f"fc:{f}") not in (None, "", "Medio")}
+    fases_casa = None
+    if any(f"fase:{n}" in form for n in casa.FASES_DEFECTO):
+        fases_casa = {n: (_num(form.get(f"fase:{n}"), Decimal(0)) / 100) for n in casa.FASES_DEFECTO}
+        if sum(fases_casa.values()) > 1:
+            raise DatoInvalido("Las fases no pueden sumar más del 100 %.")
+        if fases_casa == dict(casa.FASES_DEFECTO):
+            fases_casa = None
     return calc.Entrada(
+        modo=form.get("modo", "superficie"), usos=usos, factores_casa=factores_casa, fases_casa=fases_casa,
+        fuente_horas=form.get("fuente_horas") or "casa", horas_propias=_num(form.get("horas_propias")),
+        horas_doc=_num(form.get("horas_doc"), Decimal(0)), horas_do=_num(form.get("horas_do"), Decimal(0)),
+        importe_definitivo=_num(form.get("importe_definitivo")),
         tipo=tipo, superficie=_num(form.get("superficie"), Decimal(0)), unidades=_num(form.get("unidades"), Decimal(0)),
         visitas=_num(form.get("visitas"), Decimal(0)), km_ida=_num(form.get("km_ida"), Decimal(0)),
         viajes=_num(form.get("viajes")), pem=_num(form.get("pem")), suplidos=_num(form.get("suplidos"), Decimal(0)),
@@ -65,6 +89,9 @@ def entrada_desde_formulario(form, cfg: calc.Config) -> calc.Entrada:
 
 
 def registrar(app, con, ejecutar, volver):
+    from .. import casa
+
+    app.jinja_env.globals.update(CASA=casa, FUENTES_HORAS=calc.FUENTES_HORAS)
     app.jinja_env.globals.update(ETIQUETAS_PRESUPUESTO=ETIQUETAS_PRESUPUESTO,
                                  ETIQUETAS_BLOQUE_TAREA=ETIQUETAS_BLOQUE_TAREA, ETIQUETAS_UNIDAD=ETIQUETAS_UNIDAD)
     app.jinja_env.filters["horas"] = lambda v: "" if v in (None, "") else f"{Decimal(str(v)):.1f}".replace(".", ",")
@@ -99,7 +126,7 @@ def registrar(app, con, ejecutar, volver):
             flash("Antes de presupuestar hay que configurar al menos un tipo de encargo en la calculadora.", "error")
             return redirect(url_for("calculadora_config"))
         tipo = request.args.get("tipo") or (e["tipo_encargo"] if e["tipo_encargo"] in cfg.tipos else next(iter(cfg.tipos)))
-        entrada = calc.Entrada(tipo=tipo)
+        entrada = calc.Entrada(tipo=tipo, modo="superficie")
         return render_template("calculadora.html", e=e, cfg=cfg, entrada=entrada, p=None, r=None, editable=True)
 
     @app.post("/expedientes/<id_expediente>/presupuesto")

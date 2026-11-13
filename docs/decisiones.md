@@ -72,5 +72,5 @@ Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante 
 ## Horas de referencia: CASA y ArquiCOSTES (13/11/2026)
 - David prefiere no usar las fórmulas de horas de sus plantillas: en cada presupuesto quiere ver las horas según CASA y según ArquiCOSTES y elegir una, un valor intermedio o unas horas propias.
 - Dos modos de presupuestar, como en CASA: por tipo de encargo (superficie, uso, tipología, intervención y factores) o por horas (se introducen directamente las horas de documentación y de dirección de obra).
-- Fijado el precio, CerenGEST muestra las horas de dedicación rentables (para cubrir costes y con el beneficio objetivo) y las compara con las apuntadas.
+- El importe definitivo del presupuesto lo fija el estudio antes de imprimirlo (las horas y el precio calculado son referencias); de él salen el documento, el IVA y los hitos. Fijado el importe, CerenGEST muestra las horas de dedicación rentables (para cubrir costes y con el beneficio objetivo) y las compara con las apuntadas.
 - Método CASA - Edificación (CACOA/COACYLE) deducido con ~100 simulaciones en la web, sin guardar nada: cerengest/casa.py, verificado con tests/test_casa.py.

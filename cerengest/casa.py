@@ -62,8 +62,10 @@ INTERVENCIONES: dict[str, Decimal] = {
 }
 
 NIVELES = ("Bajo", "Medio", "Alto")
-COMPLEJIDAD = {"Formal", "Funcional", "Topográfica", "Constructiva", "Estructural", "Instalaciones"}
-RENDIMIENTO = {"Posicionamiento", "Distancia", "Productividad", "Recursos financieros", "Tramitación", "Otros"}
+FACTORES_COMPLEJIDAD = ("Formal", "Funcional", "Topográfica", "Constructiva", "Estructural", "Instalaciones")
+FACTORES_RENDIMIENTO = ("Posicionamiento", "Distancia", "Productividad", "Recursos financieros", "Tramitación", "Otros")
+COMPLEJIDAD = set(FACTORES_COMPLEJIDAD)
+RENDIMIENTO = set(FACTORES_RENDIMIENTO)
 _PCT = {"complejidad": {"Bajo": D("-0.02"), "Medio": D(0), "Alto": D("0.05")},
         "rendimiento": {"Bajo": D("-0.02"), "Medio": D(0), "Alto": D("0.03")}}
 

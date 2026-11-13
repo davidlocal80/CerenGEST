@@ -56,8 +56,8 @@ def test_presupuesto_desde_la_pantalla(cliente):
     id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_003'").fetchone()[0]
     token = _token(_get(c, f"/expedientes/{id_e}/presupuesto/nuevo"))
     r = c.post(f"/expedientes/{id_e}/presupuesto", headers={"Host": "127.0.0.1"}, data={
-        "_token": token, "tipo": "IEE_ITE", "superficie": "1.400", "unidades": "10", "km_ida": "120",
-        "factor:Formal": "Básica"})
+        "_token": token, "modo": "plantilla", "tipo": "IEE_ITE", "superficie": "1.400", "unidades": "10",
+        "km_ida": "120", "factor:Formal": "Básica"})
     assert r.status_code == 302
     id_p = r.headers["Location"].rsplit("/", 1)[1]
     p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_p,)).fetchone()
@@ -66,7 +66,7 @@ def test_presupuesto_desde_la_pantalla(cliente):
     # Quitar una tarea y añadir una línea manual desde la tabla de tareas
     html = _get(c, f"/presupuestos/{id_p}")
     tareas = re.search(r'name="_tareas" value="([^"]*)"', html).group(1)
-    datos = {"_token": token, "tipo": "IEE_ITE", "superficie": "1400", "unidades": "10", "km_ida": "120",
+    datos = {"_token": token, "modo": "plantilla", "tipo": "IEE_ITE", "superficie": "1400", "unidades": "10", "km_ida": "120",
              "_tareas": tareas, "manual_horas:1": "5", "manual_tarea:1": "Extra", "manual_bloque:1": "TECNICO"}
     for orden in tareas.split(","):
         if orden != "4":
@@ -137,3 +137,24 @@ def test_generar_documento_desde_el_expediente(tmp_path):
     assert c.post(f"/expedientes/{id_e}/documento", headers={"Host": "127.0.0.1"},
                   data={"_token": _token(html), "plantilla": "../secreto.docx"}).status_code == 404
     con.close()
+
+
+def test_presupuesto_por_superficie_con_importe_definitivo(cliente):
+    c, con = cliente
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
+    html = _get(c, f"/expedientes/{id_e}/presupuesto/nuevo")
+    assert "Por tipo de encargo" in html and "Residencial · Unifamiliar" in html
+    token = _token(html)
+    datos = {"_token": token, "modo": "superficie", "tipo": "PROYECTO_DO", "km_ida": "15",
+             "uso_sup:0": "186,4", "uso_tip:0": "Residencial|Unifamiliar", "uso_int:0": "Nueva planta",
+             "pem": "245.000", "subuso": "Unifamiliar aislada"}
+    r = c.post(f"/expedientes/{id_e}/presupuesto", headers={"Host": "127.0.0.1"}, data=datos)
+    assert r.status_code == 302
+    id_p = r.headers["Location"].rsplit("/", 1)[1]
+    html = _get(c, f"/presupuestos/{id_p}")
+    assert "Horas de referencia" in html and "ArquiCOSTES" in html
+    c.post(f"/presupuestos/{id_p}/recalcular", headers={"Host": "127.0.0.1"},
+           data={**datos, "fuente_horas": "propias", "horas_propias": "300", "importe_definitivo": "16.500"})
+    p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_p,)).fetchone()
+    assert p["base_cent"] == 1650000
+    assert "Ajuste al importe definitivo" in _get(c, f"/presupuestos/{id_p}")

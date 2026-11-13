@@ -196,6 +196,18 @@ class Entrada:
     subuso: str | None = None
     ajustes: dict[int, dict] = field(default_factory=dict)  # orden → {"incluir": bool, "horas": Decimal|None}
     manuales: list[dict] = field(default_factory=list)      # [{"bloque", "tarea", "horas"}]
+    # Modos de presupuesto: «superficie» (horas de referencia CASA / ArquiCOSTES), «horas»
+    # (horas de documentación y dirección de obra escritas a mano) o «plantilla» (tareas, el
+    # método antiguo, que conservan los presupuestos hechos con él).
+    modo: str = "plantilla"
+    usos: list[dict] = field(default_factory=list)          # [{"superficie", "uso", "tipologia", "intervencion"}]
+    factores_casa: dict[str, str] = field(default_factory=dict)
+    fases_casa: dict[str, Decimal] | None = None            # None = las de CASA por defecto
+    fuente_horas: str = "casa"                              # casa / arquicostes / media / propias
+    horas_propias: Decimal | None = None
+    horas_doc: Decimal = CERO                               # modo «horas»
+    horas_do: Decimal = CERO
+    importe_definitivo: Decimal | None = None               # base imponible elegida por el estudio
 
     def a_json(self) -> str:
         def conv(v):
@@ -220,6 +232,13 @@ class Entrada:
             ajustes={int(k): {"incluir": v.get("incluir", True), "horas": num(v.get("horas"))}
                      for k, v in d["ajustes"].items()},
             manuales=[{**m, "horas": D(m["horas"])} for m in d["manuales"]],
+            modo=d.get("modo", "plantilla"),
+            usos=[{**u, "superficie": D(u["superficie"])} for u in d.get("usos", [])],
+            factores_casa=d.get("factores_casa", {}),
+            fases_casa={k: D(v) for k, v in d["fases_casa"].items()} if d.get("fases_casa") else None,
+            fuente_horas=d.get("fuente_horas", "casa"), horas_propias=num(d.get("horas_propias")),
+            horas_doc=D(d.get("horas_doc", "0")), horas_do=D(d.get("horas_do", "0")),
+            importe_definitivo=num(d.get("importe_definitivo")),
         )
 
 
@@ -271,6 +290,12 @@ class Resultado:
     rentabilidad: dict[str, Decimal]
     fases: list[dict]
     arquicostes: dict | None
+    modo: str = "plantilla"
+    referencias: dict | None = None       # horas según CASA / ArquiCOSTES / media
+    fuente_horas: str | None = None
+    casa: dict | None = None              # detalle del cálculo CASA
+    base_calculada: Decimal | None = None # base antes de fijar el importe definitivo
+    ajuste: Decimal = CERO                # importe definitivo − base calculada
 
     def a_dict(self) -> dict:
         def conv(v):
@@ -323,7 +348,10 @@ def calcular(cfg: Config, e: Entrada) -> Resultado:
     factor, f_comp, f_rend = factor_total(cfg, e.niveles)
 
     lineas: list[Linea] = []
-    for t in tipo.tareas:
+    referencias = casa_det = None
+    if e.modo in ("superficie", "horas"):
+        lineas, referencias, casa_det = _lineas_por_horas(cfg, e, f_comp, f_rend, tarifa)
+    for t in (tipo.tareas if e.modo == "plantilla" else []):
         cantidad = _cantidad(t.unidad, e)
         calculadas = (t.horas_fijas + t.horas_unidad * cantidad) * factor
         ajuste = e.ajustes.get(t.orden, {})
@@ -351,7 +379,12 @@ def calcular(cfg: Config, e: Entrada) -> Resultado:
     km = viajes * e.km_ida * 2 * p["eur_km"]
     ext = e.externalizado * (1 + p["externalizado_pct"])
     descuento = -(honorarios + rc + km + ext) * e.descuento_pct
-    base = _redondeo_arriba(honorarios + rc + km + ext + descuento, p["redondeo"])
+    base_calculada = _redondeo_arriba(honorarios + rc + km + ext + descuento, p["redondeo"])
+    base = base_calculada
+    if e.importe_definitivo is not None:
+        if e.importe_definitivo <= 0:
+            raise DatoInvalido("El importe definitivo debe ser mayor que cero.")
+        base = e.importe_definitivo
     iva = base * p["iva"]
     total = base + iva + e.suplidos
 
@@ -382,17 +415,90 @@ def calcular(cfg: Config, e: Entrada) -> Resultado:
         euros_hora_efectivos=base / total_h if total_h else CERO,
         semanas_dedicacion=semanas, dedicacion_plazo=dedicacion, rentabilidad=rentabilidad, fases=fases,
         arquicostes=_arquicostes(cfg, e, lineas, f_comp, f_rend, tarifa),
+        modo=e.modo, referencias=referencias, fuente_horas=e.fuente_horas if e.modo == "superficie" else None,
+        casa=casa_det, base_calculada=base_calculada, ajuste=base - base_calculada,
     )
+
+
+FUENTES_HORAS = {"casa": "CASA", "arquicostes": "ArquiCOSTES", "media": "Media de CASA y ArquiCOSTES",
+                 "propias": "Horas propias"}
+
+
+def _superficie_total(e: Entrada) -> Decimal:
+    if e.modo == "superficie" and e.usos:
+        return sum((D(u["superficie"]) for u in e.usos), CERO)
+    return e.superficie
+
+
+def _lineas_por_horas(cfg: Config, e: Entrada, f_comp, f_rend, tarifa):
+    """Líneas de documentación y dirección de obra en los modos «superficie» y «horas»."""
+    from . import casa
+
+    if e.modo == "horas":
+        if e.horas_doc < 0 or e.horas_do < 0 or not (e.horas_doc + e.horas_do):
+            raise DatoInvalido("Indica las horas de documentación y/o de dirección de obra.")
+        doc, direc, referencias, casa_det = e.horas_doc, e.horas_do, None, None
+    else:
+        casa_det = None
+        if e.usos:
+            try:
+                rc = casa.calcular(casa.EntradaCasa(
+                    [casa.Uso(D(u["superficie"]), u["uso"], u["tipologia"], u.get("intervencion", "Nueva planta"))
+                     for u in e.usos],
+                    factores={k: v for k, v in e.factores_casa.items() if v and v != "Medio"},
+                    fases=e.fases_casa or dict(casa.FASES_DEFECTO)))
+            except ValueError as exc:
+                raise DatoInvalido(str(exc)) from exc
+            casa_det = {"superficie_total": rc.superficie_total, "horas_m2_base": rc.horas_m2_base,
+                        "factor_complejidad": rc.factor_complejidad, "factor_rendimiento": rc.factor_rendimiento,
+                        "horas_documentacion": rc.horas_documentacion, "horas_direccion": rc.horas_direccion,
+                        "total": rc.horas_total}
+        arq = _arquicostes(cfg, e, [], f_comp, f_rend, tarifa)
+        referencias = {}
+        if casa_det:
+            referencias["casa"] = casa_det["total"]
+        if arq:
+            referencias["arquicostes"] = arq["total"]
+        if len(referencias) == 2:
+            referencias["media"] = (referencias["casa"] + referencias["arquicostes"]) / 2
+        if e.fuente_horas == "propias":
+            if not e.horas_propias or e.horas_propias <= 0:
+                raise DatoInvalido("Escribe tus horas o elige una de las referencias.")
+            total = e.horas_propias
+        elif e.fuente_horas in referencias:
+            total = referencias[e.fuente_horas]
+        elif referencias:
+            total = referencias.get("casa", next(iter(referencias.values())))
+        else:
+            raise DatoInvalido("Añade al menos un uso con superficie (CASA) o el PEM y el subuso (ArquiCOSTES).")
+        # Reparto entre documentación y dirección de obra según las fases.
+        if casa_det and casa_det["total"]:
+            parte_doc = casa_det["horas_documentacion"] / casa_det["total"]
+        elif arq and arq["total"]:
+            g = arq["por_grupo"]
+            parte_doc = 1 - (g["DO"]["arquicostes"] + g["LIQ"]["arquicostes"]) / arq["total"]
+        else:
+            parte_doc = D("0.7")
+        doc, direc = total * parte_doc, total * (1 - parte_doc)
+    lineas = []
+    for orden, nombre, horas in (("DOC", "Documentación", doc), ("DO", "Dirección de obra", direc)):
+        if horas:
+            lineas.append(Linea(orden, "TECNICO", nombre, "FIJO", CERO, CERO, D(1), horas, True, None, horas,
+                                horas * tarifa))
+    return lineas, referencias, casa_det
 
 
 def _arquicostes(cfg: Config, e: Entrada, lineas, f_comp, f_rend, tarifa) -> dict | None:
     """Contraste con ArquiCOSTES (solo PROYECTO_DO con PEM y subuso)."""
-    if e.tipo != "PROYECTO_DO" or not e.pem or not e.subuso or e.subuso not in cfg.subusos:
+    if not (e.tipo == "PROYECTO_DO" or e.modo == "superficie"):
+        return None
+    if not e.pem or not e.subuso or e.subuso not in cfg.subusos:
         return None
     p = cfg.p
     k = cfg.subusos[e.subuso]
     ex = float(p["arq_e"])
-    base = k * (p["arq_a"] * D(float(e.superficie) ** ex) + p["arq_b"] * D(float(e.pem / 1000) ** ex) + p["arq_c"])
+    sup = _superficie_total(e)
+    base = k * (p["arq_a"] * D(float(sup) ** ex) + p["arq_b"] * D(float(e.pem / 1000) ** ex) + p["arq_c"])
     dist = CERO
     for desde, inc in cfg.arq_distancias:
         if e.km_ida >= desde:

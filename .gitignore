@@ -28,3 +28,6 @@ exportaciones/
 
 # Plantillas Word del estudio (se crean al arrancar; las edita el estudio)
 plantillas/
+
+# Impresos de colegios y ayuntamientos aportados por el estudio (no se versionan)
+impresos/
