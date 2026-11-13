@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}CerenGEST{% endblock %} · CerenGEST</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body>
+<div class="marco">
+  <nav class="lateral">
+    <div class="marca">CerenGEST</div>
+    <div class="entidad">{{ info.nombre }}</div>
+    <div class="menu">
+      <a href="{{ url_for('inicio') }}" class="{{ 'activo' if seccion == 'inicio' }}">Inicio</a>
+      <span>Presupuestos <small>(fase 2)</small></span>
+      <a href="{{ url_for('expedientes') }}" class="{{ 'activo' if seccion.startswith('expediente') }}">Expedientes</a>
+      <a href="{{ url_for('terceros') }}" class="{{ 'activo' if seccion.startswith('tercero') }}">Clientes y proveedores</a>
+      <a href="{{ url_for('tecnicos') }}" class="{{ 'activo' if seccion.startswith('tecnico') }}">Técnicos</a>
+      <span>Horas <small>(fase 2)</small></span>
+      <span>Facturas <small>(fases 5–6)</small></span>
+      <span>Bancos <small>(fase 7)</small></span>
+      <a href="{{ url_for('contabilidad') }}" class="{{ 'activo' if seccion.startswith('contabilidad') or seccion.startswith('asiento') }}">Contabilidad</a>
+      <span>Impuestos <small>(fase 8)</small></span>
+    </div>
+  </nav>
+  <main class="principal">
+    {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
+      <div class="aviso {{ categoria }}">{{ mensaje }}</div>
+    {% endfor %}
+    {% block contenido %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

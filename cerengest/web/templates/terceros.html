@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block titulo %}Clientes y proveedores{% endblock %}
+{% block contenido %}
+<h1>Clientes y proveedores</h1>
+<p class="sub">Prueba a dar de alta uno con un NIF mal escrito: te dirá qué letra corresponde.</p>
+
+<details class="panel">
+  <summary>Nuevo cliente o proveedor</summary>
+  <form method="post" action="{{ url_for('tercero_nuevo') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label>Nombre o razón social<input name="nombre" required></label>
+      <label>NIF / NIE / CIF<input name="nif" placeholder="12345678Z"></label>
+      <label>Código<input name="codigo" placeholder="C_004"></label>
+      <label>Teléfono<input name="telefono"></label>
+      <label>Email<input name="email" type="email"></label>
+      <label>Dirección<input name="direccion"></label>
+      <label>C.P.<input name="cp"></label>
+      <label>Municipio<input name="municipio"></label>
+      <label>Provincia<input name="provincia"></label>
+    </div>
+    <p class="fila" style="display:flex;gap:16px;align-items:center">
+      <label class="check"><input type="checkbox" name="es_cliente" checked> Cliente</label>
+      <label class="check"><input type="checkbox" name="es_proveedor"> Proveedor</label>
+      <button class="primario">Dar de alta</button>
+    </p>
+  </form>
+</details>
+
+<form class="fila" method="get" style="margin-bottom:12px">
+  <label>Buscar<input name="q" value="{{ q }}" placeholder="nombre, NIF o código"></label>
+  <label>Tipo<select name="tipo">
+    <option value="">Todos</option>
+    <option value="clientes" {{ 'selected' if tipo == 'clientes' }}>Clientes</option>
+    <option value="proveedores" {{ 'selected' if tipo == 'proveedores' }}>Proveedores</option>
+  </select></label>
+  <button>Filtrar</button>
+</form>
+
+<div class="tabla"><table>
+  <tr><th>Código</th><th>Nombre</th><th>NIF</th><th>Municipio</th><th>Teléfono</th><th>Tipo</th></tr>
+  {% for t in terceros %}
+  <tr>
+    <td>{{ t.codigo or "" }}</td>
+    <td><a href="{{ url_for('tercero', id_tercero=t.id) }}">{{ t.nombre }}</a></td>
+    <td>{{ t.nif or "" }}</td><td>{{ t.municipio or "" }}</td><td>{{ t.telefono or "" }}</td>
+    <td>{% if t.es_cliente %}<span class="etiqueta encargo">Cliente</span>{% endif %}
+        {% if t.es_proveedor %}<span class="etiqueta">Proveedor</span>{% endif %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="sub">No hay resultados.</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

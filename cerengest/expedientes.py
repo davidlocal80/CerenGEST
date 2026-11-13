@@ -91,6 +91,31 @@ def leer_numero(texto: str) -> Decimal:
     return Decimal(texto)
 
 
+def quitar_persona(con, id_expediente: str, id_tercero: str, papel: str) -> None:
+    with transaccion(con):
+        con.execute(
+            "DELETE FROM expediente_personas WHERE expediente_id = ? AND tercero_id = ? AND papel = ?",
+            (id_expediente, id_tercero, papel),
+        )
+
+
+def quitar_tecnico(con, id_expediente: str, id_tecnico: str, papel: str) -> None:
+    with transaccion(con):
+        con.execute(
+            "DELETE FROM expediente_tecnicos WHERE expediente_id = ? AND tecnico_id = ? AND papel = ?",
+            (id_expediente, id_tecnico, papel),
+        )
+
+
+def siguiente_codigo(con, anio: int | None = None) -> str:
+    """Propone el siguiente código con el formato del estudio: E26_001, E26_002..."""
+    anio = anio or date.today().year
+    prefijo = f"E{anio % 100:02d}_"
+    filas = con.execute("SELECT codigo FROM expedientes WHERE codigo LIKE ?", (prefijo + "%",)).fetchall()
+    numeros = [int(f[0][len(prefijo):]) for f in filas if f[0][len(prefijo):].isdigit()]
+    return f"{prefijo}{max(numeros, default=0) + 1:03d}"
+
+
 def _validar_valor(campo, valor) -> str | None:
     """Comprueba el valor según el tipo del campo y lo devuelve como texto."""
     if valor is None or valor == "":

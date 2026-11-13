@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block titulo %}{{ e.codigo }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('expedientes') }}">← Expedientes</a></p>
+<div class="cabecera">
+  <div>
+    <h1>{{ e.codigo }} · {{ e.titulo }}</h1>
+    <p class="sub">{{ e.tipo_encargo or "Sin tipo" }} · alta {{ e.fecha_alta | fecha }}
+      {% if e.cliente %} · cliente {{ e.cliente }}{% endif %}
+      {% if e.importe_cent %} · presupuesto {{ e.importe_cent | euros }}{% endif %}</p>
+  </div>
+  <form class="fila" method="post" action="{{ url_for('expediente_estado', id_expediente=e.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>Estado<select name="estado" onchange="this.form.submit()">
+      {% for k, v in ETIQUETAS_ESTADO.items() %}<option value="{{ k }}" {{ 'selected' if e.estado == k }}>{{ v }}</option>{% endfor %}
+    </select></label>
+  </form>
+</div>
+
+<div class="dos">
+  <div class="panel">
+    <h2 style="margin-top:0">Promotores</h2>
+    {% for p in personas %}
+    <form method="post" action="{{ url_for('expediente_persona', id_expediente=e.id) }}" style="margin:0 0 6px">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <input type="hidden" name="tercero_id" value="{{ p.id }}"><input type="hidden" name="papel" value="{{ p.papel }}">
+      <a href="{{ url_for('tercero', id_tercero=p.id) }}">{{ p.nombre }}</a>
+      <span class="etiqueta">{{ ETIQUETAS_PAPEL[p.papel] }}</span> <span class="sub">{{ p.nif or "" }}</span>
+      <button class="enlace" name="quitar" value="1" title="Quitar">×</button>
+    </form>
+    {% else %}<p class="sub">Ninguno todavía.</p>{% endfor %}
+    <form class="fila" method="post" action="{{ url_for('expediente_persona', id_expediente=e.id) }}">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <select name="tercero_id" required><option value="">Añadir…</option>
+        {% for t in todos_terceros %}<option value="{{ t.id }}">{{ t.nombre }}</option>{% endfor %}</select>
+      <select name="papel"><option value="promotor">Promotor</option><option value="representante">Representante</option></select>
+      <button>Añadir</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">Técnicos</h2>
+    {% for t in tecnicos_e %}
+    <form method="post" action="{{ url_for('expediente_tecnico', id_expediente=e.id) }}" style="margin:0 0 6px">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <input type="hidden" name="tecnico_id" value="{{ t.id }}"><input type="hidden" name="papel" value="{{ t.papel }}">
+      {{ t.nombre }} <span class="etiqueta">{{ ETIQUETAS_PAPEL[t.papel] }}</span>
+      <span class="sub">{{ t.titulacion or "" }}{% if t.num_colegiado %} · col. {{ t.num_colegiado }}{% endif %}</span>
+      <button class="enlace" name="quitar" value="1" title="Quitar">×</button>
+    </form>
+    {% else %}<p class="sub">Ninguno todavía.</p>{% endfor %}
+    <form class="fila" method="post" action="{{ url_for('expediente_tecnico', id_expediente=e.id) }}">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <select name="tecnico_id" required><option value="">Añadir…</option>
+        {% for t in todos_tecnicos %}<option value="{{ t.id }}">{{ t.nombre }}</option>{% endfor %}</select>
+      <select name="papel">{% for k in ["proyectista", "director_obra", "director_ejecucion", "coordinador_seguridad", "otro"] %}
+        <option value="{{ k }}">{{ ETIQUETAS_PAPEL[k] }}</option>{% endfor %}</select>
+      <button>Añadir</button>
+    </form>
+  </div>
+</div>
+
+<h2>Ficha de datos generales</h2>
+<div class="pestanas">
+  {% for k, v in ETIQUETAS_FASE.items() %}
+  <a href="{{ url_for('expediente', id_expediente=e.id, fase=k) if k else url_for('expediente', id_expediente=e.id) }}"
+     class="{{ 'activa' if fase == k }}">{{ v }}</a>
+  {% endfor %}
+</div>
+{% if fase %}
+<p class="sub">Fase «{{ ETIQUETAS_FASE[fase] }}»: solo aparecen los datos que pueden cambiar entre fases. Si se deja vacío, se usa el valor general (en gris).</p>
+{% endif %}
+
+<form method="post" action="{{ url_for('expediente_ficha', id_expediente=e.id) }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <input type="hidden" name="_fase" value="{{ fase }}">
+  {% for bloque, campos in bloques.items() %}
+    {% set visibles = campos | selectattr('por_fase') | list if fase else campos %}
+    {% if visibles %}
+    <div class="panel">
+      <h2 style="margin-top:0">{{ ETIQUETAS_BLOQUE.get(bloque, bloque) }}</h2>
+      <div class="campos">
+      {% for c in visibles %}
+        {% set valor = valores.get((c.campo, fase)) %}
+        {% set general = valores.get((c.campo, '')) %}
+        {% set mostrar = (valor | numero) if c.tipo in ('numero', 'importe') else (valor or '') %}
+        <label>{{ c.etiqueta }}{% if c.unidad %} ({{ c.unidad }}){% endif %}
+          {% if c.tipo == 'lista' %}
+            <select name="campo:{{ c.campo }}">
+              <option value="">—</option>
+              {% for o in c.opciones.split('|') %}<option value="{{ o }}" {{ 'selected' if valor == o }}>{{ o | opcion }}</option>{% endfor %}
+            </select>
+          {% else %}
+            <input name="campo:{{ c.campo }}" value="{{ mostrar }}"
+                   placeholder="{{ ((general | numero) if c.tipo in ('numero', 'importe') else general) if fase and general else '' }}">
+          {% endif %}
+          {% if fase and general and not valor %}<span class="heredado">usa el general</span>{% endif %}
+          <code class="heredado">{{ c.campo }}</code>
+        </label>
+      {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  {% endfor %}
+  <p><button class="primario">Guardar ficha{% if fase %} ({{ ETIQUETAS_FASE[fase] }}){% endif %}</button></p>
+</form>
+
+<details class="panel">
+  <summary>Ver los datos tal como los recibirían las plantillas (memoria, impresos, cajetín)</summary>
+  <p class="sub">Fase: {{ ETIQUETAS_FASE[fase] }}. Cada plantilla usa estos nombres fijos para rellenarse sola.</p>
+  <div class="tabla"><table>
+    <tr><th>Nombre del dato</th><th>Valor</th></tr>
+    {% for k, v in datos_plantilla.items() | sort %}
+    <tr><td><code>{{ k }}</code></td><td>{{ v }}</td></tr>
+    {% endfor %}
+  </table></div>
+</details>
+
+<h2>Movimientos contables del expediente</h2>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Concepto</th><th>Cuenta</th><th class="num">Debe</th><th class="num">Haber</th></tr>
+  {% for a in apuntes %}
+  <tr><td>{{ a.fecha | fecha }}</td><td>{{ a.concepto }}</td><td>{{ a.cuenta }} {{ a.nombre_cuenta }}</td>
+      <td class="num">{{ a.debe_cent | euros if a.debe_cent }}</td><td class="num">{{ a.haber_cent | euros if a.haber_cent }}</td></tr>
+  {% else %}
+  <tr><td colspan="5" class="sub">Sin movimientos.</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

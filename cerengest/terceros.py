@@ -55,6 +55,8 @@ def crear_tercero(con, **datos) -> str:
 
 def modificar_tercero(con, id_tercero: str, **cambios) -> None:
     _comprobar_campos(cambios, _CAMPOS_TERCERO)
+    if "nombre" in cambios and not (cambios["nombre"] or "").strip():
+        raise DatoInvalido("El nombre es obligatorio.")
     _preparar_nif(cambios)
     if not cambios:
         return

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block titulo %}Contabilidad{% endblock %}
+{% block contenido %}
+<h1>Contabilidad</h1>
+<p class="sub">Partida doble. Los asientos no se pueden modificar ni borrar: se corrigen anulándolos.</p>
+
+<details class="panel">
+  <summary>Nuevo asiento sencillo (una cuenta al debe y otra al haber)</summary>
+  <form class="fila" method="post" action="{{ url_for('asiento_nuevo') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>Fecha<input type="date" name="fecha" required></label>
+    <label style="flex:1">Concepto<input name="concepto" required></label>
+    <label>Debe<select name="cuenta_debe">{% for c in cuentas %}<option value="{{ c.codigo }}" {{ 'selected' if c.codigo == '629' }}>{{ c.codigo }} {{ c.nombre }}</option>{% endfor %}</select></label>
+    <label>Haber<select name="cuenta_haber">{% for c in cuentas %}<option value="{{ c.codigo }}" {{ 'selected' if c.codigo == '572' }}>{{ c.codigo }} {{ c.nombre }}</option>{% endfor %}</select></label>
+    <label>Importe<input name="importe" placeholder="100,00" size="10" required></label>
+    <button class="primario">Registrar</button>
+  </form>
+</details>
+
+<h2>Sumas y saldos</h2>
+<div class="tabla"><table>
+  <tr><th>Cuenta</th><th class="num">Debe</th><th class="num">Haber</th><th class="num">Saldo</th></tr>
+  {% for s in saldos %}
+  <tr><td>{{ s.codigo }} {{ s.nombre }}</td><td class="num">{{ s.debe | euros }}</td>
+      <td class="num">{{ s.haber | euros }}</td><td class="num">{{ (s.debe - s.haber) | euros }}</td></tr>
+  {% else %}
+  <tr><td colspan="4" class="sub">Sin movimientos.</td></tr>
+  {% endfor %}
+</table></div>
+
+<h2>Libro diario</h2>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Concepto / cuenta</th><th class="num">Debe</th><th class="num">Haber</th><th></th></tr>
+  {% for a in asientos %}
+  <tr class="{{ 'anulado' if a.anulado }}">
+    <td>{{ a.fecha | fecha }}</td>
+    <td><strong>{{ a.concepto }}</strong>
+      {% if a.anula_a %} <span class="etiqueta rechazado">anulación</span>{% endif %}
+      {% if a.anulado %} <span class="etiqueta">anulado</span>{% endif %}</td>
+    <td></td><td></td>
+    <td>{% if not a.anula_a and not a.anulado %}
+      <details><summary>Anular</summary>
+        <form class="fila" method="post" action="{{ url_for('asiento_anular', id_asiento=a.id) }}">
+          <input type="hidden" name="_token" value="{{ token }}">
+          <input type="date" name="fecha" value="{{ a.fecha }}" required>
+          <input name="motivo" placeholder="motivo" required>
+          <button>Anular</button>
+        </form>
+      </details>{% endif %}</td>
+  </tr>
+  {% for l in lineas.get(a.id, []) %}
+  <tr class="{{ 'anulado' if a.anulado }}"><td></td><td style="padding-left:24px">{{ l.cuenta }} {{ l.nombre_cuenta }}</td>
+      <td class="num">{{ l.debe_cent | euros if l.debe_cent }}</td><td class="num">{{ l.haber_cent | euros if l.haber_cent }}</td><td></td></tr>
+  {% endfor %}
+  {% endfor %}
+</table></div>
+{% endblock %}

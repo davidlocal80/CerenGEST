@@ -8,6 +8,7 @@ dependencies = [
     "keyring>=25",
     "cryptography>=44",
     "openpyxl>=3.1",
+    "flask>=3.1",
 ]
 
 [project.optional-dependencies]
@@ -17,8 +18,11 @@ dev = ["pytest>=8"]
 requires = ["setuptools>=75"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools]
-packages = ["cerengest"]
+[tool.setuptools.packages.find]
+include = ["cerengest*"]
+
+[tool.setuptools.package-data]
+"cerengest.web" = ["templates/*.html", "static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

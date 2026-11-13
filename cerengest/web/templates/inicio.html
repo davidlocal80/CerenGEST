@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titulo %}Inicio{% endblock %}
+{% block contenido %}
+{% if recuperacion %}
+<div class="aviso importante">
+  <strong>Clave de recuperación de esta entidad</strong> (solo se muestra ahora). En la entidad de demostración no importa,
+  pero en una real habría que imprimirla y guardarla en lugar seguro:<br>
+  <code style="font-size:14px">{{ recuperacion }}</code>
+</div>
+{% endif %}
+<h1>{{ info.nombre }}</h1>
+<p class="sub">Entidad «{{ info.id }}» · {{ info.tipo | opcion }} · datos inventados para probar</p>
+
+<div class="rejilla">
+  <div class="cifra"><div class="et">Clientes</div><div class="val">{{ resumen.clientes }}</div></div>
+  <div class="cifra"><div class="et">Expedientes</div><div class="val">{{ resumen.expedientes }}</div>
+    <div class="et">{% for est, n in resumen.por_estado.items() %}{{ ETIQUETAS_ESTADO[est] }}: {{ n }}{{ " · " if not loop.last }}{% endfor %}</div></div>
+  <div class="cifra"><div class="et">Saldo en bancos</div><div class="val">{{ resumen.bancos | euros }}</div></div>
+  <div class="cifra"><div class="et">Pendiente de cobro</div><div class="val">{{ resumen.pendiente_cobro | euros }}</div></div>
+</div>
+
+<h2>Últimos expedientes</h2>
+<div class="tabla"><table>
+  <tr><th>Código</th><th>Título</th><th>Cliente</th><th>Estado</th></tr>
+  {% for e in recientes %}
+  <tr><td><a href="{{ url_for('expediente', id_expediente=e.id) }}">{{ e.codigo }}</a></td><td>{{ e.titulo }}</td>
+      <td>{{ e.cliente or "" }}</td><td><span class="etiqueta {{ e.estado }}">{{ ETIQUETAS_ESTADO[e.estado] }}</span></td></tr>
+  {% endfor %}
+</table></div>
+
+<h2>Sincronización</h2>
+<p class="sub">Esta entidad de prueba no está conectada a Dropbox. Cambios registrados pendientes de enviar: {{ resumen.cambios_sin_enviar }}.</p>
+{% endblock %}

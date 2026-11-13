@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block titulo %}Expedientes{% endblock %}
+{% block contenido %}
+<h1>Expedientes</h1>
+<p class="sub">Entra en uno para ver y editar su ficha de datos generales.</p>
+
+<details class="panel">
+  <summary>Nuevo expediente</summary>
+  <form method="post" action="{{ url_for('expediente_nuevo') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label>Código<input name="codigo" value="{{ codigo_sugerido }}" required></label>
+      <label class="ancho">Título<input name="titulo" required placeholder="Vivienda unifamiliar en…"></label>
+      <label>Tipo de encargo<input name="tipo_encargo" placeholder="PROY_VIV, CEE_PISO…"></label>
+      <label>Cliente (será también promotor)<select name="cliente_id">
+        <option value="">—</option>
+        {% for c in clientes %}<option value="{{ c.id }}">{{ c.nombre }}</option>{% endfor %}
+      </select></label>
+      <label>Procedencia<input name="procedencia" placeholder="Web, recomendación…"></label>
+      <label>Importe presupuestado (IVA incl.)<input name="importe" placeholder="1.500,00"></label>
+    </div>
+    <p><button class="primario">Crear expediente</button></p>
+  </form>
+</details>
+
+<form class="fila" method="get" style="margin-bottom:12px">
+  <label>Buscar<input name="q" value="{{ q }}" placeholder="código, título o cliente"></label>
+  <label>Estado<select name="estado">
+    <option value="">Todos</option>
+    {% for k, v in ETIQUETAS_ESTADO.items() %}<option value="{{ k }}" {{ 'selected' if filtro == k }}>{{ v }}</option>{% endfor %}
+  </select></label>
+  <button>Filtrar</button>
+</form>
+
+<div class="tabla"><table>
+  <tr><th>Código</th><th>Título</th><th>Cliente</th><th>Tipo</th><th>Alta</th><th class="num">Importe</th><th>Estado</th></tr>
+  {% for e in expedientes %}
+  <tr>
+    <td><a href="{{ url_for('expediente', id_expediente=e.id) }}">{{ e.codigo }}</a></td>
+    <td>{{ e.titulo }}</td><td>{{ e.cliente or "" }}</td><td>{{ e.tipo_encargo or "" }}</td>
+    <td>{{ e.fecha_alta | fecha }}</td><td class="num">{{ e.importe_cent | euros }}</td>
+    <td><span class="etiqueta {{ e.estado }}">{{ ETIQUETAS_ESTADO[e.estado] }}</span></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="sub">No hay expedientes.</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

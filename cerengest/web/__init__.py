@@ -1,0 +1,354 @@
+"""Interfaz web local de CerenGEST.
+
+Solo escucha en 127.0.0.1 (nunca en la red) y protege los formularios con un
+token por sesión, para que ninguna web externa pueda enviar órdenes al programa.
+"""
+
+from __future__ import annotations
+
+import secrets
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+
+from flask import Flask, abort, flash, redirect, render_template, request, url_for
+
+from .. import contabilidad as cont
+from .. import entidad
+from .. import expedientes as exp
+from .. import terceros as ter
+from ..contabilidad import Linea
+from ..terceros import DatoInvalido
+
+ETIQUETAS_ESTADO = {
+    "presupuesto": "Presupuesto", "encargo": "Encargo", "terminado": "Terminado",
+    "rechazado": "Rechazado", "archivado": "Archivado",
+}
+ETIQUETAS_PAPEL = {
+    "promotor": "Promotor", "representante": "Representante",
+    "proyectista": "Proyectista", "director_obra": "Director de obra",
+    "director_ejecucion": "Director de ejecución", "coordinador_seguridad": "Coordinador de seguridad",
+    "otro": "Otro",
+}
+ETIQUETAS_FASE = {"": "General", "basico": "Básico", "ejecucion": "Ejecución", "final_obra": "Final de obra"}
+ETIQUETAS_BLOQUE = {"emplazamiento": "Emplazamiento", "obra": "Datos de la obra",
+                    "urbanismo": "Urbanismo", "propio": "Campos propios"}
+
+
+# --- Formatos a la española -------------------------------------------------------
+
+def _miles(entero: str) -> str:
+    signo = "-" if entero.startswith("-") else ""
+    entero = entero.lstrip("-")
+    grupos = []
+    while len(entero) > 3:
+        grupos.insert(0, entero[-3:])
+        entero = entero[:-3]
+    grupos.insert(0, entero)
+    return signo + ".".join(grupos)
+
+
+def euros(cent) -> str:
+    if cent is None:
+        return ""
+    cent = int(cent)
+    signo = "-" if cent < 0 else ""
+    cent = abs(cent)
+    return f"{signo}{_miles(str(cent // 100))},{cent % 100:02d} €"
+
+
+def numero(texto) -> str:
+    if texto in (None, ""):
+        return ""
+    try:
+        d = Decimal(str(texto))
+    except InvalidOperation:
+        return str(texto)
+    entero, _, decimales = format(d, "f").partition(".")
+    return _miles(entero) + ("," + decimales if decimales else "")
+
+
+def fecha(texto) -> str:
+    if not texto:
+        return ""
+    t = str(texto)[:10]
+    return f"{t[8:10]}/{t[5:7]}/{t[0:4]}" if len(t) == 10 else t
+
+
+def opcion(texto) -> str:
+    return (texto or "").replace("_", " ").capitalize()
+
+
+# --- Aplicación -------------------------------------------------------------------
+
+def crear_app(con, recuperacion_nueva: str | None = None) -> Flask:
+    app = Flask(__name__)
+    app.secret_key = secrets.token_bytes(32)
+    token = secrets.token_urlsafe(32)
+    estado = {"recuperacion": recuperacion_nueva}
+
+    app.jinja_env.filters.update(euros=euros, numero=numero, fecha=fecha, opcion=opcion)
+    app.jinja_env.globals.update(
+        ETIQUETAS_ESTADO=ETIQUETAS_ESTADO, ETIQUETAS_PAPEL=ETIQUETAS_PAPEL,
+        ETIQUETAS_FASE=ETIQUETAS_FASE, ETIQUETAS_BLOQUE=ETIQUETAS_BLOQUE,
+    )
+
+    @app.before_request
+    def proteger():
+        # Solo peticiones dirigidas a este equipo (evita «DNS rebinding»).
+        host = (request.host or "").split(":")[0]
+        if host not in ("127.0.0.1", "localhost"):
+            abort(403)
+        if request.method == "POST" and request.form.get("_token") != token:
+            abort(403)
+
+    @app.context_processor
+    def comunes():
+        return {"token": token, "info": entidad.info(con), "seccion": request.endpoint or ""}
+
+    def volver(destino: str | None = None):
+        return redirect(destino or request.referrer or url_for("inicio"))
+
+    def ejecutar(funcion, *args, ok: str | None = None, **kwargs):
+        """Ejecuta una acción y muestra el error de negocio en pantalla si lo hay."""
+        try:
+            resultado = funcion(*args, **kwargs)
+        except (DatoInvalido, ValueError) as exc:
+            flash(str(exc), "error")
+            return None, False
+        if ok:
+            flash(ok, "ok")
+        return resultado, True
+
+    def form(*campos, vacio_none=True) -> dict:
+        datos = {}
+        for c in campos:
+            v = request.form.get(c, "").strip()
+            datos[c] = (None if vacio_none and v == "" else v)
+        return datos
+
+    # --- Inicio ---
+    @app.get("/")
+    def inicio():
+        recuperacion = estado.pop("recuperacion", None)
+        por_estado = dict(con.execute("SELECT estado, count(*) FROM expedientes GROUP BY estado").fetchall())
+        resumen = {
+            "clientes": con.execute("SELECT count(*) FROM terceros WHERE es_cliente = 1 AND baja = 0").fetchone()[0],
+            "expedientes": sum(por_estado.values()),
+            "por_estado": por_estado,
+            "bancos": cont.saldo(con, "572"),
+            "pendiente_cobro": cont.saldo(con, "430"),
+            "cambios_sin_enviar": con.execute("SELECT count(*) FROM sync_cambios").fetchone()[0],
+        }
+        recientes = con.execute(
+            """SELECT e.*, t.nombre AS cliente FROM expedientes e LEFT JOIN terceros t ON t.id = e.cliente_id
+               ORDER BY e.creado DESC LIMIT 5"""
+        ).fetchall()
+        return render_template("inicio.html", resumen=resumen, recientes=recientes, recuperacion=recuperacion)
+
+    # --- Terceros ---
+    @app.get("/terceros")
+    def terceros():
+        q = request.args.get("q", "").strip()
+        tipo = request.args.get("tipo", "")
+        sql = "SELECT * FROM terceros WHERE baja = 0"
+        params: list = []
+        if q:
+            sql += " AND (nombre LIKE ? OR codigo LIKE ? OR nif LIKE ?)"
+            params += [f"%{q}%"] * 3
+        if tipo == "clientes":
+            sql += " AND es_cliente = 1"
+        elif tipo == "proveedores":
+            sql += " AND es_proveedor = 1"
+        filas = con.execute(sql + " ORDER BY nombre COLLATE NOCASE", params).fetchall()
+        return render_template("terceros.html", terceros=filas, q=q, tipo=tipo)
+
+    _CAMPOS_TERCERO_FORM = ("codigo", "nombre", "nif", "direccion", "cp", "municipio", "provincia",
+                            "telefono", "email", "notas")
+
+    @app.post("/terceros/nuevo")
+    def tercero_nuevo():
+        datos = form(*_CAMPOS_TERCERO_FORM)
+        datos = {k: v for k, v in datos.items() if v is not None}
+        datos["es_cliente"] = 1 if request.form.get("es_cliente") else 0
+        datos["es_proveedor"] = 1 if request.form.get("es_proveedor") else 0
+        id_t, ok = ejecutar(ter.crear_tercero, con, ok="Tercero dado de alta.", **datos)
+        return volver(url_for("tercero", id_tercero=id_t) if ok else None)
+
+    @app.route("/terceros/<id_tercero>", methods=["GET", "POST"])
+    def tercero(id_tercero):
+        if request.method == "POST":
+            datos = form(*_CAMPOS_TERCERO_FORM)
+            datos["es_cliente"] = 1 if request.form.get("es_cliente") else 0
+            datos["es_proveedor"] = 1 if request.form.get("es_proveedor") else 0
+            ejecutar(ter.modificar_tercero, con, id_tercero, ok="Cambios guardados.", **datos)
+            return volver()
+        fila = con.execute("SELECT * FROM terceros WHERE id = ?", (id_tercero,)).fetchone() or abort(404)
+        expedientes_t = con.execute(
+            """SELECT DISTINCT e.* FROM expedientes e
+               LEFT JOIN expediente_personas p ON p.expediente_id = e.id
+               WHERE e.cliente_id = ? OR p.tercero_id = ? ORDER BY e.codigo DESC""",
+            (id_tercero, id_tercero),
+        ).fetchall()
+        saldo_cliente = con.execute(
+            "SELECT COALESCE(SUM(debe_cent - haber_cent), 0) FROM apuntes WHERE cuenta = '430' AND tercero_id = ?",
+            (id_tercero,),
+        ).fetchone()[0]
+        return render_template("tercero.html", t=fila, expedientes=expedientes_t, saldo_cliente=saldo_cliente)
+
+    # --- Técnicos ---
+    @app.get("/tecnicos")
+    def tecnicos():
+        filas = con.execute("SELECT * FROM tecnicos ORDER BY interno DESC, nombre COLLATE NOCASE").fetchall()
+        return render_template("tecnicos.html", tecnicos=filas)
+
+    @app.post("/tecnicos/nuevo")
+    def tecnico_nuevo():
+        datos = {k: v for k, v in form("nombre", "nif", "titulacion", "colegio", "num_colegiado").items() if v}
+        datos["interno"] = 1 if request.form.get("interno") else 0
+        ejecutar(ter.crear_tecnico, con, ok="Técnico añadido al catálogo.", **datos)
+        return volver()
+
+    # --- Expedientes ---
+    @app.get("/expedientes")
+    def expedientes():
+        q = request.args.get("q", "").strip()
+        filtro = request.args.get("estado", "")
+        sql = """SELECT e.*, t.nombre AS cliente FROM expedientes e
+                 LEFT JOIN terceros t ON t.id = e.cliente_id WHERE 1 = 1"""
+        params: list = []
+        if q:
+            sql += " AND (e.codigo LIKE ? OR e.titulo LIKE ? OR t.nombre LIKE ?)"
+            params += [f"%{q}%"] * 3
+        if filtro:
+            sql += " AND e.estado = ?"
+            params.append(filtro)
+        filas = con.execute(sql + " ORDER BY e.codigo DESC", params).fetchall()
+        clientes = con.execute("SELECT id, nombre FROM terceros WHERE baja = 0 ORDER BY nombre COLLATE NOCASE").fetchall()
+        return render_template("expedientes.html", expedientes=filas, q=q, filtro=filtro,
+                               clientes=clientes, codigo_sugerido=exp.siguiente_codigo(con))
+
+    @app.post("/expedientes/nuevo")
+    def expediente_nuevo():
+        d = form("codigo", "titulo", "tipo_encargo", "cliente_id", "procedencia", "importe")
+        datos = {k: d[k] for k in ("tipo_encargo", "cliente_id", "procedencia") if d[k]}
+        if d["importe"]:
+            importe, ok = ejecutar(cont.a_centimos, d["importe"])
+            if not ok:
+                return volver()
+            datos["importe_cent"] = importe
+        id_e, ok = ejecutar(exp.crear_expediente, con, d["codigo"] or "", d["titulo"] or "",
+                            ok="Expediente creado.", **datos)
+        if ok and d["cliente_id"]:
+            exp.asignar_persona(con, id_e, d["cliente_id"], "promotor")
+        return volver(url_for("expediente", id_expediente=id_e) if ok else None)
+
+    @app.get("/expedientes/<id_expediente>")
+    def expediente(id_expediente):
+        e = con.execute(
+            """SELECT e.*, t.nombre AS cliente FROM expedientes e LEFT JOIN terceros t ON t.id = e.cliente_id
+               WHERE e.id = ?""", (id_expediente,)
+        ).fetchone() or abort(404)
+        fase = request.args.get("fase", "")
+        if fase not in exp.FASES:
+            fase = ""
+        campos = con.execute("SELECT * FROM campos_ficha ORDER BY bloque, orden").fetchall()
+        valores = {(f["campo"], f["fase"]): f["valor"] for f in con.execute(
+            "SELECT campo, fase, valor FROM expediente_datos WHERE expediente_id = ?", (id_expediente,))}
+        bloques: dict[str, list] = {}
+        for c in campos:
+            bloques.setdefault(c["bloque"], []).append(c)
+        personas = con.execute(
+            """SELECT p.papel, t.* FROM expediente_personas p JOIN terceros t ON t.id = p.tercero_id
+               WHERE p.expediente_id = ? ORDER BY p.papel, p.orden""", (id_expediente,)).fetchall()
+        tecnicos_e = con.execute(
+            """SELECT et.papel, t.* FROM expediente_tecnicos et JOIN tecnicos t ON t.id = et.tecnico_id
+               WHERE et.expediente_id = ? ORDER BY et.papel""", (id_expediente,)).fetchall()
+        apuntes = con.execute(
+            """SELECT a.fecha, a.concepto, ap.cuenta, c.nombre AS nombre_cuenta, ap.debe_cent, ap.haber_cent
+               FROM apuntes ap JOIN asientos a ON a.id = ap.asiento_id JOIN cuentas c ON c.codigo = ap.cuenta
+               WHERE ap.expediente_id = ? ORDER BY a.fecha""", (id_expediente,)).fetchall()
+        return render_template(
+            "expediente.html", e=e, fase=fase, bloques=bloques, valores=valores,
+            personas=personas, tecnicos_e=tecnicos_e, apuntes=apuntes,
+            datos_plantilla=exp.ficha(con, id_expediente, fase),
+            todos_terceros=con.execute("SELECT id, nombre FROM terceros WHERE baja = 0 ORDER BY nombre COLLATE NOCASE").fetchall(),
+            todos_tecnicos=ter.tecnicos_activos(con),
+        )
+
+    @app.post("/expedientes/<id_expediente>/ficha")
+    def expediente_ficha(id_expediente):
+        fase = request.form.get("_fase", "")
+        campos = con.execute("SELECT * FROM campos_ficha").fetchall()
+        errores = 0
+        for c in campos:
+            nombre = f"campo:{c['campo']}"
+            if nombre not in request.form:
+                continue
+            _, ok = ejecutar(exp.fijar_dato, con, id_expediente, c["campo"], request.form[nombre], fase=fase)
+            errores += not ok
+        if not errores:
+            flash("Ficha guardada.", "ok")
+        return volver()
+
+    @app.post("/expedientes/<id_expediente>/estado")
+    def expediente_estado(id_expediente):
+        ejecutar(exp.cambiar_estado, con, id_expediente, request.form.get("estado", ""), ok="Estado cambiado.")
+        return volver()
+
+    @app.post("/expedientes/<id_expediente>/persona")
+    def expediente_persona(id_expediente):
+        if request.form.get("quitar"):
+            ejecutar(exp.quitar_persona, con, id_expediente, request.form["tercero_id"], request.form["papel"])
+        else:
+            ejecutar(exp.asignar_persona, con, id_expediente, request.form.get("tercero_id", ""),
+                     request.form.get("papel", "promotor"), ok="Persona añadida.")
+        return volver()
+
+    @app.post("/expedientes/<id_expediente>/tecnico")
+    def expediente_tecnico(id_expediente):
+        if request.form.get("quitar"):
+            ejecutar(exp.quitar_tecnico, con, id_expediente, request.form["tecnico_id"], request.form["papel"])
+        else:
+            ejecutar(exp.asignar_tecnico, con, id_expediente, request.form.get("tecnico_id", ""),
+                     request.form.get("papel", ""), ok="Técnico asignado.")
+        return volver()
+
+    # --- Contabilidad ---
+    @app.get("/contabilidad")
+    def contabilidad():
+        saldos = con.execute(
+            """SELECT c.codigo, c.nombre, SUM(ap.debe_cent) AS debe, SUM(ap.haber_cent) AS haber
+               FROM apuntes ap JOIN cuentas c ON c.codigo = ap.cuenta
+               GROUP BY c.codigo ORDER BY c.codigo"""
+        ).fetchall()
+        asientos = con.execute(
+            """SELECT a.*, (SELECT 1 FROM asientos x WHERE x.anula_a = a.id) AS anulado
+               FROM asientos a ORDER BY a.fecha DESC, a.creado DESC LIMIT 100"""
+        ).fetchall()
+        lineas = {}
+        for ap in con.execute(
+            """SELECT ap.*, c.nombre AS nombre_cuenta FROM apuntes ap JOIN cuentas c ON c.codigo = ap.cuenta
+               ORDER BY ap.linea"""
+        ):
+            lineas.setdefault(ap["asiento_id"], []).append(ap)
+        cuentas = con.execute("SELECT * FROM cuentas WHERE activa = 1 ORDER BY codigo").fetchall()
+        return render_template("contabilidad.html", saldos=saldos, asientos=asientos, lineas=lineas, cuentas=cuentas)
+
+    @app.post("/contabilidad/asiento")
+    def asiento_nuevo():
+        d = form("fecha", "concepto", "cuenta_debe", "cuenta_haber", "importe")
+        importe, ok = ejecutar(cont.a_centimos, d["importe"] or "")
+        if ok:
+            ejecutar(cont.registrar_asiento, con, d["fecha"] or "", d["concepto"] or "",
+                     [Linea(d["cuenta_debe"] or "", debe_cent=importe),
+                      Linea(d["cuenta_haber"] or "", haber_cent=importe)],
+                     ok="Asiento registrado.")
+        return volver()
+
+    @app.post("/contabilidad/<id_asiento>/anular")
+    def asiento_anular(id_asiento):
+        ejecutar(cont.anular_asiento, con, id_asiento, request.form.get("fecha", ""),
+                 request.form.get("motivo", "").strip() or "sin motivo", ok="Asiento anulado.")
+        return volver()
+
+    return app

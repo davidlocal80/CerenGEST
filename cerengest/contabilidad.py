@@ -142,9 +142,14 @@ def saldo(con, cuenta: str, hasta: str | None = None, expediente_id: str | None 
 
 def a_centimos(texto: str) -> int:
     """Convierte «1.234,56» o «1234.56» en 123456 céntimos, sin coma flotante."""
+    from decimal import InvalidOperation
+
     from .expedientes import leer_numero
 
-    importe = leer_numero(str(texto)) * 100
+    try:
+        importe = leer_numero(str(texto)) * 100
+    except InvalidOperation as exc:
+        raise DatoInvalido(f"«{texto}» no es un importe válido.") from exc
     if importe != importe.to_integral_value():
         raise DatoInvalido(f"El importe {texto} tiene más de dos decimales.")
     return int(importe)

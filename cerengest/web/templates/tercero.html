@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}{{ t.nombre }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('terceros') }}">← Clientes y proveedores</a></p>
+<h1>{{ t.nombre }}</h1>
+<p class="sub">{{ t.nif or "Sin NIF" }} · {{ "Persona jurídica" if t.tipo_persona == "juridica" else "Persona física" }}
+  {% if t.es_cliente %} · saldo pendiente: {{ saldo_cliente | euros }}{% endif %}</p>
+
+<form class="panel" method="post">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="campos">
+    <label>Nombre o razón social<input name="nombre" value="{{ t.nombre }}" required></label>
+    <label>NIF / NIE / CIF<input name="nif" value="{{ t.nif or '' }}"></label>
+    <label>Código<input name="codigo" value="{{ t.codigo or '' }}"></label>
+    <label>Teléfono<input name="telefono" value="{{ t.telefono or '' }}"></label>
+    <label>Email<input name="email" value="{{ t.email or '' }}"></label>
+    <label>Dirección<input name="direccion" value="{{ t.direccion or '' }}"></label>
+    <label>C.P.<input name="cp" value="{{ t.cp or '' }}"></label>
+    <label>Municipio<input name="municipio" value="{{ t.municipio or '' }}"></label>
+    <label>Provincia<input name="provincia" value="{{ t.provincia or '' }}"></label>
+    <label class="ancho">Notas<textarea name="notas" rows="2">{{ t.notas or '' }}</textarea></label>
+  </div>
+  <p style="display:flex;gap:16px;align-items:center">
+    <label class="check"><input type="checkbox" name="es_cliente" {{ 'checked' if t.es_cliente }}> Cliente</label>
+    <label class="check"><input type="checkbox" name="es_proveedor" {{ 'checked' if t.es_proveedor }}> Proveedor</label>
+    <button class="primario">Guardar cambios</button>
+  </p>
+</form>
+
+<h2>Expedientes</h2>
+<div class="tabla"><table>
+  <tr><th>Código</th><th>Título</th><th>Estado</th></tr>
+  {% for e in expedientes %}
+  <tr><td><a href="{{ url_for('expediente', id_expediente=e.id) }}">{{ e.codigo }}</a></td><td>{{ e.titulo }}</td>
+      <td><span class="etiqueta {{ e.estado }}">{{ ETIQUETAS_ESTADO[e.estado] }}</span></td></tr>
+  {% else %}
+  <tr><td colspan="3" class="sub">Sin expedientes.</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

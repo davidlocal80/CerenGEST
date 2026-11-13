@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titulo %}Técnicos{% endblock %}
+{% block contenido %}
+<h1>Técnicos</h1>
+<p class="sub">Catálogo de técnicos que firman: los del estudio y los colaboradores habituales. En cada expediente se eligen de aquí.</p>
+
+<details class="panel">
+  <summary>Añadir técnico</summary>
+  <form method="post" action="{{ url_for('tecnico_nuevo') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label>Nombre<input name="nombre" required></label>
+      <label>NIF<input name="nif"></label>
+      <label>Titulación<input name="titulacion" placeholder="Arquitecto técnico"></label>
+      <label>Colegio<input name="colegio" placeholder="COAAT Granada"></label>
+      <label>Nº de colegiado<input name="num_colegiado"></label>
+    </div>
+    <p style="display:flex;gap:16px;align-items:center">
+      <label class="check"><input type="checkbox" name="interno"> Del estudio</label>
+      <button class="primario">Añadir</button>
+    </p>
+  </form>
+</details>
+
+<div class="tabla"><table>
+  <tr><th>Nombre</th><th>Titulación</th><th>Colegio</th><th>Nº colegiado</th><th></th></tr>
+  {% for t in tecnicos %}
+  <tr><td>{{ t.nombre }}</td><td>{{ t.titulacion or "" }}</td><td>{{ t.colegio or "" }}</td>
+      <td>{{ t.num_colegiado or "" }}</td>
+      <td>{% if t.interno %}<span class="etiqueta encargo">Del estudio</span>{% else %}<span class="etiqueta">Colaborador</span>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}
