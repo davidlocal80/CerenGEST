@@ -497,6 +497,26 @@ CREATE TABLE pem_estimaciones (
 CREATE INDEX pem_estimaciones_expediente ON pem_estimaciones(expediente_id, creado);
 """
 
+# Costes reales de obras (adjudicaciones, liquidaciones): fuente propia para el PEM.
+_M6 = """
+CREATE TABLE obras_coste (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT REFERENCES expedientes(id),
+    fecha          TEXT NOT NULL,          -- AAAA-MM del precio (oferta, adjudicación o liquidación)
+    codigo_ine     TEXT,                   -- municipio de la obra
+    tipologia      TEXT NOT NULL,          -- claves de pem.TIPOLOGIAS
+    calidad        TEXT NOT NULL CHECK (calidad IN ('basica', 'media', 'alta')),
+    superficie     REAL NOT NULL CHECK (superficie > 0),
+    importe_cent   INTEGER NOT NULL CHECK (importe_cent > 0),
+    tipo_importe   TEXT NOT NULL CHECK (tipo_importe IN ('PEM', 'PEC', 'PEC_IVA')),
+    iva_pct        REAL NOT NULL DEFAULT 10,
+    origen         TEXT,                   -- oferta, adjudicación, liquidación...
+    notas          TEXT,
+    creado         TEXT NOT NULL
+);
+CREATE INDEX obras_coste_tipologia ON obras_coste(tipologia, calidad);
+"""
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -504,6 +524,7 @@ MIGRACIONES = [
     (_M3, _semillas_m3),
     (_M4, None),
     (_M5, None),
+    (_M6, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

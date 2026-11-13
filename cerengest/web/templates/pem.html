@@ -51,7 +51,8 @@
 <details class="panel" open>
   <summary>De dónde salen los módulos (fuentes consolidadas)</summary>
   {% for tipo in PEM.TIPOS_PARTIDA if tipo in r.referencias and r.referencias[tipo].fuentes %}{% set c = r.referencias[tipo] %}
-  <h2>{{ PEM.TIPOS_PARTIDA[tipo] }}: {{ c.valor | numero }} €/m² <span class="sub">(mediana de {{ c.fuentes | length }} fuente{{ 's' if c.fuentes | length > 1 }}; rango {{ c.minimo | numero }}–{{ c.maximo | numero }})</span></h2>
+  <h2>{{ PEM.TIPOS_PARTIDA[tipo] }}: {{ c.valor | numero }} €/m² <span class="sub">(mediana de {{ c.fuentes | length }} fuente{{ 's' if c.fuentes | length > 1 }};
+    horquilla {{ c.p25 | numero }}–{{ c.p75 | numero }}; extremos {{ c.minimo | numero }}–{{ c.maximo | numero }})</span></h2>
   <div class="tabla"><table>
     <tr><th>Fuente</th><th>Ámbito</th><th class="num">Dato original</th><th class="num">Actualización</th><th class="num">PEM €/m² hoy</th></tr>
     {% for f in c.fuentes %}
@@ -71,6 +72,14 @@
 <div class="dos">
   <div class="panel">
     <h2 style="margin-top:0">PEM estimado (estudio)</h2>
+    {% if r.horquilla %}
+    <div class="rejilla" style="margin-bottom:10px">
+      <div class="cifra"><div class="et">Horquilla razonable</div><div class="val">{{ r.horquilla.bajo | eur }} – {{ r.horquilla.alto | eur }}</div>
+        <div class="et">entre el primer y el tercer cuartil de las fuentes</div></div>
+      <div class="cifra"><div class="et">Valor central</div><div class="val">{{ r.horquilla.central | eur }}</div>
+        <div class="et">extremos: {{ r.horquilla.minimo | eur }} – {{ r.horquilla.maximo | eur }}</div></div>
+    </div>
+    {% endif %}
     <table>
       {% for f in r.partidas %}<tr><td>{{ f.concepto }}</td><td class="num">{{ f.superficie | numero }} m² × {{ f.modulo | numero }}</td><td class="num">{{ f.importe | eur }}</td></tr>{% endfor %}
       <tr><th>PEM</th><th class="num">{{ r.superficie | numero }} m² · {{ r.pem_m2 | eur }}/m²</th><th class="num">{{ r.pem | eur }}</th></tr>

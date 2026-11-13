@@ -367,7 +367,9 @@ def registrar_pem(app, con, ejecutar, volver):
         municipio = pem.municipios().get(entrada.codigo_ine) if entrada.codigo_ine else None
         from .. import costes
 
-        recomendados = {t: costes.partida(t, entrada.tipologia, entrada.calidad).valor for t in pem.TIPOS_PARTIDA}
+        obras = costes.obras_como_fuentes(con)
+        recomendados = {t: costes.partida(t, entrada.tipologia, entrada.calidad, obras=obras).valor
+                        for t in pem.TIPOS_PARTIDA}
         return render_template("pem.html", e=e, entrada=entrada, r=resultado, municipio=municipio, COSTES=costes,
                                modulos={t: (v if v is not None else pem.MODULOS_DEFECTO[t]) for t, v in recomendados.items()},
                                pem_ficha=ficha.get("obra.pem"), fila=fila)
@@ -404,4 +406,46 @@ def registrar_pem(app, con, ejecutar, volver):
         valor = Decimal(fila["pem_cent"]) / 100
         ejecutar(exp.fijar_dato, con, id_expediente, "obra.pem", str(valor),
                  ok=f"PEM de {valor} € guardado en la ficha del expediente.")
+        return volver()
+
+
+def registrar_costes_obras(app, con, ejecutar, volver):
+    from .. import costes, pem
+
+    @app.get("/costes-obras")
+    def costes_obras():
+        expediente_id = request.args.get("expediente") or ""
+        exp_sel = con.execute("SELECT * FROM expedientes WHERE id = ?", (expediente_id,)).fetchone() if expediente_id else None
+        filas = []
+        for o in costes.obras(con):
+            pem_m2 = costes.importe_a_pem(Decimal(o["importe_cent"]) / 100, o["tipo_importe"],
+                                          Decimal(str(o["iva_pct"]))) / Decimal(str(o["superficie"]))
+            muni = pem.municipios().get(o["codigo_ine"]) if o["codigo_ine"] else None
+            filas.append({**dict(o), "pem_m2": pem_m2, "municipio": muni["municipio"].title() if muni else ""})
+        expedientes = con.execute("SELECT id, codigo, titulo FROM expedientes ORDER BY codigo DESC").fetchall()
+        return render_template("costes_obras.html", obras=filas, expedientes=expedientes, exp_sel=exp_sel,
+                               hoy=date.today().strftime("%Y-%m"), COSTES=costes, PEM=pem)
+
+    @app.post("/costes-obras")
+    def costes_obras_nueva():
+        f = request.form
+        try:
+            muni = pem.buscar_municipio(f.get("municipio", ""), f.get("provincia") or None) if f.get("municipio") else None
+            if f.get("municipio") and not muni:
+                raise DatoInvalido(f"No encuentro el municipio «{f.get('municipio')}».")
+            superficie, importe = _num(f.get("superficie")), _num(f.get("importe"))
+        except DatoInvalido as exc:
+            flash(str(exc), "error")
+            return volver()
+        ejecutar(costes.registrar_obra, con, fecha=f.get("fecha", ""), tipologia=f.get("tipologia", ""),
+                 calidad=f.get("calidad", "media"), superficie=superficie or 0, importe=importe or 0,
+                 tipo_importe=f.get("tipo_importe", "PEC"), iva_pct=_num(f.get("iva_pct"), Decimal(10)),
+                 expediente_id=f.get("expediente_id") or None, codigo_ine=muni["codigo_ine"] if muni else None,
+                 origen=f.get("origen") or None, notas=f.get("notas") or None,
+                 ok="Coste de obra apuntado: ya cuenta como fuente para estimar el PEM.")
+        return volver()
+
+    @app.post("/costes-obras/<id_obra>/borrar")
+    def costes_obras_borrar(id_obra):
+        ejecutar(costes.borrar_obra, con, id_obra, ok="Coste de obra borrado.")
         return volver()

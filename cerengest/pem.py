@@ -146,6 +146,7 @@ class ResultadoPEM:
     pem_m2: Decimal
     comparaciones: list[dict] = field(default_factory=list)
     referencias: dict = field(default_factory=dict)   # tipo de partida → módulo consolidado y sus fuentes
+    horquilla: dict = field(default_factory=dict)     # PEM mínimo / bajo (P25) / central / alto (P75) / máximo
 
 
 def _r2(x: Decimal) -> Decimal:
@@ -206,7 +207,7 @@ def referencia_coal(e: EntradaPEM, fecha: date) -> dict:
 
 
 def calcular(e: EntradaPEM, modulos: dict[str, Decimal] | None = None, fecha: date | None = None,
-             colegios: list[str] | None = None) -> ResultadoPEM:
+             colegios: list[str] | None = None, obras: list[dict] | None = None) -> ResultadoPEM:
     """PEM del estudio y, aparte, la comparación con los colegios indicados (o el que toque)."""
     if e.tipologia not in TIPOLOGIAS:
         raise ValueError(f"Tipología desconocida: {e.tipologia}.")
@@ -217,7 +218,7 @@ def calcular(e: EntradaPEM, modulos: dict[str, Decimal] | None = None, fecha: da
     fecha = fecha or date.today()
     referencias = {}
     for tipo in {p.tipo for p in e.partidas} | {"distribuida"}:
-        c = costes.partida(tipo, e.tipologia, e.calidad, fecha)
+        c = costes.partida(tipo, e.tipologia, e.calidad, fecha, obras)
         referencias[tipo] = c
     recomendados = {t: c.valor for t, c in referencias.items() if c.valor is not None}
     modulos = {**MODULOS_DEFECTO, **recomendados, **(modulos or {})}
@@ -235,9 +236,22 @@ def calcular(e: EntradaPEM, modulos: dict[str, Decimal] | None = None, fecha: da
         filas.append({"concepto": p.concepto or TIPOS_PARTIDA[p.tipo], "tipo": p.tipo, "superficie": p.superficie,
                       "modulo": modulo, "importe": _r2(importe)})
     pem = _r2(pem)
+    # Horquilla: con el módulo escrito a mano la partida no varía; si no, se mueve según sus fuentes.
+    extremos = {"minimo": D(0), "bajo": D(0), "alto": D(0), "maximo": D(0)}
+    for p, fila in zip(e.partidas, filas):
+        c = referencias.get(p.tipo)
+        if p.modulo is not None or c is None or c.valor is None:
+            for k in extremos:
+                extremos[k] += fila["importe"]
+            continue
+        for k, v in (("minimo", c.minimo), ("bajo", c.p25), ("alto", c.p75), ("maximo", c.maximo)):
+            extremos[k] += p.superficie * v
+    horquilla = {k: _r2(v) for k, v in extremos.items()}
+    horquilla["central"] = pem
     r = ResultadoPEM(filas, pem, sup, _r2(pem / sup) if sup else D(0),
-                     referencias={t: {"valor": c.valor, "minimo": c.minimo, "maximo": c.maximo, "fuentes": c.fuentes}
-                                  for t, c in referencias.items()})
+                     referencias={t: {"valor": c.valor, "minimo": c.minimo, "maximo": c.maximo, "p25": c.p25,
+                                      "p75": c.p75, "fuentes": c.fuentes} for t, c in referencias.items()},
+                     horquilla=horquilla)
 
     municipio = municipios().get(e.codigo_ine) if e.codigo_ine else None
     if colegios is None:
@@ -297,7 +311,9 @@ def guardar(con, id_expediente: str, e: EntradaPEM, fecha: date | None = None) -
     from .bd import ahora, nuevo_id, transaccion
 
     fecha = fecha or date.today()
-    r = calcular(e, modulos_configurados(con, fecha.year), fecha)
+    from . import costes
+
+    r = calcular(e, modulos_configurados(con, fecha.year), fecha, obras=costes.obras_como_fuentes(con))
     id_e = nuevo_id()
     with transaccion(con):
         con.execute("INSERT INTO pem_estimaciones (id, expediente_id, fecha, entrada, resultado, pem_cent, creado)"

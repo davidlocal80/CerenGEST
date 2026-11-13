@@ -32,7 +32,7 @@ def _get(c, url):
 def test_todas_las_pantallas(cliente):
     c, con = cliente
     for url in ["/", "/terceros", "/tecnicos", "/expedientes", "/contabilidad", "/presupuestos",
-                "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/equipo", "/estudio"]:
+                "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/equipo", "/estudio", "/costes-obras"]:
         _get(c, url)
     for (id_e,) in con.execute("SELECT id FROM expedientes"):
         _get(c, f"/expedientes/{id_e}")
@@ -176,3 +176,22 @@ def test_estimar_pem_y_usarlo(cliente):
     assert exp.ficha(con, id_e)["obra.pem"] == "401950"
     nuevo = _get(c, f"/expedientes/{id_e}/presupuesto/nuevo")
     assert 'value="401.950"' in nuevo  # el presupuesto nuevo toma el PEM de la ficha
+
+
+def test_apuntar_coste_de_obra_y_horquilla(cliente):
+    c, con = cliente
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
+    html = _get(c, f"/costes-obras?expediente={id_e}")
+    assert "Costes reales de obras" in html
+    c.post("/costes-obras", headers={"Host": "127.0.0.1"}, data={
+        "_token": _token(html), "expediente_id": id_e, "fecha": "2025-09", "municipio": "Villacastín",
+        "provincia": "Segovia", "tipologia": "unifamiliar_aislada", "calidad": "media", "superficie": "200",
+        "importe": "380.800", "tipo_importe": "PEC", "iva_pct": "10", "origen": "adjudicación"})
+    assert con.execute("SELECT count(*) FROM obras_coste").fetchone()[0] == 1
+    assert "1.600,00 €" in _get(c, "/costes-obras")   # 380.800 / 1,19 / 200
+    html = _get(c, f"/expedientes/{id_e}/pem")
+    c.post(f"/expedientes/{id_e}/pem", headers={"Host": "127.0.0.1"}, data={
+        "_token": _token(html), "tipo:0": "distribuida", "sup:0": "200", "tipologia": "unifamiliar_aislada",
+        "calidad": "media", "plantas": "2"})
+    html = _get(c, f"/expedientes/{id_e}/pem")
+    assert "Horquilla razonable" in html and "Obra del estudio" in html

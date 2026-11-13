@@ -14,7 +14,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 from pathlib import Path
-from statistics import median
+from statistics import median, quantiles
 
 D = Decimal
 ARCHIVO = Path(__file__).parent / "referencias" / "costes_referencia.json"
@@ -59,10 +59,12 @@ def factor_ipc(desde: str, hasta: str) -> Decimal:
 
 @dataclass
 class Consolidado:
-    valor: Decimal | None
+    valor: Decimal | None          # mediana
     minimo: Decimal | None
     maximo: Decimal | None
     fuentes: list[dict]
+    p25: Decimal | None = None     # horquilla razonable: del primer al tercer cuartil
+    p75: Decimal | None = None
 
     @property
     def n(self) -> int:
@@ -77,14 +79,26 @@ def _resumen(fuentes: list[dict]) -> Consolidado:
     if not fuentes:
         return Consolidado(None, None, None, [])
     vals = [f["pem"] for f in fuentes]
-    return Consolidado(_r(median(vals)), _r(min(vals)), _r(max(vals)), sorted(fuentes, key=lambda f: f["pem"]))
+    if len(vals) >= 2:
+        q1, _, q3 = quantiles(vals, n=4, method="inclusive")
+    else:
+        q1 = q3 = vals[0]
+    return Consolidado(_r(median(vals)), _r(min(vals)), _r(max(vals)), sorted(fuentes, key=lambda f: f["pem"]),
+                       _r(q1), _r(q3))
 
 
-def principal(tipologia: str, calidad: str, hoy: date | None = None) -> Consolidado:
-    """€/m² de PEM de la parte principal (superficie distribuida) de una tipología."""
+def principal(tipologia: str, calidad: str, hoy: date | None = None, obras: list[dict] | None = None) -> Consolidado:
+    """€/m² de PEM de la parte principal (superficie distribuida) de una tipología.
+
+    `obras`: costes reales de obras del estudio (obras_como_fuentes); cada obra de la misma
+    tipología y calidad cuenta como una fuente más.
+    """
     clave = CLAVE_FUENTE.get(tipologia, tipologia)
     hasta = (hoy or date.today()).strftime("%Y-%m")
-    fuentes = []
+    fuentes = [o for o in (obras or [])
+               if CLAVE_FUENTE.get(o["tipologia"], o["tipologia"]) == clave and o["calidad"] == calidad]
+    fuentes = [{**o, "actualizacion": factor_ipc(o["fecha"], hasta),
+                "pem": _r(o["pem_base"] * factor_ipc(o["fecha"], hasta))} for o in fuentes]
     for f in datos()["fuentes"]:
         v = f["valores"].get(clave, {}).get(calidad)
         if v is None:
@@ -101,11 +115,12 @@ def principal(tipologia: str, calidad: str, hoy: date | None = None) -> Consolid
     return _resumen(fuentes)
 
 
-def partida(tipo: str, tipologia: str, calidad: str, hoy: date | None = None) -> Consolidado:
+def partida(tipo: str, tipologia: str, calidad: str, hoy: date | None = None,
+            obras: list[dict] | None = None) -> Consolidado:
     """€/m² recomendado para una partida del estimador (distribuida, no distribuida, rehabilitación...)."""
     if tipo == "distribuida":
-        return principal(tipologia, calidad, hoy)
-    base = principal(tipologia, calidad, hoy)
+        return principal(tipologia, calidad, hoy, obras)
+    base = principal(tipologia, calidad, hoy, obras)
     fuentes = []
     if tipo == "no_distribuida":
         for f in datos()["fuentes"]:
@@ -124,6 +139,85 @@ def partida(tipo: str, tipologia: str, calidad: str, hoy: date | None = None) ->
         fuentes.append({"id": "estudio", "nombre": "Módulo que venía usando el estudio", "ambito": "PBE del estudio",
                         "original": D(est), "tipo": "PEM", "actualizacion": D(1), "pem": _r(est), "nota": "", "url": None})
     return _resumen(fuentes)
+
+
+# --- Costes reales de obras del estudio --------------------------------------------------------
+
+TIPOS_IMPORTE = {"PEM": "PEM (ejecución material)", "PEC": "Contrata sin IVA (PEM + GG + BI)",
+                 "PEC_IVA": "Contrata con IVA"}
+GG_BI = D("1.19")
+
+
+def importe_a_pem(importe: Decimal, tipo_importe: str, iva_pct: Decimal = D(10)) -> Decimal:
+    if tipo_importe == "PEM":
+        return importe
+    if tipo_importe == "PEC":
+        return importe / GG_BI
+    if tipo_importe == "PEC_IVA":
+        return importe / (1 + iva_pct / 100) / GG_BI
+    raise ValueError(f"Tipo de importe desconocido: {tipo_importe}.")
+
+
+def registrar_obra(con, *, fecha: str, tipologia: str, calidad: str, superficie, importe, tipo_importe: str = "PEC",
+                   iva_pct=10, expediente_id: str | None = None, codigo_ine: str | None = None,
+                   origen: str | None = None, notas: str | None = None) -> str:
+    """Apunta el coste real de una obra (se puede hacer en cualquier momento, también a posteriori)."""
+    from .bd import ahora, nuevo_id, transaccion
+    from .pem import TIPOLOGIAS
+    from .terceros import DatoInvalido
+
+    try:
+        anio, mes = (int(x) for x in fecha[:7].split("-"))
+        assert 1990 <= anio <= 2100 and 1 <= mes <= 12
+    except Exception as exc:
+        raise DatoInvalido("La fecha del precio debe ser AAAA-MM.") from exc
+    if tipologia not in TIPOLOGIAS:
+        raise DatoInvalido("Tipología desconocida.")
+    if calidad not in CALIDADES:
+        raise DatoInvalido("Calidad desconocida.")
+    if tipo_importe not in TIPOS_IMPORTE:
+        raise DatoInvalido("Tipo de importe desconocido.")
+    sup, imp = D(str(superficie)), D(str(importe))
+    if sup <= 0 or imp <= 0:
+        raise DatoInvalido("La superficie y el importe deben ser mayores que cero.")
+    id_o = nuevo_id()
+    with transaccion(con):
+        con.execute(
+            "INSERT INTO obras_coste (id, expediente_id, fecha, codigo_ine, tipologia, calidad, superficie,"
+            " importe_cent, tipo_importe, iva_pct, origen, notas, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (id_o, expediente_id, f"{anio:04d}-{mes:02d}", codigo_ine, tipologia, calidad, float(sup),
+             int(imp * 100), tipo_importe, float(iva_pct), origen, notas, ahora()))
+    return id_o
+
+
+def borrar_obra(con, id_obra: str) -> None:
+    from .bd import transaccion
+
+    with transaccion(con):
+        con.execute("DELETE FROM obras_coste WHERE id = ?", (id_obra,))
+
+
+def obras(con):
+    return con.execute(
+        """SELECT o.*, e.codigo AS expediente FROM obras_coste o LEFT JOIN expedientes e ON e.id = o.expediente_id
+           ORDER BY o.fecha DESC, o.creado DESC""").fetchall()
+
+
+def obras_como_fuentes(con) -> list[dict]:
+    """Cada obra registrada como fuente: PEM €/m² en su fecha (luego se actualiza con el IPC)."""
+    from .pem import municipios
+
+    lista = []
+    for o in obras(con):
+        pem_m2 = importe_a_pem(D(o["importe_cent"]) / 100, o["tipo_importe"], D(str(o["iva_pct"]))) / D(str(o["superficie"]))
+        muni = municipios().get(o["codigo_ine"]) if o["codigo_ine"] else None
+        lugar = muni["municipio"].title() if muni else "Castilla y León"
+        lista.append({"id": f"obra_{o['id']}", "nombre": f"Obra del estudio {o['expediente'] or ''} ({o['fecha']})".replace("  ", " "),
+                      "ambito": lugar, "original": D(o["importe_cent"]) / 100, "tipo": o["tipo_importe"],
+                      "actualizacion": D(1), "pem_base": pem_m2, "fecha": o["fecha"], "tipologia": o["tipologia"],
+                      "calidad": o["calidad"], "nota": f"{o['superficie']:g} m² · {TIPOS_IMPORTE[o['tipo_importe']]}"
+                      + (f" · {o['notas']}" if o["notas"] else ""), "url": None, "obra": True})
+    return lista
 
 
 def tabla_recomendada(hoy: date | None = None) -> dict:

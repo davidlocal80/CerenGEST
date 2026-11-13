@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titulo %}Costes de obras{% endblock %}
+{% block contenido %}
+<h1>Costes reales de obras</h1>
+<p class="sub">Ofertas, adjudicaciones o liquidaciones de vuestras obras. Cada una cuenta como una fuente más al estimar el PEM
+  (pasada a PEM y actualizada con el IPC). Se pueden apuntar en cualquier momento, también de obras antiguas.</p>
+
+<form class="panel" method="post" action="{{ url_for('costes_obras_nueva') }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="campos">
+    <label>Expediente (opcional)<select name="expediente_id"><option value="">—</option>
+      {% for x in expedientes %}<option value="{{ x.id }}" {{ 'selected' if exp_sel and exp_sel.id == x.id }}>{{ x.codigo }} · {{ x.titulo[:40] }}</option>{% endfor %}</select></label>
+    <label>Fecha del precio (mes)<input type="month" name="fecha" value="{{ hoy }}" required></label>
+    <label>Municipio<input name="municipio" placeholder="Villares de la Reina"></label>
+    <label>Provincia<input name="provincia"></label>
+    <label>Tipología<select name="tipologia">{% for k, t in PEM.TIPOLOGIAS.items() %}<option value="{{ k }}">{{ t.etiqueta }}</option>{% endfor %}</select></label>
+    <label>Calidad<select name="calidad">{% for k, et in COSTES.CALIDADES.items() %}<option value="{{ k }}" {{ 'selected' if k == 'media' }}>{{ et }}</option>{% endfor %}</select></label>
+    <label>Superficie construida (m²)<input name="superficie" required></label>
+    <label>Importe (€)<input name="importe" required></label>
+    <label>El importe es…<select name="tipo_importe">{% for k, et in COSTES.TIPOS_IMPORTE.items() %}<option value="{{ k }}" {{ 'selected' if k == 'PEC' }}>{{ et }}</option>{% endfor %}</select></label>
+    <label>IVA si va incluido (%)<input name="iva_pct" value="10"></label>
+    <label>Origen<select name="origen"><option>oferta</option><option selected>adjudicación</option><option>liquidación</option></select></label>
+    <label class="ancho">Notas<input name="notas" placeholder="constructora, qué incluye, qué no (urbanización, piscina…)"></label>
+  </div>
+  <p><button class="primario">Apuntar</button></p>
+</form>
+
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Expediente</th><th>Municipio</th><th>Tipología · calidad</th><th class="num">m²</th><th class="num">Importe</th><th class="num">PEM €/m²</th><th></th></tr>
+  {% for o in obras %}
+  <tr><td>{{ o.fecha }}</td><td>{{ o.expediente or '' }}</td><td>{{ o.municipio }}</td>
+    <td>{{ PEM.TIPOLOGIAS[o.tipologia].etiqueta }} · {{ COSTES.CALIDADES[o.calidad] }}{% if o.origen %}<br><span class="heredado">{{ o.origen }}{% if o.notas %} · {{ o.notas }}{% endif %}</span>{% endif %}</td>
+    <td class="num">{{ o.superficie | numero }}</td><td class="num">{{ o.importe_cent | euros }}<br><span class="heredado">{{ o.tipo_importe }}</span></td>
+    <td class="num">{{ o.pem_m2 | eur }}</td>
+    <td><form method="post" action="{{ url_for('costes_obras_borrar', id_obra=o.id) }}" onsubmit="return confirm('¿Borrar este coste?')">
+      <input type="hidden" name="_token" value="{{ token }}"><button class="enlace" title="Borrar">×</button></form></td></tr>
+  {% else %}
+  <tr><td colspan="8" class="sub">Todavía no hay costes de obras. Empieza por las adjudicaciones de los últimos años.</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}
