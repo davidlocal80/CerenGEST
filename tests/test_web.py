@@ -214,3 +214,23 @@ def test_tipo_de_encargo_desplegable(cliente):
     html = _get(c, "/estudio")
     c.post("/categorias", headers={"Host": "127.0.0.1"}, data={"_token": _token(html), "nueva": "Interiorismo"})
     assert "Interiorismo" in _get(c, "/expedientes")
+
+
+def test_proforma_desde_hito(cliente):
+    c, con = cliente
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_002'").fetchone()[0]
+    h = con.execute("SELECT id FROM hitos_facturacion WHERE expediente_id = ? AND estado = 'pendiente' ORDER BY orden",
+                    (id_e,)).fetchone()[0]
+    html = _get(c, f"/expedientes/{id_e}")
+    assert "Facturas proforma" in html and f"hito={h}" in html
+    html = _get(c, f"/expedientes/{id_e}/proforma/nueva?hito={h}")
+    assert "PF26_001" in html or "PF" in html
+    c.post(f"/expedientes/{id_e}/proforma", headers={"Host": "127.0.0.1"}, data={
+        "_token": _token(html), "hito_id": h, "fecha": "2026-11-13", "concepto": "Estudio previo",
+        "base": "87,00", "iva_pct": "21", "suplidos": ""})
+    p = con.execute("SELECT * FROM proformas").fetchone()
+    assert p["total_cent"] == 8700 + 1827
+    html = _get(c, f"/expedientes/{id_e}")
+    c.post(f"/proformas/{p['id']}", headers={"Host": "127.0.0.1"},
+           data={"_token": _token(html), "accion": "factura", "factura": "F26_070"})
+    assert con.execute("SELECT estado FROM hitos_facturacion WHERE id = ?", (h,)).fetchone()[0] == "facturado"

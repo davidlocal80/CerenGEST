@@ -73,7 +73,7 @@ def test_plantilla_mal_escrita(demo, tmp_path):
 
 
 def test_no_sobrescribe_plantillas(tmp_path):
-    assert len(plantillas_ejemplo.crear_si_faltan(tmp_path)) == 2
+    assert len(plantillas_ejemplo.crear_si_faltan(tmp_path)) == 3
     assert plantillas_ejemplo.crear_si_faltan(tmp_path) == []
 
 
@@ -109,5 +109,5 @@ def test_logo_y_renovar(tmp_path):
     Image.new("RGB", (200, 60), "white").save(tmp_path / "logo.png")
     plantillas_ejemplo.crear_si_faltan(tmp_path)
     assert len(Document(str(tmp_path / "presupuesto.docx")).inline_shapes) == 1
-    assert len(plantillas_ejemplo.renovar(tmp_path)) == 2
-    assert len(list((tmp_path / "anteriores").glob("*.docx"))) == 2
+    assert len(plantillas_ejemplo.renovar(tmp_path)) == 3
+    assert len(list((tmp_path / "anteriores").glob("*.docx"))) == 3

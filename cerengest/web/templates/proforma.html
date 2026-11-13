@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block titulo %}Proforma {{ e.codigo }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('expediente', id_expediente=e.id) }}#proformas">← {{ e.codigo }} · {{ e.titulo }}</a></p>
+<h1>Nueva factura proforma</h1>
+<p class="sub">Una proforma no es una factura: no lleva QR ni va a Verifactu y no tiene validez fiscal. Sirve para pedir
+  el pago; al cobrarlo, emite la factura en la aplicación de la AEAT y anota aquí su número.</p>
+
+<form method="post" action="{{ url_for('proforma_crear', id_expediente=e.id) }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  {% if id_hito %}<input type="hidden" name="hito_id" value="{{ id_hito }}">{% endif %}
+  <div class="campos">
+    <label>Número<input value="{{ numero }}" disabled></label>
+    <label>Fecha<input type="date" name="fecha" value="{{ hoy }}" required></label>
+    <label class="ancho">Concepto<input name="concepto" value="{{ propuesta.concepto }}" required></label>
+    <label>Base imponible (€)<input name="base" value="{{ base_txt }}" required placeholder="1.800,00"></label>
+    <label>IVA (%)<input name="iva_pct" value="{{ propuesta.iva_pct }}" required></label>
+    <label>Suplidos: tasas sin IVA (€)<input name="suplidos" placeholder="0,00"></label>
+    <label class="ancho">Nota (opcional)<input name="notas" placeholder="Provisión de fondos a la firma de la hoja de encargo"></label>
+  </div>
+  {% if hay_plantilla_proforma %}
+  <p><label class="check"><input type="checkbox" name="pdf" value="1" checked> generar también el PDF</label></p>
+  {% else %}<p class="sub">No hay plantilla proforma.docx: se apunta la proforma sin generar documento.</p>{% endif %}
+  <p><button class="primario">Crear proforma</button></p>
+</form>
+{% endblock %}

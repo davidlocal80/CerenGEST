@@ -457,3 +457,85 @@ def registrar_costes_obras(app, con, ejecutar, volver):
     def costes_obras_borrar(id_obra):
         ejecutar(costes.borrar_obra, con, id_obra, ok="Coste de obra borrado.")
         return volver()
+
+
+def registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas=None, carpeta_documentos=None):
+    """Facturas proforma (sin validez fiscal) a partir de los hitos de facturación."""
+    from pathlib import Path
+
+    from .. import contabilidad as cont
+    from .. import documentos as docs
+    from .. import proformas as pf
+
+    app.jinja_env.globals.update(ESTADOS_PROFORMA=pf.ESTADOS)
+
+    def plantilla():
+        if carpeta_plantillas and carpeta_documentos:
+            ruta = Path(carpeta_plantillas) / docs.PLANTILLA_PROFORMA
+            return ruta if ruta.exists() else None
+        return None
+
+    @app.context_processor
+    def proformas_ctx():
+        return {"hay_plantilla_proforma": plantilla() is not None}
+
+    @app.get("/expedientes/<id_expediente>/proforma/nueva")
+    def proforma_nueva(id_expediente):
+        e = con.execute("SELECT * FROM expedientes WHERE id = ?", (id_expediente,)).fetchone() or abort(404)
+        id_hito = request.args.get("hito") or None
+        if id_hito:
+            propuesta, ok = ejecutar(pf.propuesta_de_hito, con, id_hito)
+            if not ok:
+                return volver()
+        else:
+            ultimo = con.execute("SELECT id FROM presupuestos WHERE expediente_id = ? AND estado = 'aceptado'"
+                                 " ORDER BY version DESC LIMIT 1", (id_expediente,)).fetchone()
+            propuesta = {"concepto": e["titulo"], "base_cent": 0,
+                         "iva_pct": pf.iva_del_presupuesto(con, ultimo[0] if ultimo else None)}
+        base_txt = docs.euros(Decimal(propuesta["base_cent"]) / 100)[:-2] if propuesta["base_cent"] else ""
+        return render_template("proforma.html", e=e, id_hito=id_hito, propuesta=propuesta, base_txt=base_txt,
+                               numero=pf.siguiente_numero(con), hoy=date.today().isoformat())
+
+    @app.post("/expedientes/<id_expediente>/proforma")
+    def proforma_crear(id_expediente):
+        f = request.form
+
+        def crear():
+            base = cont.a_centimos(f.get("base", ""))
+            suplidos = cont.a_centimos(f.get("suplidos", "")) if f.get("suplidos", "").strip() else 0
+            try:
+                iva = Decimal(f.get("iva_pct", "21").replace(",", "."))
+            except Exception as exc:
+                raise DatoInvalido("El IVA no es un número.") from exc
+            return pf.crear(con, id_expediente, concepto=f.get("concepto", ""), base_cent=base, iva_pct=iva,
+                            suplidos_cent=suplidos, hito_id=f.get("hito_id") or None, fecha=f.get("fecha") or None,
+                            notas=f.get("notas", "").strip() or None)
+
+        id_p, ok = ejecutar(crear, ok="Proforma creada.")
+        if not ok:
+            return volver()
+        if plantilla() is not None:
+            codigo = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_expediente,)).fetchone()[0]
+            archivos, generado = ejecutar(docs.generar, con, plantilla(), id_expediente,
+                                          Path(carpeta_documentos) / codigo, id_proforma=id_p,
+                                          pdf=bool(f.get("pdf")))
+            if generado:
+                flash("Generado: " + ", ".join(a.name for a in archivos), "ok")
+        return redirect(url_for("expediente", id_expediente=id_expediente) + "#proformas")
+
+    @app.post("/proformas/<id_proforma>")
+    def proforma_accion(id_proforma):
+        accion = request.form.get("accion")
+        if accion == "anular":
+            ejecutar(pf.anular, con, id_proforma, ok="Proforma anulada.")
+        elif accion == "factura":
+            ejecutar(pf.sustituir_por_factura, con, id_proforma, request.form.get("factura", ""),
+                     ok="Anotada la factura que sustituye a la proforma.")
+        elif accion == "documento" and plantilla() is not None:
+            p = con.execute("SELECT * FROM proformas WHERE id = ?", (id_proforma,)).fetchone() or abort(404)
+            codigo = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (p["expediente_id"],)).fetchone()[0]
+            archivos, ok = ejecutar(docs.generar, con, plantilla(), p["expediente_id"],
+                                    Path(carpeta_documentos) / codigo, id_proforma=id_proforma, pdf=True)
+            if ok:
+                flash("Generado: " + ", ".join(a.name for a in archivos), "ok")
+        return volver()

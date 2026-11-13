@@ -538,6 +538,32 @@ def _semillas_m7(con) -> None:
         con.execute("UPDATE expedientes SET categoria = ? WHERE id = ?", (categorias.de_tipo(tipo), id_e))
 
 
+# Facturas proforma: sin validez fiscal (no son facturas Verifactu); se sustituyen por la
+# factura que se emite en la aplicación de la AEAT y se conservan como control interno.
+_M8 = """
+CREATE TABLE proformas (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT NOT NULL REFERENCES expedientes(id),
+    hito_id        TEXT REFERENCES hitos_facturacion(id),
+    numero         TEXT NOT NULL,              -- PF26_001 (serie propia, nunca la de facturas)
+    fecha          TEXT NOT NULL,
+    concepto       TEXT NOT NULL,
+    base_cent      INTEGER NOT NULL,
+    iva_pct        REAL NOT NULL,
+    iva_cent       INTEGER NOT NULL,
+    suplidos_cent  INTEGER NOT NULL DEFAULT 0, -- tasas pagadas por cuenta del cliente (sin IVA)
+    total_cent     INTEGER NOT NULL,
+    estado         TEXT NOT NULL DEFAULT 'emitida' CHECK (estado IN ('emitida', 'facturada', 'anulada')),
+    factura_ref    TEXT,                       -- número de la factura real que la sustituye
+    notas          TEXT,
+    creado         TEXT NOT NULL,
+    modificado     TEXT NOT NULL
+);
+CREATE INDEX proformas_expediente ON proformas(expediente_id);
+CREATE INDEX proformas_numero ON proformas(numero);
+"""
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -547,6 +573,7 @@ MIGRACIONES = [
     (_M5, None),
     (_M6, None),
     (_M7, _semillas_m7),
+    (_M8, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

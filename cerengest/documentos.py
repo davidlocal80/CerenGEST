@@ -220,7 +220,8 @@ def a_pdf(docx: Path | str, pdf: Path | str | None = None) -> Path:
 
 
 def generar(con, plantilla: Path | str, id_expediente: str, carpeta_salida: Path | str, *,
-            id_presupuesto: str | None = None, pdf: bool = True, hoy: date | None = None) -> list[Path]:
+            id_presupuesto: str | None = None, id_proforma: str | None = None, pdf: bool = True,
+            hoy: date | None = None) -> list[Path]:
     """Rellena la plantilla, guarda el .docx (y el PDF) y lo anota en el expediente."""
     plantilla = Path(plantilla)
     e = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_expediente,)).fetchone()
@@ -230,6 +231,14 @@ def generar(con, plantilla: Path | str, id_expediente: str, carpeta_salida: Path
     sufijo = f"_v{contexto['presupuesto']['version']}" if "presupuesto" in contexto else ""
     hoy = hoy or date.today()
     base = f"{e['codigo']}_{_nombre_seguro(plantilla.stem)}{sufijo}_{hoy:%Y-%m-%d}"
+    if id_proforma:
+        from . import proformas
+
+        pf = proformas.obtener(con, id_proforma)
+        if pf["expediente_id"] != id_expediente:
+            raise DatoInvalido("Esa proforma no es de este expediente.")
+        contexto["proforma"] = proformas.datos_plantilla(pf)
+        base = f"{e['codigo']}_{pf['numero']}_proforma"
     docx = rellenar(plantilla, contexto, Path(carpeta_salida) / f"{base}.docx")
     archivos = [docx]
     if pdf:
@@ -242,6 +251,12 @@ def generar(con, plantilla: Path | str, id_expediente: str, carpeta_salida: Path
     return archivos
 
 
+PLANTILLA_PROFORMA = "proforma.docx"
+
+
 def plantillas_disponibles(carpeta: Path | str) -> list[Path]:
+    """Plantillas para «Generar documento» (la de proforma se usa desde cada proforma)."""
     carpeta = Path(carpeta)
-    return sorted(p for p in carpeta.glob("*.docx") if not p.name.startswith("~$")) if carpeta.exists() else []
+    if not carpeta.exists():
+        return []
+    return sorted(p for p in carpeta.glob("*.docx") if not p.name.startswith("~$") and p.name != PLANTILLA_PROFORMA)

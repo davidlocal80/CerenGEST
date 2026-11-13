@@ -90,8 +90,31 @@
 {% if hitos %}
 <h2>Hitos de facturación</h2>
 <div class="tabla"><table>
-  <tr><th>Hito</th><th class="num">%</th><th class="num">Importe (base)</th><th>Estado</th></tr>
-  {% for h in hitos %}<tr><td>{{ h.nombre }}</td><td class="num">{{ h.pct | pct }}</td><td class="num">{{ h.importe_cent | euros }}</td><td>{{ h.estado }}</td></tr>{% endfor %}
+  <tr><th>Hito</th><th class="num">%</th><th class="num">Importe (base)</th><th>Estado</th><th></th></tr>
+  {% for h in hitos %}<tr><td>{{ h.nombre }}</td><td class="num">{{ h.pct | pct }}</td><td class="num">{{ h.importe_cent | euros }}</td>
+    <td>{{ h.estado }}{% if h.factura_ref %} ({{ h.factura_ref }}){% endif %}</td>
+    <td>{% if h.estado == 'pendiente' %}<a href="{{ url_for('proforma_nueva', id_expediente=e.id, hito=h.id) }}">Proforma</a>{% endif %}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+
+<h2 id="proformas">Facturas proforma</h2>
+<p class="sub">Sin validez fiscal: piden el pago antes de emitir la factura en la AEAT.
+  <a href="{{ url_for('proforma_nueva', id_expediente=e.id) }}">Nueva proforma sin hito</a></p>
+{% if proformas %}
+<div class="tabla"><table>
+  <tr><th>Número</th><th>Fecha</th><th>Concepto</th><th class="num">Total</th><th>Estado</th><th></th></tr>
+  {% for pf in proformas %}
+  <tr><td>{{ pf.numero }}</td><td>{{ pf.fecha | fecha }}</td><td>{{ pf.concepto }}</td><td class="num">{{ pf.total_cent | euros }}</td>
+    <td>{{ ESTADOS_PROFORMA[pf.estado] }}{% if pf.factura_ref %}: {{ pf.factura_ref }}{% endif %}</td>
+    <td>{% if pf.estado == 'emitida' %}
+      <form class="fila" method="post" action="{{ url_for('proforma_accion', id_proforma=pf.id) }}" style="margin:0">
+        <input type="hidden" name="_token" value="{{ token }}">
+        {% if hay_plantilla_proforma %}<button name="accion" value="documento">PDF</button>{% endif %}
+        <input name="factura" placeholder="Nº factura AEAT" style="width:9em">
+        <button name="accion" value="factura">Facturada</button>
+        <button name="accion" value="anular" class="enlace">Anular</button>
+      </form>{% endif %}</td></tr>
+  {% endfor %}
 </table></div>
 {% endif %}
 

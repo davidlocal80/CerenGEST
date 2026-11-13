@@ -9,7 +9,7 @@ huecos {{ … }} y las líneas {%p … %} / {%tr … %}. Si en la carpeta de pla
 hay un logo.jpg / logo.jpeg / logo.png, se pone arriba a la izquierda.
 
 Las facturas no tienen plantilla: las emite la aplicación Verifactu de la AEAT y
-CerenGEST solo las importa.
+CerenGEST solo las importa. Sí la tiene la factura proforma (sin validez fiscal).
 """
 
 from __future__ import annotations
@@ -241,7 +241,70 @@ def crear_hoja_encargo(destino: Path, logo: Path | None = None) -> None:
     doc.save(destino)
 
 
-PLANTILLAS = (("presupuesto.docx", crear_presupuesto), ("hoja_encargo.docx", crear_hoja_encargo))
+def crear_proforma(destino: Path, logo: Path | None = None) -> None:
+    """Maqueta de la factura del estudio (F24_061), marcada como proforma sin validez fiscal.
+
+    Sin QR ni leyenda VERI*FACTU: no es una factura. La factura real se emite en la AEAT.
+    """
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Pt
+
+    doc = _documento(logo)
+    p = _p(doc, "FACTURA PROFORMA", negrita=True, justificado=False, antes=8)
+    p.runs[0].font.size = Pt(13)
+    _p(doc, "Documento sin validez fiscal. No es una factura: la factura se emitirá al recibir el pago.",
+       justificado=False).runs[0].italic = True
+
+    t = doc.add_table(rows=0, cols=2)
+    for a, b in (("Proforma: {{ proforma.numero }}", "Fecha: {{ proforma.fecha_corta }}"),
+                 ("Expediente: {{ expediente.codigo }}", "")):
+        c = t.add_row().cells
+        c[0].text, c[1].text = a, b
+        c[1].paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    for c in t.rows[0].cells:
+        c.paragraphs[0].runs[0].bold = True
+
+    _apartado(doc, "CLIENTE:")
+    _p(doc, "{{ promotor.nombre }}", negrita=True, justificado=False)
+    _p(doc, "{%p if promotor.nif %}")
+    _p(doc, "NIF: {{ promotor.nif }}", justificado=False)
+    _p(doc, "{%p endif %}")
+    _p(doc, "{{ promotor.direccion }}", justificado=False)
+    _p(doc, "{{ promotor.cp }} {{ promotor.municipio }}{% if promotor.provincia %} ({{ promotor.provincia }}){% endif %}",
+       justificado=False)
+
+    _p(doc, antes=8)
+    t = doc.add_table(rows=0, cols=2)
+    t.style = "Table Grid"
+    filas = [("CONCEPTO", "IMPORTE"), ("{{ proforma.concepto }}", "{{ proforma.base }}"),
+             ("BASE IMPONIBLE", "{{ proforma.base }}"), ("IVA {{ proforma.iva_pct }}", "{{ proforma.iva }}"),
+             ("{%tr if proforma.suplidos %}", ""), ("Suplidos: tasas (sin IVA)", "{{ proforma.suplidos }}"),
+             ("{%tr endif %}", ""), ("TOTAL", "{{ proforma.total }}")]
+    for a, b in filas:
+        c = t.add_row().cells
+        c[0].text, c[1].text = a, b
+        c[1].paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        if a in ("CONCEPTO", "TOTAL"):
+            for celda in c:
+                celda.paragraphs[0].runs[0].bold = True
+    from docx.shared import Cm
+
+    for fila in t.rows:
+        fila.cells[0].width, fila.cells[1].width = Cm(12), Cm(3)
+    _p(doc, "{%p if proforma.notas %}")
+    _p(doc, "{{ proforma.notas }}", antes=6)
+    _p(doc, "{%p endif %}")
+
+    _p(doc, "{%p if estudio.iban %}")
+    _p(doc, "Pago por transferencia: IBAN {{ estudio.iban }} (incluir «{{ proforma.numero }}» en el concepto).",
+       justificado=False, antes=10)
+    _p(doc, "{%p endif %}")
+    _p(doc, "En {{ estudio.municipio }} a {{ proforma.fecha }}", justificado=False, antes=14)
+    doc.save(destino)
+
+
+PLANTILLAS = (("presupuesto.docx", crear_presupuesto), ("hoja_encargo.docx", crear_hoja_encargo),
+              ("proforma.docx", crear_proforma))
 
 
 def crear_si_faltan(carpeta: Path | str) -> list[Path]:

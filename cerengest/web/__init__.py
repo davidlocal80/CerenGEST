@@ -88,6 +88,56 @@ def opcion(texto) -> str:
 
 # --- Aplicación -------------------------------------------------------------------
 
+# Menú lateral por áreas: (área, [(etiqueta, endpoint o None si aún no existe, prefijos que la marcan, nota)]).
+# El área activa se deduce de la pantalla en la que se está; solo se ven sus opciones.
+AREAS = [
+    ("Gestión", [
+        ("Inicio", "inicio", ("inicio",), ""),
+        ("Expedientes", "expedientes", ("expediente", "pem_", "proforma", "documento"), ""),
+        ("Presupuestos", "presupuestos", ("presupuesto",), ""),
+        ("Clientes y proveedores", "terceros", ("tercero",), ""),
+        ("Horas", "horas_pantalla", ("horas",), ""),
+        ("Control de obra", None, (), "fase 4"),
+    ]),
+    ("Contabilidad", [
+        ("Asientos y cuentas", "contabilidad", ("contabilidad", "asiento"), ""),
+        ("Facturas", None, (), "fases 5–6"),
+        ("Bancos", None, (), "fase 7"),
+        ("Impuestos", None, (), "fase 8"),
+    ]),
+    ("Configuración", [
+        ("Datos del estudio", "estudio", ("estudio", "categorias", "copia", "exportar"), ""),
+        ("Calculadora y tarifas anuales", "calculadora_config", ("calculadora",), ""),
+        ("Técnicos", "tecnicos", ("tecnico",), ""),
+        ("Equipo y coste hora", "equipo_pantalla", ("equipo",), ""),
+        ("Costes de obras", "costes_obras", ("costes_obras",), ""),
+        ("Personal y nóminas", None, (), "fase 10"),
+    ]),
+]
+
+
+def area_de(endpoint: str | None) -> str:
+    endpoint = endpoint or ""
+    mejor, largo = AREAS[0][0], 0
+    for area, opciones in AREAS:
+        for _, _, prefijos, _ in opciones:
+            for p in prefijos:
+                if endpoint.startswith(p) and len(p) > largo:
+                    mejor, largo = area, len(p)
+    return mejor
+
+
+def opcion_activa(endpoint: str | None) -> str | None:
+    endpoint = endpoint or ""
+    activa, largo = None, 0
+    for _, opciones in AREAS:
+        for etiqueta, _, prefijos, _ in opciones:
+            for p in prefijos:
+                if endpoint.startswith(p) and len(p) > largo:
+                    activa, largo = etiqueta, len(p)
+    return activa
+
+
 def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None = None,
               carpeta_copias: Path | None = None, carpeta_exportaciones: Path | None = None,
               carpeta_plantillas: Path | None = None, carpeta_documentos: Path | None = None) -> Flask:
@@ -114,7 +164,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
     @app.context_processor
     def comunes():
-        return {"token": token, "info": entidad.info(con), "seccion": request.endpoint or ""}
+        return {"token": token, "info": entidad.info(con), "seccion": request.endpoint or "", "AREAS": AREAS,
+                "area_activa": area_de(request.endpoint), "opcion_activa": opcion_activa(request.endpoint)}
 
     def volver(destino: str | None = None):
         return redirect(destino or request.referrer or url_for("inicio"))
@@ -322,6 +373,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                                    (id_expediente,)).fetchall(),
             partes_exp=horas_mod.partes(con, expediente_id=id_expediente, limite=20),
             equipo=horas_mod.equipo(con), hoy=date.today().isoformat(),
+            proformas=con.execute("SELECT * FROM proformas WHERE expediente_id = ? ORDER BY numero DESC",
+                                  (id_expediente,)).fetchall(),
             hitos=con.execute(
                 "SELECT * FROM hitos_facturacion WHERE expediente_id = ? AND estado <> 'anulado' ORDER BY orden",
                 (id_expediente,)).fetchall(),
@@ -428,4 +481,5 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     fase2.registrar_pem(app, con, ejecutar, volver)
     fase2.registrar_costes_obras(app, con, ejecutar, volver)
     fase2.registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
+    fase2.registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
     return app
