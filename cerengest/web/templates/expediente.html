@@ -95,6 +95,14 @@
     {% if horas_exp.consumido is not none %}<tr><td colspan="2">Consumido del presupuesto</td>
       <td class="num {{ 'aviso error' if horas_exp.consumido > 1 }}">{{ horas_exp.consumido | pct }}</td></tr>{% endif %}
     {% if horas_exp.coste_cent %}<tr><td colspan="2">Coste del personal</td><td class="num">{{ horas_exp.coste_cent | euros }}</td></tr>{% endif %}
+    {% if horas_exp.horas_con_beneficio is not none %}
+    <tr><td colspan="2">Horas rentables con beneficio</td>
+      <td class="num {{ 'aviso error' if horas_exp.total_real > horas_exp.horas_con_beneficio }}">{{ horas_exp.horas_con_beneficio | horas }}</td></tr>
+    <tr><td colspan="2">Horas para cubrir costes</td>
+      <td class="num {{ 'aviso error' if horas_exp.total_real > horas_exp.horas_equilibrio }}">{{ horas_exp.horas_equilibrio | horas }}</td></tr>
+    <tr><td colspan="3" class="sub">Quedan {{ [horas_exp.horas_con_beneficio - horas_exp.total_real, 0] | max | horas }} h antes de perder el beneficio
+      y {{ [horas_exp.horas_equilibrio - horas_exp.total_real, 0] | max | horas }} h antes de perder dinero.</td></tr>
+    {% endif %}
   </table></div>
   {% if equipo %}
   <form class="panel" method="post" action="{{ url_for('horas_registrar') }}">

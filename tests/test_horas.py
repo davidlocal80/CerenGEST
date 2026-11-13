@@ -89,3 +89,11 @@ def test_borrar_parte(datos):
     id_parte = horas.registrar(con, AYER, david, 3, expediente_id=id_e)
     horas.borrar(con, id_parte)
     assert horas.de_expediente(con, id_e)["total_real"] == 0
+
+
+def test_horas_rentables_del_expediente(datos):
+    con, david, _, id_e = datos
+    horas.registrar(con, AYER, david, 10, expediente_id=id_e)
+    r = horas.de_expediente(con, id_e)
+    assert r["horas_equilibrio"] == pytest.approx(79.8, abs=0.05)
+    assert r["horas_con_beneficio"] == pytest.approx(69.4, abs=0.05)

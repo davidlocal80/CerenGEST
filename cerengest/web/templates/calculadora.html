@@ -161,6 +161,13 @@
         <tr><th>Ingreso neto</th><th class="num">{{ r.rentabilidad.ingreso_neto | eur }}</th></tr>
         <tr><td>Ingreso neto por hora</td><td class="num">{{ r.rentabilidad.neto_por_hora | eur }}</td></tr>
         <tr><td>Margen sobre coste completo</td><td class="num">{{ r.rentabilidad.margen_coste_completo | eur }}</td></tr>
+        {% if r.rentabilidad.horas_con_beneficio %}
+        <tr><th>Horas de dedicación rentables</th><th class="num"></th></tr>
+        <tr><td>Con el {{ cfg.p.beneficio_coste | pct }} de beneficio</td>
+          <td class="num {{ 'aviso error' if r.rentabilidad.horas_con_beneficio | float < r.total_horas | float }}">{{ r.rentabilidad.horas_con_beneficio | horas }} h</td></tr>
+        <tr><td>Para cubrir costes (incluido tu sueldo)</td>
+          <td class="num {{ 'aviso error' if r.rentabilidad.horas_equilibrio | float < r.total_horas | float }}">{{ r.rentabilidad.horas_equilibrio | horas }} h</td></tr>
+        {% endif %}
       </table>
     </div>
     <div class="panel">

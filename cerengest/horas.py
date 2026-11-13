@@ -133,14 +133,35 @@ def partes(con, *, persona_id: str | None = None, mes: str | None = None, expedi
 
 # --- Comparativas -----------------------------------------------------------------------
 
+def _aceptado(con, id_expediente: str):
+    return con.execute("SELECT * FROM presupuestos WHERE expediente_id = ? AND estado = 'aceptado'"
+                       " ORDER BY version DESC LIMIT 1", (id_expediente,)).fetchone()
+
+
 def _presupuestadas(con, id_expediente: str) -> dict[str, float] | None:
-    p = con.execute("SELECT resultado FROM presupuestos WHERE expediente_id = ? AND estado = 'aceptado'"
-                    " ORDER BY version DESC LIMIT 1", (id_expediente,)).fetchone()
+    p = _aceptado(con, id_expediente)
     if not p:
         return None
     r = json.loads(p["resultado"])
     return {"TECNICO": float(r["horas_tecnicas"]), "IMPREVISTO": float(r["horas_imprevistos"]),
             "VIAJE": float(r["horas_viaje"])}
+
+
+def _rentables(con, id_expediente: str) -> dict[str, float | None]:
+    """Horas que se pueden dedicar para que el encargo aceptado salga rentable,
+    con el coste hora actual del despacho."""
+    from decimal import Decimal
+
+    from . import calculadora as calc
+
+    p = _aceptado(con, id_expediente)
+    if not p:
+        return {"horas_equilibrio": None, "horas_con_beneficio": None}
+    r, entrada = json.loads(p["resultado"]), json.loads(p["entrada"])
+    disponible = (Decimal(r["base"]) - Decimal(r["kilometraje"]) - Decimal(r["rc"])
+                  - Decimal(entrada.get("externalizado", "0")))
+    cfg = calc.cargar_config(con, date.today().year)
+    return {k: (float(v) if v is not None else None) for k, v in calc.horas_rentables(cfg, disponible).items()}
 
 
 def de_expediente(con, id_expediente: str) -> dict:
@@ -159,6 +180,7 @@ def de_expediente(con, id_expediente: str) -> dict:
     return {
         "reales": reales, "presupuestadas": presup, "total_real": total_real, "total_presupuestado": total_presup,
         "consumido": (total_real / total_presup) if total_presup else None, "coste_cent": coste_cent,
+        **_rentables(con, id_expediente),
     }
 
 

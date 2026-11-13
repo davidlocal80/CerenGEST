@@ -364,6 +364,7 @@ def calcular(cfg: Config, e: Entrada) -> Resultado:
         "estructura": estructura, "beneficio_antes_impuestos": beneficio, "impuestos": impuestos,
         "ingreso_neto": neto, "neto_por_hora": neto / total_h if total_h else CERO,
         "margen_coste_completo": base - km - e.externalizado - rc - total_h * cfg.coste_hora,
+        **horas_rentables(cfg, base - km - e.externalizado - rc),
     }
 
     fases = [{"nombre": n, "pct": pct, "importe": base * pct} for n, pct in cfg.fases.get(tipo.grupo_fases, [])]
@@ -410,6 +411,21 @@ def _arquicostes(cfg: Config, e: Entrada, lineas, f_comp, f_rend, tarifa) -> dic
         }
     return {"k": k, "horas_base": base, "incremento_distancia": dist, "horas_100": h100,
             "fases": fases, "total": total, "precio": total * tarifa, "por_grupo": por_grupo}
+
+
+def horas_rentables(cfg: Config, disponible: Decimal) -> dict[str, Decimal | None]:
+    """Cuántas horas se pueden dedicar al encargo para que salga rentable.
+
+    `disponible` = lo que queda de la base imponible tras pagar kilometraje,
+    externalizados y RC. Con el coste hora del despacho (personal + estructura):
+    - horas de equilibrio: se cubren todos los costes, incluido tu sueldo objetivo;
+    - horas con beneficio: además queda el beneficio sobre coste configurado.
+    """
+    ch = cfg.coste_hora
+    if not ch:
+        return {"horas_equilibrio": None, "horas_con_beneficio": None}
+    return {"horas_equilibrio": disponible / ch,
+            "horas_con_beneficio": disponible / (ch * (1 + cfg.p["beneficio_coste"]))}
 
 
 def centimos(valor: Decimal) -> int:

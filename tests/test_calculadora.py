@@ -112,3 +112,14 @@ def test_entrada_ida_y_vuelta_json():
 def test_parametro_no_numerico(con):
     with pytest.raises(DatoInvalido):
         calc.guardar_parametro(con, 2026, "eur_km", "mucho")
+
+
+def test_horas_rentables(cfg):
+    r = calc.calcular(cfg, EJEMPLO)
+    disponible = r.base - r.kilometraje - r.rc
+    assert r.rentabilidad["horas_equilibrio"] == disponible / cfg.coste_hora
+    assert r.rentabilidad["horas_con_beneficio"] < r.rentabilidad["horas_equilibrio"]
+    # Tarifa 50 €/h y coste hora 44,65 €/h: con 71,3 h se cubren costes (79,8 h)
+    # pero no se llega al 15 % de beneficio objetivo (69,4 h).
+    assert round(r.rentabilidad["horas_equilibrio"], 1) == D("79.8")
+    assert round(r.rentabilidad["horas_con_beneficio"], 1) == D("69.4")
