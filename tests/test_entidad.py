@@ -11,7 +11,7 @@ def test_crear_y_reabrir_con_almacen(tmp_path):
     datos = entidad.info(con)
     assert datos.nombre == "CEREN Arquitectura C.B."
     assert datos.tipo == "comunidad_bienes"
-    assert datos.version_esquema == 1
+    assert datos.version_esquema == entidad.esquema.VERSION_ACTUAL
     assert len(recuperacion.split("-")) == 14
 
 

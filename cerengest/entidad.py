@@ -9,15 +9,14 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 
 import sqlcipher3
 
-from . import claves
+from . import claves, esquema
+from .bd import ahora, transaccion
 
 EXTENSION = ".cgdb"
-VERSION_ESQUEMA = 1
 TIPOS_ENTIDAD = ("comunidad_bienes", "persona_fisica")
 _ID_VALIDO = re.compile(r"^[a-z0-9][a-z0-9_-]{1,39}$")
 
@@ -48,7 +47,7 @@ def ruta_entidad(carpeta: Path | str, id_entidad: str) -> Path:
 
 
 def _conectar(ruta: Path, clave: bytes) -> sqlcipher3.Connection:
-    con = sqlcipher3.connect(str(ruta))
+    con = sqlcipher3.connect(str(ruta), isolation_level=None)
     # Clave en bruto (32 bytes): sin derivación PBKDF2, porque ya es aleatoria.
     con.execute(f"PRAGMA key = \"x'{clave.hex()}'\"")
     try:
@@ -79,25 +78,24 @@ def crear_entidad(
 
     clave = claves.generar_clave()
     con = _conectar(ruta, clave)
-    with con:
-        con.executescript(
-            """
-            CREATE TABLE metadatos (
-                clave TEXT PRIMARY KEY,
-                valor TEXT NOT NULL
-            );
-            """
-        )
-        con.executemany(
-            "INSERT INTO metadatos (clave, valor) VALUES (?, ?)",
-            [
-                ("id", id_entidad),
-                ("nombre", nombre),
-                ("tipo", tipo),
-                ("creada", datetime.now(timezone.utc).isoformat(timespec="seconds")),
-                ("version_esquema", str(VERSION_ESQUEMA)),
-            ],
-        )
+    try:
+        with transaccion(con):
+            con.execute("CREATE TABLE metadatos (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)")
+            con.executemany(
+                "INSERT INTO metadatos (clave, valor) VALUES (?, ?)",
+                [
+                    ("id", id_entidad),
+                    ("nombre", nombre),
+                    ("tipo", tipo),
+                    ("creada", ahora()),
+                    ("version_esquema", "0"),
+                ],
+            )
+        esquema.migrar(con)
+    except Exception:
+        con.close()
+        ruta.unlink(missing_ok=True)
+        raise
     claves.guardar_en_almacen(id_entidad, clave)
     return con, claves.a_recuperacion(clave)
 
@@ -118,7 +116,9 @@ def abrir_entidad(ruta: Path | str, clave: bytes | None = None) -> sqlcipher3.Co
                 f"Este equipo no tiene la clave de «{_id_desde_ruta(ruta)}». "
                 "Introdúcela con la clave de recuperación."
             )
-    return _conectar(ruta, clave)
+    con = _conectar(ruta, clave)
+    esquema.migrar(con)
+    return con
 
 
 def restaurar_con_recuperacion(ruta: Path | str, texto_recuperacion: str) -> sqlcipher3.Connection:

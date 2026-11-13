@@ -24,6 +24,16 @@ class AlmacenMemoria(KeyringBackend):
         del self.datos[(service, username)]
 
 
+@pytest.fixture
+def con(tmp_path):
+    """Entidad de prueba recién creada."""
+    from cerengest import entidad
+
+    conexion, _ = entidad.crear_entidad(tmp_path, "prueba", "Entidad de prueba", "comunidad_bienes")
+    yield conexion
+    conexion.close()
+
+
 @pytest.fixture(autouse=True)
 def almacen_memoria():
     anterior = keyring.get_keyring()

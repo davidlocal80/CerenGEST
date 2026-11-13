@@ -31,6 +31,23 @@ Documento completo de requisitos: https://claude.ai/artifact/ASGrZWPxf7L8FNn8uie
 - Cobros pendientes; previsión de tesorería e impuestos; obras firmadas para la RC; protección de datos; rentabilidad.
 - Impresos colegiales por fase; hojas de encargo.
 
+## Interfaz
+- Aplicación web local: un acceso directo arranca un pequeño servidor Python solo en 127.0.0.1 y abre el navegador. Funciona sin internet.
+- Menú lateral por áreas, selector de entidad arriba, búsqueda global y fichas con pestañas.
+- Tecnología: HTML generado en el servidor con htmx (sin compilación ni frameworks pesados).
+
+## Ficha de datos generales del expediente (añadido 13/11/2026)
+- Cada encargo o proyecto tiene una ficha única con los datos que luego alimentan planos, memoria, presupuesto e impresos de colegios y ayuntamientos. Se teclean una sola vez.
+- Bloques: promotor(es) y representante (vinculados a Terceros); técnicos con su papel (proyectista, DO, DEO, coordinador de seguridad), titulación y nº de colegiado; emplazamiento (dirección, municipio, CP, referencia catastral, coordenadas); datos de la obra (tipo de intervención, uso, plantas, superficies, PEM, plazo); urbanismo (clasificación, calificación, ordenanza, parcela).
+- Campos propios configurables por tipo de encargo.
+- Cada dato tiene un nombre fijo (p. ej. `promotor.nombre`, `obra.pem`) que usan las plantillas de documentos.
+- Algunos datos cambian según la fase (PEM del básico frente al de ejecución): se guarda su historial por fase.
+- Autocompletar desde la referencia catastral con el servicio web público del Catastro.
+- Salidas: plantillas Word para memoria y hoja de encargo; impresos PDF rellenables de colegios y ayuntamientos; datos para el cajetín de los planos.
+- Planos en AutoCAD: el cajetín será un bloque con atributos cuyas etiquetas coinciden con los nombres de campo (p. ej. PROMOTOR_NOMBRE). CerenGEST exporta los datos del expediente y una rutina AutoLISP los vuelca en los cajetines del dibujo. Probar con un plano real del estudio.
+- Técnicos: catálogo propio (internos y colaboradores habituales) con titulación, colegio y nº de colegiado; en cada expediente se eligen y se les asigna su papel.
+- Impresos de colegios y ayuntamientos: David los irá dejando en datos_prueba/ para estudiar cómo rellenarlos.
+
 ## Datos de partida (copias en datos_prueba/)
 - CUENTAS_CEREN_2025.xlsx: 65 facturas a 52 clientes en 2025.
 - HONORARIOS_2026_2.xlsx: calculadora, registro, planificación, partes de horas (pendiente de pulir).
