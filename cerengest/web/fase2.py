@@ -1,0 +1,204 @@
+"""Pantallas de la fase 2: calculadora, presupuestos y configuración de honorarios."""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from decimal import Decimal
+
+from flask import abort, flash, redirect, render_template, request, url_for
+
+from .. import calculadora as calc
+from .. import presupuestos as pres
+from ..expedientes import leer_numero
+from ..terceros import DatoInvalido
+
+ETIQUETAS_PRESUPUESTO = {"borrador": "Borrador", "enviado": "Enviado", "aceptado": "Aceptado",
+                         "rechazado": "Rechazado", "sustituido": "Sustituido"}
+ETIQUETAS_BLOQUE_TAREA = {"TECNICO": "Técnico", "IMPREVISTO": "Imprevisto"}
+ETIQUETAS_UNIDAD = {"FIJO": "Fijo", "UD": "Por unidad", "M2": "Por 100 m²", "HA": "Por hectárea",
+                    "VISITA": "Por visita de obra"}
+
+
+def _num(texto, defecto=None) -> Decimal | None:
+    texto = (texto or "").strip()
+    if not texto:
+        return defecto
+    try:
+        return leer_numero(texto)
+    except Exception as exc:
+        raise DatoInvalido(f"«{texto}» no es un número.") from exc
+
+
+def entrada_desde_formulario(form, cfg: calc.Config) -> calc.Entrada:
+    """Convierte el formulario de la calculadora en una Entrada."""
+    tipo = form.get("tipo", "")
+    niveles = {}
+    for factor in cfg.orden_factores:
+        nivel = form.get(f"factor:{factor}")
+        if nivel:
+            niveles[factor] = nivel
+    ajustes = {}
+    if form.get("_tareas"):
+        for orden in form.get("_tareas").split(","):
+            if not orden:
+                continue
+            incluir = form.get(f"incluir:{orden}") == "1"
+            horas = _num(form.get(f"horas:{orden}"))
+            if not incluir or horas is not None:
+                ajustes[int(orden)] = {"incluir": incluir, "horas": horas}
+    manuales = []
+    for i in range(1, 6):
+        horas = _num(form.get(f"manual_horas:{i}"))
+        if horas:
+            manuales.append({"bloque": form.get(f"manual_bloque:{i}", "TECNICO"),
+                             "tarea": form.get(f"manual_tarea:{i}", "").strip() or "Línea manual", "horas": horas})
+    descuento = _num(form.get("descuento"), Decimal(0))
+    return calc.Entrada(
+        tipo=tipo, superficie=_num(form.get("superficie"), Decimal(0)), unidades=_num(form.get("unidades"), Decimal(0)),
+        visitas=_num(form.get("visitas"), Decimal(0)), km_ida=_num(form.get("km_ida"), Decimal(0)),
+        viajes=_num(form.get("viajes")), pem=_num(form.get("pem")), suplidos=_num(form.get("suplidos"), Decimal(0)),
+        externalizado=_num(form.get("externalizado"), Decimal(0)), descuento_pct=descuento / 100,
+        plazo_semanas=_num(form.get("plazo_semanas")), niveles=niveles, subuso=form.get("subuso") or None,
+        ajustes=ajustes, manuales=manuales,
+    )
+
+
+def registrar(app, con, ejecutar, volver):
+    app.jinja_env.globals.update(ETIQUETAS_PRESUPUESTO=ETIQUETAS_PRESUPUESTO,
+                                 ETIQUETAS_BLOQUE_TAREA=ETIQUETAS_BLOQUE_TAREA, ETIQUETAS_UNIDAD=ETIQUETAS_UNIDAD)
+    app.jinja_env.filters["horas"] = lambda v: "" if v in (None, "") else f"{Decimal(str(v)):.1f}".replace(".", ",")
+    app.jinja_env.filters["pct"] = lambda v: "" if v in (None, "") else f"{Decimal(str(v)) * 100:.1f} %".replace(".", ",")
+    app.jinja_env.filters["tipo_de_entrada"] = lambda t: json.loads(t).get("tipo", "") if t else ""
+    app.jinja_env.filters["eur"] = lambda v: "" if v in (None, "") else _euros_decimal(v)
+
+    def config():
+        return calc.cargar_config(con, date.today().year)
+
+    # --- Presupuestos -----------------------------------------------------------------
+    @app.get("/presupuestos")
+    def presupuestos():
+        filtro = request.args.get("estado", "")
+        sql = """SELECT p.*, e.codigo, e.titulo, e.id AS expediente_id, t.nombre AS cliente
+                 FROM presupuestos p JOIN expedientes e ON e.id = p.expediente_id
+                 LEFT JOIN terceros t ON t.id = e.cliente_id"""
+        params = []
+        if filtro:
+            sql += " WHERE p.estado = ?"
+            params.append(filtro)
+        filas = con.execute(sql + " ORDER BY p.fecha DESC, e.codigo DESC, p.version DESC LIMIT 300", params).fetchall()
+        return render_template("presupuestos.html", presupuestos=filas, filtro=filtro,
+                               pendientes=pres.pendientes_respuesta(con, 15), estadisticas=pres.estadisticas(con),
+                               caducado=pres.caducado)
+
+    @app.get("/expedientes/<id_expediente>/presupuesto/nuevo")
+    def presupuesto_nuevo(id_expediente):
+        e = con.execute("SELECT * FROM expedientes WHERE id = ?", (id_expediente,)).fetchone() or abort(404)
+        cfg = config()
+        if not cfg.tipos:
+            flash("Antes de presupuestar hay que configurar al menos un tipo de encargo en la calculadora.", "error")
+            return redirect(url_for("calculadora_config"))
+        tipo = request.args.get("tipo") or (e["tipo_encargo"] if e["tipo_encargo"] in cfg.tipos else next(iter(cfg.tipos)))
+        entrada = calc.Entrada(tipo=tipo)
+        return render_template("calculadora.html", e=e, cfg=cfg, entrada=entrada, p=None, r=None, editable=True)
+
+    @app.post("/expedientes/<id_expediente>/presupuesto")
+    def presupuesto_crear(id_expediente):
+        try:
+            entrada = entrada_desde_formulario(request.form, config())
+        except DatoInvalido as exc:
+            flash(str(exc), "error")
+            return volver()
+        id_p, ok = ejecutar(pres.crear, con, id_expediente, entrada, notas=request.form.get("notas") or None,
+                            ok="Presupuesto calculado y guardado como borrador.")
+        return redirect(url_for("presupuesto", id_presupuesto=id_p)) if ok else volver()
+
+    @app.get("/presupuestos/<id_presupuesto>")
+    def presupuesto(id_presupuesto):
+        p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_presupuesto,)).fetchone() or abort(404)
+        e = con.execute("SELECT * FROM expedientes WHERE id = ?", (p["expediente_id"],)).fetchone()
+        entrada = calc.Entrada.desde_json(p["entrada"])
+        cfg = calc.cargar_config(con, int(p["fecha"][:4]))
+        hitos = con.execute("SELECT * FROM hitos_facturacion WHERE presupuesto_id = ? ORDER BY orden",
+                            (id_presupuesto,)).fetchall()
+        return render_template("calculadora.html", e=e, cfg=cfg, entrada=entrada, p=p, r=json.loads(p["resultado"]),
+                               editable=p["estado"] == "borrador", hitos=hitos, caducado=pres.caducado(p))
+
+    @app.post("/presupuestos/<id_presupuesto>/recalcular")
+    def presupuesto_recalcular(id_presupuesto):
+        p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_presupuesto,)).fetchone() or abort(404)
+        try:
+            entrada = entrada_desde_formulario(request.form, calc.cargar_config(con, int(p["fecha"][:4])))
+        except DatoInvalido as exc:
+            flash(str(exc), "error")
+            return volver()
+        ejecutar(pres.recalcular, con, id_presupuesto, entrada, request.form.get("notas") or None, ok="Recalculado.")
+        return volver()
+
+    @app.post("/presupuestos/<id_presupuesto>/<accion>")
+    def presupuesto_accion(id_presupuesto, accion):
+        if accion == "enviar":
+            ejecutar(pres.enviar, con, id_presupuesto, request.form.get("fecha") or None,
+                     ok="Marcado como enviado. Te avisaré si pasan 15 días sin respuesta.")
+        elif accion == "aceptar":
+            ejecutar(pres.aceptar, con, id_presupuesto, request.form.get("fecha") or None,
+                     ok="Aceptado: el expediente pasa a encargo y se han creado los hitos de facturación.")
+        elif accion == "rechazar":
+            ejecutar(pres.rechazar, con, id_presupuesto, request.form.get("fecha") or None,
+                     request.form.get("motivo") or None, ok="Marcado como rechazado.")
+        elif accion == "nueva_version":
+            id_nuevo, ok = ejecutar(pres.nueva_version, con, id_presupuesto, ok="Nueva versión creada como borrador.")
+            if ok:
+                return redirect(url_for("presupuesto", id_presupuesto=id_nuevo))
+        else:
+            abort(404)
+        return volver()
+
+    # --- Configuración de la calculadora -------------------------------------------------
+    @app.get("/calculadora")
+    def calculadora_config():
+        anio = int(request.args.get("anio") or date.today().year)
+        cfg = calc.cargar_config(con, anio)
+        tipo_sel = request.args.get("tipo") or (next(iter(cfg.tipos)) if cfg.tipos else None)
+        tareas = con.execute("SELECT * FROM plantillas_tareas WHERE tipo = ? ORDER BY orden", (tipo_sel,)).fetchall()
+        grupos = sorted({g for g, in con.execute("SELECT DISTINCT grupo FROM fases_facturacion")} | {"TRABAJO"})
+        return render_template("calculadora_config.html", cfg=cfg, anio=anio, parametros=calc.PARAMETROS,
+                               tipo_sel=tipo_sel, tareas=tareas, grupos=grupos)
+
+    @app.post("/calculadora/parametros")
+    def calculadora_parametros():
+        anio = int(request.form.get("anio") or date.today().year)
+        errores = 0
+        for clave in calc.PARAMETROS:
+            if clave in request.form:
+                _, ok = ejecutar(calc.guardar_parametro, con, anio, clave, request.form[clave].strip())
+                errores += not ok
+        if not errores:
+            flash(f"Parámetros de {anio} guardados.", "ok")
+        return volver()
+
+    @app.post("/calculadora/tipo")
+    def calculadora_tipo():
+        f = request.form
+        ejecutar(calc.guardar_tipo, con, f.get("codigo"), f.get("descripcion"), f.get("viajes_defecto"),
+                 f.get("unidades"), f.get("grupo_fases"), ok="Tipo de encargo guardado.")
+        return redirect(url_for("calculadora_config", tipo=(f.get("codigo") or "").strip().upper()))
+
+    @app.post("/calculadora/tarea")
+    def calculadora_tarea():
+        f = request.form
+        datos = (f.get("bloque"), f.get("tarea"), f.get("horas_fijas"), f.get("horas_unidad"), f.get("unidad"),
+                 f.get("nota") or None, f.get("fase_arq") or None)
+        if f.get("borrar"):
+            ejecutar(calc.borrar_tarea, con, f["id"], ok="Tarea quitada de la plantilla.")
+        elif f.get("id"):
+            ejecutar(calc.modificar_tarea, con, f["id"], *datos, ok="Tarea guardada.")
+        else:
+            ejecutar(calc.nueva_tarea, con, f.get("tipo"), *datos, ok="Tarea añadida.")
+        return volver()
+
+
+def _euros_decimal(v) -> str:
+    from . import euros
+
+    return euros(calc.centimos(Decimal(str(v))))

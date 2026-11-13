@@ -19,6 +19,11 @@
   <div class="cifra"><div class="et">Pendiente de cobro</div><div class="val">{{ resumen.pendiente_cobro | euros }}</div></div>
 </div>
 
+{% if resumen.sin_respuesta %}
+<div class="aviso importante" style="margin-top:12px">{{ resumen.sin_respuesta }} presupuesto{{ 's' if resumen.sin_respuesta > 1 }} enviado{{ 's' if resumen.sin_respuesta > 1 }} hace más de 15 días sin respuesta.
+  <a href="{{ url_for('presupuestos') }}">Ver cuáles</a></div>
+{% endif %}
+
 <h2>Últimos expedientes</h2>
 <div class="tabla"><table>
   <tr><th>Código</th><th>Título</th><th>Cliente</th><th>Estado</th></tr>

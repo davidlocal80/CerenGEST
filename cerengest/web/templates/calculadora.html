@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block titulo %}{% if p %}Presupuesto v{{ p.version }} {{ e.codigo }}{% else %}Nuevo presupuesto{% endif %}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('expediente', id_expediente=e.id) }}">← {{ e.codigo }} · {{ e.titulo }}</a></p>
+<div class="cabecera">
+  <div>
+    <h1>{% if p %}Presupuesto v{{ p.version }}{% else %}Nuevo presupuesto{% endif %}</h1>
+    <p class="sub">
+      {% if p %}<span class="etiqueta {{ 'encargo' if p.estado == 'enviado' else ('terminado' if p.estado == 'aceptado' else ('rechazado' if p.estado == 'rechazado' else '')) }}">{{ ETIQUETAS_PRESUPUESTO[p.estado] }}</span>
+        {% if caducado %}<span class="etiqueta rechazado">caducado</span>{% endif %}
+        · {{ p.fecha | fecha }}{% if p.fecha_envio %} · enviado {{ p.fecha_envio | fecha }}{% endif %}
+        {% if p.fecha_respuesta %} · respuesta {{ p.fecha_respuesta | fecha }}{% endif %}
+        · validez {{ p.validez_dias }} días
+      {% else %}Rellena los datos y pulsa «Calcular». Se guarda como borrador; podrás cambiarlo hasta enviarlo.{% endif %}
+    </p>
+  </div>
+  {% if p %}
+  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start">
+    {% if p.estado == 'borrador' %}
+    <form method="post" action="{{ url_for('presupuesto_accion', id_presupuesto=p.id, accion='enviar') }}">
+      <input type="hidden" name="_token" value="{{ token }}"><button class="primario">Marcar como enviado</button></form>
+    {% endif %}
+    {% if p.estado in ('borrador', 'enviado') %}
+    <form method="post" action="{{ url_for('presupuesto_accion', id_presupuesto=p.id, accion='aceptar') }}">
+      <input type="hidden" name="_token" value="{{ token }}"><button>Aceptado por el cliente</button></form>
+    <details><summary>Rechazado…</summary>
+      <form class="fila" method="post" action="{{ url_for('presupuesto_accion', id_presupuesto=p.id, accion='rechazar') }}">
+        <input type="hidden" name="_token" value="{{ token }}">
+        <input name="motivo" placeholder="motivo (opcional)"><button>Marcar rechazado</button></form>
+    </details>
+    {% endif %}
+    {% if p.estado != 'borrador' %}
+    <form method="post" action="{{ url_for('presupuesto_accion', id_presupuesto=p.id, accion='nueva_version') }}">
+      <input type="hidden" name="_token" value="{{ token }}"><button>Nueva versión</button></form>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% set tipo = cfg.tipos.get(entrada.tipo) %}
+<form method="post" action="{{ url_for('presupuesto_recalcular', id_presupuesto=p.id) if p else url_for('presupuesto_crear', id_expediente=e.id) }}">
+<input type="hidden" name="_token" value="{{ token }}">
+<fieldset {{ 'disabled' if not editable }} style="border:none;padding:0;margin:0">
+<div class="dos">
+  <div class="panel">
+    <h2 style="margin-top:0">Datos del encargo</h2>
+    <div class="campos">
+      <label class="ancho">Tipo de encargo
+        <select name="tipo" {% if not p %}onchange="location.search='?tipo='+this.value"{% endif %}>
+          {% for t in cfg.tipos.values() %}<option value="{{ t.codigo }}" {{ 'selected' if t.codigo == entrada.tipo }}>{{ t.codigo }} · {{ t.descripcion }}</option>{% endfor %}
+        </select></label>
+      <label>Superficie (m²)<input name="superficie" value="{{ entrada.superficie | numero if entrada.superficie }}"></label>
+      <label>Unidades{% if tipo and tipo.unidades %} ({{ tipo.unidades }}){% endif %}<input name="unidades" value="{{ entrada.unidades | numero if entrada.unidades }}"></label>
+      <label>Visitas de obra<input name="visitas" value="{{ entrada.visitas | numero if entrada.visitas }}"></label>
+      <label>Distancia de ida (km)<input name="km_ida" value="{{ entrada.km_ida | numero if entrada.km_ida }}"></label>
+      <label>Nº de viajes<input name="viajes" value="{{ entrada.viajes | numero if entrada.viajes is not none }}"
+        placeholder="por defecto: {{ (tipo.viajes_defecto | numero) if tipo else '' }} + visitas"></label>
+      <label>Plazo de entrega (semanas)<input name="plazo_semanas" value="{{ entrada.plazo_semanas | numero if entrada.plazo_semanas }}"></label>
+      <label>Suplidos: tasas, visado (€)<input name="suplidos" value="{{ entrada.suplidos | numero if entrada.suplidos }}"></label>
+      <label>Externalizado: coste (€)<input name="externalizado" value="{{ entrada.externalizado | numero if entrada.externalizado }}"></label>
+      <label>Descuento comercial (%)<input name="descuento" value="{{ (entrada.descuento_pct * 100) | numero if entrada.descuento_pct }}"></label>
+      {% if entrada.tipo == 'PROYECTO_DO' %}
+      <label>PEM (€), para el contraste<input name="pem" value="{{ entrada.pem | numero if entrada.pem }}"></label>
+      <label>Subuso ArquiCOSTES<select name="subuso"><option value="">—</option>
+        {% for s in cfg.subusos %}<option {{ 'selected' if s == entrada.subuso }}>{{ s }}</option>{% endfor %}</select></label>
+      {% endif %}
+      <label class="ancho">Notas<textarea name="notas" rows="2">{{ p.notas if p and p.notas else '' }}</textarea></label>
+    </div>
+  </div>
+  <div class="panel">
+    <h2 style="margin-top:0">Complejidad y rendimiento</h2>
+    <p class="sub" style="margin-top:-4px">Multiplican las horas de las tareas. Sin elegir = nivel básico.</p>
+    <div class="campos">
+      {% for factor in cfg.orden_factores %}
+      <label>{{ factor }} <span class="heredado">({{ cfg.grupo_factor[factor] }})</span>
+        <select name="factor:{{ factor }}">
+          {% for nivel, inc in cfg.factores[factor].items() %}
+          <option value="{{ nivel }}" {{ 'selected' if entrada.niveles.get(factor) == nivel }}>{{ nivel }}{% if inc %} (+{{ inc | pct }}){% endif %}</option>
+          {% endfor %}
+        </select></label>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{% if r %}
+<h2>Tareas</h2>
+<p class="sub">Quita las que no procedan o escribe otras horas en «Ajustadas». Abajo puedes añadir líneas propias.</p>
+<div class="tabla"><table>
+  <tr><th>Incluir</th><th>Tarea</th><th>Unidad</th><th class="num">Cantidad</th><th class="num">Calculadas</th>
+      <th class="num">Ajustadas</th><th class="num">Finales</th><th class="num">Importe</th></tr>
+  {% set ordenes = [] %}
+  {% for l in r.lineas if l.orden is number %}
+    {% set _ = ordenes.append(l.orden|string) %}
+    <tr class="{{ '' if l.incluir else 'anulado' }}">
+      <td><input type="checkbox" name="incluir:{{ l.orden }}" value="1" {{ 'checked' if l.incluir }}></td>
+      <td>{{ l.tarea }} <span class="etiqueta">{{ ETIQUETAS_BLOQUE_TAREA[l.bloque] }}</span>
+        {% if l.nota %}<br><span class="heredado">{{ l.nota }}</span>{% endif %}</td>
+      <td>{{ ETIQUETAS_UNIDAD[l.unidad] }}</td>
+      <td class="num">{{ l.cantidad | numero }}</td>
+      <td class="num">{{ l.horas_calculadas | horas }}</td>
+      <td class="num"><input name="horas:{{ l.orden }}" size="5" style="text-align:right"
+          value="{{ l.horas_ajustadas | numero if l.horas_ajustadas is not none }}"></td>
+      <td class="num">{{ l.horas_finales | horas }}</td>
+      <td class="num">{{ l.importe | eur }}</td>
+    </tr>
+  {% endfor %}
+  {% set manuales = entrada.manuales %}
+  {% for i in range(1, 6) %}
+    {% set m = manuales[i-1] if manuales | length >= i else none %}
+    {% if m or (editable and i <= manuales | length + 1) %}
+    <tr>
+      <td>M{{ i }}</td>
+      <td colspan="4" style="display:flex;gap:6px">
+        <select name="manual_bloque:{{ i }}"><option value="TECNICO">Técnico</option>
+          <option value="IMPREVISTO" {{ 'selected' if m and m.bloque == 'IMPREVISTO' }}>Imprevisto</option></select>
+        <input name="manual_tarea:{{ i }}" value="{{ m.tarea if m else '' }}" placeholder="línea propia" style="flex:1"></td>
+      <td class="num"><input name="manual_horas:{{ i }}" size="5" style="text-align:right" value="{{ m.horas | numero if m else '' }}"></td>
+      <td></td><td></td>
+    </tr>
+    {% endif %}
+  {% endfor %}
+</table></div>
+<input type="hidden" name="_tareas" value="{{ ordenes | join(',') }}">
+{% endif %}
+{% if editable %}<p><button class="primario">{{ 'Recalcular' if p else 'Calcular' }}</button></p>{% endif %}
+</fieldset>
+</form>
+
+{% if r %}
+<div class="dos">
+  <div class="panel">
+    <h2 style="margin-top:0">Resumen</h2>
+    <table>
+      <tr><td>Horas técnicas</td><td class="num">{{ r.horas_tecnicas | horas }} h</td></tr>
+      <tr><td>Horas de imprevistos ({{ r.pct_imprevistos | pct }})</td><td class="num">{{ r.horas_imprevistos | horas }} h</td></tr>
+      <tr><td>Horas de viaje ({{ r.viajes | numero }} viajes)</td><td class="num">{{ r.horas_viaje | horas }} h</td></tr>
+      <tr><th>Total horas</th><th class="num">{{ r.total_horas | horas }} h</th></tr>
+      <tr><td>Honorarios por horas (a {{ r.tarifa | eur }}/h, factor {{ r.factor | numero }})</td><td class="num">{{ r.honorarios | eur }}</td></tr>
+      <tr><td>Responsabilidad civil ({{ r.pct_rc | pct }})</td><td class="num">{{ r.rc | eur }}</td></tr>
+      <tr><td>Kilometraje</td><td class="num">{{ r.kilometraje | eur }}</td></tr>
+      {% if r.externalizado | float %}<tr><td>Externalizado (+ gestión)</td><td class="num">{{ r.externalizado | eur }}</td></tr>{% endif %}
+      {% if r.descuento | float %}<tr><td>Descuento</td><td class="num">{{ r.descuento | eur }}</td></tr>{% endif %}
+      <tr><th>Base imponible (redondeada)</th><th class="num">{{ r.base | eur }}</th></tr>
+      <tr><td>IVA</td><td class="num">{{ r.iva | eur }}</td></tr>
+      {% if r.suplidos | float %}<tr><td>Suplidos (sin IVA)</td><td class="num">{{ r.suplidos | eur }}</td></tr>{% endif %}
+      <tr><th>TOTAL</th><th class="num">{{ r.total | eur }}</th></tr>
+      <tr><td class="sub">€/h efectivos</td><td class="num sub">{{ r.euros_hora_efectivos | eur }}</td></tr>
+      <tr><td class="sub">Semanas a dedicación completa</td><td class="num sub">{{ r.semanas_dedicacion | horas }}</td></tr>
+      {% if r.dedicacion_plazo %}<tr><td class="sub">Dedicación necesaria para el plazo</td>
+        <td class="num {{ 'aviso error' if r.dedicacion_plazo | float > 1 }}">{{ r.dedicacion_plazo | pct }}{% if r.dedicacion_plazo | float > 1 %} · ¡no cabe!{% endif %}</td></tr>{% endif %}
+    </table>
+  </div>
+  <div>
+    <div class="panel">
+      <h2 style="margin-top:0">Rentabilidad</h2>
+      <table>
+        <tr><td>Gastos de estructura</td><td class="num">{{ r.rentabilidad.estructura | eur }}</td></tr>
+        <tr><td>Beneficio antes de impuestos (incluye tu sueldo)</td><td class="num">{{ r.rentabilidad.beneficio_antes_impuestos | eur }}</td></tr>
+        <tr><td>Impuestos</td><td class="num">{{ r.rentabilidad.impuestos | eur }}</td></tr>
+        <tr><th>Ingreso neto</th><th class="num">{{ r.rentabilidad.ingreso_neto | eur }}</th></tr>
+        <tr><td>Ingreso neto por hora</td><td class="num">{{ r.rentabilidad.neto_por_hora | eur }}</td></tr>
+        <tr><td>Margen sobre coste completo</td><td class="num">{{ r.rentabilidad.margen_coste_completo | eur }}</td></tr>
+      </table>
+    </div>
+    <div class="panel">
+      <h2 style="margin-top:0">{{ 'Hitos de facturación' if hitos else 'Fases de facturación' }}</h2>
+      <table>
+        {% if hitos %}
+          {% for h in hitos %}<tr class="{{ 'anulado' if h.estado == 'anulado' }}"><td>{{ h.nombre }}</td><td class="num">{{ h.pct | pct }}</td>
+            <td class="num">{{ h.importe_cent | euros }}</td><td>{{ h.estado }}</td></tr>{% endfor %}
+        {% else %}
+          {% for f in r.fases %}<tr><td>{{ f.nombre }}</td><td class="num">{{ f.pct | pct }}</td><td class="num">{{ f.importe | eur }}</td></tr>{% endfor %}
+        {% endif %}
+      </table>
+    </div>
+  </div>
+</div>
+{% if r.arquicostes %}
+<details class="panel" open>
+  <summary>Contraste con ArquiCOSTES</summary>
+  <p class="sub">k = {{ r.arquicostes.k | numero }} · horas base {{ r.arquicostes.horas_base | horas }} · al 100 % {{ r.arquicostes.horas_100 | horas }} ·
+    fases marcadas {{ r.arquicostes.total | horas }} h → {{ r.arquicostes.precio | eur }}</p>
+  <div class="tabla"><table>
+    <tr><th>Fase</th><th class="num">Tu plantilla</th><th class="num">ArquiCOSTES</th></tr>
+    {% for g, v in r.arquicostes.por_grupo.items() %}
+    <tr><td>{{ g }}</td><td class="num">{{ v.plantilla | horas }}</td><td class="num">{{ v.arquicostes | horas }}</td></tr>
+    {% endfor %}
+  </table></div>
+</details>
+{% endif %}
+{% endif %}
+{% endblock %}

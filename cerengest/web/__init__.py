@@ -14,6 +14,7 @@ from flask import Flask, abort, flash, redirect, render_template, request, url_f
 
 from .. import contabilidad as cont
 from .. import copias, entidad
+from .. import presupuestos as presupuestos_mod
 from .. import expedientes as exp
 from .. import terceros as ter
 from ..contabilidad import Linea
@@ -63,6 +64,10 @@ def numero(texto) -> str:
         d = Decimal(str(texto))
     except InvalidOperation:
         return str(texto)
+    if d == d.to_integral_value():
+        d = d.quantize(Decimal(1))
+    else:
+        d = d.normalize()
     entero, _, decimales = format(d, "f").partition(".")
     return _miles(entero) + ("," + decimales if decimales else "")
 
@@ -133,6 +138,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         recuperacion = estado.pop("recuperacion", None)
         por_estado = dict(con.execute("SELECT estado, count(*) FROM expedientes GROUP BY estado").fetchall())
         resumen = {
+            "sin_respuesta": len(presupuestos_mod.pendientes_respuesta(con, 15)),
             "clientes": con.execute("SELECT count(*) FROM terceros WHERE es_cliente = 1 AND baja = 0").fetchone()[0],
             "expedientes": sum(por_estado.values()),
             "por_estado": por_estado,
@@ -297,6 +303,11 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             datos_plantilla=exp.ficha(con, id_expediente, fase),
             todos_terceros=con.execute("SELECT id, nombre FROM terceros WHERE baja = 0 ORDER BY nombre COLLATE NOCASE").fetchall(),
             todos_tecnicos=ter.tecnicos_activos(con),
+            presupuestos=con.execute(
+                "SELECT * FROM presupuestos WHERE expediente_id = ? ORDER BY version DESC", (id_expediente,)).fetchall(),
+            hitos=con.execute(
+                "SELECT * FROM hitos_facturacion WHERE expediente_id = ? AND estado <> 'anulado' ORDER BY orden",
+                (id_expediente,)).fetchall(),
         )
 
     @app.post("/expedientes/<id_expediente>/ficha")
@@ -375,4 +386,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                  request.form.get("motivo", "").strip() or "sin motivo", ok="Asiento anulado.")
         return volver()
 
+    from . import fase2
+
+    fase2.registrar(app, con, ejecutar, volver)
     return app

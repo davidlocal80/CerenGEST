@@ -11,7 +11,7 @@ import webbrowser
 from pathlib import Path
 
 from .. import claves, copias, entidad
-from ..demo import ID_DEMO, crear_demo
+from ..demo import ID_DEMO, completar_demo_fase2, crear_demo
 from . import crear_app
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -35,6 +35,9 @@ def main() -> None:
         con, recuperacion = crear_demo(CARPETA_DATOS)
     else:
         raise SystemExit(f"No existe la entidad «{args.entidad}» en {CARPETA_DATOS}.")
+
+    if args.entidad == ID_DEMO and not con.execute("SELECT 1 FROM tipos_encargo").fetchone():
+        completar_demo_fase2(con)  # demo creada antes de la fase 2
 
     clave = claves.leer_de_almacen(args.entidad)
     copia = copias.copia_si_toca(con, CARPETA_COPIAS, clave)

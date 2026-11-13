@@ -32,7 +32,7 @@ def crear_demo(carpeta: Path | str):
                            colegio="COAAT Granada", num_colegiado="1111")
 
     e1 = exp.crear_expediente(con, "E26_001", "Vivienda unifamiliar aislada en Ogíjares",
-                              tipo_encargo="PROY_VIV", estado="encargo", cliente_id=c1,
+                              tipo_encargo="PROYECTO_DO", estado="encargo", cliente_id=c1,
                               procedencia="Recomendación", importe_cent=1452000)
     exp.asignar_persona(con, e1, c1, "promotor")
     exp.asignar_tecnico(con, e1, t1, "proyectista")
@@ -52,13 +52,15 @@ def crear_demo(carpeta: Path | str):
     exp.fijar_dato(con, e1, "obra.pem", "245.000", fase="ejecucion")
 
     e2 = exp.crear_expediente(con, "E26_002", "Certificado energético piso C/ Manuel de Falla",
-                              tipo_encargo="CEE_PISO", estado="terminado", cliente_id=c3,
+                              tipo_encargo="CEE_PISO", estado="presupuesto", cliente_id=c3,
                               procedencia="Inmobiliaria", importe_cent=16500)
     exp.asignar_persona(con, e2, c3, "promotor")
     exp.asignar_tecnico(con, e2, t1, "proyectista")
 
-    exp.crear_expediente(con, "E26_003", "Reforma de nave en Armilla", tipo_encargo="PROY_REF",
-                         cliente_id=c2, procedencia="Web", importe_cent=600000)
+    e3 = exp.crear_expediente(con, "E26_003", "Informe de patologías en nave de Armilla", tipo_encargo="INFORME",
+                              cliente_id=c2, procedencia="Web")
+
+    completar_demo_fase2(con, e1, e2, e3)
 
     cont.registrar_asiento(con, "2026-02-15", "Factura 2026-001 · E26_002", [
         Linea("430", debe_cent=17325, tercero_id=c3, expediente_id=e2),
@@ -73,3 +75,28 @@ def crear_demo(carpeta: Path | str):
         Linea("629", debe_cent=4000), Linea("472", debe_cent=840), Linea("572", haber_cent=4840),
     ])
     return con, recuperacion
+
+
+def completar_demo_fase2(con, id_vivienda: str | None = None, id_cee: str | None = None,
+                         id_informe: str | None = None) -> None:
+    """Configuración de la calculadora y presupuestos de ejemplo (fase 2)."""
+    from datetime import date, timedelta
+    from decimal import Decimal as D
+
+    from . import calculadora as calc
+    from . import presupuestos as pres
+    from .calculadora_config import CONFIG_DEMO
+
+    calc.cargar_configuracion(con, CONFIG_DEMO, date.today().year)
+    if id_cee:
+        p = pres.crear(con, id_cee, calc.Entrada(tipo="CEE_PISO", superficie=D(85), km_ida=D(5)))
+        pres.enviar(con, p)
+        pres.aceptar(con, p)
+    if id_informe:
+        hace = (date.today() - timedelta(days=20)).isoformat()
+        p = pres.crear(con, id_informe, calc.Entrada(tipo="INFORME", unidades=D(4), km_ida=D(12)), fecha=hace)
+        pres.enviar(con, p, hace)
+    if id_vivienda:
+        pres.crear(con, id_vivienda, calc.Entrada(
+            tipo="PROYECTO_DO", superficie=D("186.4"), visitas=D(20), km_ida=D(15), pem=D(245000),
+            subuso="Unifamiliar aislada", niveles={"Topográfica": "Desniveles mínimos"}, plazo_semanas=D(16)))

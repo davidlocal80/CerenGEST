@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block titulo %}Presupuestos{% endblock %}
+{% block contenido %}
+<h1>Presupuestos</h1>
+<p class="sub">Para hacer uno nuevo, entra en el expediente y pulsa «Nuevo presupuesto».</p>
+
+{% if pendientes %}
+<div class="aviso importante">
+  <strong>{{ pendientes | length }} presupuesto{{ 's' if pendientes | length > 1 }} enviado{{ 's' if pendientes | length > 1 }} hace más de 15 días sin respuesta:</strong>
+  {% for p in pendientes %}<br><a href="{{ url_for('presupuesto', id_presupuesto=p.id) }}">{{ p.codigo }} v{{ p.version }}</a>
+    · {{ p.cliente or 'sin cliente' }}{% if p.telefono %} · {{ p.telefono }}{% endif %} · enviado {{ p.fecha_envio | fecha }}{% endfor %}
+</div>
+{% endif %}
+
+<form class="fila" method="get" style="margin-bottom:12px">
+  <label>Estado<select name="estado" onchange="this.form.submit()">
+    <option value="">Todos</option>
+    {% for k, v in ETIQUETAS_PRESUPUESTO.items() %}<option value="{{ k }}" {{ 'selected' if filtro == k }}>{{ v }}</option>{% endfor %}
+  </select></label>
+</form>
+
+<div class="tabla"><table>
+  <tr><th>Expediente</th><th>Cliente</th><th>Fecha</th><th class="num">Horas</th><th class="num">Base</th><th class="num">Total</th><th>Estado</th></tr>
+  {% for p in presupuestos %}
+  <tr>
+    <td><a href="{{ url_for('presupuesto', id_presupuesto=p.id) }}">{{ p.codigo }} v{{ p.version }}</a><br><span class="sub">{{ p.titulo }}</span></td>
+    <td>{{ p.cliente or '' }}</td><td>{{ p.fecha | fecha }}</td>
+    <td class="num">{{ p.horas_total | horas }}</td><td class="num">{{ p.base_cent | euros }}</td><td class="num">{{ p.total_cent | euros }}</td>
+    <td><span class="etiqueta {{ 'encargo' if p.estado == 'enviado' else ('terminado' if p.estado == 'aceptado' else ('rechazado' if p.estado == 'rechazado' else '')) }}">{{ ETIQUETAS_PRESUPUESTO[p.estado] }}</span>
+      {% if caducado(p) %}<span class="etiqueta rechazado">caducado</span>{% endif %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="sub">Todavía no hay presupuestos.</td></tr>
+  {% endfor %}
+</table></div>
+
+<div class="dos" style="margin-top:14px">
+  {% for titulo, clave in (("Por procedencia", "procedencia"), ("Por tipo de encargo", "tipo")) %}
+  <div>
+    <h2>Aceptación {{ titulo | lower }}</h2>
+    <div class="tabla"><table>
+      <tr><th></th><th class="num">Decididos</th><th class="num">Aceptados</th><th class="num">%</th><th class="num">Base media</th><th class="num">€/h</th></tr>
+      {% for f in estadisticas[clave] %}
+      <tr><td>{{ f.clave }}</td><td class="num">{{ f.presupuestos }}</td><td class="num">{{ f.aceptados }}</td>
+        <td class="num">{{ f.pct_aceptacion | numero }} %</td><td class="num">{{ f.base_media_cent | euros }}</td>
+        <td class="num">{{ f.euros_hora | numero }}</td></tr>
+      {% else %}<tr><td colspan="6" class="sub">Aún no hay presupuestos aceptados o rechazados.</td></tr>{% endfor %}
+    </table></div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

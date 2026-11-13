@@ -1,0 +1,102 @@
+"""Recorre las pantallas con la entidad de demostración (sin navegador)."""
+
+import re
+
+import pytest
+
+from cerengest.demo import crear_demo
+from cerengest.web import crear_app
+
+
+@pytest.fixture
+def cliente(tmp_path):
+    con, recuperacion = crear_demo(tmp_path)
+    app = crear_app(con, recuperacion)
+    app.testing = True
+    c = app.test_client()
+    c.environ_base["HTTP_HOST"] = "127.0.0.1"
+    yield c, con
+    con.close()
+
+
+def _token(html: str) -> str:
+    return re.search(r'name="_token" value="([^"]+)"', html).group(1)
+
+
+def _get(c, url):
+    r = c.get(url, headers={"Host": "127.0.0.1"})
+    assert r.status_code == 200, (url, r.status_code, r.get_data(as_text=True)[:500])
+    return r.get_data(as_text=True)
+
+
+def test_todas_las_pantallas(cliente):
+    c, con = cliente
+    for url in ["/", "/terceros", "/tecnicos", "/expedientes", "/contabilidad", "/presupuestos",
+                "/calculadora", "/calculadora?tipo=PROYECTO_DO"]:
+        _get(c, url)
+    for (id_e,) in con.execute("SELECT id FROM expedientes"):
+        _get(c, f"/expedientes/{id_e}")
+        _get(c, f"/expedientes/{id_e}/presupuesto/nuevo")
+    for (id_p,) in con.execute("SELECT id FROM presupuestos"):
+        _get(c, f"/presupuestos/{id_p}")
+
+
+def test_aviso_de_presupuesto_sin_respuesta(cliente):
+    c, _ = cliente
+    assert "sin respuesta" in _get(c, "/")
+
+
+def test_otro_host_rechazado(cliente):
+    c, _ = cliente
+    assert c.get("/", headers={"Host": "malo.example.com"}).status_code == 403
+
+
+def test_presupuesto_desde_la_pantalla(cliente):
+    c, con = cliente
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_003'").fetchone()[0]
+    token = _token(_get(c, f"/expedientes/{id_e}/presupuesto/nuevo"))
+    r = c.post(f"/expedientes/{id_e}/presupuesto", headers={"Host": "127.0.0.1"}, data={
+        "_token": token, "tipo": "IEE_ITE", "superficie": "1.400", "unidades": "10", "km_ida": "120",
+        "factor:Formal": "Básica"})
+    assert r.status_code == 302
+    id_p = r.headers["Location"].rsplit("/", 1)[1]
+    p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_p,)).fetchone()
+    assert (p["base_cent"], p["version"]) == (418000, 2)
+
+    # Quitar una tarea y añadir una línea manual desde la tabla de tareas
+    html = _get(c, f"/presupuestos/{id_p}")
+    tareas = re.search(r'name="_tareas" value="([^"]*)"', html).group(1)
+    datos = {"_token": token, "tipo": "IEE_ITE", "superficie": "1400", "unidades": "10", "km_ida": "120",
+             "_tareas": tareas, "manual_horas:1": "5", "manual_tarea:1": "Extra", "manual_bloque:1": "TECNICO"}
+    for orden in tareas.split(","):
+        if orden != "4":
+            datos[f"incluir:{orden}"] = "1"
+    c.post(f"/presupuestos/{id_p}/recalcular", headers={"Host": "127.0.0.1"}, data=datos)
+    p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_p,)).fetchone()
+    assert p["horas_total"] == pytest.approx(71.3 - 3.8 + 5)
+    _get(c, f"/presupuestos/{id_p}")
+
+    for accion in ("enviar", "aceptar"):
+        assert c.post(f"/presupuestos/{id_p}/{accion}", headers={"Host": "127.0.0.1"},
+                      data={"_token": token}).status_code == 302
+    assert con.execute("SELECT estado FROM expedientes WHERE id = ?", (id_e,)).fetchone()[0] == "encargo"
+
+
+def test_sin_token_rechazado(cliente):
+    c, con = cliente
+    id_e = con.execute("SELECT id FROM expedientes LIMIT 1").fetchone()[0]
+    r = c.post(f"/expedientes/{id_e}/presupuesto", headers={"Host": "127.0.0.1"}, data={"tipo": "IEE_ITE"})
+    assert r.status_code == 403
+
+
+def test_editar_plantilla(cliente):
+    c, con = cliente
+    token = _token(_get(c, "/calculadora?tipo=INFORME"))
+    c.post("/calculadora/tarea", headers={"Host": "127.0.0.1"}, data={
+        "_token": token, "tipo": "INFORME", "bloque": "TECNICO", "tarea": "Fotografías", "horas_fijas": "1,5",
+        "horas_unidad": "0", "unidad": "FIJO"})
+    fila = con.execute("SELECT * FROM plantillas_tareas WHERE tarea = 'Fotografías'").fetchone()
+    assert fila["horas_fijas"] == 1.5 and fila["orden"] == 4
+    c.post("/calculadora/parametros", headers={"Host": "127.0.0.1"}, data={"_token": token, "anio": "2026",
+                                                                           "tarifa_manual": "55"})
+    assert con.execute("SELECT valor FROM calc_parametros WHERE anio = 2026 AND clave = 'tarifa_manual'").fetchone()[0] == "55"

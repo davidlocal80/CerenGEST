@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block titulo %}Calculadora{% endblock %}
+{% block contenido %}
+<h1>Calculadora de honorarios</h1>
+<p class="sub">Parámetros del año, coste hora del despacho, tipos de encargo y plantillas de tareas.
+  Los cambios afectan a los presupuestos nuevos o recalculados; los enviados conservan su cálculo.</p>
+
+<div class="rejilla" style="margin-bottom:14px">
+  <div class="cifra"><div class="et">Tarifa aplicada {{ anio }}</div><div class="val">{{ cfg.tarifa | eur }}/h</div>
+    <div class="et">{{ 'desde el coste hora' if cfg.p.tarifa_modo == 'COSTE' else 'tarifa manual' }}</div></div>
+  <div class="cifra"><div class="et">Coste hora del despacho</div><div class="val">{{ cfg.coste_hora | eur }}</div>
+    <div class="et">directo {{ cfg.coste_directo_hora | eur }} · estructura {{ cfg.coste_indirecto_hora | eur }}</div></div>
+  <div class="cifra"><div class="et">Tarifa sugerida</div><div class="val">{{ cfg.tarifa_sugerida | eur }}/h</div>
+    <div class="et">coste + {{ cfg.p.beneficio_coste | pct }} de beneficio</div></div>
+  <div class="cifra"><div class="et">Responsabilidad civil</div><div class="val">{{ cfg.pct_rc | pct }}</div>
+    <div class="et">{{ cfg.horas_produccion | horas }} h de producción al año</div></div>
+</div>
+
+<details class="panel">
+  <summary>Parámetros de {{ anio }}</summary>
+  <form method="post" action="{{ url_for('calculadora_parametros') }}">
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="anio" value="{{ anio }}">
+    <div class="campos">
+      {% for clave, (defecto, etiqueta) in parametros.items() %}
+      <label>{{ etiqueta }}
+        {% if clave == 'tarifa_modo' %}
+        <select name="tarifa_modo"><option {{ 'selected' if cfg.p.tarifa_modo == 'MANUAL' }}>MANUAL</option>
+          <option {{ 'selected' if cfg.p.tarifa_modo == 'COSTE' }}>COSTE</option></select>
+        {% else %}<input name="{{ clave }}" value="{{ cfg.p[clave] | numero }}">{% endif %}
+      </label>
+      {% endfor %}
+    </div>
+    <p class="sub">Los porcentajes van en tanto por uno: 0,21 = 21 %.</p>
+    <p><button class="primario">Guardar parámetros</button></p>
+  </form>
+</details>
+
+<h2>Plantillas de tareas por tipo de encargo</h2>
+<div class="pestanas">
+  {% for t in cfg.tipos.values() %}
+  <a href="{{ url_for('calculadora_config', tipo=t.codigo) }}" class="{{ 'activa' if t.codigo == tipo_sel }}">{{ t.codigo }}</a>
+  {% endfor %}
+</div>
+
+{% set t = cfg.tipos.get(tipo_sel) %}
+<details class="panel" {{ 'open' if not t }}>
+  <summary>{{ 'Datos del tipo ' ~ t.codigo if t else 'Nuevo tipo de encargo' }}</summary>
+  <form method="post" action="{{ url_for('calculadora_tipo') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label>Código<input name="codigo" value="{{ t.codigo if t else '' }}" placeholder="CEE_PISO" required></label>
+      <label class="ancho">Descripción<input name="descripcion" value="{{ t.descripcion if t else '' }}" required></label>
+      <label>Viajes por defecto<input name="viajes_defecto" value="{{ t.viajes_defecto | numero if t else '1' }}"></label>
+      <label>Qué son las «unidades»<input name="unidades" value="{{ t.unidades or '' if t else '' }}" placeholder="viviendas + locales"></label>
+      <label>Fases de facturación<select name="grupo_fases">
+        {% for g in grupos %}<option {{ 'selected' if t and t.grupo_fases == g }}>{{ g }}</option>{% endfor %}</select></label>
+    </div>
+    <p><button>Guardar tipo</button></p>
+  </form>
+  {% if t %}<p class="sub">Para crear otro tipo, cambia el código y guarda.</p>{% endif %}
+</details>
+
+{% if t %}
+{% for x in tareas %}<form id="t-{{ x.id }}" method="post" action="{{ url_for('calculadora_tarea') }}">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="id" value="{{ x.id }}">
+  <input type="hidden" name="fase_arq" value="{{ x.fase_arq or '' }}"></form>{% endfor %}
+<form id="t-nueva" method="post" action="{{ url_for('calculadora_tarea') }}">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="tipo" value="{{ t.codigo }}"></form>
+<div class="tabla"><table>
+  <tr><th>#</th><th>Bloque</th><th>Tarea</th><th class="num">h fijas</th><th class="num">h / unidad</th><th>Unidad</th><th>Nota</th><th></th></tr>
+  {% for x in tareas %}{% set f = 't-' ~ x.id %}
+  <tr>
+    <td>{{ x.orden }}</td>
+    <td><select form="{{ f }}" name="bloque">{% for b, et in ETIQUETAS_BLOQUE_TAREA.items() %}<option value="{{ b }}" {{ 'selected' if x.bloque == b }}>{{ et }}</option>{% endfor %}</select></td>
+    <td><input form="{{ f }}" name="tarea" value="{{ x.tarea }}" style="width:100%"></td>
+    <td class="num"><input form="{{ f }}" name="horas_fijas" value="{{ x.horas_fijas | numero }}" size="4" style="text-align:right"></td>
+    <td class="num"><input form="{{ f }}" name="horas_unidad" value="{{ x.horas_unidad | numero }}" size="4" style="text-align:right"></td>
+    <td><select form="{{ f }}" name="unidad">{% for u, et in ETIQUETAS_UNIDAD.items() %}<option value="{{ u }}" {{ 'selected' if x.unidad == u }}>{{ et }}</option>{% endfor %}</select></td>
+    <td><input form="{{ f }}" name="nota" value="{{ x.nota or '' }}"></td>
+    <td style="white-space:nowrap"><button form="{{ f }}">Guardar</button> <button form="{{ f }}" class="enlace" name="borrar" value="1" title="Quitar de la plantilla">×</button></td>
+  </tr>
+  {% endfor %}
+  <tr>
+    <td>+</td>
+    <td><select form="t-nueva" name="bloque">{% for b, et in ETIQUETAS_BLOQUE_TAREA.items() %}<option value="{{ b }}">{{ et }}</option>{% endfor %}</select></td>
+    <td><input form="t-nueva" name="tarea" placeholder="Nueva tarea" style="width:100%"></td>
+    <td class="num"><input form="t-nueva" name="horas_fijas" size="4" style="text-align:right"></td>
+    <td class="num"><input form="t-nueva" name="horas_unidad" size="4" style="text-align:right"></td>
+    <td><select form="t-nueva" name="unidad">{% for u, et in ETIQUETAS_UNIDAD.items() %}<option value="{{ u }}">{{ et }}</option>{% endfor %}</select></td>
+    <td><input form="t-nueva" name="nota"></td>
+    <td><button form="t-nueva" class="primario">Añadir</button></td>
+  </tr>
+</table></div>
+<p class="sub">Horas de cada tarea = (h fijas + h/unidad × cantidad) × factor de complejidad. Cantidad: «por 100 m²» = superficie/100; «por unidad» = unidades del encargo; «por visita» = visitas de obra.</p>
+{% endif %}
+{% endblock %}

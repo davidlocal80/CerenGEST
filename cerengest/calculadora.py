@@ -511,3 +511,68 @@ FACTORES_ARQ = {
         "Control de obra": {"Según normativa": 0, "Exhaustivo": 0.05},
     },
 }
+
+
+# --- Edición de tipos y plantillas desde la interfaz -------------------------------------
+
+def guardar_tipo(con, codigo: str, descripcion: str, viajes_defecto=0, unidades: str | None = None,
+                 grupo_fases: str = "TRABAJO") -> None:
+    import re
+
+    codigo = (codigo or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9_]{2,40}", codigo):
+        raise DatoInvalido("El código del tipo va en mayúsculas, sin espacios (p. ej. CEE_PISO).")
+    if not (descripcion or "").strip():
+        raise DatoInvalido("La descripción del tipo es obligatoria.")
+    from .expedientes import leer_numero
+
+    with transaccion(con):
+        con.execute(
+            "INSERT INTO tipos_encargo (codigo, descripcion, viajes_defecto, unidades, grupo_fases)"
+            " VALUES (?, ?, ?, ?, ?) ON CONFLICT (codigo) DO UPDATE SET descripcion = excluded.descripcion,"
+            " viajes_defecto = excluded.viajes_defecto, unidades = excluded.unidades,"
+            " grupo_fases = excluded.grupo_fases",
+            (codigo, descripcion.strip(), float(leer_numero(str(viajes_defecto or 0))), unidades or None,
+             grupo_fases or "TRABAJO"),
+        )
+
+
+def _datos_tarea(bloque, tarea, horas_fijas, horas_unidad, unidad, nota, fase_arq):
+    from .expedientes import leer_numero
+
+    if bloque not in BLOQUES:
+        raise DatoInvalido("El bloque debe ser TÉCNICO o IMPREVISTO.")
+    if unidad not in UNIDADES:
+        raise DatoInvalido(f"La unidad debe ser una de {', '.join(UNIDADES)}.")
+    if not (tarea or "").strip():
+        raise DatoInvalido("La tarea necesita una descripción.")
+    try:
+        fijas, por_ud = float(leer_numero(str(horas_fijas or 0))), float(leer_numero(str(horas_unidad or 0)))
+    except Exception as exc:
+        raise DatoInvalido("Las horas deben ser números.") from exc
+    return (bloque, tarea.strip(), fijas, por_ud, unidad, nota or None, fase_arq or None)
+
+
+def nueva_tarea(con, tipo: str, bloque, tarea, horas_fijas, horas_unidad, unidad, nota=None, fase_arq=None) -> str:
+    datos = _datos_tarea(bloque, tarea, horas_fijas, horas_unidad, unidad, nota, fase_arq)
+    id_t = nuevo_id()
+    with transaccion(con):
+        orden = con.execute("SELECT COALESCE(MAX(orden), 0) + 1 FROM plantillas_tareas WHERE tipo = ?",
+                            (tipo,)).fetchone()[0]
+        con.execute("INSERT INTO plantillas_tareas (id, tipo, orden, bloque, tarea, horas_fijas, horas_unidad,"
+                    " unidad, nota, fase_arq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (id_t, tipo, orden, *datos))
+    return id_t
+
+
+def modificar_tarea(con, id_tarea: str, bloque, tarea, horas_fijas, horas_unidad, unidad, nota=None,
+                    fase_arq=None) -> None:
+    datos = _datos_tarea(bloque, tarea, horas_fijas, horas_unidad, unidad, nota, fase_arq)
+    with transaccion(con):
+        con.execute("UPDATE plantillas_tareas SET bloque = ?, tarea = ?, horas_fijas = ?, horas_unidad = ?,"
+                    " unidad = ?, nota = ?, fase_arq = ? WHERE id = ?", (*datos, id_tarea))
+
+
+def borrar_tarea(con, id_tarea: str) -> None:
+    """Quita la tarea de la plantilla. Los presupuestos ya hechos no cambian (guardan su cálculo)."""
+    with transaccion(con):
+        con.execute("DELETE FROM plantillas_tareas WHERE id = ?", (id_tarea,))

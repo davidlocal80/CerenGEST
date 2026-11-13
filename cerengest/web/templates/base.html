@@ -13,10 +13,11 @@
     <div class="entidad">{{ info.nombre }}</div>
     <div class="menu">
       <a href="{{ url_for('inicio') }}" class="{{ 'activo' if seccion == 'inicio' }}">Inicio</a>
-      <span>Presupuestos <small>(fase 2)</small></span>
+      <a href="{{ url_for('presupuestos') }}" class="{{ 'activo' if seccion.startswith('presupuesto') }}">Presupuestos</a>
       <a href="{{ url_for('expedientes') }}" class="{{ 'activo' if seccion.startswith('expediente') }}">Expedientes</a>
       <a href="{{ url_for('terceros') }}" class="{{ 'activo' if seccion.startswith('tercero') }}">Clientes y proveedores</a>
       <a href="{{ url_for('tecnicos') }}" class="{{ 'activo' if seccion.startswith('tecnico') }}">Técnicos</a>
+      <a href="{{ url_for('calculadora_config') }}" class="{{ 'activo' if seccion.startswith('calculadora') }}">Calculadora</a>
       <span>Horas <small>(fase 2)</small></span>
       <span>Facturas <small>(fases 5–6)</small></span>
       <span>Bancos <small>(fase 7)</small></span>
