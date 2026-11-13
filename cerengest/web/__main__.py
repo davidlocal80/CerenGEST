@@ -1,6 +1,6 @@
-"""Arranque: python -m cerengest.web [--demo] [--puerto 8765] [--sin-navegador]
+"""Arranque: python -m cerengest.web [--entidad demo] [--puerto 8765] [--sin-navegador]
 
-De momento abre la entidad de demostración (datos inventados) en datos/demo.cgdb.
+Sin --entidad abre la de demostración (datos inventados) en datos/demo.cgdb.
 """
 
 from __future__ import annotations
@@ -24,16 +24,19 @@ def main() -> None:
     p = argparse.ArgumentParser(description="CerenGEST — interfaz local")
     p.add_argument("--puerto", type=int, default=8765)
     p.add_argument("--sin-navegador", action="store_true")
+    p.add_argument("--entidad", default=ID_DEMO, help="identificador de la entidad (por defecto, la demo)")
     args = p.parse_args()
 
-    ruta = entidad.ruta_entidad(CARPETA_DATOS, ID_DEMO)
+    ruta = entidad.ruta_entidad(CARPETA_DATOS, args.entidad)
     recuperacion = None
     if ruta.exists():
         con = entidad.abrir_entidad(ruta)
-    else:
+    elif args.entidad == ID_DEMO:
         con, recuperacion = crear_demo(CARPETA_DATOS)
+    else:
+        raise SystemExit(f"No existe la entidad «{args.entidad}» en {CARPETA_DATOS}.")
 
-    clave = claves.leer_de_almacen(ID_DEMO)
+    clave = claves.leer_de_almacen(args.entidad)
     copia = copias.copia_si_toca(con, CARPETA_COPIAS, clave)
     if copia:
         print(f"Copia de seguridad del día: {copia.ruta}")

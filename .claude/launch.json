@@ -7,6 +7,13 @@
       "runtimeArgs": ["-m", "cerengest.web", "--sin-navegador"],
       "port": 8765,
       "url": "http://127.0.0.1:8765"
+    },
+    {
+      "name": "cerengest-migracion",
+      "runtimeExecutable": "D:\\CerenGEST\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": ["-m", "cerengest.web", "--sin-navegador", "--entidad", "ceren_prueba", "--puerto", "8766"],
+      "port": 8766,
+      "url": "http://127.0.0.1:8766"
     }
   ]
 }

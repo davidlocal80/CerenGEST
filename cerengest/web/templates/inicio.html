@@ -9,7 +9,7 @@
 </div>
 {% endif %}
 <h1>{{ info.nombre }}</h1>
-<p class="sub">Entidad «{{ info.id }}» · {{ info.tipo | opcion }} · datos inventados para probar</p>
+<p class="sub">Entidad «{{ info.id }}» · {{ info.tipo | opcion }}{% if info.id == 'demo' %} · datos inventados para probar{% endif %}</p>
 
 <div class="rejilla">
   <div class="cifra"><div class="et">Clientes</div><div class="val">{{ resumen.clientes }}</div></div>
