@@ -68,3 +68,9 @@ Documento completo de requisitos: https://claude.ai/artifact/ASGrZWPxf7L8FNn8uie
 ## Orden de construcción
 1. Núcleo · 2. Presupuestos, expedientes, horas, carpetas, PDF de presupuesto y hoja de encargo · 3. Archivo · 4. Seguimiento de proyecto y obra · 5. Facturas emitidas · 6. Facturas recibidas · 7. Bancos y contabilidad · 8. Clasificación fiscal y modelos · 9. Paneles · 10. Personal y nóminas · 11. Facturae · 12. Resto de entidades.
 Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante el primer trimestre.
+
+## Horas de referencia: CASA y ArquiCOSTES (13/11/2026)
+- David prefiere no usar las fórmulas de horas de sus plantillas: en cada presupuesto quiere ver las horas según CASA y según ArquiCOSTES y elegir una, un valor intermedio o unas horas propias.
+- Dos modos de presupuestar, como en CASA: por tipo de encargo (superficie, uso, tipología, intervención y factores) o por horas (se introducen directamente las horas de documentación y de dirección de obra).
+- Fijado el precio, CerenGEST muestra las horas de dedicación rentables (para cubrir costes y con el beneficio objetivo) y las compara con las apuntadas.
+- Método CASA - Edificación (CACOA/COACYLE) deducido con ~100 simulaciones en la web, sin guardar nada: cerengest/casa.py, verificado con tests/test_casa.py.
