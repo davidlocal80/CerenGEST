@@ -365,8 +365,11 @@ def registrar_pem(app, con, ejecutar, volver):
                                      codigo_ine=muni["codigo_ine"] if muni else None)
             resultado = None
         municipio = pem.municipios().get(entrada.codigo_ine) if entrada.codigo_ine else None
-        return render_template("pem.html", e=e, entrada=entrada, r=resultado, municipio=municipio,
-                               modulos={**pem.MODULOS_DEFECTO, **pem.modulos_configurados(con, date.today().year)},
+        from .. import costes
+
+        recomendados = {t: costes.partida(t, entrada.tipologia, entrada.calidad).valor for t in pem.TIPOS_PARTIDA}
+        return render_template("pem.html", e=e, entrada=entrada, r=resultado, municipio=municipio, COSTES=costes,
+                               modulos={t: (v if v is not None else pem.MODULOS_DEFECTO[t]) for t, v in recomendados.items()},
                                pem_ficha=ficha.get("obra.pem"), fila=fila)
 
     @app.post("/expedientes/<id_expediente>/pem")
@@ -387,7 +390,8 @@ def registrar_pem(app, con, ejecutar, volver):
                 flash(f"No encuentro el municipio «{f.get('municipio')}» en el Catastro: se calcula sin comparar con el colegio.",
                       "error")
             entrada = pem.EntradaPEM(partidas, f.get("tipologia", "unifamiliar_aislada"),
-                                     int(f.get("plantas") or 2), muni["codigo_ine"] if muni else None)
+                                     int(f.get("plantas") or 2), muni["codigo_ine"] if muni else None,
+                                     f.get("calidad", "media"))
         except DatoInvalido as exc:
             flash(str(exc), "error")
             return volver()

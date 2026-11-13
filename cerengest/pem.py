@@ -135,6 +135,7 @@ class EntradaPEM:
     tipologia: str = "unifamiliar_aislada"
     plantas: int = 2                    # sobre rasante, para el COAL
     codigo_ine: str | None = None
+    calidad: str = "media"              # básica / media / alta: elige el módulo recomendado
 
 
 @dataclass
@@ -144,6 +145,7 @@ class ResultadoPEM:
     superficie: Decimal
     pem_m2: Decimal
     comparaciones: list[dict] = field(default_factory=list)
+    referencias: dict = field(default_factory=dict)   # tipo de partida → módulo consolidado y sus fuentes
 
 
 def _r2(x: Decimal) -> Decimal:
@@ -210,8 +212,15 @@ def calcular(e: EntradaPEM, modulos: dict[str, Decimal] | None = None, fecha: da
         raise ValueError(f"Tipología desconocida: {e.tipologia}.")
     if not e.partidas:
         raise ValueError("Añade al menos una partida con superficie.")
+    from . import costes
+
     fecha = fecha or date.today()
-    modulos = {**MODULOS_DEFECTO, **(modulos or {})}
+    referencias = {}
+    for tipo in {p.tipo for p in e.partidas} | {"distribuida"}:
+        c = costes.partida(tipo, e.tipologia, e.calidad, fecha)
+        referencias[tipo] = c
+    recomendados = {t: c.valor for t, c in referencias.items() if c.valor is not None}
+    modulos = {**MODULOS_DEFECTO, **recomendados, **(modulos or {})}
     filas, pem, sup = [], D(0), D(0)
     for p in e.partidas:
         if p.tipo not in TIPOS_PARTIDA:
@@ -226,7 +235,9 @@ def calcular(e: EntradaPEM, modulos: dict[str, Decimal] | None = None, fecha: da
         filas.append({"concepto": p.concepto or TIPOS_PARTIDA[p.tipo], "tipo": p.tipo, "superficie": p.superficie,
                       "modulo": modulo, "importe": _r2(importe)})
     pem = _r2(pem)
-    r = ResultadoPEM(filas, pem, sup, _r2(pem / sup) if sup else D(0))
+    r = ResultadoPEM(filas, pem, sup, _r2(pem / sup) if sup else D(0),
+                     referencias={t: {"valor": c.valor, "minimo": c.minimo, "maximo": c.maximo, "fuentes": c.fuentes}
+                                  for t, c in referencias.items()})
 
     municipio = municipios().get(e.codigo_ine) if e.codigo_ine else None
     if colegios is None:
@@ -273,7 +284,7 @@ def entrada_desde_json(texto: str) -> EntradaPEM:
         partidas=[Partida(p["tipo"], D(p["superficie"]), D(p["modulo"]) if p.get("modulo") is not None else None,
                           p.get("concepto", ""), p.get("grado_rehabilitacion", "completa")) for p in d["partidas"]],
         tipologia=d.get("tipologia", "unifamiliar_aislada"), plantas=int(d.get("plantas", 2)),
-        codigo_ine=d.get("codigo_ine"))
+        codigo_ine=d.get("codigo_ine"), calidad=d.get("calidad", "media"))
 
 
 def modulos_configurados(con, anio: int) -> dict[str, Decimal]:

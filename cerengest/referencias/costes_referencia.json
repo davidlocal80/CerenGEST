@@ -1,0 +1,99 @@
+{
+  "_descripcion": "Fuentes de coste de construcción para estimar el PEM. Cada valor se normaliza a PEM €/m² (los precios de contrata se dividen por factor_pem) y se actualiza con el IPC desde la fecha de la fuente. El módulo recomendado es la mediana de las fuentes. Las referencias de los colegios NO están aquí: solo se usan para comparar (cerengest/pem.py).",
+  "ipc": {
+    "_fuente": "INE, IPC general nacional (base 2021) hasta 12/2025; 10/2026 estimado con la tasa anual adelantada del 4,9 % (INE, 30/10/2026). Sustituir por el dato definitivo cuando se publique.",
+    "2025-02": 117.191, "2025-10": 119.301, "2025-12": 119.942, "2026-10": 125.147
+  },
+  "fuentes": [
+    {
+      "id": "emedos_2025",
+      "nombre": "Emedos nº 195 (1T 2025), precios de edificación",
+      "fecha": "2025-02", "tipo": "PEM", "factor_pem": 1, "actualizar_ipc": true,
+      "ambito": "Media de las zonas Centro (Madrid) y Norte (Vigo); Castilla y León no se publica",
+      "nota": "Media de los modelos de cada tipología (chalets de 125 a 386 m²; viviendas entre medianeras de 70 a 302 m²; edificios de viviendas). La revista advierte que sus precios pueden quedar algo por encima de los habituales.",
+      "valores": {
+        "unifamiliar_aislada": {"basica": 1165.95, "media": 1227.57, "alta": 1329.65},
+        "unifamiliar_hilera": {"basica": 1031.62, "media": 1086.75, "alta": 1178.06},
+        "colectiva": {"basica": 645.58, "media": 788.41, "alta": 877.52}
+      }
+    },
+    {
+      "id": "modulos_arquicostes",
+      "nombre": "Módulos de costes de referencia según usos (subusos de ArquiCOSTES)",
+      "fecha": "2026-01", "tipo": "PEM", "factor_pem": 1, "actualizar_ipc": false,
+      "ambito": "Nacional",
+      "nota": "PDF «Arquitectura residencial / no residencial» aportado por el estudio; sin fecha impresa, se toma como vigente.",
+      "valores": {
+        "unifamiliar_aislada": {"basica": 1037.39, "media": 1542.60, "alta": 2313.38},
+        "unifamiliar_hilera": {"basica": 896.12, "media": 1261.73, "alta": 1863.93},
+        "colectiva": {"basica": 831.44, "media": 1020.11, "alta": 1378.36},
+        "no_distribuida": {"basica": 514.86, "media": 603.42, "alta": 781.56},
+        "nave": {"basica": 405.08, "media": 435.06, "alta": 544.03},
+        "oficinas": {"basica": 1104.61, "media": 1348.73, "alta": 2000.45},
+        "garaje": {"basica": 420.40, "media": 451.51, "alta": 556.19}
+      }
+    },
+    {
+      "id": "mercado_constructoras",
+      "nombre": "Ofertas de constructoras recibidas por el estudio (2025-2026)",
+      "fecha": "2026-11", "tipo": "PEC", "factor_pem": 1.19, "actualizar_ipc": false,
+      "ambito": "Salamanca, Valladolid, Segovia y entorno",
+      "nota": "Horquilla de 1.500 a 2.500 €/m² de precio de contrata en vivienda unifamiliar exenta; se reparte en básica / media / alta y se pasa a PEM quitando gastos generales y beneficio (19 %).",
+      "valores": {
+        "unifamiliar_aislada": {"basica": 1500, "media": 2000, "alta": 2500}
+      }
+    },
+    {
+      "id": "quostra_2026",
+      "nombre": "Quostra, coste de construcción de vivienda unifamiliar (2026)",
+      "url": "https://quostra.com/es-es/blog/coste-construccion-m2/coste-vivienda-unifamiliar",
+      "fecha": "2026-01", "tipo": "PEM", "factor_pem": 1, "actualizar_ipc": false,
+      "ambito": "Nacional, zona de coste medio",
+      "nota": "Calidad media 1.300–1.700 €/m² de PEM (se toma el punto medio).",
+      "valores": {"unifamiliar_aislada": {"media": 1500}}
+    },
+    {
+      "id": "stromproject_2026",
+      "nombre": "Stromproject, presupuesto de obra 2026",
+      "url": "https://stromproject.es/blog/presupuesto-de-obra-2026/",
+      "fecha": "2026-01", "tipo": "PEM", "factor_pem": 1, "actualizar_ipc": false,
+      "ambito": "Nacional",
+      "nota": "Calidad media 1.200–1.500 €/m² (punto medio).",
+      "valores": {"unifamiliar_aislada": {"media": 1350}}
+    },
+    {
+      "id": "buildgets_2026",
+      "nombre": "Buildgets, precio del m² de construcción 2026",
+      "url": "https://www.buildgets.com/precio-m2-construccion.php",
+      "fecha": "2026-01", "tipo": "PEM", "factor_pem": 1, "actualizar_ipc": false,
+      "ambito": "Nacional",
+      "nota": "Unifamiliar 742–1.225 €/m² de PEM, media 951. Es la fuente más baja.",
+      "valores": {"unifamiliar_aislada": {"basica": 742, "media": 951, "alta": 1225}}
+    },
+    {
+      "id": "tobestudio_2026",
+      "nombre": "Tobe Estudio, precio de construcción de una casa en Madrid (2026)",
+      "url": "https://tobestudio.es/precio-construccion-casa-madrid/",
+      "fecha": "2026-01", "tipo": "PEM", "factor_pem": 1, "actualizar_ipc": false,
+      "ambito": "Madrid (algo más caro que Castilla y León)",
+      "nota": "Vivienda aislada ~1.400 €/m² de PEM; contrata ~1.900 (normal) y ~2.400 (alta).",
+      "valores": {"unifamiliar_aislada": {"media": 1400, "alta": 2017}}
+    }
+  ],
+  "proporciones": {
+    "_descripcion": "Fuentes que dan el coste de una partida como proporción del de la parte principal.",
+    "no_distribuida": [
+      {"id": "coacyle_ratio", "nombre": "CRC COACYLE: garajes y porches 0,65 frente a 1,25 de la vivienda", "factor": 0.52},
+      {"id": "coal_ratio", "nombre": "Cuadro COAL: espacios sin distribuir al 50 %", "factor": 0.50}
+    ],
+    "rehabilitacion": [
+      {"id": "coacyle_rehab", "nombre": "CRC COACYLE: rehabilitación completa no estructural 0,92", "factor": 0.92},
+      {"id": "coal_reforma", "nombre": "Cuadro COAL: adaptaciones o reformas × 0,6", "factor": 0.60}
+    ]
+  },
+  "estudio": {
+    "_descripcion": "Módulos que el estudio venía usando en sus PBE (una fuente más, no la única).",
+    "fecha": "2026-05",
+    "valores": {"unifamiliar_aislada": 1700, "no_distribuida": 1100, "rehabilitacion": 1100, "demolicion": 100}
+  }
+}

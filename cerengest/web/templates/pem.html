@@ -3,7 +3,8 @@
 {% block contenido %}
 <p class="sub"><a href="{{ url_for('expediente', id_expediente=e.id) }}">← {{ e.codigo }} · {{ e.titulo }}</a></p>
 <h1>Estimación del PEM</h1>
-<p class="sub">Se estima con los módulos del estudio. Los costes de referencia del colegio se calculan aparte, solo para comparar.
+<p class="sub">Cada partida usa el módulo recomendado (mediana de varias fuentes, actualizada con el IPC) o el que escribas.
+  Los costes de referencia del colegio se calculan aparte, solo para comparar.
   {% if pem_ficha %}PEM actual en la ficha: <strong>{{ pem_ficha | numero }} €</strong>.{% endif %}</p>
 
 <form method="post" action="{{ url_for('pem_calcular', id_expediente=e.id) }}">
@@ -24,16 +25,19 @@
       </tr>
       {% endif %}{% endfor %}
     </table></div>
-    <p class="sub">Módulos por defecto (se cambian en Calculadora → parámetros del año):
+    <div class="campos" style="margin-top:8px">
+      <label>Tipología<select name="tipologia">{% for k, t in PEM.TIPOLOGIAS.items() %}<option value="{{ k }}" {{ 'selected' if entrada.tipologia == k }}>{{ t.etiqueta }}</option>{% endfor %}</select></label>
+      <label>Calidad<select name="calidad">{% for k, et in COSTES.CALIDADES.items() %}<option value="{{ k }}" {{ 'selected' if entrada.calidad == k }}>{{ et }}</option>{% endfor %}</select></label>
+    </div>
+    <p class="sub">Módulos recomendados para esta tipología y calidad:
       {% for k, v in modulos.items() if v %}{{ PEM.TIPOS_PARTIDA[k] | lower }} {{ v | numero }} €/m²{{ ' · ' if not loop.last }}{% endfor %}.
-      Los porches y terrazas cubiertas se miden al 50 %.</p>
+      Deja el módulo vacío para usarlo. Los porches y terrazas cubiertas se miden al 50 %.</p>
   </div>
   <div class="panel">
     <h2 style="margin-top:0">Para comparar con el colegio</h2>
     <div class="campos">
       <label>Municipio<input name="municipio" value="{{ municipio.municipio | title if municipio else '' }}" placeholder="Villacastín"></label>
       <label>Provincia<input name="provincia" value="{{ municipio.provincia | title if municipio else '' }}"></label>
-      <label>Tipología<select name="tipologia">{% for k, t in PEM.TIPOLOGIAS.items() %}<option value="{{ k }}" {{ 'selected' if entrada.tipologia == k }}>{{ t.etiqueta }}</option>{% endfor %}</select></label>
       <label>Plantas sobre rasante<input name="plantas" value="{{ entrada.plantas }}" size="3"></label>
     </div>
     {% if municipio %}<p class="sub">{{ municipio.municipio | title }} ({{ municipio.provincia | title }}) · módulo de construcción del Catastro 2026: {{ municipio.mbc | numero }} €/m² ·
@@ -43,6 +47,27 @@
 </form>
 
 {% if r %}
+{% if r.referencias %}
+<details class="panel" open>
+  <summary>De dónde salen los módulos (fuentes consolidadas)</summary>
+  {% for tipo in PEM.TIPOS_PARTIDA if tipo in r.referencias and r.referencias[tipo].fuentes %}{% set c = r.referencias[tipo] %}
+  <h2>{{ PEM.TIPOS_PARTIDA[tipo] }}: {{ c.valor | numero }} €/m² <span class="sub">(mediana de {{ c.fuentes | length }} fuente{{ 's' if c.fuentes | length > 1 }}; rango {{ c.minimo | numero }}–{{ c.maximo | numero }})</span></h2>
+  <div class="tabla"><table>
+    <tr><th>Fuente</th><th>Ámbito</th><th class="num">Dato original</th><th class="num">Actualización</th><th class="num">PEM €/m² hoy</th></tr>
+    {% for f in c.fuentes %}
+    <tr><td>{% if f.url %}<a href="{{ f.url }}" target="_blank" rel="noopener">{{ f.nombre }}</a>{% else %}{{ f.nombre }}{% endif %}
+        {% if f.nota %}<br><span class="heredado">{{ f.nota }}</span>{% endif %}</td>
+      <td>{{ f.ambito }}</td>
+      <td class="num">{% if f.tipo == 'proporción' %}× {{ f.original | numero }}{% else %}{{ f.original | numero }}{% if f.tipo == 'PEC' %} (contrata){% endif %}{% endif %}</td>
+      <td class="num">{{ '×' ~ (f.actualizacion | float | round(3) | numero) if f.actualizacion | float != 1 else '' }}</td>
+      <td class="num">{{ f.pem | numero }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% endfor %}
+  <p class="sub">Los precios de contrata se pasan a PEM quitando un 19 % de gastos generales y beneficio. Emedos se actualiza con el IPC
+    (INE) desde su fecha. Las fuentes y sus valores están en cerengest/referencias/costes_referencia.json.</p>
+</details>
+{% endif %}
 <div class="dos">
   <div class="panel">
     <h2 style="margin-top:0">PEM estimado (estudio)</h2>
