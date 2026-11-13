@@ -11,6 +11,8 @@ build/
 datos_prueba/
 datos/
 copias/
+exportaciones/
+*.cgexp
 *.cgdb
 *.cgdb-*
 *.db

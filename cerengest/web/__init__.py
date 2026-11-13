@@ -13,7 +13,7 @@ from pathlib import Path
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
 
 from .. import contabilidad as cont
-from .. import entidad
+from .. import copias, entidad
 from .. import expedientes as exp
 from .. import terceros as ter
 from ..contabilidad import Linea
@@ -80,7 +80,8 @@ def opcion(texto) -> str:
 
 # --- Aplicación -------------------------------------------------------------------
 
-def crear_app(con, recuperacion_nueva: str | None = None) -> Flask:
+def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None = None,
+              carpeta_copias: Path | None = None, carpeta_exportaciones: Path | None = None) -> Flask:
     app = Flask(__name__)
     app.secret_key = secrets.token_bytes(32)
     token = secrets.token_urlsafe(32)
@@ -143,7 +144,30 @@ def crear_app(con, recuperacion_nueva: str | None = None) -> Flask:
             """SELECT e.*, t.nombre AS cliente FROM expedientes e LEFT JOIN terceros t ON t.id = e.cliente_id
                ORDER BY e.creado DESC LIMIT 5"""
         ).fetchall()
-        return render_template("inicio.html", resumen=resumen, recientes=recientes, recuperacion=recuperacion)
+        lista_copias = copias.listar(carpeta_copias, entidad.info(con).id) if carpeta_copias else []
+        return render_template("inicio.html", resumen=resumen, recientes=recientes, recuperacion=recuperacion,
+                               copias=lista_copias, carpeta_copias=carpeta_copias)
+
+    @app.post("/copias/ahora")
+    def copia_ahora():
+        if not (clave and carpeta_copias):
+            abort(404)
+        copia, ok = ejecutar(copias.hacer_copia, con, carpeta_copias, clave)
+        if ok:
+            copias.rotar(carpeta_copias, entidad.info(con).id)
+            flash(f"Copia hecha y verificada: {copia.ruta.name}", "ok")
+        return volver()
+
+    @app.post("/exportar/excel")
+    def exportar_excel():
+        if not carpeta_exportaciones:
+            abort(404)
+        from datetime import datetime
+
+        destino = carpeta_exportaciones / f"{entidad.info(con).id}_{datetime.now():%Y-%m-%d_%H%M%S}.xlsx"
+        ejecutar(copias.exportar_excel, con, destino,
+                 ok=f"Exportado sin cifrar a {destino}. Guárdalo con cuidado.")
+        return volver()
 
     # --- Terceros ---
     @app.get("/terceros")

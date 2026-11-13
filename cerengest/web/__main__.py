@@ -10,11 +10,14 @@ import threading
 import webbrowser
 from pathlib import Path
 
-from .. import entidad
+from .. import claves, copias, entidad
 from ..demo import ID_DEMO, crear_demo
 from . import crear_app
 
-CARPETA_DATOS = Path(__file__).resolve().parents[2] / "datos"
+RAIZ = Path(__file__).resolve().parents[2]
+CARPETA_DATOS = RAIZ / "datos"
+CARPETA_COPIAS = RAIZ / "copias"
+CARPETA_EXPORTACIONES = RAIZ / "exportaciones"
 
 
 def main() -> None:
@@ -30,7 +33,13 @@ def main() -> None:
     else:
         con, recuperacion = crear_demo(CARPETA_DATOS)
 
-    app = crear_app(con, recuperacion)
+    clave = claves.leer_de_almacen(ID_DEMO)
+    copia = copias.copia_si_toca(con, CARPETA_COPIAS, clave)
+    if copia:
+        print(f"Copia de seguridad del día: {copia.ruta}")
+
+    app = crear_app(con, recuperacion, clave=clave, carpeta_copias=CARPETA_COPIAS,
+                    carpeta_exportaciones=CARPETA_EXPORTACIONES)
     url = f"http://127.0.0.1:{args.puerto}/"
     if not args.sin_navegador:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()

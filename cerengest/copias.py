@@ -1,0 +1,271 @@
+"""Copias de seguridad, exportaciones y restauración de una entidad.
+
+- Copia automática: archivo cifrado con la misma clave que la entidad, en
+  `<carpeta_copias>/<entidad>/<entidad>_AAAA-MM-DD_HHMMSS.cgdb`. Se verifica
+  al terminar. Se conservan 7 diarias, 4 semanales y 12 mensuales.
+- Exportación con contraseña: copia portable para llevar la entidad a otro
+  sitio o entregarla; no lleva la configuración de sincronización.
+- Exportación en abierto: Excel con todas las tablas, legible sin CerenGEST.
+- Restaurar: sustituye la base local por una copia, guardando antes la actual.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+from dataclasses import dataclass
+from datetime import date, datetime
+from pathlib import Path
+
+import sqlcipher3
+
+from . import claves, entidad, sincronizacion
+
+DIARIAS, SEMANALES, MENSUALES = 7, 4, 12
+_NOMBRE_COPIA = re.compile(r"^(?P<id>[a-z0-9_-]+)_(?P<f>\d{4}-\d{2}-\d{2}_\d{6})\.cgdb$")
+
+
+class ErrorCopia(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Copia:
+    ruta: Path
+    momento: datetime
+
+    @property
+    def tamano(self) -> int:
+        return self.ruta.stat().st_size
+
+
+def _clave_sql(clave: bytes) -> str:
+    return f"\"x'{clave.hex()}'\""
+
+
+def _verificar(ruta: Path, clave_sql: str) -> None:
+    con = sqlcipher3.connect(str(ruta))
+    try:
+        con.execute(f"PRAGMA key = {clave_sql}")
+        resultado = con.execute("PRAGMA quick_check").fetchone()[0]
+        if resultado != "ok":
+            raise ErrorCopia(f"La copia {ruta.name} no supera la verificación: {resultado}")
+        if not con.execute("SELECT valor FROM metadatos WHERE clave = 'id'").fetchone():
+            raise ErrorCopia(f"La copia {ruta.name} no contiene una entidad de CerenGEST.")
+    except sqlcipher3.DatabaseError as exc:
+        raise ErrorCopia(f"La copia {ruta.name} no se puede leer: {exc}") from exc
+    finally:
+        con.close()
+
+
+# --- Copias automáticas ----------------------------------------------------------
+
+def carpeta_de(carpeta_copias: Path | str, id_entidad: str) -> Path:
+    return Path(carpeta_copias) / id_entidad
+
+
+def listar(carpeta_copias: Path | str, id_entidad: str) -> list[Copia]:
+    """Copias existentes, de la más reciente a la más antigua."""
+    carpeta = carpeta_de(carpeta_copias, id_entidad)
+    copias = []
+    if carpeta.exists():
+        for ruta in carpeta.iterdir():
+            m = _NOMBRE_COPIA.match(ruta.name)
+            if m and m["id"] == id_entidad:
+                copias.append(Copia(ruta, datetime.strptime(m["f"], "%Y-%m-%d_%H%M%S")))
+    return sorted(copias, key=lambda c: c.momento, reverse=True)
+
+
+def hacer_copia(con, carpeta_copias: Path | str, clave: bytes, momento: datetime | None = None) -> Copia:
+    """Copia cifrada y verificada de la entidad abierta."""
+    id_entidad = entidad.info(con).id
+    momento = (momento or datetime.now()).replace(microsecond=0)
+    carpeta = carpeta_de(carpeta_copias, id_entidad)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    final = carpeta / f"{id_entidad}_{momento:%Y-%m-%d_%H%M%S}.cgdb"
+    temporal = final.with_suffix(".tmp")
+    temporal.unlink(missing_ok=True)
+
+    destino = sqlcipher3.connect(str(temporal))
+    try:
+        destino.execute(f"PRAGMA key = {_clave_sql(clave)}")
+        con.backup(destino)  # copia coherente aunque la base esté en uso (WAL)
+    finally:
+        destino.close()
+    try:
+        _verificar(temporal, _clave_sql(clave))
+    except Exception:
+        temporal.unlink(missing_ok=True)
+        raise
+    os.replace(temporal, final)
+    return Copia(final, momento)
+
+
+def que_conservar(copias: list[Copia]) -> set[Path]:
+    """Esquema abuelo-padre-hijo: la última de cada uno de los 7 días, 4 semanas
+    y 12 meses más recientes que tengan copia."""
+    conservar: set[Path] = set()
+    for limite, clave in (
+        (DIARIAS, lambda c: c.momento.date()),
+        (SEMANALES, lambda c: c.momento.isocalendar()[:2]),
+        (MENSUALES, lambda c: (c.momento.year, c.momento.month)),
+    ):
+        vistos = []
+        for c in sorted(copias, key=lambda c: c.momento, reverse=True):
+            k = clave(c)
+            if k not in vistos:
+                vistos.append(k)
+                if len(vistos) > limite:
+                    break
+                conservar.add(c.ruta)
+    return conservar
+
+
+def rotar(carpeta_copias: Path | str, id_entidad: str) -> list[Path]:
+    """Borra las copias que ya no hace falta conservar. Devuelve las borradas."""
+    copias = listar(carpeta_copias, id_entidad)
+    conservar = que_conservar(copias)
+    borradas = []
+    for c in copias:
+        if c.ruta not in conservar:
+            c.ruta.unlink()
+            borradas.append(c.ruta)
+    return borradas
+
+
+def copia_si_toca(con, carpeta_copias: Path | str, clave: bytes, hoy: date | None = None) -> Copia | None:
+    """Hace la copia del día si aún no existe y aplica la rotación."""
+    hoy = hoy or date.today()
+    id_entidad = entidad.info(con).id
+    existentes = listar(carpeta_copias, id_entidad)
+    if existentes and existentes[0].momento.date() >= hoy:
+        return None
+    copia = hacer_copia(con, carpeta_copias, clave)
+    rotar(carpeta_copias, id_entidad)
+    return copia
+
+
+# --- Exportación con contraseña ----------------------------------------------------
+
+def _texto_sql(texto: str) -> str:
+    return "'" + texto.replace("'", "''") + "'"
+
+
+def exportar_con_contrasena(con, destino: Path | str, contrasena: str) -> Path:
+    """Exporta la entidad a un archivo protegido con contraseña, sin la
+    configuración de sincronización de este equipo."""
+    if len(contrasena) < 10:
+        raise ErrorCopia("La contraseña de exportación debe tener al menos 10 caracteres.")
+    destino = Path(destino)
+    if destino.exists():
+        raise ErrorCopia(f"Ya existe {destino}.")
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    con.execute(f"ATTACH DATABASE ? AS exportacion KEY {_texto_sql(contrasena)}", (str(destino),))
+    try:
+        con.execute("SELECT sqlcipher_export('exportacion')")
+    finally:
+        con.execute("DETACH DATABASE exportacion")
+    _limpiar_estado_local(destino, _texto_sql(contrasena))
+    _verificar(destino, _texto_sql(contrasena))
+    return destino
+
+
+def _limpiar_estado_local(ruta: Path, clave_sql: str) -> None:
+    """Quita lo que es propio de un equipo: carpeta de Dropbox, diarios leídos..."""
+    exp = sqlcipher3.connect(str(ruta), isolation_level=None)
+    try:
+        exp.execute(f"PRAGMA key = {clave_sql}")
+        exp.execute("BEGIN")
+        exp.execute("UPDATE sync_control SET aplicando = 1")  # no capturar estos borrados
+        exp.execute("DELETE FROM metadatos WHERE clave LIKE 'sync\\_%' ESCAPE '\\'")
+        for tabla in ("sync_cambios", "sync_versiones", "sync_lecturas"):
+            exp.execute(f"DELETE FROM {tabla}")
+        exp.execute("UPDATE sync_control SET aplicando = 0")
+        exp.execute("COMMIT")
+        exp.execute("VACUUM")
+    finally:
+        exp.close()
+
+
+def importar_exportacion(origen: Path | str, contrasena: str, carpeta_local: Path | str) -> tuple:
+    """Crea la entidad en este equipo a partir de una exportación con contraseña.
+
+    La entidad importada recibe una clave nueva. Devuelve (conexión, clave de recuperación).
+    """
+    origen = Path(origen)
+    src = sqlcipher3.connect(str(origen), isolation_level=None)
+    try:
+        src.execute(f"PRAGMA key = {_texto_sql(contrasena)}")
+        try:
+            id_entidad = src.execute("SELECT valor FROM metadatos WHERE clave = 'id'").fetchone()[0]
+        except sqlcipher3.DatabaseError as exc:
+            raise ErrorCopia("Contraseña incorrecta o archivo dañado.") from exc
+        ruta = entidad.ruta_entidad(carpeta_local, id_entidad)
+        if ruta.exists():
+            raise ErrorCopia(f"Ya existe la entidad «{id_entidad}» en este equipo.")
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        clave = claves.generar_clave()
+        src.execute(f"ATTACH DATABASE ? AS nueva KEY {_clave_sql(clave)}", (str(ruta),))
+        try:
+            src.execute("SELECT sqlcipher_export('nueva')")
+        finally:
+            src.execute("DETACH DATABASE nueva")
+    finally:
+        src.close()
+    claves.guardar_en_almacen(id_entidad, clave)
+    return entidad.abrir_entidad(ruta), claves.a_recuperacion(clave)
+
+
+# --- Exportación en abierto -----------------------------------------------------------
+
+def exportar_excel(con, destino: Path | str) -> Path:
+    """Todas las tablas de negocio en un Excel, sin cifrar. ¡Guárdalo con cuidado!"""
+    from openpyxl import Workbook
+    from openpyxl.utils import get_column_letter
+
+    destino = Path(destino)
+    libro = Workbook()
+    libro.remove(libro.active)
+    for tabla in sincronizacion.tablas_sincronizadas(con):
+        hoja = libro.create_sheet(tabla[:31])
+        cur = con.execute(f"SELECT * FROM {tabla}")
+        columnas = [d[0] for d in cur.description]
+        hoja.append(columnas)
+        for fila in cur:
+            hoja.append([fila[c] for c in columnas])
+        hoja.freeze_panes = "A2"
+        for i, col in enumerate(columnas, start=1):
+            hoja.column_dimensions[get_column_letter(i)].width = max(10, min(40, len(col) + 4))
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    libro.save(destino)
+    return destino
+
+
+# --- Restaurar -------------------------------------------------------------------------
+
+def restaurar(copia: Path | str, carpeta_local: Path | str, clave: bytes) -> Path:
+    """Sustituye la base local por la copia. La conexión a la entidad debe estar cerrada.
+
+    La base actual no se borra: se renombra a `<id>.cgdb.antes-de-restaurar-<fecha>`.
+    Si la entidad está sincronizada, al sincronizar después recuperará del diario
+    los cambios posteriores a la copia que ya estuvieran enviados.
+    """
+    copia = Path(copia)
+    _verificar(copia, _clave_sql(clave))
+    m = _NOMBRE_COPIA.match(copia.name)
+    if not m:
+        raise ErrorCopia("El archivo no tiene el nombre de una copia de CerenGEST.")
+    ruta = entidad.ruta_entidad(carpeta_local, m["id"])
+    if ruta.exists():
+        apartado = ruta.with_name(f"{ruta.name}.antes-de-restaurar-{datetime.now():%Y%m%d-%H%M%S}")
+        os.replace(ruta, apartado)
+        # El -wal puede tener cambios aún no volcados: se aparta junto a la base.
+        for sufijo in ("-wal", "-shm"):
+            auxiliar = Path(str(ruta) + sufijo)
+            if auxiliar.exists():
+                os.replace(auxiliar, Path(str(apartado) + sufijo))
+    for sufijo in ("-wal", "-shm"):
+        Path(str(ruta) + sufijo).unlink(missing_ok=True)
+    shutil.copy2(copia, ruta)
+    return ruta
