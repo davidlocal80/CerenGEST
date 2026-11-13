@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block titulo %}PEM {{ e.codigo }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('expediente', id_expediente=e.id) }}">← {{ e.codigo }} · {{ e.titulo }}</a></p>
+<h1>Estimación del PEM</h1>
+<p class="sub">Se estima con los módulos del estudio. Los costes de referencia del colegio se calculan aparte, solo para comparar.
+  {% if pem_ficha %}PEM actual en la ficha: <strong>{{ pem_ficha | numero }} €</strong>.{% endif %}</p>
+
+<form method="post" action="{{ url_for('pem_calcular', id_expediente=e.id) }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="panel">
+    <h2 style="margin-top:0">Partidas</h2>
+    <div class="tabla"><table>
+      <tr><th>Tipo</th><th>Concepto</th><th class="num">Superficie (m²)</th><th class="num">Módulo (€/m²)</th><th>Grado (rehabilitación)</th></tr>
+      {% for i in range(8) %}{% set p = entrada.partidas[i] if entrada.partidas | length > i else none %}
+      {% if p or i < (entrada.partidas | length) + 3 %}
+      <tr>
+        <td><select name="tipo:{{ i }}">{% for k, et in PEM.TIPOS_PARTIDA.items() %}<option value="{{ k }}" {{ 'selected' if p and p.tipo == k }}>{{ et }}</option>{% endfor %}</select></td>
+        <td><input name="concepto:{{ i }}" value="{{ p.concepto if p else '' }}" placeholder="Vivienda, garaje, porche…"></td>
+        <td class="num"><input name="sup:{{ i }}" size="7" style="text-align:right" value="{{ p.superficie | numero if p else '' }}"></td>
+        <td class="num"><input name="modulo:{{ i }}" size="7" style="text-align:right" value="{{ p.modulo | numero if p and p.modulo is not none else '' }}"
+             placeholder="{{ modulos[p.tipo] | numero if p else 'según tipo' }}"></td>
+        <td><select name="grado:{{ i }}">{% for k, (et, ci) in PEM.INTERVENCION_COACYLE.items() %}<option value="{{ k }}" {{ 'selected' if p and p.grado_rehabilitacion == k }}>{{ et }}</option>{% endfor %}</select></td>
+      </tr>
+      {% endif %}{% endfor %}
+    </table></div>
+    <p class="sub">Módulos por defecto (se cambian en Calculadora → parámetros del año):
+      {% for k, v in modulos.items() if v %}{{ PEM.TIPOS_PARTIDA[k] | lower }} {{ v | numero }} €/m²{{ ' · ' if not loop.last }}{% endfor %}.
+      Los porches y terrazas cubiertas se miden al 50 %.</p>
+  </div>
+  <div class="panel">
+    <h2 style="margin-top:0">Para comparar con el colegio</h2>
+    <div class="campos">
+      <label>Municipio<input name="municipio" value="{{ municipio.municipio | title if municipio else '' }}" placeholder="Villacastín"></label>
+      <label>Provincia<input name="provincia" value="{{ municipio.provincia | title if municipio else '' }}"></label>
+      <label>Tipología<select name="tipologia">{% for k, t in PEM.TIPOLOGIAS.items() %}<option value="{{ k }}" {{ 'selected' if entrada.tipologia == k }}>{{ t.etiqueta }}</option>{% endfor %}</select></label>
+      <label>Plantas sobre rasante<input name="plantas" value="{{ entrada.plantas }}" size="3"></label>
+    </div>
+    {% if municipio %}<p class="sub">{{ municipio.municipio | title }} ({{ municipio.provincia | title }}) · módulo de construcción del Catastro 2026: {{ municipio.mbc | numero }} €/m² ·
+      colegio: {{ PEM.colegio_de(municipio) or 'fuera de COACYLE y COAL' }}</p>{% endif %}
+  </div>
+  <p><button class="primario">Calcular</button></p>
+</form>
+
+{% if r %}
+<div class="dos">
+  <div class="panel">
+    <h2 style="margin-top:0">PEM estimado (estudio)</h2>
+    <table>
+      {% for f in r.partidas %}<tr><td>{{ f.concepto }}</td><td class="num">{{ f.superficie | numero }} m² × {{ f.modulo | numero }}</td><td class="num">{{ f.importe | eur }}</td></tr>{% endfor %}
+      <tr><th>PEM</th><th class="num">{{ r.superficie | numero }} m² · {{ r.pem_m2 | eur }}/m²</th><th class="num">{{ r.pem | eur }}</th></tr>
+    </table>
+    <form method="post" action="{{ url_for('pem_usar', id_expediente=e.id) }}" style="margin-top:10px">
+      <input type="hidden" name="_token" value="{{ token }}"><button class="primario">Usar este PEM en la ficha</button></form>
+    <p class="sub">Pasará a la ficha (obra.pem), a ArquiCOSTES en los presupuestos nuevos y a los documentos.</p>
+  </div>
+  <div>
+    {% for c in r.comparaciones %}
+    <div class="panel">
+      <h2 style="margin-top:0">Referencia {{ c.colegio }} (solo comparación)</h2>
+      <p class="sub" style="margin-top:-4px">{{ c.metodo }}</p>
+      <table>
+        {% for l in c.lineas %}<tr><td>{{ l.concepto }}</td><td class="num sub">{{ l.nota }}</td><td class="num">{{ l.importe | eur }}</td></tr>{% endfor %}
+        <tr><th>Coste de referencia</th><th class="num">{{ c.por_m2 | eur }}/m²</th><th class="num">{{ c.total | eur }}</th></tr>
+        {% if c.desviacion is not none %}
+        <tr><td colspan="2">El PEM del estudio respecto a la referencia</td>
+          <td class="num {{ 'aviso error' if c.dentro_tolerancia is defined and not c.dentro_tolerancia }}">{{ '+' if c.desviacion | float > 0 }}{{ c.desviacion | pct }}</td></tr>
+        {% endif %}
+      </table>
+      {% if c.tolerancia %}<p class="sub">El COAL visa sin más comprobaciones los presupuestos que no se desvían más de un {{ c.tolerancia | pct }};
+        si se desvían más, pide que el presupuesto esté justificado con mediciones y precios.</p>{% endif %}
+      {% if c.colegio == 'COACYLE' %}<p class="sub">El CRC del COACYLE no es obligatorio ni prevalece sobre el PEM del proyecto: es una referencia para el visado.</p>{% endif %}
+    </div>
+    {% else %}
+    <div class="panel"><p class="sub" style="margin:0">Indica el municipio para comparar con el colegio (COACYLE o COAL).</p></div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -67,7 +67,7 @@ code { font-family: Consolas, monospace; font-size: 12px; }
 .cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
 @media (max-width: 700px) {
-  .marco { grid-template-columns: 1fr; }
+  .marco { grid-template-columns: minmax(0, 1fr); }
   .lateral { border-right: none; border-bottom: 1px solid var(--borde); }
   .principal { padding: 16px; }
 }
@@ -79,3 +79,4 @@ select, input, textarea { max-width: 100%; }
 fieldset { min-width: 0; }
 /* Filas de total dentro de los paneles de resumen */
 .panel table th { color: var(--texto); font-size: 14px; font-weight: 600; border-top: 1px solid var(--borde); }
+.principal { min-width: 0; }

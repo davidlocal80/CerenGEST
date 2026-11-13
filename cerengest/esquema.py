@@ -483,12 +483,27 @@ CREATE TABLE documentos (
 CREATE INDEX documentos_expediente ON documentos(expediente_id);
 """
 
+# Estimaciones de PEM (método del estudio) con su comparación con los colegios.
+_M5 = """
+CREATE TABLE pem_estimaciones (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT NOT NULL REFERENCES expedientes(id),
+    fecha          TEXT NOT NULL,
+    entrada        TEXT NOT NULL,
+    resultado      TEXT NOT NULL,
+    pem_cent       INTEGER NOT NULL,
+    creado         TEXT NOT NULL
+);
+CREATE INDEX pem_estimaciones_expediente ON pem_estimaciones(expediente_id, creado);
+"""
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
     (_M2, None),
     (_M3, _semillas_m3),
     (_M4, None),
+    (_M5, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

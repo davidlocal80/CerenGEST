@@ -61,6 +61,8 @@
 </div>
 
 <h2>Presupuestos</h2>
+<p class="sub">PEM de la ficha: <strong>{{ (datos_plantilla.get('obra.pem') | numero ~ ' €') if datos_plantilla.get('obra.pem') else 'sin estimar' }}</strong>
+  · <a href="{{ url_for('pem_pantalla', id_expediente=e.id) }}">Estimar el PEM y compararlo con el colegio</a></p>
 <div class="tabla"><table>
   <tr><th>Versión</th><th>Fecha</th><th>Tipo</th><th class="num">Horas</th><th class="num">Base</th><th class="num">Total</th><th>Estado</th></tr>
   {% for p in presupuestos %}

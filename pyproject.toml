@@ -23,6 +23,7 @@ include = ["cerengest*"]
 
 [tool.setuptools.package-data]
 "cerengest.web" = ["templates/*.html", "static/*"]
+"cerengest" = ["referencias/*.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

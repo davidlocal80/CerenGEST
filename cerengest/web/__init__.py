@@ -398,5 +398,6 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
     fase2.registrar(app, con, ejecutar, volver)
     fase2.registrar_horas(app, con, ejecutar, volver)
+    fase2.registrar_pem(app, con, ejecutar, volver)
     fase2.registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
     return app

@@ -158,3 +158,21 @@ def test_presupuesto_por_superficie_con_importe_definitivo(cliente):
     p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_p,)).fetchone()
     assert p["base_cent"] == 1650000
     assert "Ajuste al importe definitivo" in _get(c, f"/presupuestos/{id_p}")
+
+
+def test_estimar_pem_y_usarlo(cliente):
+    c, con = cliente
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
+    html = _get(c, f"/expedientes/{id_e}/pem")
+    assert "Estimación del PEM" in html
+    datos = {"_token": _token(html), "tipo:0": "distribuida", "sup:0": "182,30", "modulo:0": "1.700",
+             "tipo:1": "no_distribuida", "sup:1": "92,04", "modulo:1": "1000", "municipio": "Villacastín",
+             "provincia": "Segovia", "tipologia": "unifamiliar_aislada", "plantas": "2"}
+    assert c.post(f"/expedientes/{id_e}/pem", headers={"Host": "127.0.0.1"}, data=datos).status_code == 302
+    html = _get(c, f"/expedientes/{id_e}/pem")
+    assert "401.950,00 €" in html and "Referencia COACYLE" in html and "172.620,60 €" in html
+    c.post(f"/expedientes/{id_e}/pem/usar", headers={"Host": "127.0.0.1"}, data={"_token": _token(html)})
+    from cerengest import expedientes as exp
+    assert exp.ficha(con, id_e)["obra.pem"] == "401950"
+    nuevo = _get(c, f"/expedientes/{id_e}/presupuesto/nuevo")
+    assert 'value="401.950"' in nuevo  # el presupuesto nuevo toma el PEM de la ficha

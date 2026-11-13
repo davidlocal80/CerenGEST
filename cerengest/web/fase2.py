@@ -126,7 +126,10 @@ def registrar(app, con, ejecutar, volver):
             flash("Antes de presupuestar hay que configurar al menos un tipo de encargo en la calculadora.", "error")
             return redirect(url_for("calculadora_config"))
         tipo = request.args.get("tipo") or (e["tipo_encargo"] if e["tipo_encargo"] in cfg.tipos else next(iter(cfg.tipos)))
-        entrada = calc.Entrada(tipo=tipo, modo="superficie")
+        from .. import expedientes as exp
+
+        pem_ficha = exp.ficha(con, id_expediente).get("obra.pem")
+        entrada = calc.Entrada(tipo=tipo, modo="superficie", pem=Decimal(pem_ficha) if pem_ficha else None)
         return render_template("calculadora.html", e=e, cfg=cfg, entrada=entrada, p=None, r=None, editable=True)
 
     @app.post("/expedientes/<id_expediente>/presupuesto")
@@ -335,3 +338,66 @@ def registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas=None, ca
             return volver()
         return render_template("estudio.html", estudio=docs.datos_estudio(con), carpeta_plantillas=carpeta_plantillas,
                                plantillas=docs.plantillas_disponibles(carpeta_plantillas) if carpeta_plantillas else [])
+
+
+def registrar_pem(app, con, ejecutar, volver):
+    import json
+
+    from .. import expedientes as exp
+    from .. import pem
+
+    app.jinja_env.globals.update(PEM=pem)
+
+    def _expediente(id_expediente):
+        return con.execute("SELECT * FROM expedientes WHERE id = ?", (id_expediente,)).fetchone() or abort(404)
+
+    @app.get("/expedientes/<id_expediente>/pem")
+    def pem_pantalla(id_expediente):
+        e = _expediente(id_expediente)
+        fila = pem.ultima(con, id_expediente)
+        ficha = exp.ficha(con, id_expediente)
+        if fila:
+            entrada, resultado = pem.entrada_desde_json(fila["entrada"]), json.loads(fila["resultado"])
+        else:
+            muni = pem.buscar_municipio(ficha.get("emplazamiento.municipio", ""), ficha.get("emplazamiento.provincia"))
+            sup = ficha.get("obra.sup_construida")
+            entrada = pem.EntradaPEM([pem.Partida("distribuida", Decimal(sup))] if sup else [],
+                                     codigo_ine=muni["codigo_ine"] if muni else None)
+            resultado = None
+        municipio = pem.municipios().get(entrada.codigo_ine) if entrada.codigo_ine else None
+        return render_template("pem.html", e=e, entrada=entrada, r=resultado, municipio=municipio,
+                               modulos={**pem.MODULOS_DEFECTO, **pem.modulos_configurados(con, date.today().year)},
+                               pem_ficha=ficha.get("obra.pem"), fila=fila)
+
+    @app.post("/expedientes/<id_expediente>/pem")
+    def pem_calcular(id_expediente):
+        _expediente(id_expediente)
+        f = request.form
+        try:
+            partidas = []
+            for i in range(8):
+                sup = _num(f.get(f"sup:{i}"))
+                if not sup:
+                    continue
+                partidas.append(pem.Partida(f.get(f"tipo:{i}", "distribuida"), sup, _num(f.get(f"modulo:{i}")),
+                                            (f.get(f"concepto:{i}") or "").strip(),
+                                            f.get(f"grado:{i}", "completa")))
+            muni = pem.buscar_municipio(f.get("municipio", ""), f.get("provincia") or None)
+            if f.get("municipio") and not muni:
+                flash(f"No encuentro el municipio «{f.get('municipio')}» en el Catastro: se calcula sin comparar con el colegio.",
+                      "error")
+            entrada = pem.EntradaPEM(partidas, f.get("tipologia", "unifamiliar_aislada"),
+                                     int(f.get("plantas") or 2), muni["codigo_ine"] if muni else None)
+        except DatoInvalido as exc:
+            flash(str(exc), "error")
+            return volver()
+        ejecutar(pem.guardar, con, id_expediente, entrada, ok="PEM estimado.")
+        return redirect(url_for("pem_pantalla", id_expediente=id_expediente))
+
+    @app.post("/expedientes/<id_expediente>/pem/usar")
+    def pem_usar(id_expediente):
+        fila = pem.ultima(con, id_expediente) or abort(404)
+        valor = Decimal(fila["pem_cent"]) / 100
+        ejecutar(exp.fijar_dato, con, id_expediente, "obra.pem", str(valor),
+                 ok=f"PEM de {valor} € guardado en la ficha del expediente.")
+        return volver()
