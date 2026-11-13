@@ -1,0 +1,215 @@
+"""Varios «PCs» (carpetas distintas) que comparten una carpeta «Dropbox» de prueba."""
+
+import time
+
+import pytest
+import sqlcipher3
+
+from cerengest import claves, entidad
+from cerengest import contabilidad as cont
+from cerengest import expedientes as exp
+from cerengest import sincronizacion as sync
+from cerengest import terceros as ter
+from cerengest.contabilidad import Linea
+
+TABLAS_NEGOCIO = ["terceros", "tecnicos", "expedientes", "expediente_personas", "expediente_tecnicos",
+                  "expediente_datos", "asientos", "apuntes", "cuentas", "campos_ficha"]
+
+
+def volcado(con, tablas=TABLAS_NEGOCIO):
+    return {t: sorted(tuple(f) for f in con.execute(f"SELECT * FROM {t}").fetchall()) for t in tablas}
+
+
+def sinc(con):
+    return sync.sincronizar(con, claves.leer_de_almacen("ceren"))
+
+
+@pytest.fixture
+def entorno(tmp_path):
+    dropbox = tmp_path / "Dropbox" / "CerenGEST"
+    dropbox.mkdir(parents=True)
+    a, recuperacion = entidad.crear_entidad(tmp_path / "pcA", "ceren", "CEREN Arquitectura C.B.", "comunidad_bienes")
+    # Datos creados ANTES de vincular: deben llegar igualmente a los demás.
+    ter.crear_tercero(a, codigo="C_001", nombre="María López", nif="12345678Z", es_cliente=1)
+    sync.vincular(a, dropbox, "david", nombre_dispositivo="PC estudio")
+    sinc(a)
+    b = entidad.unirse_a_entidad(tmp_path / "pcB", dropbox, "ceren", recuperacion, "socio", "Portátil")
+    yield {"a": a, "b": b, "dropbox": dropbox, "recuperacion": recuperacion, "tmp": tmp_path}
+    a.close()
+    b.close()
+
+
+def _tercero(con, codigo):
+    return con.execute("SELECT * FROM terceros WHERE codigo = ?", (codigo,)).fetchone()
+
+
+def test_equipo_nuevo_reconstruye_la_entidad(entorno):
+    a, b = entorno["a"], entorno["b"]
+    assert entidad.info(b).nombre == "CEREN Arquitectura C.B."
+    assert _tercero(b, "C_001")["nombre"] == "María López"
+    assert volcado(a) == volcado(b)
+
+
+def test_cambios_en_ambos_sentidos(entorno):
+    a, b = entorno["a"], entorno["b"]
+    id_e = exp.crear_expediente(a, "E26_001", "Vivienda en Ogíjares", cliente_id=_tercero(a, "C_001")["id"])
+    exp.fijar_dato(a, id_e, "obra.pem", "245.000")
+    ter.crear_tercero(b, codigo="C_002", nombre="Construcciones Sur S.L.", nif="B12345674")
+    sinc(a); sinc(b); sinc(a)
+    assert volcado(a) == volcado(b)
+    assert exp.ficha(b, id_e)["obra.pem"] == "245000"
+    assert _tercero(a, "C_002")["tipo_persona"] == "juridica"
+
+
+def test_cambios_en_campos_distintos_se_conservan(entorno):
+    a, b = entorno["a"], entorno["b"]
+    id_t = _tercero(a, "C_001")["id"]
+    ter.modificar_tercero(a, id_t, telefono="958000000")
+    ter.modificar_tercero(b, id_t, email="maria@example.com")
+    sinc(a); sinc(b); sinc(a)
+    for con in (a, b):
+        fila = _tercero(con, "C_001")
+        assert (fila["telefono"], fila["email"]) == ("958000000", "maria@example.com")
+
+
+def test_mismo_campo_gana_el_ultimo(entorno):
+    a, b = entorno["a"], entorno["b"]
+    id_t = _tercero(a, "C_001")["id"]
+    ter.modificar_tercero(a, id_t, telefono="111")
+    sinc(a)
+    time.sleep(0.005)
+    ter.modificar_tercero(b, id_t, telefono="222")  # b aún no ha recibido el de a
+    sinc(b); sinc(a)
+    assert _tercero(a, "C_001")["telefono"] == _tercero(b, "C_001")["telefono"] == "222"
+
+
+def test_borrados_se_replican(entorno):
+    a, b = entorno["a"], entorno["b"]
+    id_e = exp.crear_expediente(a, "E26_002", "Reforma")
+    exp.fijar_dato(a, id_e, "urbanismo.calificacion", "UAS")
+    sinc(a); sinc(b)
+    assert exp.ficha(b, id_e)["urbanismo.calificacion"] == "UAS"
+    exp.fijar_dato(b, id_e, "urbanismo.calificacion", "")
+    sinc(b); sinc(a)
+    assert "urbanismo.calificacion" not in exp.ficha(a, id_e)
+
+
+def test_asientos_se_replican_y_siguen_inmutables(entorno):
+    a, b = entorno["a"], entorno["b"]
+    id_as = cont.registrar_asiento(a, "2026-03-10", "Factura 2026-001",
+                                   [Linea("430", debe_cent=121000), Linea("705", haber_cent=100000),
+                                    Linea("477", haber_cent=21000)])
+    cont.anular_asiento(a, id_as, "2026-03-11", "error")
+    sinc(a); sinc(b)
+    assert b.execute("SELECT count(*) FROM asientos").fetchone()[0] == 2
+    assert cont.saldo(b, "430") == 0
+    with pytest.raises(sqlcipher3.IntegrityError):
+        b.execute("DELETE FROM apuntes")
+
+
+def test_cierre_de_ejercicio_se_replica(entorno):
+    a, b = entorno["a"], entorno["b"]
+    cont.cerrar_ejercicio(a, 2025)
+    sinc(a); sinc(b)
+    with pytest.raises(Exception, match="cerrado"):
+        cont.registrar_asiento(b, "2025-06-01", "X", [Linea("430", debe_cent=1), Linea("705", haber_cent=1)])
+
+
+def test_codigo_duplicado_sin_conexion_se_avisa(entorno):
+    a, b = entorno["a"], entorno["b"]
+    exp.crear_expediente(a, "E26_042", "Encargo en el PC del estudio")
+    exp.crear_expediente(b, "E26_042", "Encargo en el portátil")
+    sinc(a)
+    informe = sinc(b)
+    assert informe.duplicados == [("expedientes", "E26_042", 2)]
+    assert sinc(a).duplicados == [("expedientes", "E26_042", 2)]
+    assert volcado(a) == volcado(b)  # no se pierde ninguno de los dos
+
+
+def test_la_configuracion_local_no_se_sincroniza(entorno):
+    a, b = entorno["a"], entorno["b"]
+    sinc(a); sinc(b)
+    assert sync.configuracion(a).dispositivo != sync.configuracion(b).dispositivo
+    assert sync.configuracion(b).usuario == "socio"
+
+
+def test_linea_a_medio_descargar_se_espera(entorno):
+    a, b, dropbox = entorno["a"], entorno["b"], entorno["dropbox"]
+    ter.crear_tercero(a, codigo="C_003", nombre="Cliente nuevo")
+    sinc(a)
+    diario = sync.configuracion(a).diario_propio
+    contenido = diario.read_bytes()
+    diario.write_bytes(contenido[: len(contenido) - 40])  # Dropbox aún no ha bajado el final
+    sinc(b)
+    assert _tercero(b, "C_003") is None
+    diario.write_bytes(contenido)
+    sinc(b)
+    assert _tercero(b, "C_003")["nombre"] == "Cliente nuevo"
+
+
+def test_copias_en_conflicto_se_ignoran(entorno):
+    a, dropbox = entorno["a"], entorno["dropbox"]
+    (dropbox / "ceren" / "david" / "PC (copia en conflicto de Dropbox).cglog").write_text("basura\n")
+    (dropbox / "ceren" / "notas.txt").write_text("hola")
+    sinc(a)
+
+
+def test_diario_manipulado_se_detecta(entorno):
+    a, b = entorno["a"], entorno["b"]
+    ter.crear_tercero(a, codigo="C_004", nombre="X")
+    sinc(a)
+    diario = sync.configuracion(a).diario_propio
+    lineas = diario.read_text().splitlines()
+    v, k, cuerpo = lineas[-1].split(":", 2)
+    lineas[-1] = f"{v}:{k}:{cuerpo[:-6]}AAAA=="
+    diario.write_text("\n".join(lineas) + "\n", newline="\n")
+    with pytest.raises(sync.ErrorSincronizacion, match="dañada o manipulada"):
+        sinc(b)
+
+
+def test_diario_recortado_se_detecta(entorno):
+    a, b = entorno["a"], entorno["b"]
+    sinc(b)
+    diario = sync.configuracion(a).diario_propio
+    diario.write_text("")
+    with pytest.raises(sync.ErrorSincronizacion, match="más corto"):
+        sinc(b)
+
+
+def test_no_se_puede_crear_dos_veces_la_misma_entidad_en_dropbox(entorno, tmp_path):
+    otra, _ = entidad.crear_entidad(tmp_path / "pcX", "ceren", "Otra CEREN", "comunidad_bienes")
+    with pytest.raises(sync.ErrorSincronizacion, match="únete"):
+        sync.vincular(otra, entorno["dropbox"], "david")
+    otra.close()
+
+
+def test_tercer_equipo_tarde_obtiene_lo_mismo(entorno):
+    a, b = entorno["a"], entorno["b"]
+    id_e = exp.crear_expediente(a, "E26_010", "Nave agrícola")
+    exp.fijar_dato(a, id_e, "obra.pem", "100000")
+    exp.fijar_dato(b, id_e if False else exp.crear_expediente(b, "E26_011", "CEE piso"), "obra.uso", "residencial")
+    ter.modificar_tercero(b, _tercero(b, "C_001")["id"], telefono="600000000")
+    sinc(a); sinc(b); sinc(a)
+    c = entidad.unirse_a_entidad(entorno["tmp"] / "pcC", entorno["dropbox"], "ceren",
+                                 entorno["recuperacion"], "david", "Casa")
+    assert volcado(c) == volcado(a) == volcado(b)
+    c.close()
+
+
+def test_sin_cambios_no_escribe_nada(entorno):
+    a = entorno["a"]
+    sinc(a)
+    diario = sync.configuracion(a).diario_propio
+    tamano = diario.stat().st_size
+    informe = sinc(a)
+    assert informe.enviados == 0
+    assert diario.stat().st_size == tamano
+
+
+def test_el_diario_esta_cifrado(entorno):
+    a = entorno["a"]
+    ter.crear_tercero(a, codigo="C_005", nombre="Nombre Muy Reconocible", nif="X1234567L")
+    sinc(a)
+    texto = sync.configuracion(a).diario_propio.read_text()
+    assert "Reconocible" not in texto
+    assert "X1234567L" not in texto

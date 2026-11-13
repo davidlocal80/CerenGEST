@@ -32,7 +32,7 @@ CREATE TABLE dispositivos (
 -- Clientes, proveedores, promotores... Una misma persona puede ser varias cosas.
 CREATE TABLE terceros (
     id            TEXT PRIMARY KEY,
-    codigo        TEXT UNIQUE,                 -- código heredado del Excel (C_001)
+    codigo        TEXT,                        -- código heredado del Excel (C_001)
     tipo_persona  TEXT NOT NULL DEFAULT 'fisica'
                   CHECK (tipo_persona IN ('fisica', 'juridica')),
     nombre        TEXT NOT NULL,               -- nombre completo o razón social
@@ -52,6 +52,7 @@ CREATE TABLE terceros (
     modificado    TEXT NOT NULL
 );
 CREATE INDEX terceros_nif ON terceros(nif);
+CREATE INDEX terceros_codigo ON terceros(codigo);
 CREATE INDEX terceros_nombre ON terceros(nombre COLLATE NOCASE);
 
 -- Catálogo de técnicos que firman (del estudio y colaboradores habituales).
@@ -71,7 +72,9 @@ CREATE TABLE tecnicos (
 
 CREATE TABLE expedientes (
     id                 TEXT PRIMARY KEY,
-    codigo             TEXT NOT NULL UNIQUE,      -- E25_001
+    -- Sin UNIQUE: dos equipos sin conexión podrían usar el mismo código; la
+    -- sincronización lo detecta y avisa (ver sincronizacion.codigos_duplicados).
+    codigo             TEXT NOT NULL,             -- E25_001
     titulo             TEXT NOT NULL,
     tipo_encargo       TEXT,                      -- CEE_PISO, PROY_VIV...
     estado             TEXT NOT NULL DEFAULT 'presupuesto'
@@ -87,6 +90,7 @@ CREATE TABLE expedientes (
     modificado         TEXT NOT NULL
 );
 CREATE INDEX expedientes_cliente ON expedientes(cliente_id);
+CREATE INDEX expedientes_codigo ON expedientes(codigo);
 
 -- Promotores y representantes de cada expediente (puede haber varios).
 CREATE TABLE expediente_personas (
@@ -256,9 +260,45 @@ def _semillas_m1(con) -> None:
     con.executemany("INSERT INTO cuentas (codigo, nombre, tipo) VALUES (?, ?, ?)", CUENTAS_INICIALES)
 
 
+# Tablas internas de la sincronización (no se sincronizan ellas mismas).
+_M2 = """
+-- Cambios hechos en este equipo pendientes de pasar al diario.
+CREATE TABLE sync_cambios (
+    seq      INTEGER PRIMARY KEY AUTOINCREMENT,
+    tabla    TEXT NOT NULL,
+    op       TEXT NOT NULL CHECK (op IN ('alta', 'cambio', 'baja')),
+    antes    TEXT,
+    despues  TEXT
+);
+
+-- Versión (reloj) de cada campo de cada registro: gana el cambio más reciente.
+-- columna = '*' marca un registro borrado.
+CREATE TABLE sync_versiones (
+    tabla    TEXT NOT NULL,
+    pk       TEXT NOT NULL,
+    columna  TEXT NOT NULL,
+    hlc      TEXT NOT NULL,
+    PRIMARY KEY (tabla, pk, columna)
+);
+
+-- Hasta dónde se ha leído cada diario.
+CREATE TABLE sync_lecturas (
+    archivo   TEXT PRIMARY KEY,   -- ruta relativa: usuario/dispositivo.cglog
+    posicion  INTEGER NOT NULL
+);
+
+-- 1 mientras se aplican cambios recibidos, para no volver a capturarlos.
+CREATE TABLE sync_control (
+    id        INTEGER PRIMARY KEY CHECK (id = 1),
+    aplicando INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO sync_control (id, aplicando) VALUES (1, 0);
+"""
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
+    (_M2, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
@@ -290,6 +330,11 @@ def migrar(con) -> int:
                 " ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor",
                 (str(n + 1),),
             )
+    if actual < VERSION_ACTUAL:
+        # Las tablas o columnas pueden haber cambiado: rehacer la captura de cambios.
+        from .sincronizacion import regenerar_disparadores
+
+        regenerar_disparadores(con)
     return VERSION_ACTUAL
 
 

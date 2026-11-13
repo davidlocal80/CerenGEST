@@ -6,6 +6,12 @@ Documento completo de requisitos: https://claude.ai/artifact/ASGrZWPxf7L8FNn8uie
 - Arquitectura B: base de datos local + scripts Python + interfaz como aplicación web local (se abre en el navegador, sin servidor externo). Excel queda para la calculadora de honorarios, informes y exportaciones.
 - Base de datos: SQLite cifrada con SQLCipher. Una base por entidad (CEREN, David, familiares, empresa…), cada una con su clave. Migrable a PostgreSQL si algún día se pasa a servidor.
 - Sincronización: Dropbox (descartados Drive, OneDrive, Proton Drive y servidor en IONOS). En Dropbox solo hay diarios de cambios cifrados: una carpeta por usuario (sin límite de usuarios) y un archivo por dispositivo. Nunca se modifica un apunte, solo se añaden. Cada PC reconstruye su copia local cifrada al abrir y cada pocos minutos; foto consolidada mensual; año bloqueado al cierre.
+- Detalle de la sincronización (implementado en la Fase 1):
+  - Los cambios se capturan con disparadores y se escriben cifrados (AES-256-GCM) al sincronizar, en `<carpeta>/<entidad>/<usuario>/<dispositivo>.cglog`.
+  - Conflictos: gana el cambio más reciente campo a campo (reloj HLC). Si dos equipos sin conexión crean el mismo código de expediente o cliente, se conservan los dos y se avisa para que se resuelva.
+  - Un equipo nuevo se une con la clave de recuperación y reconstruye la entidad leyendo todos los diarios.
+  - Se ignoran las copias en conflicto de Dropbox y se detectan líneas manipuladas o diarios recortados.
+  - Pendiente: al cambiar la clave de la entidad hay que generar una foto consolidada con la clave nueva y empezar diarios nuevos.
 - Altas y bajas de usuarios: al retirar un acceso se genera clave nueva y se vuelve a cifrar la entidad.
 - Entidades autocontenidas y portables (pueden vivir fuera de Dropbox); exportación cifrada; copias automáticas 7 diarias / 4 semanales / 12 mensuales; exportación en abierto; clave de recuperación impresa.
 - Imputaciones entre entidades: la CB (o una UTE) publica cada trimestre y al cierre una imputación por socio, que llega como apunte de solo lectura a su entidad (130 y 100).

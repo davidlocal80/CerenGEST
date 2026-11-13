@@ -45,6 +45,10 @@ def crear_tercero(con, **datos) -> str:
     columnas = ", ".join(datos)
     huecos = ", ".join("?" for _ in datos)
     with transaccion(con):
+        if datos.get("codigo") and con.execute(
+            "SELECT 1 FROM terceros WHERE codigo = ?", (datos["codigo"],)
+        ).fetchone():
+            raise DatoInvalido(f"Ya existe un tercero con el código {datos['codigo']}.")
         con.execute(f"INSERT INTO terceros ({columnas}) VALUES ({huecos})", list(datos.values()))
     return datos["id"]
 

@@ -56,6 +56,10 @@ def _conectar(ruta: Path, clave: bytes) -> sqlcipher3.Connection:
         con.close()
         raise ClaveIncorrecta(f"No se puede abrir {ruta.name}: clave incorrecta o archivo dañado.") from exc
     con.execute("PRAGMA foreign_keys = ON")
+    # WAL: escrituras rápidas y seguras ante cortes de luz. Crea dos archivos
+    # auxiliares (-wal, -shm) junto a la base, cifrados igualmente.
+    con.execute("PRAGMA journal_mode = WAL")
+    con.execute("PRAGMA synchronous = NORMAL")
     con.row_factory = sqlcipher3.Row
     return con
 
@@ -127,6 +131,46 @@ def restaurar_con_recuperacion(ruta: Path | str, texto_recuperacion: str) -> sql
     clave = claves.desde_recuperacion(texto_recuperacion)
     con = abrir_entidad(ruta, clave)
     claves.guardar_en_almacen(_id_desde_ruta(ruta), clave)
+    return con
+
+
+def unirse_a_entidad(
+    carpeta_local: Path | str,
+    carpeta_sync: Path | str,
+    id_entidad: str,
+    texto_recuperacion: str,
+    usuario: str,
+    nombre_dispositivo: str = "",
+) -> sqlcipher3.Connection:
+    """Crea en este equipo la copia local de una entidad que ya existe en la carpeta
+    de sincronización, reconstruyéndola entera a partir de los diarios."""
+    from . import sincronizacion
+
+    if not (Path(carpeta_sync) / id_entidad).is_dir():
+        raise ErrorEntidad(f"No hay ninguna entidad «{id_entidad}» en {carpeta_sync}.")
+    ruta = ruta_entidad(carpeta_local, id_entidad)
+    if ruta.exists():
+        raise ErrorEntidad(f"Ya existe {ruta} en este equipo.")
+    clave = claves.desde_recuperacion(texto_recuperacion)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    con = _conectar(ruta, clave)
+    try:
+        with transaccion(con):
+            con.execute("CREATE TABLE metadatos (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)")
+            con.executemany(
+                "INSERT INTO metadatos (clave, valor) VALUES (?, ?)",
+                [("id", id_entidad), ("version_esquema", "0")],
+            )
+        esquema.migrar(con)
+        sincronizacion.vincular(con, carpeta_sync, usuario, nombre_dispositivo=nombre_dispositivo, primera_vez=False)
+        sincronizacion.sincronizar(con, clave)
+        if "nombre" not in dict(con.execute("SELECT clave, valor FROM metadatos").fetchall()):
+            raise ErrorEntidad("Los diarios no contienen los datos de la entidad: ¿la clave es la correcta?")
+    except Exception:
+        con.close()
+        ruta.unlink(missing_ok=True)
+        raise
+    claves.guardar_en_almacen(id_entidad, clave)
     return con
 
 
