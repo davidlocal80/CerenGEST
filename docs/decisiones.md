@@ -92,3 +92,10 @@ Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante 
 - CerenGEST emite facturas proforma (no facturas): serie propia PF26_xxx, sin QR ni leyenda VERI*FACTU, con el aviso «sin validez fiscal», la maqueta de la factura del estudio (F24_061) y el IBAN. Se crean desde un hito de facturación (o sin hito) y se guardan como registro de control interno, como aconseja la AEAT. Al cobrar, la factura real se emite en la aplicación de la AEAT y su número se anota en la proforma, que queda «sustituida» y su hito «facturado».
 - De momento no se imprimen las facturas reales con plantilla propia (pendiente de confirmar con la asesoría si convertiría a CerenGEST en sistema de facturación).
 - Menú lateral en tres áreas: Gestión (expedientes, presupuestos, clientes, horas; control de obra en fase 4), Contabilidad (asientos; facturas, bancos e impuestos en sus fases) y Configuración (datos del estudio y tipos de encargo, calculadora y tarifas anuales, técnicos, equipo y coste hora, costes de obras; personal y nóminas en fase 10).
+
+## Contabilidad para no contables (13/11/2026)
+- Decidido A + B + C:
+  - A. Operaciones guiadas, como la columna «tipo» del Excel (factura emitida, cobro, gasto con o sin factura, traspaso, reparto a socios, aportación o préstamo de socio, pago de impuestos). Se escriben el total, el IVA y la retención; CerenGEST desglosa y genera el asiento de partida doble por dentro.
+  - B. Todo se presenta como «entra / sale» por bolsas (bancos: entra/sale; clientes: nos deben/nos pagan; Hacienda: debemos/nos debe; gastos e ingresos: gastado/ganado). El asiento normal solo se ve si se pide (para la asesoría).
+  - C. En la fase 7: importar los movimientos del banco y clasificar cada uno eligiendo el tipo de operación, emparejándolo con las facturas importadas.
+- La pantalla actual de asientos manuales se sustituirá por A + B.
