@@ -215,13 +215,13 @@ TIPOS = {
         ayuda="Nos pagan una factura (o parte).",
         campos=[FECHA, Campo("factura", "Factura", "factura"),
                 Campo("importe", "Importe cobrado", "importe", True, ayuda="vacío = todo lo pendiente"),
-                Campo("banco", "Dónde entra", "banco")]),
+                Campo("banco", "Dónde entra", "cobrador")]),
     "provision_tasas": dict(
         nombre="Dinero del cliente para tasas", grupo="Ingresos",
         ayuda="El cliente nos adelanta el dinero de tasas o visados (sin IVA). Si adelanta honorarios, "
               "hay que emitir la factura: el IVA se devenga al cobrar.",
         campos=[FECHA, Campo("expediente", "Expediente", "expediente"), Campo("tercero", "Cliente", "tercero", True),
-                CONCEPTO, Campo("importe", "Importe", "importe"), Campo("banco", "Dónde entra", "banco")]),
+                CONCEPTO, Campo("importe", "Importe", "importe"), Campo("banco", "Dónde entra", "cobrador")]),
     "pago_tasa_cliente": dict(
         nombre="Tasa pagada por cuenta del cliente", grupo="Gastos",
         ayuda="Pagamos una tasa, visado o registro que es del cliente (se le repercute como suplido).",
@@ -250,7 +250,7 @@ TIPOS = {
         ayuda="Pagamos una factura de proveedor que se apuntó como pendiente.",
         campos=[FECHA, Campo("gasto", "Gasto pendiente", "gasto_pendiente"),
                 Campo("importe", "Importe pagado", "importe", True, ayuda="vacío = todo lo pendiente"),
-                Campo("banco", "De dónde sale", "banco")]),
+                Campo("banco", "De dónde sale", "pagador")]),
     "traspaso": dict(
         nombre="Traspaso entre bancos", grupo="Bancos y socios",
         ayuda="Dinero que pasa de una cuenta a otra (o a la caja).",
@@ -269,11 +269,11 @@ TIPOS = {
     "impuesto_303": dict(
         nombre="Pago del IVA (modelo 303)", grupo="Impuestos",
         ayuda="Liquida el IVA de un trimestre: CerenGEST calcula el importe con lo apuntado.",
-        campos=[FECHA, Campo("trimestre", "Trimestre", "trimestre"), Campo("banco", "De dónde sale", "banco")]),
+        campos=[FECHA, Campo("trimestre", "Trimestre", "trimestre"), Campo("banco", "De dónde sale", "pagador")]),
     "impuesto_111": dict(
         nombre="Pago de retenciones (modelo 111)", grupo="Impuestos",
         ayuda="Ingresa las retenciones practicadas a profesionales en un trimestre.",
-        campos=[FECHA, Campo("trimestre", "Trimestre", "trimestre"), Campo("banco", "De dónde sale", "banco")]),
+        campos=[FECHA, Campo("trimestre", "Trimestre", "trimestre"), Campo("banco", "De dónde sale", "pagador")]),
 }
 
 
@@ -479,7 +479,7 @@ class _Preparar:
             raise DatoInvalido(f"La factura {f['referencia']} ya está cobrada.")
         if importe > pend:
             raise DatoInvalido(f"Solo quedan {pend / 100:.2f} € por cobrar de la factura {f['referencia']}.")
-        b = _banco(con, d.get("banco"), "Dónde entra")
+        b = _banco(con, d.get("banco"), "Dónde entra", ("banco", "socio"))
         lineas = [Linea(_cuenta_de(b), debe_cent=importe, expediente_id=f["expediente_id"]),
                   Linea("430", haber_cent=importe, tercero_id=f["tercero_id"], expediente_id=f["expediente_id"])]
         return Plan("cobro", fecha, concepto or f"Cobro factura {f['referencia']}", importe, lineas,
@@ -491,7 +491,7 @@ class _Preparar:
         e = _expediente(con, d.get("expediente"), obligatorio=True)
         cliente = _tercero(con, d.get("tercero") or e["cliente_id"], False, "cliente")
         importe = _importe(d.get("importe"), "El importe")
-        b = _banco(con, d.get("banco"), "Dónde entra")
+        b = _banco(con, d.get("banco"), "Dónde entra", ("banco", "socio"))
         lineas = [Linea(_cuenta_de(b), debe_cent=importe, expediente_id=e["id"]),
                   Linea("4400", haber_cent=importe, tercero_id=cliente, expediente_id=e["id"])]
         return Plan("provision_tasas", fecha, concepto or f"Dinero para tasas · {e['codigo']}", importe, lineas,
@@ -614,7 +614,7 @@ class _Preparar:
         if con.execute("SELECT 1 FROM operaciones WHERE tipo = ? AND referencia = ? AND estado = 'activa'",
                        (f"impuesto_{modelo}", trimestre)).fetchone():
             raise DatoInvalido(f"El modelo {modelo} de {trimestre} ya está apuntado.")
-        b = _banco(con, d.get("banco"), "De dónde sale")
+        b = _banco(con, d.get("banco"), "De dónde sale", ("banco", "socio"))
         if modelo == "303":
             repercutido = -_movimiento(con, ["477"], desde, hasta)
             soportado = _movimiento(con, ["472"], desde, hasta)

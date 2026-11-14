@@ -13,10 +13,12 @@
     <label class="{{ 'ancho' if c.nombre == 'concepto' }}">{{ c.etiqueta }}{% if c.opcional %} <small class="sub">(opcional)</small>{% endif %}
     {% if c.clase == 'fecha' %}<input type="date" name="{{ c.nombre }}" value="{{ v }}" required>
     {% elif c.clase in ('texto', 'importe', 'pct') %}<input name="{{ c.nombre }}" value="{{ v }}"{% if c.clase != 'texto' %} inputmode="decimal"{% endif %}{% if c.clase == 'importe' %} placeholder="0,00"{% endif %}>
-    {% elif c.clase in ('banco', 'pagador', 'socio') %}<select name="{{ c.nombre }}">
+    {% elif c.clase in ('banco', 'pagador', 'cobrador', 'socio') %}<select name="{{ c.nombre }}">
         {% if c.clase == 'pagador' and tipo == 'gasto_factura' %}<option value="pendiente" {{ 'selected' if v == 'pendiente' }}>Pendiente de pagar</option>{% endif %}
-        {% for b in (socios if c.clase == 'socio' else bancos) %}<option value="{{ b.codigo }}" {{ 'selected' if v == b.codigo }}>{{ b.nombre }}</option>{% endfor %}
-        {% if c.clase == 'pagador' %}{% for b in socios %}<option value="{{ b.codigo }}" {{ 'selected' if v == b.codigo }}>Lo pagó {{ b.nombre }} de su bolsillo</option>{% endfor %}{% endif %}
+        {% if c.clase == 'socio' %}{% for b in socios %}<option value="{{ b.codigo }}" {{ 'selected' if v == b.codigo }}>{{ b.nombre }}</option>{% endfor %}
+        {% else %}<optgroup label="Bancos y caja">{% for b in bancos %}<option value="{{ b.codigo }}" {{ 'selected' if v == b.codigo }}>{{ b.nombre }}</option>{% endfor %}</optgroup>
+        {% if c.clase in ('pagador', 'cobrador') and socios %}<optgroup label="Socios">{% for b in socios %}<option value="{{ b.codigo }}" {{ 'selected' if v == b.codigo }}>{{ 'Lo pagó ' ~ b.nombre ~ ' de su bolsillo' if c.clase == 'pagador' else 'Lo cobró ' ~ b.nombre ~ ' directamente' }}</option>{% endfor %}</optgroup>{% endif %}
+        {% endif %}
       </select>
     {% elif c.clase == 'expediente' %}<select name="{{ c.nombre }}"><option value="">—</option>
         {% for e in expedientes %}<option value="{{ e.id }}" {{ 'selected' if v == e.id }}>{{ e.codigo }} · {{ e.titulo[:50] }}</option>{% endfor %}</select>

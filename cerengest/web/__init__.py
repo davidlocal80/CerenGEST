@@ -462,12 +462,28 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
     @app.post("/contabilidad/asiento")
     def asiento_nuevo():
-        d = form("fecha", "concepto", "cuenta_debe", "cuenta_haber", "importe")
-        importe, ok = ejecutar(cont.a_centimos, d["importe"] or "")
+        d = form("fecha", "concepto")
+
+        def lineas_del_formulario():
+            lineas = []
+            for cuenta, debe, haber in zip(request.form.getlist("cuenta"), request.form.getlist("debe"),
+                                           request.form.getlist("haber")):
+                cuenta, debe, haber = cuenta.strip(), debe.strip(), haber.strip()
+                if not (debe or haber):
+                    continue
+                if not cuenta:
+                    raise DatoInvalido("Hay un importe sin cuenta.")
+                if debe and haber:
+                    raise DatoInvalido(f"La cuenta {cuenta} tiene importe en el debe y en el haber: usa dos líneas.")
+                lineas.append(Linea(cuenta, debe_cent=cont.a_centimos(debe) if debe else 0,
+                                    haber_cent=cont.a_centimos(haber) if haber else 0))
+            if len(lineas) < 2:
+                raise DatoInvalido("Un asiento necesita al menos dos líneas con importe.")
+            return lineas
+
+        lineas, ok = ejecutar(lineas_del_formulario)
         if ok:
-            ejecutar(cont.registrar_asiento, con, d["fecha"] or "", d["concepto"] or "",
-                     [Linea(d["cuenta_debe"] or "", debe_cent=importe),
-                      Linea(d["cuenta_haber"] or "", haber_cent=importe)],
+            ejecutar(cont.registrar_asiento, con, d["fecha"] or "", d["concepto"] or "", lineas,
                      ok="Asiento registrado.")
         return volver()
 

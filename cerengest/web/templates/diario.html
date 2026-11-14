@@ -5,18 +5,92 @@
 <p class="sub">Los asientos que generan las operaciones, en partida doble. No se pueden modificar ni borrar: se corrigen
   anulándolos. Para el día a día usa <a href="{{ url_for('contabilidad') }}">Resumen y operaciones</a>.</p>
 
-<details class="panel">
-  <summary>Ajuste del asesor: asiento manual (una cuenta al debe y otra al haber)</summary>
-  <form class="fila" method="post" action="{{ url_for('asiento_nuevo') }}">
+<datalist id="lista-cuentas">{% for c in cuentas %}<option value="{{ c.codigo }}">{{ c.codigo }} {{ c.nombre }}</option>{% endfor %}</datalist>
+<details class="panel" id="asiento-manual">
+  <summary>Ajuste del asesor: asiento manual (varias líneas, con IVA y retención)</summary>
+  <p class="sub">Para facturas normales es más cómodo <a href="{{ url_for('contabilidad_operacion', tipo='gasto_factura') }}">Gasto con factura</a>
+    o <a href="{{ url_for('contabilidad_operacion', tipo='factura_emitida') }}">Factura emitida</a>, que desglosan solas.
+    Aquí el asiento se escribe a mano; el ayudante rellena las líneas de IVA y retención.</p>
+  <fieldset class="campos" style="border:1px dashed var(--borde, #ccc); padding:8px; margin-bottom:10px; align-items:end">
+    <legend class="sub">Ayudante: desglosar IVA y retención</legend>
+    <label>Es<select id="ay-clase"><option value="compra">una compra o gasto</option><option value="venta">una venta o ingreso</option></select></label>
+    <label>Base<input id="ay-base" inputmode="decimal" size="9" placeholder="1.000,00"></label>
+    <label>IVA %<input id="ay-iva" inputmode="decimal" size="4" value="21"></label>
+    <label>Retención %<input id="ay-ret" inputmode="decimal" size="4" value="0"></label>
+    <label>Cuenta de gasto o ingreso<input id="ay-cuenta" list="lista-cuentas" size="8" placeholder="623 / 705"></label>
+    <label>Contrapartida<input id="ay-contra" list="lista-cuentas" size="8" placeholder="410 / 430 / 5721"></label>
+    <button type="button" id="ay-rellenar">Rellenar líneas</button>
+  </fieldset>
+  <form method="post" action="{{ url_for('asiento_nuevo') }}">
     <input type="hidden" name="_token" value="{{ token }}">
-    <label>Fecha<input type="date" name="fecha" required></label>
-    <label style="flex:1">Concepto<input name="concepto" required></label>
-    <label>Debe<select name="cuenta_debe">{% for c in cuentas %}<option value="{{ c.codigo }}" {{ 'selected' if c.codigo == '629' }}>{{ c.codigo }} {{ c.nombre }}</option>{% endfor %}</select></label>
-    <label>Haber<select name="cuenta_haber">{% for c in cuentas %}<option value="{{ c.codigo }}" {{ 'selected' if c.codigo == '572' }}>{{ c.codigo }} {{ c.nombre }}</option>{% endfor %}</select></label>
-    <label>Importe<input name="importe" placeholder="100,00" size="10" required></label>
-    <button class="primario">Registrar</button>
+    <div class="fila"><label>Fecha<input type="date" name="fecha" required></label>
+      <label style="flex:1">Concepto<input name="concepto" required></label></div>
+    <div class="tabla"><table id="lineas-asiento">
+      <tr><th>Cuenta</th><th class="num">Debe</th><th class="num">Haber</th></tr>
+      {% for i in range(4) %}
+      <tr><td><input name="cuenta" list="lista-cuentas" size="10"> <span class="sub nombre-cuenta"></span></td>
+        <td class="num"><input name="debe" inputmode="decimal" size="10"></td>
+        <td class="num"><input name="haber" inputmode="decimal" size="10"></td></tr>
+      {% endfor %}
+      <tr id="fila-sumas"><td><button type="button" id="mas-linea">+ Línea</button></td>
+        <td class="num"><strong id="suma-debe">0,00</strong></td><td class="num"><strong id="suma-haber">0,00</strong></td></tr>
+    </table></div>
+    <p class="fila"><span id="cuadre" class="sub"></span><button class="primario">Registrar</button></p>
   </form>
 </details>
+<script>
+(function () {
+  const nombres = {};
+  document.querySelectorAll('#lista-cuentas option').forEach(o => nombres[o.value] = o.textContent.slice(o.value.length + 1));
+  const tabla = document.getElementById('lineas-asiento');
+  const cent = t => { t = (t || '').trim().replace(/\./g, '').replace(',', '.'); const n = parseFloat(t); return isNaN(n) ? 0 : Math.round(n * 100); };
+  const txt = c => (c / 100).toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const filas = () => [...tabla.querySelectorAll('tr')].filter(r => r.querySelector('input[name=cuenta]'));
+  function recalcular() {
+    let d = 0, h = 0;
+    filas().forEach(r => {
+      d += cent(r.querySelector('[name=debe]').value); h += cent(r.querySelector('[name=haber]').value);
+      r.querySelector('.nombre-cuenta').textContent = nombres[r.querySelector('[name=cuenta]').value.trim()] || '';
+    });
+    document.getElementById('suma-debe').textContent = txt(d);
+    document.getElementById('suma-haber').textContent = txt(h);
+    const c = document.getElementById('cuadre');
+    c.textContent = d === h ? (d ? 'Cuadra.' : '') : 'Descuadre: ' + txt(Math.abs(d - h)) + ' € ' + (d > h ? 'más en el debe' : 'más en el haber');
+    c.className = d === h ? 'sub' : 'negativo';
+  }
+  function nuevaFila() {
+    const r = filas()[0].cloneNode(true);
+    r.querySelectorAll('input').forEach(i => i.value = '');
+    r.querySelector('.nombre-cuenta').textContent = '';
+    tabla.querySelector('#fila-sumas').before(r);
+    return r;
+  }
+  tabla.addEventListener('input', recalcular);
+  document.getElementById('mas-linea').addEventListener('click', nuevaFila);
+  document.getElementById('ay-rellenar').addEventListener('click', () => {
+    const base = cent(document.getElementById('ay-base').value);
+    const pct = id => parseFloat((document.getElementById(id).value || '0').replace(',', '.')) || 0;
+    const iva = Math.round(base * pct('ay-iva') / 100), ret = Math.round(base * pct('ay-ret') / 100);
+    const venta = document.getElementById('ay-clase').value === 'venta';
+    const cuenta = document.getElementById('ay-cuenta').value.trim() || (venta ? '705' : '623');
+    const contra = document.getElementById('ay-contra').value.trim() || (venta ? '430' : '410');
+    const total = base + iva - ret;
+    // [cuenta, debe, haber]
+    const lineas = venta
+      ? [[contra, total, 0], [ret ? '473' : '', ret, 0], [cuenta, 0, base], [iva ? '477' : '', 0, iva]]
+      : [[cuenta, base, 0], [iva ? '472' : '', iva, 0], [ret ? '4751' : '', 0, ret], [contra, 0, total]];
+    const usar = lineas.filter(l => l[0]);
+    while (filas().length < usar.length) nuevaFila();
+    filas().forEach((r, i) => {
+      const l = usar[i] || ['', 0, 0];
+      r.querySelector('[name=cuenta]').value = l[0];
+      r.querySelector('[name=debe]').value = l[1] ? txt(l[1]) : '';
+      r.querySelector('[name=haber]').value = l[2] ? txt(l[2]) : '';
+    });
+    recalcular();
+  });
+})();
+</script>
 
 <h2>Sumas y saldos</h2>
 <div class="tabla"><table>

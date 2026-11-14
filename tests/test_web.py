@@ -265,3 +265,43 @@ def test_contabilidad_para_no_contables(cliente):
     c.post("/contabilidad/bolsas", headers={"Host": "127.0.0.1"},
            data={"_token": _token(html), "accion": "banco", "nombre": "Arquia"})
     assert "Arquia" in _get(c, "/contabilidad/operacion/traspaso")
+
+
+def test_asiento_manual_varias_lineas_con_iva_y_retencion(cliente):
+    c, con = cliente
+    html = _get(c, "/contabilidad/diario")
+    assert "Rellenar líneas" in html and 'list="lista-cuentas"' in html
+    base = {"_token": _token(html), "fecha": "2026-11-14", "concepto": "Factura de un aparejador"}
+    # 1.000 de base + 21 % IVA − 15 % retención = 1.060 a pagar
+    lineas = {"cuenta": ["623", "472", "4751", "410"], "debe": ["1.000,00", "210,00", "", ""],
+              "haber": ["", "", "150,00", "1.060,00"]}
+    c.post("/contabilidad/asiento", headers={"Host": "127.0.0.1"}, data={**base, **lineas})
+    a = con.execute("SELECT id FROM asientos WHERE concepto = 'Factura de un aparejador'").fetchone()
+    assert a is not None
+    filas = con.execute("SELECT cuenta, debe_cent, haber_cent FROM apuntes WHERE asiento_id = ? ORDER BY linea",
+                        (a[0],)).fetchall()
+    assert [tuple(f) for f in filas] == [("623", 100000, 0), ("472", 21000, 0), ("4751", 0, 15000), ("410", 0, 106000)]
+    # descuadrado: no se guarda
+    n = con.execute("SELECT count(*) FROM asientos").fetchone()[0]
+    r = c.post("/contabilidad/asiento", headers={"Host": "127.0.0.1"}, follow_redirects=True,
+               data={**base, "concepto": "mal", "cuenta": ["623", "410"], "debe": ["100", ""], "haber": ["", "90"]})
+    assert con.execute("SELECT count(*) FROM asientos").fetchone()[0] == n
+    assert "error" in r.get_data(as_text=True)
+
+
+def test_operaciones_ofrecen_cada_banco_y_socio(cliente):
+    c, con = cliente
+    from cerengest import operaciones as op
+
+    op.nuevo_banco(con, "Arquia")
+    op.nuevo_socio(con, "Miguel")
+    for tipo in ("cobro", "provision_tasas", "pago_proveedor", "impuesto_303"):
+        html = _get(c, f"/contabilidad/operacion/{tipo}")
+        assert "Arquia" in html and "Miguel" in html, tipo
+    assert "Lo cobró Miguel directamente" in _get(c, "/contabilidad/operacion/cobro")
+    # el socio cobra una factura: se apunta en su cuenta corriente (551x)
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
+    id_f = op.apuntar(con, "factura_emitida", {"fecha": "2026-11-14", "numero": "F26_091", "expediente": id_e,
+                                                 "base": "100", "iva_pct": "21", "ret_pct": "0"})
+    plan = op.preparar(con, "cobro", {"fecha": "2026-11-14", "factura": id_f, "banco": "socio_miguel"})
+    assert plan.lineas[0].cuenta.startswith("551")
