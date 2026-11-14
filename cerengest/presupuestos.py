@@ -191,3 +191,20 @@ def estadisticas(con, desde: str | None = None) -> dict[str, list[dict]]:
         "procedencia": [dict(f) for f in con.execute(base.format(campo="COALESCE(e.procedencia, 'Sin indicar')"), params)],
         "tipo": [dict(f) for f in con.execute(base.format(campo="COALESCE(json_extract(u.entrada, '$.tipo'), '—')"), params)],
     }
+
+
+def fijar_documento_enviado(con, id_presupuesto: str, id_documento: str) -> None:
+    """Anota cuál es el documento que de verdad se envió al cliente (PDF generado o adjuntado)."""
+    p = _obtener(con, id_presupuesto)
+    d = con.execute("SELECT expediente_id FROM documentos WHERE id = ?", (id_documento,)).fetchone()
+    if d is None or d["expediente_id"] != p["expediente_id"]:
+        raise DatoInvalido("Ese documento no es de este expediente.")
+    with transaccion(con):
+        con.execute("UPDATE presupuestos SET documento_enviado_id = ?, modificado = ? WHERE id = ?",
+                    (id_documento, ahora(), id_presupuesto))
+
+
+def documento_enviado(con, p):
+    if not p["documento_enviado_id"]:
+        return None
+    return con.execute("SELECT * FROM documentos WHERE id = ?", (p["documento_enviado_id"],)).fetchone()

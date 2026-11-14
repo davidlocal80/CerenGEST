@@ -110,3 +110,6 @@ a.enlace-cifra:hover { border-color: var(--acento); }
 
 /* «hidden» siempre oculta, aunque la clase ponga display: grid o flex */
 [hidden] { display: none !important; }
+
+.opciones-envio { display: grid; gap: 8px; margin: 8px 0; }
+.opciones-envio label.check { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

@@ -389,7 +389,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             datos_plantilla=exp.ficha(con, id_expediente, fase),
             todos_tecnicos=ter.tecnicos_activos(con),
             presupuestos=con.execute(
-                "SELECT * FROM presupuestos WHERE expediente_id = ? ORDER BY version DESC", (id_expediente,)).fetchall(),
+                "SELECT p.*, d.archivo AS doc_archivo FROM presupuestos p LEFT JOIN documentos d ON d.id = p.documento_enviado_id"
+                " WHERE p.expediente_id = ? ORDER BY p.version DESC", (id_expediente,)).fetchall(),
             horas_exp=horas_mod.de_expediente(con, id_expediente),
             documentos=con.execute("SELECT * FROM documentos WHERE expediente_id = ? ORDER BY generado DESC LIMIT 30",
                                    (id_expediente,)).fetchall(),

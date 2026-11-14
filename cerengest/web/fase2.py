@@ -155,8 +155,12 @@ def registrar(app, con, ejecutar, volver):
         cfg = calc.cargar_config(con, int(p["fecha"][:4]))
         hitos = con.execute("SELECT * FROM hitos_facturacion WHERE presupuesto_id = ? ORDER BY orden",
                             (id_presupuesto,)).fetchall()
+        docs_p = con.execute("SELECT * FROM documentos WHERE presupuesto_id = ? ORDER BY generado DESC",
+                             (id_presupuesto,)).fetchall()
         return render_template("calculadora.html", e=e, cfg=cfg, entrada=entrada, p=p, r=json.loads(p["resultado"]),
-                               editable=p["estado"] == "borrador", hitos=hitos, caducado=pres.caducado(p))
+                               editable=p["estado"] == "borrador", hitos=hitos, caducado=pres.caducado(p),
+                               docs_presupuesto=docs_p, doc_enviado=pres.documento_enviado(con, p),
+                               hoy_iso=date.today().isoformat())
 
     @app.post("/presupuestos/<id_presupuesto>/recalcular")
     def presupuesto_recalcular(id_presupuesto):
@@ -320,6 +324,47 @@ def registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas=None, ca
                                 pdf=bool(request.form.get("pdf")))
         if ok:
             flash("Generado: " + ", ".join(a.name for a in archivos), "ok")
+        return volver()
+
+    @app.post("/presupuestos/<id_presupuesto>/envio")
+    def presupuesto_envio(id_presupuesto):
+        """Marca el presupuesto como enviado y guarda el documento que se envió (o lo añade después)."""
+        p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_presupuesto,)).fetchone() or abort(404)
+        f = request.form
+        modo = f.get("documento", "ninguno")
+
+        def documento():
+            if modo == "ninguno":
+                return None
+            if not carpeta_documentos:
+                raise DatoInvalido("No hay carpeta de documentos configurada.")
+            if modo == "generar":
+                nombre = f.get("plantilla", "")
+                plantilla = Path(carpeta_plantillas or "") / nombre
+                if Path(nombre).name != nombre or not plantilla.exists():
+                    raise DatoInvalido("Elige la plantilla del presupuesto.")
+                archivos = docs.generar(con, plantilla, p["expediente_id"], carpeta_de(p["expediente_id"]),
+                                        id_presupuesto=id_presupuesto, pdf=True)
+                return docs.id_de_archivo(con, p["expediente_id"], archivos[-1].name)
+            if modo == "existente":
+                return f.get("documento_id") or None
+            if modo == "adjunto":
+                archivo = request.files.get("archivo")
+                if archivo is None or not archivo.filename:
+                    raise DatoInvalido("Elige el archivo que enviaste.")
+                return docs.adjuntar(con, p["expediente_id"], carpeta_de(p["expediente_id"]), archivo.filename,
+                                     archivo.read(), id_presupuesto=id_presupuesto, descripcion="presupuesto_enviado")
+            raise DatoInvalido("Opción de documento desconocida.")
+
+        def hacer():
+            id_doc = documento()          # primero el archivo: si falla, el presupuesto sigue en borrador
+            if p["estado"] == "borrador":
+                pres.enviar(con, id_presupuesto, f.get("fecha") or None)
+            if id_doc:
+                pres.fijar_documento_enviado(con, id_presupuesto, id_doc)
+
+        ejecutar(hacer, ok=("Marcado como enviado. Te avisaré si pasan 15 días sin respuesta."
+                            if p["estado"] == "borrador" else "Documento enviado guardado."))
         return volver()
 
     @app.post("/documentos/<id_documento>/abrir")

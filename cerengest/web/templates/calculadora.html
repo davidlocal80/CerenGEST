@@ -17,8 +17,7 @@
   {% if p %}
   <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start">
     {% if p.estado == 'borrador' %}
-    <form method="post" action="{{ url_for('presupuesto_accion', id_presupuesto=p.id, accion='enviar') }}">
-      <input type="hidden" name="_token" value="{{ token }}"><button class="primario">Marcar como enviado</button></form>
+    <button class="primario" type="button" onclick="const d=document.getElementById('envio'); d.open=true; d.scrollIntoView({behavior:'smooth'})">Marcar como enviado…</button>
     {% endif %}
     {% if p.estado in ('borrador', 'enviado') %}
     <form method="post" action="{{ url_for('presupuesto_accion', id_presupuesto=p.id, accion='aceptar') }}">
@@ -37,7 +36,45 @@
   {% endif %}
 </div>
 
-{% if p %}{% include '_generar_documento.html' %}{% endif %}
+{% if p %}
+{% set ns = namespace(pl=(plantillas_docx | first)) %}
+{% for n in plantillas_docx | reverse %}{% if 'presupuesto' in n.lower() %}{% set ns.pl = n %}{% endif %}{% endfor %}
+{% set plantilla_pres = ns.pl %}
+{% if doc_enviado %}
+<div class="panel fila">
+  <span><strong>Documento enviado:</strong> {{ doc_enviado.archivo }}
+    <span class="sub">· {{ doc_enviado.plantilla if doc_enviado.plantilla.startswith('(adjunto') else 'generado con ' ~ doc_enviado.plantilla }}</span></span>
+  <form method="post" action="{{ url_for('documento_abrir', id_documento=doc_enviado.id) }}"><input type="hidden" name="_token" value="{{ token }}"><button>Abrir</button></form>
+</div>
+{% endif %}
+{% if p.estado == 'borrador' or (p.estado in ('enviado', 'aceptado', 'rechazado') and not doc_enviado) %}
+<details class="panel" id="envio" {{ 'open' if p.estado != 'borrador' }}>
+  <summary><strong>{{ 'Marcar como enviado y guardar lo que se envió' if p.estado == 'borrador' else 'Guardar el documento que se envió' }}</strong></summary>
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('presupuesto_envio', id_presupuesto=p.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    {% if p.estado == 'borrador' %}<p class="fila"><label>Fecha de envío<input type="date" name="fecha" value="{{ hoy_iso }}"></label></p>{% endif %}
+    <div class="opciones-envio">
+      {% if plantillas_docx %}
+      <label class="check"><input type="radio" name="documento" value="generar" checked>
+        Generar ahora el PDF con la plantilla
+        <select name="plantilla">{% for n in plantillas_docx %}<option {{ 'selected' if n == plantilla_pres }}>{{ n }}</option>{% endfor %}</select></label>
+      {% endif %}
+      {% if docs_presupuesto %}
+      <label class="check"><input type="radio" name="documento" value="existente" {{ 'checked' if not plantillas_docx }}>
+        Uno ya generado
+        <select name="documento_id">{% for d in docs_presupuesto %}<option value="{{ d.id }}" {{ 'selected' if d.archivo.endswith('.pdf') and loop.first }}>{{ d.archivo }}</option>{% endfor %}</select></label>
+      {% endif %}
+      <label class="check"><input type="radio" name="documento" value="adjunto" {{ 'checked' if not plantillas_docx and not docs_presupuesto }}>
+        El archivo que envié (si lo retoqué en Word) <input type="file" name="archivo" accept=".pdf,.docx,.doc,.odt"></label>
+      {% if p.estado == 'borrador' %}<label class="check"><input type="radio" name="documento" value="ninguno"> Sin documento</label>{% endif %}
+    </div>
+    <p><button class="primario">{{ 'Marcar como enviado' if p.estado == 'borrador' else 'Guardar' }}</button>
+      <span class="sub">El documento queda en la carpeta del expediente y enlazado a esta versión.</span></p>
+  </form>
+</details>
+{% endif %}
+{% include '_generar_documento.html' %}
+{% endif %}
 
 {% set tipo = cfg.tipos.get(entrada.tipo) %}
 <form method="post" action="{{ url_for('presupuesto_recalcular', id_presupuesto=p.id) if p else url_for('presupuesto_crear', id_expediente=e.id) }}">

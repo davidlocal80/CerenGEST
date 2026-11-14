@@ -260,3 +260,48 @@ def plantillas_disponibles(carpeta: Path | str) -> list[Path]:
     if not carpeta.exists():
         return []
     return sorted(p for p in carpeta.glob("*.docx") if not p.name.startswith("~$") and p.name != PLANTILLA_PROFORMA)
+
+
+EXTENSIONES_ADJUNTO = {".pdf", ".docx", ".doc", ".odt"}
+LIMITE_ADJUNTO = 30 * 1024 * 1024
+
+
+def adjuntar(con, id_expediente: str, carpeta_salida: Path | str, nombre_original: str, contenido: bytes, *,
+             id_presupuesto: str | None = None, descripcion: str = "adjunto", hoy: date | None = None) -> str:
+    """Guarda en la carpeta del expediente un archivo hecho fuera de CerenGEST (p. ej. el presupuesto
+    retocado a mano en Word que se envió al cliente) y lo anota. Devuelve el id del documento."""
+    e = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_expediente,)).fetchone()
+    if e is None:
+        raise DatoInvalido("No existe ese expediente.")
+    ext = Path(nombre_original or "").suffix.lower()
+    if ext not in EXTENSIONES_ADJUNTO:
+        raise DatoInvalido("Adjunta un PDF o un documento de Word (.pdf, .docx, .doc, .odt).")
+    if not contenido:
+        raise DatoInvalido("El archivo está vacío.")
+    if len(contenido) > LIMITE_ADJUNTO:
+        raise DatoInvalido("El archivo pasa de 30 MB.")
+    hoy = hoy or date.today()
+    sufijo = ""
+    if id_presupuesto:
+        v = con.execute("SELECT version FROM presupuestos WHERE id = ?", (id_presupuesto,)).fetchone()
+        sufijo = f"_v{v[0]}" if v else ""
+    carpeta = Path(carpeta_salida)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    base = f"{e['codigo']}_{_nombre_seguro(descripcion)}{sufijo}_{hoy:%Y-%m-%d}"
+    destino, n = carpeta / f"{base}{ext}", 2
+    while destino.exists():
+        destino, n = carpeta / f"{base}_{n}{ext}", n + 1
+    destino.write_bytes(contenido)
+    id_doc = nuevo_id()
+    with transaccion(con):
+        con.execute("INSERT INTO documentos (id, expediente_id, presupuesto_id, plantilla, archivo, generado)"
+                    " VALUES (?, ?, ?, ?, ?, ?)",
+                    (id_doc, id_expediente, id_presupuesto, f"(adjunto: {Path(nombre_original).name})",
+                     destino.name, ahora()))
+    return id_doc
+
+
+def id_de_archivo(con, id_expediente: str, archivo: str) -> str | None:
+    f = con.execute("SELECT id FROM documentos WHERE expediente_id = ? AND archivo = ? ORDER BY generado DESC",
+                    (id_expediente, archivo)).fetchone()
+    return f[0] if f else None

@@ -385,3 +385,48 @@ def test_expediente_con_cliente_nuevo(cliente):
            data={**base, "codigo": "E26_101", "nuevo_nombre": "Otro Cliente", "nuevo_nif": ""})
     assert con.execute("SELECT count(*) FROM terceros WHERE nombre = 'Otro Cliente'").fetchone()[0] == 0
     assert ter.buscar(con, "laura")[0]["nombre"] == "Laura Gómez Ruiz"
+
+
+def test_presupuesto_enviado_guarda_el_documento(tmp_path):
+    import io
+
+    from cerengest import presupuestos as pres
+
+    con, recuperacion = crear_demo(tmp_path / "datos")
+    app = crear_app(con, recuperacion, carpeta_plantillas=tmp_path / "plantillas", carpeta_documentos=tmp_path / "docs")
+    app.testing = True
+    c = app.test_client()
+    c.environ_base["HTTP_HOST"] = "127.0.0.1"
+    try:
+        fila = con.execute("SELECT expediente_id FROM presupuestos WHERE estado = 'borrador' LIMIT 1").fetchone()
+        id_e = fila[0] if fila else con.execute("SELECT id FROM expedientes LIMIT 1").fetchone()[0]
+        codigo = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_e,)).fetchone()[0]
+        assert "Calcular honorarios" in _get(c, f"/expedientes/{id_e}")
+        id_p = con.execute("SELECT id FROM presupuestos WHERE estado = 'borrador' AND expediente_id = ?",
+                           (id_e,)).fetchone()
+        if id_p is None:
+            from cerengest import calculadora as calc
+            cfg = calc.cargar_config(con, 2026)
+            id_p = pres.crear(con, id_e, calc.Entrada(tipo=next(iter(cfg.tipos)), modo="superficie"))
+        else:
+            id_p = id_p[0]
+        html = _get(c, f"/presupuestos/{id_p}")
+        assert "Marcar como enviado y guardar lo que se envió" in html
+        # un archivo que no es PDF ni Word: no se envía nada
+        c.post(f"/presupuestos/{id_p}/envio", content_type="multipart/form-data",
+               data={"_token": _token(html), "fecha": "2026-11-14", "documento": "adjunto",
+                     "archivo": (io.BytesIO(b"hola"), "notas.txt")})
+        assert con.execute("SELECT estado FROM presupuestos WHERE id = ?", (id_p,)).fetchone()[0] == "borrador"
+        c.post(f"/presupuestos/{id_p}/envio", content_type="multipart/form-data",
+               data={"_token": _token(html), "fecha": "2026-11-14", "documento": "adjunto",
+                     "archivo": (io.BytesIO(b"%PDF-1.4 retocado"), "Presupuesto final.pdf")})
+        p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_p,)).fetchone()
+        assert p["estado"] == "enviado" and p["fecha_envio"] == "2026-11-14" and p["documento_enviado_id"]
+        d = con.execute("SELECT * FROM documentos WHERE id = ?", (p["documento_enviado_id"],)).fetchone()
+        assert d["archivo"].startswith(f"{codigo}_presupuesto_enviado_v") and d["archivo"].endswith(".pdf")
+        assert (tmp_path / "docs" / codigo / d["archivo"]).read_bytes() == b"%PDF-1.4 retocado"
+        html = _get(c, f"/presupuestos/{id_p}")
+        assert "Documento enviado:" in html and d["archivo"] in html
+        assert "abrir" in _get(c, f"/expedientes/{id_e}")
+    finally:
+        con.close()

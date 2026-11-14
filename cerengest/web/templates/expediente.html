@@ -12,6 +12,7 @@
       {% if e.importe_cent %} · presupuesto {{ e.importe_cent | euros }}{% endif %}</p>
   </div>
   <div class="fila">
+  <a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button class="primario">Calcular honorarios</button></a>
   <form class="fila" method="post" action="{{ url_for('expediente_categoria', id_expediente=e.id) }}">
     <input type="hidden" name="_token" value="{{ token }}">
     <label>Tipo de encargo<select name="categoria" onchange="this.form.submit()">
@@ -76,17 +77,20 @@
   · <a href="{{ url_for('pem_pantalla', id_expediente=e.id) }}">Estimar el PEM y compararlo con el colegio</a>
   · <a href="{{ url_for('costes_obras', expediente=e.id) }}">Apuntar el coste real de la obra</a></p>
 <div class="tabla"><table>
-  <tr><th>Versión</th><th>Fecha</th><th>Tipo</th><th class="num">Horas</th><th class="num">Base</th><th class="num">Total</th><th>Estado</th></tr>
+  <tr><th>Versión</th><th>Fecha</th><th>Tipo</th><th class="num">Horas</th><th class="num">Base</th><th class="num">Total</th><th>Estado</th><th>Enviado</th></tr>
   {% for p in presupuestos %}
   <tr><td><a href="{{ url_for('presupuesto', id_presupuesto=p.id) }}">v{{ p.version }}</a></td><td>{{ p.fecha | fecha }}</td>
     <td>{{ p.entrada | tipo_de_entrada }}</td><td class="num">{{ p.horas_total | horas }}</td>
     <td class="num">{{ p.base_cent | euros }}</td><td class="num">{{ p.total_cent | euros }}</td>
-    <td><span class="etiqueta {{ 'encargo' if p.estado == 'enviado' else ('terminado' if p.estado == 'aceptado' else ('rechazado' if p.estado == 'rechazado' else '')) }}">{{ ETIQUETAS_PRESUPUESTO[p.estado] }}</span></td></tr>
+    <td><span class="etiqueta {{ 'encargo' if p.estado == 'enviado' else ('terminado' if p.estado == 'aceptado' else ('rechazado' if p.estado == 'rechazado' else '')) }}">{{ ETIQUETAS_PRESUPUESTO[p.estado] }}</span></td>
+    <td>{% if p.documento_enviado_id %}<form method="post" action="{{ url_for('documento_abrir', id_documento=p.documento_enviado_id) }}">
+        <input type="hidden" name="_token" value="{{ token }}"><button class="enlace" title="{{ p.doc_archivo }}">{{ p.fecha_envio | fecha }} · abrir</button></form>
+      {% elif p.fecha_envio %}{{ p.fecha_envio | fecha }} <a class="sub" href="{{ url_for('presupuesto', id_presupuesto=p.id) }}#envio">sin documento</a>{% endif %}</td></tr>
   {% else %}
-  <tr><td colspan="7" class="sub">Sin presupuestos.</td></tr>
+  <tr><td colspan="8" class="sub">Sin presupuestos. Pulsa «Calcular honorarios» para hacer el primero con la calculadora.</td></tr>
   {% endfor %}
 </table></div>
-<p><a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button>Nuevo presupuesto</button></a></p>
+<p><a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button>Nuevo presupuesto con la calculadora</button></a></p>
 {% if hitos %}
 <h2>Hitos de facturación</h2>
 <div class="tabla"><table>
