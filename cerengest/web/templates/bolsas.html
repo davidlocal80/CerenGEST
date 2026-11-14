@@ -11,16 +11,20 @@
   </form>
   <form method="post" class="panel fila">
     <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="socio">
-    <label>Nuevo socio<input name="nombre" placeholder="David, Miguel…" required></label><button>Añadir</button>
+    <label>Nuevo socio<input name="nombre" placeholder="David, Miguel…" required></label>
+    <label>Participación %<input name="participacion" inputmode="decimal" size="5" placeholder="50" required></label><button>Añadir</button>
   </form>
 </div>
+{% if participaciones.aviso %}<p class="aviso error">{{ participaciones.aviso }} La participación reparte entre los socios
+  los resultados, las retenciones y las amortizaciones.</p>{% endif %}
 <form method="post" class="panel">
   <input type="hidden" name="_token" value="{{ token }}">
   <div class="tabla"><table>
-    <tr><th>Nombre</th><th>Tipo</th><th>Cuenta</th><th>En uso</th></tr>
+    <tr><th>Nombre</th><th>Tipo</th><th>Cuenta</th><th>Participación</th><th>En uso</th></tr>
     {% for b in lista %}
     <tr><td><input name="nombre:{{ b.codigo }}" value="{{ b.nombre }}"></td><td>{{ CLASES_BOLSA[b.clase] }}</td>
       <td class="sub">{{ b.cuentas | replace('|', ', ') }}</td>
+      <td>{% if b.clase == 'socio' %}<input name="participacion:{{ b.codigo }}" value="{{ (b.participacion or '') | replace('.', ',') }}" size="5" inputmode="decimal"> %{% endif %}</td>
       <td><input type="checkbox" name="activa:{{ b.codigo }}" value="1" {{ 'checked' if b.activa }}></td></tr>
     {% endfor %}
   </table></div>

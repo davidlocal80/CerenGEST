@@ -53,6 +53,11 @@ def registrar(app, con, ejecutar, volver):
             return render_template("operacion.html", tipo=tipo, t=t, datos=datos, plan=None, queda=None,
                                    **opciones_formulario(tipo))
         datos = {c.nombre: request.form.get(c.nombre, "").strip() for c in t["campos"]}
+        for c in t["campos"]:
+            if c.clase == "lineas_iva":
+                # varios tipos de IVA: filas base / % del formulario → «base:pct;base:pct»
+                pares = zip(request.form.getlist(f"{c.nombre}_base"), request.form.getlist(f"{c.nombre}_pct"))
+                datos[c.nombre] = ";".join(f"{b.strip()}:{p.strip()}" for b, p in pares if b.strip())
         if request.form.get("accion") == "apuntar":
             id_op, ok = ejecutar(op.apuntar, con, tipo, datos, ok=f"Apuntado: {t['nombre'].lower()}.")
             if ok:
@@ -93,14 +98,53 @@ def registrar(app, con, ejecutar, volver):
             if accion == "banco":
                 ejecutar(op.nuevo_banco, con, request.form.get("nombre", ""), ok="Banco añadido.")
             elif accion == "socio":
-                ejecutar(op.nuevo_socio, con, request.form.get("nombre", ""), ok="Socio añadido.")
+                ejecutar(op.nuevo_socio, con, request.form.get("nombre", ""), request.form.get("participacion", ""),
+                         ok="Socio añadido.")
             else:
                 def guardar():
                     for b in op.bolsas(con, todas=True):
                         nombre = request.form.get(f"nombre:{b['codigo']}")
                         if nombre is not None:
                             op.cambiar_bolsa(con, b["codigo"], nombre=nombre,
-                                             activa=bool(request.form.get(f"activa:{b['codigo']}")))
+                                             activa=bool(request.form.get(f"activa:{b['codigo']}")),
+                                             participacion=request.form.get(f"participacion:{b['codigo']}"))
                 ejecutar(guardar, ok="Cambios guardados.")
             return volver()
-        return render_template("bolsas.html", lista=op.bolsas(con, todas=True))
+        return render_template("bolsas.html", lista=op.bolsas(con, todas=True), participaciones=op.participaciones(con))
+
+    @app.get("/contabilidad/iva")
+    def contabilidad_iva():
+        hoy = date.today()
+        try:
+            anio = int(request.args.get("anio") or hoy.year)
+        except ValueError:
+            abort(404)
+        libro = request.args.get("libro", "")
+        filas = op.libro_registro(con, "repercutido" if libro == "emitidas" else "soportado",
+                                  f"{anio}-01-01", f"{anio}-12-31") if libro in ("emitidas", "recibidas") else None
+        return render_template("iva.html", r=op.resumen_anual_iva(con, anio), anio=anio, libro=libro, filas=filas,
+                               anios=range(hoy.year, hoy.year - 6, -1))
+
+    @app.route("/contabilidad/bienes", methods=["GET", "POST"])
+    def contabilidad_bienes():
+        hoy = date.today()
+        try:
+            anio = int(request.values.get("anio") or (hoy.year if hoy.month > 1 else hoy.year - 1))
+        except ValueError:
+            abort(404)
+        if request.method == "POST":
+            accion = request.form.get("accion")
+            id_b = request.form.get("bien", "")
+            if accion == "amortizar":
+                ejecutar(op.apuntar_amortizaciones, con, anio, ok=f"Amortizaciones de {anio} apuntadas.")
+            elif accion == "baja":
+                ejecutar(op.baja_bien, con, id_b, request.form.get("fecha", ""), ok="Bien dado de baja.")
+            elif accion == "guardar":
+                ejecutar(op.cambiar_bien, con, id_b, nombre=request.form.get("nombre"),
+                         fecha_alta=request.form.get("fecha_alta"), pct_anual=request.form.get("pct_anual"),
+                         escaso_valor=bool(request.form.get("escaso_valor")), ok="Bien guardado.")
+            return redirect(url_for("contabilidad_bienes", anio=anio))
+        plan = op.plan_amortizacion(con, anio)
+        return render_template("bienes.html", lista=op.bienes(con), plan=plan, anio=anio,
+                               queda=op.asi_queda(con, plan["lineas"]) if plan["lineas"] else [],
+                               anios=range(hoy.year, hoy.year - 6, -1), CLASES_BIEN=op.CLASES_BIEN)

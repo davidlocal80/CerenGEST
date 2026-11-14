@@ -64,7 +64,15 @@ BOLSAS_INICIALES = [
     ("otras", "Otras cuentas", "otros", "4|5"),
 ]
 
-CUENTAS_NUEVAS = [("4400", "Deudores por suplidos y provisiones de clientes", "activo")]
+CUENTAS_NUEVAS = [
+    ("4400", "Deudores por suplidos y provisiones de clientes", "activo"),
+    ("206", "Aplicaciones informáticas", "activo"),
+    ("2806", "Amortización acumulada de aplicaciones informáticas", "activo"),
+    ("214", "Utillaje", "activo"),
+    ("2814", "Amortización acumulada de utillaje", "activo"),
+    ("215", "Otras instalaciones", "activo"),
+    ("2815", "Amortización acumulada de otras instalaciones", "activo"),
+]
 
 # Tipos de gasto en palabras llanas → cuenta
 TIPOS_GASTO = {
@@ -82,8 +90,23 @@ TIPOS_GASTO = {
     "640": "Sueldos",
     "642": "Seguridad Social de la empresa",
     "217": "Equipo informático (inversión)",
+    "206": "Programas informáticos (inversión)",
     "216": "Mobiliario (inversión)",
+    "215": "Instalaciones (inversión)",
+    "214": "Herramientas y útiles (inversión)",
 }
+
+# Bienes de inversión: cuenta → (nombre, % anual máximo de la tabla de estimación directa
+# simplificada, cuenta de amortización acumulada).
+CLASES_BIEN = {
+    "217": ("Equipos para procesos de información", "26", "2817"),
+    "206": ("Programas informáticos", "26", "2806"),
+    "216": ("Mobiliario", "10", "2816"),
+    "215": ("Instalaciones", "10", "2815"),
+    "214": ("Útiles y herramientas", "30", "2814"),
+}
+ESCASO_VALOR_CENT = 30000          # bienes de hasta 300 € (sin IVA): se pueden amortizar enteros el primer año
+LIMITE_ESCASO_VALOR_CENT = 2500000  # con un límite de 25.000 € al año
 GRUPOS_GASTO = {"comunes": "Gastos comunes", "arquitectura": "Gastos de arquitectura",
                 "exenta": "Actividad exenta (docencia): el IVA no se deduce"}
 
@@ -158,23 +181,55 @@ def nuevo_banco(con, nombre: str) -> str:
     return codigo
 
 
-def nuevo_socio(con, nombre: str) -> str:
+def _participacion(texto) -> str | None:
+    t = (str(texto) if texto is not None else "").strip().replace("%", "").replace(",", ".")
+    if not t:
+        return None
+    try:
+        v = D(t)
+    except Exception as exc:
+        raise DatoInvalido(f"Participación: «{texto}» no es un porcentaje.") from exc
+    if not 0 < v <= 100:
+        raise DatoInvalido("La participación debe estar entre 0 y 100 %.")
+    return format(v.normalize(), "f")
+
+
+def participaciones(con) -> dict:
+    """Suma de las participaciones de los socios activos y aviso si no llega o pasa del 100 %."""
+    socios = bolsas(con, "socio")
+    suma = sum((D(s["participacion"]) for s in socios if s["participacion"]), D(0))
+    faltan = [s["nombre"] for s in socios if not s["participacion"]]
+    aviso = None
+    if faltan:
+        aviso = "Falta la participación de " + ", ".join(faltan) + "."
+    elif socios and suma != 100:
+        aviso = f"Las participaciones suman {_p(suma / 100)} %, no el 100 %."
+    return {"suma": suma, "aviso": aviso}
+
+
+def nuevo_socio(con, nombre: str, participacion=None) -> str:
     nombre = (nombre or "").strip()
     if not nombre:
         raise DatoInvalido("Escribe el nombre del socio.")
+    participacion = _participacion(participacion)
+    if participacion is None:
+        raise DatoInvalido("Indica la participación del socio en la comunidad (por ejemplo, 50 %).")
     codigo = _codigo_bolsa(nombre, "socio_")
     if con.execute("SELECT 1 FROM bolsas WHERE codigo = ?", (codigo,)).fetchone():
         raise DatoInvalido(f"Ya existe el socio {nombre}.")
     with transaccion(con):
         cuenta = _nueva_subcuenta(con, "551", f"Cuenta corriente con {nombre}", "activo")
-        con.execute("INSERT INTO bolsas (codigo, nombre, clase, cuentas, orden) VALUES (?, ?, 'socio', ?, 50)",
-                    (codigo, nombre, cuenta))
+        con.execute("INSERT INTO bolsas (codigo, nombre, clase, cuentas, orden, participacion)"
+                    " VALUES (?, ?, 'socio', ?, 50, ?)", (codigo, nombre, cuenta, participacion))
     return codigo
 
 
-def cambiar_bolsa(con, codigo: str, *, nombre: str | None = None, activa: bool | None = None) -> None:
-    _bolsa(con, codigo)
+def cambiar_bolsa(con, codigo: str, *, nombre: str | None = None, activa: bool | None = None,
+                  participacion=None) -> None:
+    b = _bolsa(con, codigo)
     with transaccion(con):
+        if participacion is not None and b["clase"] == "socio":
+            con.execute("UPDATE bolsas SET participacion = ? WHERE codigo = ?", (_participacion(participacion), codigo))
         if nombre is not None:
             if not nombre.strip():
                 raise DatoInvalido("El nombre no puede quedar vacío.")
@@ -231,8 +286,10 @@ TIPOS = {
         nombre="Gasto con factura", grupo="Gastos",
         ayuda="Una factura de un proveedor o colaborador.",
         campos=[FECHA, Campo("tercero", "Proveedor", "tercero", True), Campo("numero", "Nº de su factura", "texto", True),
-                CONCEPTO, Campo("total", "Total a pagar (el total de la factura)", "importe"),
+                CONCEPTO, Campo("total", "Total a pagar (el total de la factura)", "importe",
+                                ayuda="con varios tipos de IVA puedes dejarlo vacío: se calcula con las bases"),
                 Campo("iva_pct", "IVA %", "pct", defecto="21"),
+                Campo("lineas", "La factura tiene varios tipos de IVA", "lineas_iva", True),
                 Campo("ret_pct", "Retención IRPF %", "pct", defecto="0",
                       ayuda="15 si es un profesional que nos factura (la ingresamos con el 111)"),
                 Campo("tipo_gasto", "Tipo de gasto", "tipo_gasto"), Campo("grupo", "Grupo", "grupo"),
@@ -277,6 +334,10 @@ TIPOS = {
 }
 
 
+# Operaciones que no salen de un formulario de TIPOS
+OTROS_TIPOS = {"amortizacion": "Amortizaciones del año"}
+
+
 # --- Cálculo ----------------------------------------------------------------------------------------
 
 def _r(x: Decimal) -> int:
@@ -286,6 +347,32 @@ def _r(x: Decimal) -> int:
 def _p(fraccion: Decimal) -> str:
     """0,21 → «21»; 0,105 → «10,5»."""
     return format((fraccion * 100).normalize(), "f").replace(".", ",")
+
+
+def _eur(cent: int) -> str:
+    """123456 → «1.234,56»."""
+    signo, cent = ("-" if cent < 0 else ""), abs(cent)
+    entero = f"{cent // 100:,}".replace(",", ".")
+    return f"{signo}{entero},{cent % 100:02d}"
+
+
+def _linea_iva(lado: str, base: int, pct: Decimal, cuota: int, deducible: bool = True,
+               inversion: bool = False) -> dict:
+    return {"lado": lado, "base_cent": base, "pct": _p(pct), "cuota_cent": cuota,
+            "deducible": int(deducible), "inversion": int(inversion)}
+
+
+def leer_lineas_iva(texto: str | None) -> list[tuple[int, Decimal]]:
+    """«100,00:21;50:10» → [(10000, 0.21), (5000, 0.10)]. Las líneas sin base se ignoran."""
+    lineas = []
+    for trozo in (texto or "").split(";"):
+        if ":" not in trozo:
+            continue
+        base, pct = trozo.split(":", 1)
+        if not base.strip():
+            continue
+        lineas.append((_importe(base, "La base"), _pct(pct or "0", "El IVA")))
+    return lineas
 
 
 def _pct(texto: str | None, nombre: str) -> Decimal:
@@ -380,6 +467,9 @@ class Plan:
     pendiente: bool = False
     grupo: str | None = None
     detalle: list[tuple[str, int]] = field(default_factory=list)   # base, IVA, retención... para enseñar
+    iva: list[dict] = field(default_factory=list)       # líneas de IVA por tipo (libros registro, 303, 390)
+    bien: dict | None = None                            # bien de inversión que se da de alta
+    datos_extra: dict = field(default_factory=dict)     # se guardan junto a lo escrito en el formulario
 
 
 def _fecha(datos) -> str:
@@ -465,7 +555,8 @@ class _Preparar:
             detalle.append(("Suplidos", suplidos))
         detalle.append(("Total a cobrar", total))
         return Plan("factura_emitida", fecha, f"Factura {numero} · {concepto}", total, lineas, id_e, cliente, numero,
-                    pendiente=True, detalle=detalle)
+                    pendiente=True, detalle=detalle,
+                    iva=[_linea_iva("repercutido", base, iva, cuota_iva)])
 
     @staticmethod
     def cobro(con, fecha, concepto, d) -> Plan:
@@ -512,9 +603,24 @@ class _Preparar:
     def _gasto(con, fecha, concepto, d, con_factura: bool) -> Plan:
         if not con_factura and not concepto:
             raise DatoInvalido("Escribe el concepto del gasto.")
-        total = _importe(d.get("total"), "El importe")
-        iva = _pct(d.get("iva_pct"), "El IVA") if con_factura else D(0)
         ret = _pct(d.get("ret_pct"), "La retención") if con_factura else D(0)
+        varios = leer_lineas_iva(d.get("lineas")) if con_factura else []
+        if varios:
+            # varios tipos de IVA: una base por tipo; el total sale de sumar
+            tramos = [(b, p, _r(D(b) * p)) for b, p in varios]
+            base = sum(b for b, _, _ in tramos)
+            cuota_iva = sum(c for _, _, c in tramos)
+            cuota_ret = _r(base * ret)
+            total = base + cuota_iva - cuota_ret
+            escrito = _importe(d.get("total"), "El total", opcional=True)
+            if escrito and abs(escrito - total) > len(tramos):
+                raise DatoInvalido(f"El total de la factura ({_eur(escrito)} €) no coincide con el calculado "
+                                   f"con las bases ({_eur(total)} €). Revisa las bases y los tipos.")
+        else:
+            total = _importe(d.get("total"), "El importe")
+            iva = _pct(d.get("iva_pct"), "El IVA") if con_factura else D(0)
+            base, cuota_iva, cuota_ret = desglose_desde_total(total, iva, ret)
+            tramos = [(base, iva, cuota_iva)] if con_factura else []
         tipo_gasto = d.get("tipo_gasto") or ""
         if tipo_gasto not in TIPOS_GASTO:
             raise DatoInvalido("Elige el tipo de gasto.")
@@ -524,10 +630,10 @@ class _Preparar:
         e = _expediente(con, d.get("expediente"))
         id_e = e["id"] if e else None
         proveedor = _tercero(con, d.get("tercero"), False, "proveedor")
-        base, cuota_iva, cuota_ret = desglose_desde_total(total, iva, ret)
         deducible = grupo != "exenta"
-        lineas = [Linea(tipo_gasto, debe_cent=base + (0 if deducible else cuota_iva), tercero_id=proveedor,
-                        expediente_id=id_e)]
+        inversion = tipo_gasto in CLASES_BIEN
+        coste = base + (0 if deducible else cuota_iva)
+        lineas = [Linea(tipo_gasto, debe_cent=coste, tercero_id=proveedor, expediente_id=id_e)]
         if cuota_iva and deducible:
             lineas.append(Linea("472", debe_cent=cuota_iva, tercero_id=proveedor))
         if cuota_ret:
@@ -542,15 +648,28 @@ class _Preparar:
             lineas.append(Linea(_cuenta_de(b), haber_cent=total, expediente_id=id_e))
         numero = (d.get("numero") or "").strip() or None
         nombre = concepto or TIPOS_GASTO[tipo_gasto]
-        detalle = [("Base", base)]
+        detalle = [("Base" + (" (suma de las bases)" if len(tramos) > 1 else ""), base)]
         if con_factura:
-            detalle.append((f"IVA {_p(iva)} %" + ("" if deducible else " (no deducible: va al gasto)"), cuota_iva))
+            nota = "" if deducible else " (no deducible: va al gasto)"
+            if len(tramos) > 1:
+                detalle += [(f"IVA {_p(p)} % de {_eur(b)} €" + nota, c) for b, p, c in tramos]
+            else:
+                detalle.append((f"IVA {_p(tramos[0][1])} %" + nota, cuota_iva))
         if cuota_ret:
             detalle.append((f"Retención {_p(ret)} % (la ingresamos con el 111)", -cuota_ret))
         detalle.append(("Total a pagar", total))
+        bien = None
+        if inversion:
+            clase, pct, _ = CLASES_BIEN[tipo_gasto]
+            escaso = coste <= ESCASO_VALOR_CENT
+            bien = {"nombre": nombre, "cuenta": tipo_gasto, "fecha_alta": fecha, "valor_cent": coste,
+                    "pct_anual": "100" if escaso else pct, "escaso_valor": int(escaso)}
+            detalle.append((f"Bien de inversión ({clase.lower()}): " + (
+                "de escaso valor, se amortiza entero este año" if escaso else f"se amortiza al {pct} % anual"), coste))
         return Plan("gasto_factura" if con_factura else "gasto_sin_factura", fecha,
                     nombre + (f" · factura {numero}" if numero else ""), total, lineas, id_e, proveedor, numero,
-                    pendiente=pagador == "pendiente", grupo=grupo, detalle=detalle)
+                    pendiente=pagador == "pendiente", grupo=grupo, detalle=detalle,
+                    iva=[_linea_iva("soportado", b, p, c, deducible, inversion) for b, p, c in tramos], bien=bien)
 
     @staticmethod
     def gasto_factura(con, fecha, concepto, d) -> Plan:
@@ -653,7 +772,12 @@ class _Preparar:
 # --- Guardar y deshacer ----------------------------------------------------------------------------
 
 def apuntar(con, tipo: str, datos: dict, usuario_id: str | None = None) -> str:
-    plan = preparar(con, tipo, datos)
+    return _guardar(con, preparar(con, tipo, datos), datos, usuario_id)
+
+
+def _guardar(con, plan: Plan, datos: dict, usuario_id: str | None = None) -> str:
+    tipo = plan.tipo
+    datos = {**{k: v for k, v in datos.items() if not k.startswith("_")}, **plan.datos_extra}
     id_op = nuevo_id()
     with transaccion(con):
         id_asiento = registrar_asiento(con, plan.fecha, plan.concepto, plan.lineas, origen=tipo, origen_id=id_op,
@@ -663,9 +787,17 @@ def apuntar(con, tipo: str, datos: dict, usuario_id: str | None = None) -> str:
             " tercero_id, referencia, vinculo_id, pendiente, grupo, usuario_id, creado)"
             " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (id_op, tipo, plan.fecha, plan.concepto, plan.importe_cent,
-             json.dumps({k: v for k, v in datos.items() if not k.startswith("_")}, ensure_ascii=False),
+             json.dumps(datos, ensure_ascii=False),
              id_asiento, plan.expediente_id, plan.tercero_id, plan.referencia, plan.vinculo_id, int(plan.pendiente),
              plan.grupo, usuario_id, ahora()))
+        for l in plan.iva:
+            con.execute("INSERT INTO iva_lineas (id, operacion_id, lado, fecha, base_cent, pct, cuota_cent, deducible,"
+                        " inversion) VALUES (?,?,?,?,?,?,?,?,?)",
+                        (nuevo_id(), id_op, l["lado"], plan.fecha, l["base_cent"], l["pct"], l["cuota_cent"],
+                         l["deducible"], l["inversion"]))
+        if plan.bien:
+            b = plan.bien
+            _insertar_bien(con, id_op, b["nombre"], b["cuenta"], b["fecha_alta"], b["valor_cent"])
     return id_op
 
 
@@ -678,9 +810,14 @@ def deshacer(con, id_op: str, motivo: str = "", usuario_id: str | None = None) -
         raise DatoInvalido("Esa operación ya está deshecha.")
     if con.execute("SELECT 1 FROM operaciones WHERE vinculo_id = ? AND estado = 'activa'", (id_op,)).fetchone():
         raise DatoInvalido("Tiene cobros o pagos apuntados: deshaz antes esos.")
+    bienes_op = [b["id"] for b in con.execute("SELECT id FROM bienes WHERE operacion_id = ? AND estado <> 'anulado'",
+                                              (id_op,))]
+    if any(amortizado(con, b) for b in bienes_op):
+        raise DatoInvalido("El bien comprado con este gasto ya tiene amortizaciones apuntadas: deshaz antes esas.")
     with transaccion(con):
         anular_asiento(con, op["asiento_id"], op["fecha"], motivo or "deshecha", usuario_id)
         con.execute("UPDATE operaciones SET estado = 'deshecha' WHERE id = ?", (id_op,))
+        con.execute("UPDATE bienes SET estado = 'anulado' WHERE operacion_id = ?", (id_op,))
 
 
 # --- Presentación: entra / sale ---------------------------------------------------------------------
@@ -790,8 +927,254 @@ def _fila(a) -> dict:
     if a["anula_a"]:
         que = "Deshecha (asiento inverso)"
     elif tipo:
-        que = TIPOS[tipo]["nombre"]
+        que = TIPOS[tipo]["nombre"] if tipo in TIPOS else OTROS_TIPOS.get(tipo, tipo)
     else:
         que = "Asiento manual"
     return {"asiento_id": a["id"], "fecha": a["fecha"], "concepto": a["concepto"], "que": que, "op_id": a["op_id"],
             "deshecha": bool(a["anulado"]) or a["estado"] == "deshecha", "es_anulacion": bool(a["anula_a"])}
+
+
+# --- IVA por tipos: 303, 390 y libros registro ---------------------------------------------------
+
+def _orden_pct(p: str):
+    return -D(p.replace(",", "."))
+
+
+def iva_por_tipos(con, desde: str, hasta: str) -> dict:
+    """IVA de las operaciones activas entre dos fechas, como lo piden el 303 y el 390.
+
+    Repercutido (devengado): por tipo. Soportado deducible: de gastos corrientes y de bienes
+    de inversión (el 390 los separa así); aparte, el no deducible (actividad exenta).
+    """
+    filas = con.execute(
+        """SELECT l.lado, l.pct, l.deducible, l.inversion, SUM(l.base_cent) AS base, SUM(l.cuota_cent) AS cuota,
+                  count(*) AS n
+           FROM iva_lineas l JOIN operaciones o ON o.id = l.operacion_id
+           WHERE o.estado = 'activa' AND l.fecha BETWEEN ? AND ?
+           GROUP BY l.lado, l.pct, l.deducible, l.inversion""", (desde, hasta)).fetchall()
+    repercutido: dict[str, dict] = {}
+    soportado_tipo: dict[str, dict] = {}
+    soportado = {k: {"base": 0, "cuota": 0} for k in ("corrientes", "inversion", "no_deducible")}
+    for f in filas:
+        if f["lado"] == "repercutido":
+            destino = repercutido.setdefault(f["pct"], {"base": 0, "cuota": 0, "n": 0})
+        else:
+            k = "no_deducible" if not f["deducible"] else ("inversion" if f["inversion"] else "corrientes")
+            soportado[k]["base"] += f["base"]
+            soportado[k]["cuota"] += f["cuota"]
+            destino = soportado_tipo.setdefault(f["pct"], {"base": 0, "cuota": 0, "n": 0})
+        destino["base"] += f["base"]
+        destino["cuota"] += f["cuota"]
+        destino["n"] += f["n"]
+    total_rep = sum(r["cuota"] for r in repercutido.values())
+    deducible = soportado["corrientes"]["cuota"] + soportado["inversion"]["cuota"]
+    # Las cuentas 477 y 472 (sin contar la liquidación del 303) incluyen los ajustes manuales del asesor:
+    # si no coinciden con las facturas, se avisa.
+    sin_liq = """SELECT COALESCE(SUM(ap.debe_cent - ap.haber_cent), 0) FROM apuntes ap
+                 JOIN asientos a ON a.id = ap.asiento_id LEFT JOIN operaciones o ON o.asiento_id = a.id
+                 LEFT JOIN asientos x ON x.id = a.anula_a LEFT JOIN operaciones ox ON ox.asiento_id = x.id
+                 WHERE ap.cuenta = ? AND a.fecha BETWEEN ? AND ?
+                   AND COALESCE(o.tipo, '') <> 'impuesto_303' AND COALESCE(ox.tipo, '') <> 'impuesto_303'"""
+    cuentas_rep = -con.execute(sin_liq, ("477", desde, hasta)).fetchone()[0]
+    cuentas_sop = con.execute(sin_liq, ("472", desde, hasta)).fetchone()[0]
+    return {
+        "repercutido": sorted(repercutido.items(), key=lambda kv: _orden_pct(kv[0])),
+        "soportado": soportado,
+        "soportado_por_tipo": sorted(soportado_tipo.items(), key=lambda kv: _orden_pct(kv[0])),
+        "total_repercutido": total_rep, "total_deducible": deducible, "resultado": total_rep - deducible,
+        "cuentas_repercutido": cuentas_rep, "cuentas_soportado": cuentas_sop,
+        "descuadre": cuentas_rep != total_rep or cuentas_sop != deducible,
+    }
+
+
+def resumen_anual_iva(con, anio: int) -> dict:
+    """Lo que hace falta para el 390: el año entero y cada trimestre."""
+    return {"anio": anio, "total": iva_por_tipos(con, f"{anio}-01-01", f"{anio}-12-31"),
+            "trimestres": [(t, iva_por_tipos(con, *trimestre_fechas(t))) for t in (f"{anio}-{n}T" for n in range(1, 5))]}
+
+
+def libro_registro(con, lado: str, desde: str, hasta: str):
+    """Libro registro de facturas emitidas (repercutido) o recibidas (soportado): una fila por tipo de IVA."""
+    return con.execute(
+        """SELECT o.id AS op_id, o.fecha, o.referencia, o.concepto, t.nombre AS tercero, t.nif, l.base_cent, l.pct,
+                  l.cuota_cent, l.deducible, l.inversion, o.importe_cent
+           FROM iva_lineas l JOIN operaciones o ON o.id = l.operacion_id LEFT JOIN terceros t ON t.id = o.tercero_id
+           WHERE o.estado = 'activa' AND l.lado = ? AND l.fecha BETWEEN ? AND ?
+           ORDER BY o.fecha, o.referencia""", (lado, desde, hasta)).fetchall()
+
+
+def _insertar_bien(con, id_op, nombre, cuenta, fecha, coste) -> None:
+    escaso = coste <= ESCASO_VALOR_CENT
+    con.execute("INSERT INTO bienes (id, operacion_id, nombre, cuenta, fecha_alta, valor_cent, pct_anual,"
+                " escaso_valor, creado) VALUES (?,?,?,?,?,?,?,?,?)",
+                (nuevo_id(), id_op, nombre, cuenta, fecha, coste,
+                 "100" if escaso else CLASES_BIEN[cuenta][1], int(escaso), ahora()))
+
+
+def rellenar_iva_lineas(con) -> int:
+    """Crea las líneas de IVA (y los bienes de inversión) de operaciones apuntadas antes de existir esas tablas."""
+    n = 0
+    ops = con.execute(
+        """SELECT o.* FROM operaciones o WHERE o.tipo IN ('factura_emitida', 'gasto_factura') AND o.estado = 'activa'
+           AND NOT EXISTS (SELECT 1 FROM iva_lineas l WHERE l.operacion_id = o.id)""").fetchall()
+    for o in ops:
+        d = json.loads(o["datos"] or "{}")
+        apuntes = con.execute("SELECT cuenta, debe_cent, haber_cent FROM apuntes WHERE asiento_id = ?",
+                              (o["asiento_id"],)).fetchall()
+
+        def suma(cuenta, lado):
+            return sum(a[lado] for a in apuntes if a["cuenta"] == cuenta)
+
+        try:
+            pct = _pct(d.get("iva_pct"), "IVA")
+        except DatoInvalido:
+            pct = D(0)
+        if o["tipo"] == "factura_emitida":
+            linea = _linea_iva("repercutido", suma("705", "haber_cent"), pct, suma("477", "haber_cent"))
+        else:
+            tipo_gasto = d.get("tipo_gasto") or ""
+            coste, cuota = suma(tipo_gasto, "debe_cent"), suma("472", "debe_cent")
+            deducible = o["grupo"] != "exenta"
+            base = coste if deducible else _r(D(coste) / (1 + pct))
+            if not deducible:
+                cuota = coste - base
+            inversion = tipo_gasto in CLASES_BIEN
+            linea = _linea_iva("soportado", base, pct, cuota, deducible, inversion)
+            if inversion and not con.execute("SELECT 1 FROM bienes WHERE operacion_id = ?", (o["id"],)).fetchone():
+                _insertar_bien(con, o["id"], o["concepto"], tipo_gasto, o["fecha"], coste)
+        con.execute("INSERT INTO iva_lineas (id, operacion_id, lado, fecha, base_cent, pct, cuota_cent, deducible,"
+                    " inversion) VALUES (?,?,?,?,?,?,?,?,?)",
+                    (nuevo_id(), o["id"], linea["lado"], o["fecha"], linea["base_cent"], linea["pct"],
+                     linea["cuota_cent"], linea["deducible"], linea["inversion"]))
+        n += 1
+    return n
+
+
+# --- Bienes de inversión y amortizaciones -----------------------------------------------------------
+
+def _amortizaciones(con):
+    for o in con.execute("SELECT datos FROM operaciones WHERE tipo = 'amortizacion' AND estado = 'activa'"):
+        yield json.loads(o["datos"])
+
+
+def amortizado(con, id_bien: str, hasta_anio: int | None = None) -> int:
+    """Lo ya amortizado de un bien (en amortizaciones activas), opcionalmente hasta un año incluido."""
+    total = 0
+    for d in _amortizaciones(con):
+        if hasta_anio is None or int(d["anio"]) <= hasta_anio:
+            total += int(d.get("bienes", {}).get(id_bien, 0))
+    return total
+
+
+def bienes(con, *, todos: bool = False) -> list[dict]:
+    sql = "SELECT * FROM bienes" + ("" if todos else " WHERE estado <> 'anulado'") + " ORDER BY fecha_alta, nombre"
+    lista = []
+    for b in con.execute(sql).fetchall():
+        hecho = amortizado(con, b["id"])
+        lista.append({**dict(b), "clase": CLASES_BIEN.get(b["cuenta"], (b["cuenta"],))[0],
+                      "maximo": CLASES_BIEN.get(b["cuenta"], ("", "100"))[1],
+                      "amortizado": hecho, "queda": b["valor_cent"] - hecho})
+    return lista
+
+
+def cuota_amortizacion(bien, anio: int, ya: int) -> int:
+    """Amortización de un año, por los días que se ha tenido el bien; nunca más de lo que queda."""
+    if bien["estado"] == "anulado":
+        return 0
+    alta = date.fromisoformat(bien["fecha_alta"])
+    inicio, fin = max(alta, date(anio, 1, 1)), date(anio, 12, 31)
+    if bien["fecha_baja"]:
+        fin = min(fin, date.fromisoformat(bien["fecha_baja"]))
+    if fin < inicio:
+        return 0
+    queda = bien["valor_cent"] - ya
+    if bien["escaso_valor"]:
+        return queda if alta.year == anio else 0
+    dias_anio = (date(anio, 12, 31) - date(anio, 1, 1)).days + 1
+    dias = (fin - inicio).days + 1
+    cuota = _r(D(bien["valor_cent"]) * D(bien["pct_anual"].replace(",", ".")) / 100 * dias / dias_anio)
+    return max(0, min(cuota, queda))
+
+
+def plan_amortizacion(con, anio: int) -> dict:
+    """Lo que se amortizaría en un año: bien a bien, el asiento y los avisos."""
+    hecha = con.execute("SELECT id FROM operaciones WHERE tipo = 'amortizacion' AND referencia = ? AND estado = 'activa'",
+                        (str(anio),)).fetchone()
+    filas, por_cuenta, avisos = [], {}, []
+    escaso_anio = 0
+    for b in con.execute("SELECT * FROM bienes WHERE estado <> 'anulado' ORDER BY fecha_alta").fetchall():
+        ya = amortizado(con, b["id"], anio - 1)
+        cuota = cuota_amortizacion(b, anio, ya)
+        if b["escaso_valor"] and b["fecha_alta"][:4] == str(anio):
+            escaso_anio += b["valor_cent"]
+        if cuota:
+            filas.append({"bien": b, "antes": ya, "cuota": cuota, "queda": b["valor_cent"] - ya - cuota})
+            acumulada = CLASES_BIEN.get(b["cuenta"], ("", "", "281"))[2]
+            por_cuenta[acumulada] = por_cuenta.get(acumulada, 0) + cuota
+    if escaso_anio > LIMITE_ESCASO_VALOR_CENT:
+        avisos.append(f"Los bienes de escaso valor de {anio} suman {_eur(escaso_anio)} €, más del límite de "
+                      "25.000 €: pasa alguno a amortización normal.")
+    total = sum(por_cuenta.values())
+    lineas = ([Linea("681", debe_cent=total)] + [Linea(c, haber_cent=v) for c, v in sorted(por_cuenta.items())]
+              if total else [])
+    return {"anio": anio, "filas": filas, "total": total, "lineas": lineas, "avisos": avisos,
+            "apuntada": hecha["id"] if hecha else None}
+
+
+def apuntar_amortizaciones(con, anio: int, usuario_id: str | None = None) -> str:
+    p = plan_amortizacion(con, anio)
+    if p["apuntada"]:
+        raise DatoInvalido(f"Las amortizaciones de {anio} ya están apuntadas.")
+    if not p["total"]:
+        raise DatoInvalido(f"No hay nada que amortizar en {anio}.")
+    plan = Plan("amortizacion", f"{anio}-12-31", f"Amortizaciones {anio}", p["total"], p["lineas"],
+                referencia=str(anio),
+                datos_extra={"anio": anio, "bienes": {f["bien"]["id"]: f["cuota"] for f in p["filas"]}})
+    return _guardar(con, plan, {}, usuario_id)
+
+
+def cambiar_bien(con, id_bien: str, *, nombre: str | None = None, fecha_alta: str | None = None,
+                 pct_anual=None, escaso_valor: bool | None = None) -> None:
+    """Cambia el nombre o cómo se amortiza un bien (esto último, solo si aún no tiene amortizaciones)."""
+    b = con.execute("SELECT * FROM bienes WHERE id = ?", (id_bien,)).fetchone()
+    if b is None:
+        raise DatoInvalido("Ese bien no existe.")
+    cambios: dict = {}
+    if nombre is not None:
+        if not nombre.strip():
+            raise DatoInvalido("El nombre no puede quedar vacío.")
+        cambios["nombre"] = nombre.strip()
+    if fecha_alta is not None:
+        cambios["fecha_alta"] = _fecha({"fecha": fecha_alta})
+    clase = CLASES_BIEN.get(b["cuenta"], ("", "100", ""))
+    escaso = b["escaso_valor"] if escaso_valor is None else int(escaso_valor)
+    if escaso and b["valor_cent"] > ESCASO_VALOR_CENT:
+        raise DatoInvalido("Solo los bienes de hasta 300 € (sin IVA) son de escaso valor.")
+    cambios["escaso_valor"] = escaso
+    if escaso:
+        cambios["pct_anual"] = "100"
+    else:
+        pct = _participacion(pct_anual) if pct_anual not in (None, "") else (
+            clase[1] if b["escaso_valor"] else b["pct_anual"])
+        if D(pct) > D(clase[1]):
+            raise DatoInvalido(f"En estimación directa simplificada el máximo para este bien es el {clase[1]} % anual.")
+        cambios["pct_anual"] = pct
+    amortizacion_cambia = any(str(cambios[k]) != str(b[k]) for k in ("fecha_alta", "escaso_valor", "pct_anual")
+                              if k in cambios)
+    if amortizacion_cambia and amortizado(con, id_bien):
+        raise DatoInvalido("Ya tiene amortizaciones apuntadas: para cambiar cómo se amortiza, deshazlas antes.")
+    with transaccion(con):
+        con.execute(f"UPDATE bienes SET {', '.join(k + ' = ?' for k in cambios)} WHERE id = ?",
+                    (*cambios.values(), id_bien))
+
+
+def baja_bien(con, id_bien: str, fecha: str) -> None:
+    """El bien se vende, se tira o se pierde: deja de amortizarse desde esa fecha."""
+    b = con.execute("SELECT * FROM bienes WHERE id = ?", (id_bien,)).fetchone()
+    if b is None or b["estado"] != "activo":
+        raise DatoInvalido("Ese bien no está activo.")
+    fecha = _fecha({"fecha": fecha})
+    if fecha < b["fecha_alta"]:
+        raise DatoInvalido("La baja no puede ser anterior al alta.")
+    with transaccion(con):
+        con.execute("UPDATE bienes SET estado = 'baja', fecha_baja = ? WHERE id = ?", (fecha, id_bien))

@@ -11,7 +11,7 @@ from cerengest.terceros import DatoInvalido
 def base(con):
     arquia = op.nuevo_banco(con, "Arquia")
     bbva = op.nuevo_banco(con, "BBVA CEREN")
-    david = op.nuevo_socio(con, "David")
+    david = op.nuevo_socio(con, "David", 50)
     cliente = ter.crear_tercero(con, nombre="Promociones Tormes S.L.", es_cliente=1)
     id_e = exp.crear_expediente(con, "E26_010", "Vivienda en Cabrerizos", categoria="EDIFICACION", cliente_id=cliente)
     return con, {"arquia": arquia, "bbva": bbva, "david": david, "cliente": cliente, "exp": id_e}

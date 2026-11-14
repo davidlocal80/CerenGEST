@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block titulo %}IVA por tipos{% endblock %}
+{% block contenido %}
+<h1>IVA por tipos · {{ anio }}</h1>
+<p class="sub">El IVA de las facturas apuntadas, separado como lo piden el 303 (cada trimestre) y el 390 (resumen del año):
+  el cobrado a clientes por tipo y el pagado a proveedores en gastos corrientes y bienes de inversión.</p>
+<form class="fila" method="get" style="margin-bottom:12px">
+  <label>Año<select name="anio" onchange="this.form.submit()">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></label>
+  {% if libro %}<input type="hidden" name="libro" value="{{ libro }}">{% endif %}
+</form>
+
+{% macro bloque(t) %}
+<div class="tabla"><table>
+  <tr><th>IVA cobrado a clientes (devengado)</th><th class="num">Base</th><th class="num">Cuota</th></tr>
+  {% for pct, x in t.repercutido %}<tr><td>Al {{ pct }} %</td><td class="num">{{ x.base | euros }}</td><td class="num">{{ x.cuota | euros }}</td></tr>
+  {% else %}<tr><td colspan="3" class="sub">Nada.</td></tr>{% endfor %}
+  <tr><th>IVA pagado a proveedores (deducible)</th><th class="num">Base</th><th class="num">Cuota</th></tr>
+  <tr><td>Gastos corrientes</td><td class="num">{{ t.soportado.corrientes.base | euros }}</td><td class="num">{{ t.soportado.corrientes.cuota | euros }}</td></tr>
+  <tr><td>Bienes de inversión</td><td class="num">{{ t.soportado.inversion.base | euros }}</td><td class="num">{{ t.soportado.inversion.cuota | euros }}</td></tr>
+  {% if t.soportado.no_deducible.base %}<tr class="sub"><td>No deducible (actividad exenta, va al gasto)</td><td class="num">{{ t.soportado.no_deducible.base | euros }}</td><td class="num">{{ t.soportado.no_deducible.cuota | euros }}</td></tr>{% endif %}
+  <tr><td><strong>Resultado</strong></td><td></td><td class="num"><strong>{{ t.resultado | euros }}</strong>
+    <span class="sub">{{ 'a pagar' if t.resultado >= 0 else 'a compensar' }}</span></td></tr>
+</table></div>
+{% if t.descuadre %}<p class="aviso error">Las cuentas de IVA no coinciden con las facturas (cobrado {{ t.cuentas_repercutido | euros }},
+  deducible {{ t.cuentas_soportado | euros }}): hay ajustes manuales en el libro diario que no tienen desglose por tipo.</p>{% endif %}
+{% endmacro %}
+
+<div class="dos">
+  <div class="panel">
+    <h2 style="margin-top:0">Año {{ anio }} (para el 390)</h2>
+    {{ bloque(r.total) }}
+    {% if r.total.soportado_por_tipo %}
+    <p class="sub">IVA pagado por tipos:
+      {% for pct, x in r.total.soportado_por_tipo %}{{ pct }} % → {{ x.cuota | euros }}{{ ' · ' if not loop.last }}{% endfor %}</p>
+    {% endif %}
+  </div>
+  <div>
+    {% for trimestre, t in r.trimestres %}
+    <details class="panel" {{ 'open' if loop.first and (t.total_repercutido or t.total_deducible) }}>
+      <summary><strong>{{ trimestre }}</strong> · resultado {{ t.resultado | euros }}</summary>
+      {{ bloque(t) }}
+    </details>
+    {% endfor %}
+  </div>
+</div>
+
+<h2>Libros registro de IVA</h2>
+<p class="fila"><a href="{{ url_for('contabilidad_iva', anio=anio, libro='emitidas') }}"><button {{ 'class=primario' if libro == 'emitidas' }}>Facturas emitidas</button></a>
+  <a href="{{ url_for('contabilidad_iva', anio=anio, libro='recibidas') }}"><button {{ 'class=primario' if libro == 'recibidas' }}>Facturas recibidas</button></a></p>
+{% if filas is not none %}
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Factura</th><th>{{ 'Cliente' if libro == 'emitidas' else 'Proveedor' }}</th><th>NIF</th><th>Concepto</th>
+    <th class="num">Base</th><th class="num">Tipo</th><th class="num">Cuota</th>{% if libro == 'recibidas' %}<th></th>{% endif %}</tr>
+  {% for f in filas %}
+  <tr><td>{{ f.fecha | fecha }}</td><td>{{ f.referencia or '' }}</td><td>{{ f.tercero or '' }}</td><td>{{ f.nif or '' }}</td>
+    <td>{{ f.concepto }}</td><td class="num">{{ f.base_cent | euros }}</td><td class="num">{{ f.pct }} %</td>
+    <td class="num">{{ f.cuota_cent | euros }}</td>
+    {% if libro == 'recibidas' %}<td>{% if not f.deducible %}<span class="etiqueta">no deducible</span>{% elif f.inversion %}<span class="etiqueta">inversión</span>{% endif %}</td>{% endif %}</tr>
+  {% else %}<tr><td colspan="9" class="sub">Sin facturas en {{ anio }}.</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

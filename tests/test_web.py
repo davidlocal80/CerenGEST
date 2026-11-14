@@ -294,7 +294,7 @@ def test_operaciones_ofrecen_cada_banco_y_socio(cliente):
     from cerengest import operaciones as op
 
     op.nuevo_banco(con, "Arquia")
-    op.nuevo_socio(con, "Miguel")
+    op.nuevo_socio(con, "Miguel", "50")
     for tipo in ("cobro", "provision_tasas", "pago_proveedor", "impuesto_303"):
         html = _get(c, f"/contabilidad/operacion/{tipo}")
         assert "Arquia" in html and "Miguel" in html, tipo
@@ -305,3 +305,42 @@ def test_operaciones_ofrecen_cada_banco_y_socio(cliente):
                                                  "base": "100", "iva_pct": "21", "ret_pct": "0"})
     plan = op.preparar(con, "cobro", {"fecha": "2026-11-14", "factura": id_f, "banco": "socio_miguel"})
     assert plan.lineas[0].cuenta.startswith("551")
+
+
+def test_iva_por_tipos_bienes_y_participacion(cliente):
+    c, con = cliente
+    from cerengest import operaciones as op
+
+    html = _get(c, "/contabilidad/bolsas")
+    assert "Participación" in html
+    tok = _token(html)
+    c.post("/contabilidad/bolsas", headers={"Host": "127.0.0.1"},
+           data={"_token": tok, "accion": "socio", "nombre": "Miguel"})
+    assert not any(b["nombre"] == "Miguel" for b in op.bolsas(con, "socio"))      # sin participación no se crea
+    c.post("/contabilidad/bolsas", headers={"Host": "127.0.0.1"},
+           data={"_token": tok, "accion": "socio", "nombre": "Miguel", "participacion": "50"})
+    assert any(b["nombre"] == "Miguel" and b["participacion"] == "50" for b in op.bolsas(con, "socio"))
+    # gasto con varios tipos de IVA desde el formulario
+    html = _get(c, "/contabilidad/operacion/gasto_factura")
+    assert "lineas_base" in html
+    banco = op.bolsas(con, "banco")[0]["codigo"]
+    c.post("/contabilidad/operacion/gasto_factura", headers={"Host": "127.0.0.1"},
+           data={"_token": tok, "accion": "apuntar", "fecha": "2026-11-14", "concepto": "Ferretería", "total": "",
+                 "iva_pct": "21", "ret_pct": "0", "tipo_gasto": "600", "grupo": "comunes", "banco": banco,
+                 "lineas_base": ["100", "50", ""], "lineas_pct": ["21", "10", "4"]})
+    o = con.execute("SELECT id, importe_cent FROM operaciones WHERE concepto = 'Ferretería'").fetchone()
+    assert o["importe_cent"] == 17600
+    assert con.execute("SELECT count(*) FROM iva_lineas WHERE operacion_id = ?", (o["id"],)).fetchone()[0] == 2
+    html = _get(c, "/contabilidad/iva?anio=2026")
+    assert "Bienes de inversión" in html and "Al 21 %" in html
+    assert "Ferretería" in _get(c, "/contabilidad/iva?anio=2026&libro=recibidas")
+    # bien de inversión y amortización
+    c.post("/contabilidad/operacion/gasto_factura", headers={"Host": "127.0.0.1"},
+           data={"_token": tok, "accion": "apuntar", "fecha": "2026-01-01", "concepto": "Plotter", "total": "2.420",
+                 "iva_pct": "21", "ret_pct": "0", "tipo_gasto": "217", "grupo": "comunes", "banco": banco})
+    html = _get(c, "/contabilidad/bienes?anio=2026")
+    assert "Plotter" in html and "Apuntar las amortizaciones de 2026" in html
+    c.post("/contabilidad/bienes", headers={"Host": "127.0.0.1"},
+           data={"_token": tok, "anio": "2026", "accion": "amortizar"})
+    assert op.plan_amortizacion(con, 2026)["apuntada"]
+    assert "Amortizaciones del año" in _get(c, "/contabilidad/movimientos")

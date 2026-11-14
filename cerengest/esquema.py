@@ -606,6 +606,51 @@ def _semillas_m9(con) -> None:
     operaciones.sembrar(con)
 
 
+# Participación de los socios, IVA desglosado por tipo (303, 390 y libros registro),
+# bienes de inversión con su amortización y documento del presupuesto enviado.
+_M10 = """
+ALTER TABLE bolsas ADD COLUMN participacion TEXT;    -- % del socio en la comunidad («50»)
+
+CREATE TABLE iva_lineas (
+    id            TEXT PRIMARY KEY,
+    operacion_id  TEXT NOT NULL REFERENCES operaciones(id),
+    lado          TEXT NOT NULL CHECK (lado IN ('repercutido', 'soportado')),
+    fecha         TEXT NOT NULL,
+    base_cent     INTEGER NOT NULL,
+    pct           TEXT NOT NULL,                     -- «21», «10», «4», «0»
+    cuota_cent    INTEGER NOT NULL,
+    deducible     INTEGER NOT NULL DEFAULT 1,
+    inversion     INTEGER NOT NULL DEFAULT 0         -- 1 = bien de inversión (casillas propias del 303/390)
+);
+CREATE INDEX iva_lineas_operacion ON iva_lineas(operacion_id);
+CREATE INDEX iva_lineas_fecha ON iva_lineas(fecha);
+
+CREATE TABLE bienes (
+    id            TEXT PRIMARY KEY,
+    operacion_id  TEXT REFERENCES operaciones(id),   -- el gasto con el que se compró
+    nombre        TEXT NOT NULL,
+    cuenta        TEXT NOT NULL,                     -- 206, 214, 215, 216, 217
+    fecha_alta    TEXT NOT NULL,                     -- puesta en funcionamiento
+    valor_cent    INTEGER NOT NULL,                  -- lo que se amortiza (sin IVA deducible)
+    pct_anual     TEXT NOT NULL,                     -- coeficiente anual («26»); «100» = escaso valor
+    escaso_valor  INTEGER NOT NULL DEFAULT 0,
+    fecha_baja    TEXT,
+    estado        TEXT NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'baja', 'anulado')),
+    notas         TEXT,
+    creado        TEXT NOT NULL
+);
+
+ALTER TABLE presupuestos ADD COLUMN documento_enviado_id TEXT REFERENCES documentos(id);
+"""
+
+
+def _semillas_m10(con) -> None:
+    from . import operaciones
+
+    operaciones.sembrar(con)
+    operaciones.rellenar_iva_lineas(con)
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -617,6 +662,7 @@ MIGRACIONES = [
     (_M7, _semillas_m7),
     (_M8, None),
     (_M9, _semillas_m9),
+    (_M10, _semillas_m10),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

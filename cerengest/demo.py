@@ -66,8 +66,8 @@ def crear_demo(carpeta: Path | str):
     from . import operaciones as op
 
     op.cambiar_bolsa(con, "banco", nombre="Banco principal")
-    op.nuevo_socio(con, "Socia A")
-    op.nuevo_socio(con, "Socio B")
+    op.nuevo_socio(con, "Socia A", 50)
+    op.nuevo_socio(con, "Socio B", 50)
     id_f = op.apuntar(con, "factura_emitida", {"fecha": "2026-02-15", "numero": "F26_001", "expediente": e2,
                                                "tercero": c3, "base": "143,18", "iva_pct": "21"})
     op.apuntar(con, "cobro", {"fecha": "2026-02-20", "factura": id_f, "banco": "banco"})

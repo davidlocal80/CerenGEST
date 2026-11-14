@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block titulo %}Bienes y amortizaciones{% endblock %}
+{% block contenido %}
+<h1>Bienes de inversión y amortizaciones</h1>
+<p class="sub">Ordenadores, programas, muebles, instalaciones y herramientas que duran varios años. Se dan de alta solos al apuntar un
+  «Gasto con factura» con un tipo de gasto «(inversión)». En estimación directa simplificada se amortizan con la tabla
+  simplificada: el porcentaje anual como máximo, por los días que se tienen. Los de hasta 300 € (sin IVA) pueden ir enteros
+  al gasto el primer año, con un límite de 25.000 € al año.</p>
+
+<div class="panel">
+  <form class="fila" method="get" style="margin-bottom:8px">
+    <h2 style="margin:0">Amortizaciones de</h2>
+    <select name="anio" onchange="this.form.submit()">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select>
+  </form>
+  {% for a in plan.avisos %}<p class="aviso error">{{ a }}</p>{% endfor %}
+  {% if plan.filas %}
+  <div class="tabla"><table>
+    <tr><th>Bien</th><th class="num">Valor</th><th class="num">Antes de {{ anio }}</th><th class="num">En {{ anio }}</th><th class="num">Queda después</th></tr>
+    {% for f in plan.filas %}<tr><td>{{ f.bien.nombre }}</td><td class="num">{{ f.bien.valor_cent | euros }}</td>
+      <td class="num">{{ f.antes | euros }}</td><td class="num"><strong>{{ f.cuota | euros }}</strong></td><td class="num">{{ f.queda | euros }}</td></tr>{% endfor %}
+    <tr><td><strong>Total</strong></td><td></td><td></td><td class="num"><strong>{{ plan.total | euros }}</strong></td><td></td></tr>
+  </table></div>
+  {% if plan.apuntada %}
+  <p><span class="etiqueta terminado">apuntadas</span> <span class="sub">el 31/12/{{ anio }}. Para corregirlas, deshazlas en
+    <a href="{{ url_for('contabilidad_movimientos') }}">Movimientos</a> y vuelve a apuntarlas.</span></p>
+  {% else %}
+  <form method="post" class="fila">
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="anio" value="{{ anio }}">
+    <button name="accion" value="amortizar" class="primario">Apuntar las amortizaciones de {{ anio }}</button>
+    <span class="sub">Se apuntan con fecha 31/12/{{ anio }}: gasto de amortización y valor que pierden los bienes.</span>
+  </form>
+  <details><summary class="sub">Así queda</summary>
+    <div class="tabla"><table>{% for q in queda %}<tr><td>{{ q.bolsa }}{% if q.detalle %} <span class="sub">· {{ q.detalle }}</span>{% endif %}</td>
+      <td><span class="{{ 'entra' if q.entra else 'sale' }}">{{ q.palabra }}</span></td><td class="num">{{ q.importe | euros }}</td></tr>{% endfor %}</table></div>
+  </details>
+  {% endif %}
+  {% elif plan.apuntada %}<p class="sub">Las amortizaciones de {{ anio }} ya están apuntadas.</p>
+  {% else %}<p class="sub">Nada que amortizar en {{ anio }}.</p>{% endif %}
+</div>
+
+<h2>Bienes</h2>
+<div class="tabla"><table>
+  <tr><th>Bien</th><th>Clase</th><th>Alta</th><th class="num">Valor</th><th>Amortización</th><th class="num">Amortizado</th><th class="num">Queda</th><th></th></tr>
+  {% for b in lista %}
+  <tr class="{{ 'anulado' if b.estado != 'activo' }}">
+    <td colspan="8" style="padding:0">
+      <form method="post" class="fila" style="display:grid; grid-template-columns: 2fr 1.2fr 1fr .8fr 1.6fr .8fr .8fr auto; gap:6px; align-items:center; padding:6px">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="bien" value="{{ b.id }}"><input type="hidden" name="anio" value="{{ anio }}">
+        <input name="nombre" value="{{ b.nombre }}">
+        <span class="sub">{{ b.clase }}</span>
+        <input type="date" name="fecha_alta" value="{{ b.fecha_alta }}">
+        <span class="num">{{ b.valor_cent | euros }}</span>
+        <span>{% if b.valor_cent <= 30000 %}<label class="fila" style="gap:4px"><input type="checkbox" name="escaso_valor" value="1" {{ 'checked' if b.escaso_valor }}> entero el 1.er año</label>{% endif %}
+          {% if not b.escaso_valor %}<input name="pct_anual" value="{{ b.pct_anual | replace('.', ',') }}" size="4" inputmode="decimal"> % <span class="sub">(máx. {{ b.maximo }})</span>{% endif %}</span>
+        <span class="num">{{ b.amortizado | euros }}</span>
+        <span class="num">{{ b.queda | euros }}</span>
+        <span>{% if b.estado == 'activo' %}<button name="accion" value="guardar">Guardar</button>{% else %}<span class="etiqueta">{{ 'baja ' ~ (b.fecha_baja | fecha) if b.estado == 'baja' else 'anulado' }}</span>{% endif %}</span>
+      </form>
+      {% if b.estado == 'activo' %}
+      <details style="padding:0 6px 6px"><summary class="sub">Dar de baja (se vende, se tira o se pierde)</summary>
+        <form method="post" class="fila"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="bien" value="{{ b.id }}">
+          <input type="hidden" name="anio" value="{{ anio }}">
+          <label>Fecha<input type="date" name="fecha" required></label><button name="accion" value="baja">Dar de baja</button>
+          <span class="sub">Deja de amortizarse desde ese día. Si se vende, el asesor apunta el resultado de la venta.</span></form>
+      </details>{% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8" class="sub">Sin bienes de inversión. Se añaden al apuntar un gasto de tipo «Equipo informático (inversión)», «Mobiliario (inversión)»…</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}
