@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Movimientos{% endblock %}
+{% block contenido %}
+<h1>Movimientos{% if bolsa %} · {{ bolsa.nombre }}{% endif %}</h1>
+<p class="sub">{% if bolsa %}Lo que entra y sale de esta bolsa, con lo que queda después de cada movimiento.
+  {% else %}Todas las operaciones. Elige una bolsa para verla como un extracto.{% endif %}</p>
+<form class="fila" method="get" style="margin-bottom:12px">
+  <label>Bolsa<select name="bolsa"><option value="">Todas</option>
+    {% for b in bolsas %}<option value="{{ b.codigo }}" {{ 'selected' if f.bolsa == b.codigo }}>{{ b.nombre }}</option>{% endfor %}</select></label>
+  <label>Expediente<select name="expediente"><option value="">Todos</option>
+    {% for e in expedientes %}<option value="{{ e.id }}" {{ 'selected' if f.expediente == e.id }}>{{ e.codigo }}</option>{% endfor %}</select></label>
+  <label>Desde<input type="date" name="desde" value="{{ f.desde }}"></label>
+  <label>Hasta<input type="date" name="hasta" value="{{ f.hasta }}"></label>
+  <button>Filtrar</button>
+</form>
+{% include "_movimientos.html" %}
+{% endblock %}

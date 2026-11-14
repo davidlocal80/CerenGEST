@@ -100,14 +100,17 @@ AREAS = [
         ("Control de obra", None, (), "fase 4"),
     ]),
     ("Contabilidad", [
-        ("Asientos y cuentas", "contabilidad", ("contabilidad", "asiento"), ""),
+        ("Resumen y operaciones", "contabilidad", ("contabilidad",), ""),
+        ("Movimientos", "contabilidad_movimientos", ("contabilidad_movimientos",), ""),
+        ("Libro diario (asesor)", "contabilidad_diario", ("contabilidad_diario", "asiento"), ""),
         ("Facturas", None, (), "fases 5–6"),
-        ("Bancos", None, (), "fase 7"),
-        ("Impuestos", None, (), "fase 8"),
+        ("Importar el banco", None, (), "fase 7"),
+        ("Modelos de impuestos", None, (), "fase 8"),
     ]),
     ("Configuración", [
         ("Datos del estudio", "estudio", ("estudio", "categorias", "copia", "exportar"), ""),
         ("Calculadora y tarifas anuales", "calculadora_config", ("calculadora",), ""),
+        ("Bancos y socios", "contabilidad_bolsas", ("contabilidad_bolsas",), ""),
         ("Técnicos", "tecnicos", ("tecnico",), ""),
         ("Equipo y coste hora", "equipo_pantalla", ("equipo",), ""),
         ("Costes de obras", "costes_obras", ("costes_obras",), ""),
@@ -437,8 +440,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         return volver()
 
     # --- Contabilidad ---
-    @app.get("/contabilidad")
-    def contabilidad():
+    @app.get("/contabilidad/diario")
+    def contabilidad_diario():
         saldos = con.execute(
             """SELECT c.codigo, c.nombre, SUM(ap.debe_cent) AS debe, SUM(ap.haber_cent) AS haber
                FROM apuntes ap JOIN cuentas c ON c.codigo = ap.cuenta
@@ -455,7 +458,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         ):
             lineas.setdefault(ap["asiento_id"], []).append(ap)
         cuentas = con.execute("SELECT * FROM cuentas WHERE activa = 1 ORDER BY codigo").fetchall()
-        return render_template("contabilidad.html", saldos=saldos, asientos=asientos, lineas=lineas, cuentas=cuentas)
+        return render_template("diario.html", saldos=saldos, asientos=asientos, lineas=lineas, cuentas=cuentas)
 
     @app.post("/contabilidad/asiento")
     def asiento_nuevo():
@@ -482,4 +485,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     fase2.registrar_costes_obras(app, con, ejecutar, volver)
     fase2.registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
     fase2.registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
+    from . import contabilidad_web
+
+    contabilidad_web.registrar(app, con, ejecutar, volver)
     return app

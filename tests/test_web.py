@@ -32,7 +32,7 @@ def _get(c, url):
 def test_todas_las_pantallas(cliente):
     c, con = cliente
     for url in ["/", "/terceros", "/tecnicos", "/expedientes", "/contabilidad", "/presupuestos",
-                "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/equipo", "/estudio", "/costes-obras"]:
+                "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/equipo", "/estudio", "/costes-obras", "/contabilidad/diario"]:
         _get(c, url)
     for (id_e,) in con.execute("SELECT id FROM expedientes"):
         _get(c, f"/expedientes/{id_e}")
@@ -234,3 +234,34 @@ def test_proforma_desde_hito(cliente):
     c.post(f"/proformas/{p['id']}", headers={"Host": "127.0.0.1"},
            data={"_token": _token(html), "accion": "factura", "factura": "F26_070"})
     assert con.execute("SELECT estado FROM hitos_facturacion WHERE id = ?", (h,)).fetchone()[0] == "facturado"
+
+
+def test_contabilidad_para_no_contables(cliente):
+    c, con = cliente
+    from cerengest import operaciones as op
+
+    for url in ["/contabilidad", "/contabilidad/movimientos", "/contabilidad/movimientos?bolsa=banco",
+                "/contabilidad/diario", "/contabilidad/bolsas"] + [f"/contabilidad/operacion/{t}" for t in op.TIPOS]:
+        _get(c, url)
+    html = _get(c, "/contabilidad")
+    assert "¿Qué ha pasado?" in html and "Banco principal" in html and "Socia A" not in html.split("Bolsas")[0]
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
+    datos = {"_token": _token(html), "fecha": "2026-11-14", "numero": "F26_090", "expediente": id_e,
+             "base": "1.000,00", "iva_pct": "21", "ret_pct": "15", "suplidos": "", "tercero": "", "concepto": ""}
+    # ver cómo queda: no guarda nada
+    r = c.post("/contabilidad/operacion/factura_emitida", headers={"Host": "127.0.0.1"}, data={**datos, "accion": "previa"})
+    html = r.get_data(as_text=True)
+    assert "Así queda" in html and "nos deben" in html and "1.060,00" in html
+    assert con.execute("SELECT count(*) FROM operaciones WHERE referencia = 'F26_090'").fetchone()[0] == 0
+    c.post("/contabilidad/operacion/factura_emitida", headers={"Host": "127.0.0.1"}, data={**datos, "accion": "apuntar"})
+    id_f = con.execute("SELECT id FROM operaciones WHERE referencia = 'F26_090'").fetchone()[0]
+    assert "F26_090" in _get(c, "/contabilidad")
+    html = _get(c, "/contabilidad/movimientos?bolsa=clientes")
+    assert "nos deben" in html
+    c.post(f"/contabilidad/operaciones/{id_f}/deshacer", headers={"Host": "127.0.0.1"},
+           data={"_token": _token(html), "motivo": "prueba"})
+    assert con.execute("SELECT estado FROM operaciones WHERE id = ?", (id_f,)).fetchone()[0] == "deshecha"
+    # bancos y socios
+    c.post("/contabilidad/bolsas", headers={"Host": "127.0.0.1"},
+           data={"_token": _token(html), "accion": "banco", "nombre": "Arquia"})
+    assert "Arquia" in _get(c, "/contabilidad/operacion/traspaso")

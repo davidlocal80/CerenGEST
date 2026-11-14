@@ -564,6 +564,48 @@ CREATE INDEX proformas_numero ON proformas(numero);
 """
 
 
+# Contabilidad para no contables: «bolsas» (cuentas en lenguaje llano con sus palabras)
+# y operaciones guiadas, cada una con el asiento de partida doble que genera.
+_M9 = """
+CREATE TABLE bolsas (
+    codigo   TEXT PRIMARY KEY,          -- banco, clientes, socio_david...
+    nombre   TEXT NOT NULL,             -- lo que se ve: «BBVA CEREN», «Clientes»
+    clase    TEXT NOT NULL,             -- banco, clientes, suplidos, proveedores, socio, hacienda, gastos, ingresos, otros
+    cuentas  TEXT NOT NULL,             -- prefijos de cuenta separados por '|' (gana el más largo)
+    orden    INTEGER NOT NULL DEFAULT 0,
+    activa   INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE operaciones (
+    id             TEXT PRIMARY KEY,
+    tipo           TEXT NOT NULL,       -- factura_emitida, cobro, gasto_factura...
+    fecha          TEXT NOT NULL,
+    concepto       TEXT NOT NULL,
+    importe_cent   INTEGER NOT NULL,    -- importe principal (total a cobrar, a pagar, traspasado...)
+    datos          TEXT NOT NULL,       -- lo escrito en el formulario (JSON)
+    asiento_id     TEXT NOT NULL REFERENCES asientos(id),
+    expediente_id  TEXT REFERENCES expedientes(id),
+    tercero_id     TEXT REFERENCES terceros(id),
+    referencia     TEXT,                -- nº de factura, trimestre...
+    vinculo_id     TEXT REFERENCES operaciones(id),  -- factura que se cobra, gasto que se paga
+    pendiente      INTEGER NOT NULL DEFAULT 0,       -- 1 = factura sin cobrar o gasto sin pagar al apuntarla
+    grupo          TEXT,                -- grupo de gasto: comunes, arquitectura, exenta
+    estado         TEXT NOT NULL DEFAULT 'activa' CHECK (estado IN ('activa', 'deshecha')),
+    usuario_id     TEXT,
+    creado         TEXT NOT NULL
+);
+CREATE INDEX operaciones_fecha ON operaciones(fecha);
+CREATE INDEX operaciones_vinculo ON operaciones(vinculo_id);
+CREATE INDEX operaciones_expediente ON operaciones(expediente_id);
+"""
+
+
+def _semillas_m9(con) -> None:
+    from . import operaciones
+
+    operaciones.sembrar(con)
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -574,6 +616,7 @@ MIGRACIONES = [
     (_M6, None),
     (_M7, _semillas_m7),
     (_M8, None),
+    (_M9, _semillas_m9),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

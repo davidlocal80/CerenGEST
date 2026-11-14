@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titulo %}Bancos y socios{% endblock %}
+{% block contenido %}
+<h1>Bancos y socios</h1>
+<p class="sub">Las «bolsas» de la contabilidad. Cada banco y cada socio lleva su propia cuenta. Una bolsa desmarcada
+  deja de ofrecerse en los formularios, pero conserva sus movimientos.</p>
+<div class="dos">
+  <form method="post" class="panel fila">
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="banco">
+    <label>Nuevo banco o tarjeta<input name="nombre" placeholder="Arquia, BBVA CEREN…" required></label><button>Añadir</button>
+  </form>
+  <form method="post" class="panel fila">
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="socio">
+    <label>Nuevo socio<input name="nombre" placeholder="David, Miguel…" required></label><button>Añadir</button>
+  </form>
+</div>
+<form method="post" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="tabla"><table>
+    <tr><th>Nombre</th><th>Tipo</th><th>Cuenta</th><th>En uso</th></tr>
+    {% for b in lista %}
+    <tr><td><input name="nombre:{{ b.codigo }}" value="{{ b.nombre }}"></td><td>{{ CLASES_BOLSA[b.clase] }}</td>
+      <td class="sub">{{ b.cuentas | replace('|', ', ') }}</td>
+      <td><input type="checkbox" name="activa:{{ b.codigo }}" value="1" {{ 'checked' if b.activa }}></td></tr>
+    {% endfor %}
+  </table></div>
+  <p><button class="primario">Guardar cambios</button></p>
+</form>
+{% endblock %}

@@ -85,3 +85,14 @@ fieldset { min-width: 0; }
 /* Filas de total dentro de los paneles de resumen */
 .panel table th { color: var(--texto); font-size: 14px; font-weight: 600; border-top: 1px solid var(--borde); }
 .principal { min-width: 0; }
+
+/* Contabilidad: operaciones y bolsas */
+.operaciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.operaciones > .sub { min-width: 110px; font-size: 12px; }
+a.op { border: 1px solid var(--borde); border-radius: var(--radio); padding: 5px 10px; background: var(--fondo); color: var(--texto); font-size: 13px; text-decoration: none; }
+a.op:hover { border-color: var(--acento); color: var(--acento); }
+a.enlace-cifra { display: block; color: var(--texto); text-decoration: none; }
+a.enlace-cifra:hover { border-color: var(--acento); }
+.val.negativo, .sale { color: var(--error); }
+.entra { color: var(--ok); }
+.fila-pend { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--borde); }

@@ -1,0 +1,23 @@
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Qué</th><th>Concepto</th>
+    {% if bolsa %}<th>{{ bolsa.nombre }}</th><th class="num">Importe</th><th class="num">Después</th>{% else %}<th class="num">Importe</th>{% endif %}<th></th></tr>
+  {% for m in filas %}
+  <tr class="{{ 'anulado' if m.deshecha or m.es_anulacion }}">
+    <td>{{ m.fecha | fecha }}</td><td>{{ m.que }}</td><td>{{ m.concepto }}</td>
+    {% if bolsa %}
+    <td><span class="{{ 'entra' if m.entra else 'sale' }}">{{ m.palabra }}</span></td>
+    <td class="num">{{ m.importe | euros }}</td>
+    <td class="num">{{ m.saldo | abs | euros }} <span class="sub">{{ m.frase_saldo }}</span></td>
+    {% else %}<td class="num">{{ m.importe | euros }}</td>{% endif %}
+    <td>{% if m.op_id and not m.deshecha and not m.es_anulacion %}
+      <details><summary>Deshacer</summary>
+        <form class="fila" method="post" action="{{ url_for('contabilidad_deshacer', id_op=m.op_id) }}">
+          <input type="hidden" name="_token" value="{{ token }}">
+          <input name="motivo" placeholder="motivo (opcional)"><button>Deshacer</button>
+        </form>
+      </details>{% elif m.deshecha %}<span class="etiqueta">deshecha</span>{% endif %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="sub">Sin movimientos.</td></tr>
+  {% endfor %}
+</table></div>

@@ -62,18 +62,17 @@ def crear_demo(carpeta: Path | str):
 
     completar_demo_fase2(con, e1, e2, e3)
 
-    cont.registrar_asiento(con, "2026-02-15", "Factura 2026-001 · E26_002", [
-        Linea("430", debe_cent=17325, tercero_id=c3, expediente_id=e2),
-        Linea("705", haber_cent=14318, expediente_id=e2),
-        Linea("477", haber_cent=3007),
-    ])
-    cont.registrar_asiento(con, "2026-02-20", "Cobro factura 2026-001", [
-        Linea("572", debe_cent=17325),
-        Linea("430", haber_cent=17325, tercero_id=c3),
-    ])
-    cont.registrar_asiento(con, "2026-03-01", "Papelería", [
-        Linea("629", debe_cent=4000), Linea("472", debe_cent=840), Linea("572", haber_cent=4840),
-    ])
+    # Contabilidad con operaciones guiadas (como la haría alguien sin formación contable)
+    from . import operaciones as op
+
+    op.cambiar_bolsa(con, "banco", nombre="Banco principal")
+    op.nuevo_socio(con, "Socia A")
+    op.nuevo_socio(con, "Socio B")
+    id_f = op.apuntar(con, "factura_emitida", {"fecha": "2026-02-15", "numero": "F26_001", "expediente": e2,
+                                               "tercero": c3, "base": "143,18", "iva_pct": "21"})
+    op.apuntar(con, "cobro", {"fecha": "2026-02-20", "factura": id_f, "banco": "banco"})
+    op.apuntar(con, "gasto_factura", {"fecha": "2026-03-01", "concepto": "Papelería", "total": "48,40",
+                                      "iva_pct": "21", "tipo_gasto": "600", "grupo": "comunes", "banco": "banco"})
     return con, recuperacion
 
 
