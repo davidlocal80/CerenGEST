@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_buscador.html" import buscador_tercero %}
 {% block titulo %}Expedientes{% endblock %}
 {% block contenido %}
 <h1>Expedientes</h1>
@@ -16,13 +17,24 @@
         <option value="">— elige —</option>
         {% for k in categorias %}<option value="{{ k.codigo }}">{{ k.nombre }}</option>{% endfor %}
       </select></label>
-      <label>Cliente (será también promotor)<select name="cliente_id">
-        <option value="">—</option>
-        {% for c in clientes %}<option value="{{ c.id }}">{{ c.nombre }}</option>{% endfor %}
-      </select></label>
+      <label>Cliente (será también promotor){{ buscador_tercero('cliente_id', tipo='clientes', nuevo=True) }}
+        <small class="sub" id="aviso-cliente-nuevo" hidden>Cliente nuevo: rellena sus datos abajo.
+          <a href="#" id="cancelar-cliente-nuevo">Buscar otro</a></small></label>
       <label>Procedencia<input name="procedencia" placeholder="Web, recomendación…"></label>
       <label>Importe presupuestado (IVA incl.)<input name="importe" placeholder="1.500,00"></label>
     </div>
+    <input type="hidden" name="cliente_nuevo" value="0">
+    <fieldset id="datos-cliente-nuevo" class="campos" hidden style="border:1px dashed var(--borde); border-radius:var(--radio); padding:10px; margin-top:10px">
+      <legend class="sub">Datos del cliente nuevo</legend>
+      <label class="ancho">Nombre o razón social<input name="nuevo_nombre"></label>
+      <label>NIF<input name="nuevo_nif" placeholder="12345678Z / B12345678"></label>
+      <label>Teléfono<input name="nuevo_telefono" type="tel"></label>
+      <label>Email<input name="nuevo_email" type="email"></label>
+      <label class="ancho">Dirección<input name="nuevo_direccion"></label>
+      <label>CP<input name="nuevo_cp" size="6"></label>
+      <label>Población<input name="nuevo_municipio"></label>
+      <label>Provincia<input name="nuevo_provincia"></label>
+    </fieldset>
     <p><button class="primario">Crear expediente</button></p>
   </form>
 </details>
@@ -53,4 +65,40 @@
   <tr><td colspan="7" class="sub">No hay expedientes.</td></tr>
   {% endfor %}
 </table></div>
+<script>
+(function () {
+  const datos = document.getElementById('datos-cliente-nuevo');
+  if (!datos) return;
+  const form = datos.closest('form'), flag = form.querySelector('[name=cliente_nuevo]');
+  const aviso = document.getElementById('aviso-cliente-nuevo');
+  function mostrar(si, nombre) {
+    datos.hidden = !si; aviso.hidden = !si; flag.value = si ? '1' : '0';
+    form.querySelector('[name=nuevo_nombre]').required = si;
+    if (si) { form.querySelector('[name=nuevo_nombre]').value = nombre || ''; form.querySelector('[name=nuevo_nif]').focus(); }
+  }
+  form.addEventListener('buscador:nuevo', e => mostrar(true, e.detail.nombre));
+  form.addEventListener('buscador:elegido', () => mostrar(false));
+  document.getElementById('cancelar-cliente-nuevo').addEventListener('click', e => {
+    e.preventDefault(); mostrar(false); form.querySelector('.buscador-texto').focus();
+  });
+})();
+</script>
+<script>
+(function () {
+  const datos = document.getElementById('datos-cliente-nuevo');
+  if (!datos) return;
+  const form = datos.closest('form'), flag = form.querySelector('[name=cliente_nuevo]');
+  const aviso = document.getElementById('aviso-cliente-nuevo');
+  function mostrar(si, nombre) {
+    datos.hidden = !si; aviso.hidden = !si; flag.value = si ? '1' : '0';
+    form.querySelector('[name=nuevo_nombre]').required = si;
+    if (si) { form.querySelector('[name=nuevo_nombre]').value = nombre || ''; form.querySelector('[name=nuevo_nif]').focus(); }
+  }
+  form.addEventListener('buscador:nuevo', e => mostrar(true, e.detail.nombre));
+  form.addEventListener('buscador:elegido', () => mostrar(false));
+  document.getElementById('cancelar-cliente-nuevo').addEventListener('click', e => {
+    e.preventDefault(); mostrar(false); form.querySelector('.buscador-texto').focus();
+  });
+})();
+</script>
 {% endblock %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_buscador.html" import buscador_tercero %}
 {% block titulo %}{{ e.codigo }}{% endblock %}
 {% block contenido %}
 <p class="sub"><a href="{{ url_for('expedientes') }}">← Expedientes</a></p>
@@ -42,8 +43,7 @@
     {% else %}<p class="sub">Ninguno todavía.</p>{% endfor %}
     <form class="fila" method="post" action="{{ url_for('expediente_persona', id_expediente=e.id) }}">
       <input type="hidden" name="_token" value="{{ token }}">
-      <select name="tercero_id" required><option value="">Añadir…</option>
-        {% for t in todos_terceros %}<option value="{{ t.id }}">{{ t.nombre }}</option>{% endfor %}</select>
+      <span style="flex:1; min-width:220px">{{ buscador_tercero('tercero_id', requerido=True, placeholder='Añadir: nombre, NIF o población…') }}</span>
       <select name="papel"><option value="promotor">Promotor</option><option value="representante">Representante</option></select>
       <button>Añadir</button>
     </form>

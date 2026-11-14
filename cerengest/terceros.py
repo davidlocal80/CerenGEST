@@ -101,3 +101,51 @@ def tecnicos_activos(con):
     return con.execute(
         "SELECT * FROM tecnicos WHERE activo = 1 ORDER BY interno DESC, nombre COLLATE NOCASE"
     ).fetchall()
+
+
+def _plano(texto: str | None) -> str:
+    """Minúsculas y sin tildes, para buscar «perez» y encontrar «Pérez»."""
+    import unicodedata
+
+    t = unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode()
+    return t.lower()
+
+
+def buscar(con, texto: str, *, tipo: str = "", limite: int = 15) -> list[dict]:
+    """Terceros cuyo nombre, NIF, código o población contienen todas las palabras escritas.
+
+    Primero los que empiezan por lo escrito. tipo = «clientes» o «proveedores» los pone delante
+    (no excluye a los demás: un proveedor puede ser cliente de un encargo nuevo).
+    """
+    palabras = _plano(texto).split()
+    if not palabras:
+        return []
+    filas = con.execute("SELECT id, codigo, nombre, nif, municipio, es_cliente, es_proveedor FROM terceros"
+                        " WHERE baja = 0").fetchall()
+    encontrados = []
+    for f in filas:
+        nombre = _plano(f["nombre"])
+        texto_fila = " ".join(_plano(x) for x in (f["nombre"], f["nif"], f["codigo"], f["municipio"]) if x)
+        if all(p in texto_fila for p in palabras):
+            preferido = (tipo == "clientes" and f["es_cliente"]) or (tipo == "proveedores" and f["es_proveedor"])
+            orden = (not nombre.startswith(palabras[0]), not preferido, nombre)
+            encontrados.append((orden, f))
+    encontrados.sort(key=lambda x: x[0])
+    return [{"id": f["id"], "nombre": f["nombre"], "nif": f["nif"] or "", "municipio": f["municipio"] or ""}
+            for _, f in encontrados[:limite]]
+
+
+def por_nif(con, nif: str):
+    """El tercero activo con ese NIF (ya normalizado), si existe."""
+    return con.execute("SELECT * FROM terceros WHERE nif = ? AND baja = 0", (nif,)).fetchone()
+
+
+def crear_cliente_si_no_existe(con, **datos) -> str:
+    """Da de alta un cliente nuevo; si su NIF ya está en la base, avisa en vez de duplicarlo."""
+    if datos.get("nif"):
+        _preparar_nif(datos)
+        existente = por_nif(con, datos["nif"])
+        if existente:
+            raise DatoInvalido(f"Ya existe «{existente['nombre']}» con el NIF {datos['nif']}: "
+                               "búscalo en la lista en lugar de crearlo de nuevo.")
+    return crear_tercero(con, es_cliente=1, **datos)

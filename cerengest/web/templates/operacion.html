@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_buscador.html" import buscador_tercero %}
 {% block titulo %}{{ t.nombre }}{% endblock %}
 {% block contenido %}
 <p class="sub"><a href="{{ url_for('contabilidad') }}">← Contabilidad</a></p>
@@ -22,8 +23,7 @@
       </select>
     {% elif c.clase == 'expediente' %}<select name="{{ c.nombre }}"><option value="">—</option>
         {% for e in expedientes %}<option value="{{ e.id }}" {{ 'selected' if v == e.id }}>{{ e.codigo }} · {{ e.titulo[:50] }}</option>{% endfor %}</select>
-    {% elif c.clase == 'tercero' %}<select name="{{ c.nombre }}"><option value="">—</option>
-        {% for x in terceros %}<option value="{{ x.id }}" {{ 'selected' if v == x.id }}>{{ x.nombre }}</option>{% endfor %}</select>
+    {% elif c.clase == 'tercero' %}{{ buscador_tercero(c.nombre, v, nombre_tercero(v), tipo=('proveedores' if 'Proveedor' in c.etiqueta else 'clientes')) }}
     {% elif c.clase == 'tipo_gasto' %}<select name="{{ c.nombre }}"><option value="">— elige —</option>
         {% for k, n in tipos_gasto.items() %}<option value="{{ k }}" {{ 'selected' if v == k }}>{{ n }}</option>{% endfor %}</select>
     {% elif c.clase == 'grupo' %}<select name="{{ c.nombre }}">

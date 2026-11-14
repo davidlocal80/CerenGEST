@@ -11,7 +11,13 @@ from ..terceros import DatoInvalido
 
 
 def registrar(app, con, ejecutar, volver):
-    app.jinja_env.globals.update(TIPOS_OPERACION=op.TIPOS, CLASES_BOLSA=op.CLASES)
+    def nombre_tercero(id_t):
+        if not id_t:
+            return ""
+        f = con.execute("SELECT nombre FROM terceros WHERE id = ?", (id_t,)).fetchone()
+        return f[0] if f else ""
+
+    app.jinja_env.globals.update(TIPOS_OPERACION=op.TIPOS, CLASES_BOLSA=op.CLASES, nombre_tercero=nombre_tercero)
 
     def grupos_de_tipos():
         grupos: dict[str, list] = {}
@@ -33,7 +39,6 @@ def registrar(app, con, ejecutar, volver):
             "bancos": op.bolsas(con, "banco"), "socios": op.bolsas(con, "socio"),
             "expedientes": con.execute("SELECT id, codigo, titulo, cliente_id FROM expedientes"
                                        " WHERE estado <> 'archivado' ORDER BY codigo DESC").fetchall(),
-            "terceros": con.execute("SELECT id, nombre FROM terceros WHERE baja = 0 ORDER BY nombre COLLATE NOCASE").fetchall(),
             "facturas": op.pendientes(con, "factura_emitida"), "gastos": op.pendientes(con, "gasto_factura"),
             "trimestres": op.trimestres_recientes(date.today(), 6), "tipos_gasto": op.TIPOS_GASTO,
             "grupos_gasto": op.GRUPOS_GASTO,

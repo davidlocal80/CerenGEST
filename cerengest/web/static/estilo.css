@@ -96,3 +96,17 @@ a.enlace-cifra:hover { border-color: var(--acento); }
 .val.negativo, .sale { color: var(--error); }
 .entra { color: var(--ok); }
 .fila-pend { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--borde); }
+
+/* Buscador de clientes y proveedores */
+.buscador { position: relative; display: block; }
+.buscador .buscador-texto { width: 100%; }
+.buscador.elegido .buscador-texto { border-color: var(--ok, #2e7d32); }
+.buscador-lista { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 2px 0 0; padding: 4px 0;
+  list-style: none; background: var(--panel); border: 1px solid var(--borde, #ccc);
+  border-radius: var(--radio, 6px); box-shadow: 0 6px 18px rgba(0,0,0,.18); max-height: 320px; overflow-y: auto; }
+.buscador-lista li { padding: 6px 10px; cursor: pointer; }
+.buscador-lista li.activo, .buscador-lista li:hover { background: var(--acento-fondo); }
+.buscador-lista li.nuevo { border-top: 1px solid var(--borde, #ccc); font-weight: 600; }
+
+/* «hidden» siempre oculta, aunque la clase ponga display: grid o flex */
+[hidden] { display: none !important; }

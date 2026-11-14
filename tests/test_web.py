@@ -344,3 +344,44 @@ def test_iva_por_tipos_bienes_y_participacion(cliente):
            data={"_token": tok, "anio": "2026", "accion": "amortizar"})
     assert op.plan_amortizacion(con, 2026)["apuntada"]
     assert "Amortizaciones del año" in _get(c, "/contabilidad/movimientos")
+
+
+def test_buscador_de_terceros(cliente):
+    c, con = cliente
+    from cerengest import terceros as ter
+
+    ter.crear_tercero(con, nombre="José Pérez Martín", nif="12345678Z", municipio="Ogíjares", es_cliente=1)
+    for i in range(30):
+        ter.crear_tercero(con, nombre=f"Cliente número {i:02d}", es_cliente=1)
+    r = c.get("/terceros/buscar?q=perez ogij", headers={"Host": "127.0.0.1"}).get_json()
+    assert [x["nombre"] for x in r] == ["José Pérez Martín"]
+    assert c.get("/terceros/buscar?q=12345678", headers={"Host": "127.0.0.1"}).get_json()[0]["nif"] == "12345678Z"
+    assert len(c.get("/terceros/buscar?q=cliente", headers={"Host": "127.0.0.1"}).get_json()) == 15
+    html = _get(c, "/expedientes")
+    assert "buscador" in html and "Cliente número 05" not in html          # ya no hay desplegable con todos
+
+
+def test_expediente_con_cliente_nuevo(cliente):
+    c, con = cliente
+    from cerengest import terceros as ter
+
+    html = _get(c, "/expedientes")
+    base = {"_token": _token(html), "titulo": "Reforma de cocina", "categoria": "EDIFICACION", "cliente_id": "",
+            "cliente_nuevo": "1", "nuevo_nombre": "Laura Gómez Ruiz", "nuevo_nif": "87654321x",
+            "nuevo_telefono": "600111222", "nuevo_municipio": "Salamanca"}
+    c.post("/expedientes/nuevo", headers={"Host": "127.0.0.1"}, data={**base, "codigo": "E26_101"})
+    e = con.execute("SELECT e.id, e.cliente_id, t.nombre, t.nif, t.es_cliente FROM expedientes e"
+                    " JOIN terceros t ON t.id = e.cliente_id WHERE e.codigo = 'E26_101'").fetchone()
+    assert (e["nombre"], e["nif"], e["es_cliente"]) == ("Laura Gómez Ruiz", "87654321X", 1)
+    assert con.execute("SELECT papel FROM expediente_personas WHERE expediente_id = ?", (e["id"],)).fetchone()[0] == "promotor"
+    # mismo NIF otra vez: no se duplica ni se crea el expediente
+    r = c.post("/expedientes/nuevo", headers={"Host": "127.0.0.1"}, follow_redirects=True,
+               data={**base, "codigo": "E26_102", "nuevo_nombre": "Laura G."})
+    assert "Ya existe «Laura Gómez Ruiz»" in r.get_data(as_text=True)
+    assert con.execute("SELECT count(*) FROM expedientes WHERE codigo = 'E26_102'").fetchone()[0] == 0
+    assert con.execute("SELECT count(*) FROM terceros WHERE nif = '87654321X'").fetchone()[0] == 1
+    # código repetido: tampoco queda el cliente nuevo a medias
+    c.post("/expedientes/nuevo", headers={"Host": "127.0.0.1"},
+           data={**base, "codigo": "E26_101", "nuevo_nombre": "Otro Cliente", "nuevo_nif": ""})
+    assert con.execute("SELECT count(*) FROM terceros WHERE nombre = 'Otro Cliente'").fetchone()[0] == 0
+    assert ter.buscar(con, "laura")[0]["nombre"] == "Laura Gómez Ruiz"

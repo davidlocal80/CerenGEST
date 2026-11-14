@@ -11,7 +11,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from flask import Flask, abort, flash, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, jsonify, redirect, render_template, request, url_for
 
 from .. import categorias as cat
 from .. import contabilidad as cont
@@ -20,6 +20,7 @@ from .. import horas as horas_mod
 from .. import presupuestos as presupuestos_mod
 from .. import expedientes as exp
 from .. import terceros as ter
+from ..bd import transaccion
 from ..contabilidad import Linea
 from ..terceros import DatoInvalido
 
@@ -253,6 +254,10 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         filas = con.execute(sql + " ORDER BY nombre COLLATE NOCASE", params).fetchall()
         return render_template("terceros.html", terceros=filas, q=q, tipo=tipo)
 
+    @app.get("/terceros/buscar")
+    def terceros_buscar():
+        return jsonify(ter.buscar(con, request.args.get("q", ""), tipo=request.args.get("tipo", "")))
+
     _CAMPOS_TERCERO_FORM = ("codigo", "nombre", "nif", "direccion", "cp", "municipio", "provincia",
                             "telefono", "email", "notas")
 
@@ -319,10 +324,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             sql += " AND e.categoria = ?"
             params.append(filtro_cat)
         filas = con.execute(sql + " ORDER BY e.codigo DESC", params).fetchall()
-        clientes = con.execute("SELECT id, nombre FROM terceros WHERE baja = 0 ORDER BY nombre COLLATE NOCASE").fetchall()
         return render_template("expedientes.html", expedientes=filas, q=q, filtro=filtro, filtro_cat=filtro_cat,
                                categorias=cat.lista(con), todas_categorias=cat.lista(con, todas=True),
-                               clientes=clientes, codigo_sugerido=exp.siguiente_codigo(con))
+                               codigo_sugerido=exp.siguiente_codigo(con))
 
     @app.post("/expedientes/nuevo")
     def expediente_nuevo():
@@ -333,10 +337,24 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             if not ok:
                 return volver()
             datos["importe_cent"] = importe
-        id_e, ok = ejecutar(exp.crear_expediente, con, d["codigo"] or "", d["titulo"] or "",
-                            ok="Expediente creado.", **datos)
-        if ok and d["cliente_id"]:
-            exp.asignar_persona(con, id_e, d["cliente_id"], "promotor")
+        nuevo = request.form.get("cliente_nuevo") == "1"
+        cliente = form("nuevo_nombre", "nuevo_nif", "nuevo_telefono", "nuevo_email", "nuevo_direccion", "nuevo_cp",
+                       "nuevo_municipio", "nuevo_provincia")
+
+        def crear():
+            with transaccion(con):
+                id_cliente = datos.get("cliente_id")
+                if nuevo:
+                    id_cliente = ter.crear_cliente_si_no_existe(
+                        con, **{k.removeprefix("nuevo_"): v for k, v in cliente.items() if v})
+                    datos["cliente_id"] = id_cliente
+                id_exp = exp.crear_expediente(con, d["codigo"] or "", d["titulo"] or "", **datos)
+                if id_cliente:
+                    con.execute("UPDATE terceros SET es_cliente = 1 WHERE id = ? AND es_cliente = 0", (id_cliente,))
+                    exp.asignar_persona(con, id_exp, id_cliente, "promotor")
+                return id_exp
+
+        id_e, ok = ejecutar(crear, ok="Expediente creado" + (" con su cliente nuevo." if nuevo else "."))
         return volver(url_for("expediente", id_expediente=id_e) if ok else None)
 
     @app.get("/expedientes/<id_expediente>")
@@ -369,7 +387,6 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             "expediente.html", e=e, fase=fase, bloques=bloques, valores=valores,
             personas=personas, tecnicos_e=tecnicos_e, apuntes=apuntes,
             datos_plantilla=exp.ficha(con, id_expediente, fase),
-            todos_terceros=con.execute("SELECT id, nombre FROM terceros WHERE baja = 0 ORDER BY nombre COLLATE NOCASE").fetchall(),
             todos_tecnicos=ter.tecnicos_activos(con),
             presupuestos=con.execute(
                 "SELECT * FROM presupuestos WHERE expediente_id = ? ORDER BY version DESC", (id_expediente,)).fetchall(),
