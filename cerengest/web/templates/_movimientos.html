@@ -9,7 +9,8 @@
     <td class="num">{{ m.importe | euros }}</td>
     <td class="num">{{ m.saldo | abs | euros }} <span class="sub">{{ m.frase_saldo }}</span></td>
     {% else %}<td class="num">{{ m.importe | euros }}</td>{% endif %}
-    <td>{% if m.op_id and not m.deshecha and not m.es_anulacion %}
+    <td>{% if m.cierre and not m.deshecha %}<a class="sub" href="{{ url_for('contabilidad_cierre', anio=m.fecha[:4]) }}">cierre del ejercicio</a>
+      {% elif m.op_id and not m.deshecha and not m.es_anulacion %}
       <details><summary>Deshacer</summary>
         <form class="fila" method="post" action="{{ url_for('contabilidad_deshacer', id_op=m.op_id) }}">
           <input type="hidden" name="_token" value="{{ token }}">

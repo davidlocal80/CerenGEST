@@ -13,7 +13,7 @@ Convenciones:
 
 from __future__ import annotations
 
-from .bd import nuevo_id, transaccion  # noqa: F401  (nuevo_id se reexporta)
+from .bd import ahora, nuevo_id, transaccion  # noqa: F401  (nuevo_id se reexporta)
 
 _M1 = """
 CREATE TABLE usuarios (
@@ -651,6 +651,61 @@ def _semillas_m10(con) -> None:
     operaciones.rellenar_iva_lineas(con)
 
 
+# Ejercicios: cierre manual (regularización a la 129 y reparto a los socios) y reapertura con motivo.
+_M11 = """
+CREATE TABLE ejercicios (
+    anio        INTEGER PRIMARY KEY,
+    estado      TEXT NOT NULL CHECK (estado IN ('abierto', 'cerrado')),
+    modificado  TEXT NOT NULL
+);
+
+CREATE TABLE ejercicios_historial (
+    id             TEXT PRIMARY KEY,
+    anio           INTEGER NOT NULL,
+    accion         TEXT NOT NULL CHECK (accion IN ('cierre', 'reapertura')),
+    motivo         TEXT,
+    resultado_cent INTEGER,
+    usuario_id     TEXT,
+    momento        TEXT NOT NULL
+);
+CREATE INDEX ejercicios_historial_anio ON ejercicios_historial(anio);
+"""
+
+
+def _semillas_m11(con) -> None:
+    # Antes el cierre era un único año en metadatos («cerrado hasta»): pasa a la tabla.
+    fila = con.execute("SELECT valor FROM metadatos WHERE clave = 'ejercicio_cerrado_hasta'").fetchone()
+    if fila:
+        con.execute("INSERT OR IGNORE INTO ejercicios (anio, estado, modificado) VALUES (?, 'cerrado', ?)",
+                    (int(fila[0]), ahora()))
+
+
+# Cuenta 118: gastos de CEREN que paga y asume un socio (aportación, no deuda).
+def _semillas_m12(con) -> None:
+    from . import operaciones
+
+    operaciones.sembrar(con)
+
+
+# Dos cuentas por socio: corriente (551x) y retribución y resultado (557x).
+def _semillas_m13(con) -> None:
+    from . import operaciones
+
+    operaciones.separar_cuentas_socios(con)
+
+
+# Cuenta de aportaciones de cada socio (118x): lo que paga de su bolsillo y CEREN no le devuelve.
+_M14 = """
+ALTER TABLE bolsas ADD COLUMN cuenta_aportaciones TEXT;
+"""
+
+
+def _semillas_m14(con) -> None:
+    from . import operaciones
+
+    operaciones.cuentas_aportaciones_socios(con)
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -663,6 +718,10 @@ MIGRACIONES = [
     (_M8, None),
     (_M9, _semillas_m9),
     (_M10, _semillas_m10),
+    (_M11, _semillas_m11),
+    ("", _semillas_m12),
+    ("", _semillas_m13),
+    (_M14, _semillas_m14),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

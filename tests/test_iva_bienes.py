@@ -146,3 +146,16 @@ def test_rellena_lineas_de_operaciones_antiguas(base):
     assert [x["nombre"] for x in op.bienes(con)] == ["Portátil"]
     assert esquema.VERSION_ACTUAL >= 10
     assert json.loads  # noqa: B018
+
+
+def test_gasto_asumido_por_un_socio(base):
+    con, b = base
+    op.nuevo_socio(con, "David", "50")
+    d = _gasto(b, total="121,00", banco="socio_david", asume_socio="1")
+    plan = op.preparar(con, "gasto_factura", d)
+    cuentas = {l.cuenta: (l.debe_cent, l.haber_cent) for l in plan.lineas}
+    assert cuentas == {"600": (10000, 0), "472": (2100, 0), "1181": (0, 12100)}   # CEREN no le debe nada
+    op.apuntar(con, "gasto_factura", d)
+    assert con.execute("SELECT COALESCE(SUM(debe_cent - haber_cent), 0) FROM apuntes WHERE cuenta = '5511'").fetchone()[0] == 0
+    with pytest.raises(DatoInvalido, match="socio"):
+        op.preparar(con, "gasto_factura", _gasto(b, total="121,00", asume_socio="1"))

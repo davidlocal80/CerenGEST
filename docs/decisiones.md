@@ -110,3 +110,56 @@ Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante 
 - El asiento manual del asesor admite varias líneas, con un ayudante que desglosa IVA y retención.
 - Clientes y proveedores se eligen con un buscador (nombre, NIF o población, sin importar tildes) en lugar de desplegables. Al crear un expediente se puede dar de alta un cliente nuevo; si su NIF ya existe, se avisa en vez de duplicarlo.
 - La calculadora se abre desde la cabecera del expediente («Calcular honorarios»). Al marcar un presupuesto como enviado se guarda el documento que de verdad se envió: el PDF generado en ese momento, uno ya generado o el archivo retocado a mano. Queda en la carpeta del expediente y enlazado a la versión.
+
+## Años y cierre del ejercicio (14/11/2026)
+- La base de cada entidad es multianual: todos los años conviven en el mismo archivo y no se empieza nada nuevo en enero. Expedientes, clientes, proveedores y técnicos se conservan siempre. Bancos, clientes, Hacienda y socios arrastran su saldo; gastos e ingresos se cuentan por año. Tarifas de la calculadora y módulos del PEM, por año.
+- El cierre es siempre manual (Contabilidad → «Cierre del ejercicio»), nunca automático el 31/12: en enero aún llegan facturas de diciembre, amortizaciones, modelos del 4T y ajustes del asesor.
+- Al cerrar, CerenGEST:
+  - avisa de lo que suele olvidarse (amortizaciones sin apuntar, IVA de las cuentas que no cuadra con las facturas, 303 sin apuntar y facturas sin cobrar), que hay que marcar como revisado;
+  - apunta a 31/12 la regularización: gastos e ingresos a la 129;
+  - reparte el resultado entre los socios según su participación (129 → cuenta corriente 551x de cada uno; el céntimo del redondeo, al último). Sin socios, el resultado queda en la 129;
+  - bloquea el año y todos los anteriores.
+- Requisitos para cerrar: el año ha terminado, los anteriores con movimientos ya están cerrados y las participaciones suman el 100 %.
+- Reabrir exige escribir el motivo. Se reabre del último año cerrado hacia atrás. Deshace los asientos del cierre con su asiento inverso (nada se borra). Esos asientos no se pueden deshacer sueltos desde Movimientos.
+- Cierres y reaperturas quedan en un historial. Ambos se sincronizan con el resto de equipos.
+- Si llegan gastos o ingresos de un año ya cerrado (de otro equipo que estaba sin conexión), el año se marca «revisar»: hay que reabrirlo y volver a cerrarlo.
+- Lo «gastado/ganado» de un año cerrado se sigue viendo: los informes no cuentan la regularización.
+- Pendiente de confirmar con la asesoría: si prefieren dejar el resultado en la 129 en lugar de pasarlo a las cuentas corrientes de los socios.
+
+## Migración de la contabilidad desde el Excel (14/11/2026)
+- `cerengest/migracion_contable.py` pasa cada fila de la hoja CONTABILIDAD a su operación (factura, cobro, tasa, gasto con o sin factura, traspaso, retirada o aportación de socio, 303, 111, plazos de una compra) y compara el resultado con el Excel: saldos a 31/12, IVA por trimestre e ingresos del año.
+- Las filas dudosas se importan con la propuesta más razonable y quedan en el informe (exportaciones/), con una columna «Decisión». Lo que no tiene tratamiento claro va a la 555 «Partidas pendientes de aplicación».
+- Las decisiones tomadas para filas concretas se guardan junto al Excel (`<excel>.decisiones.json`, en datos_prueba/, fuera de git). Así la migración se puede repetir y da siempre lo mismo.
+- Cobros sin factura (decidido): todo el dinero que cobra CEREN va al libro diario; nunca a un Excel aparte. Cada cobro sin factura se clasifica:
+  - cobro de más de un cliente → saldo a su favor; su devolución lo salda;
+  - subvenciones (Kit Digital) → cuenta 740, sin factura ni IVA;
+  - dinero facturado por los socios a título personal que entra en una cuenta de CEREN → CEREN se lo debe a los socios según su participación; el ingreso va a la entidad de cada socio;
+  - movimientos personales de los socios sin dinero de CEREN (su propio IVA) → no se importan en CEREN;
+  - provisiones para tasas → «Dinero del cliente para tasas»; anticipos de honorarios → llevan IVA y necesitan factura;
+  - honorarios cobrados sin factura → se importan como ingreso (705) a la espera de emitir la factura o de regularizarlo con la asesoría.
+- Fallo corregido: el 303 y el 111 de un trimestre ya no cuentan el pago del trimestre anterior, que cae dentro de él.
+- Gastos «g david» / «g miguel» (decidido): son facturas a nombre de CEREN que paga y asume por entero un socio; CEREN no le debe nada. El gasto es de CEREN (resta en el resultado y su IVA se deduce) y lo pagado queda como aportación de ese socio (cuenta 1181 David, 1182 Miguel), no como deuda. Esas cuentas están en la contabilidad y en el libro diario, pero no en el resumen de bolsas (decidido). «Gasto con factura» tiene la casilla «Si lo paga un socio, lo asume él».
+- Gastos sin factura (decidido):
+  - colegio (COAL, COACYLE, COAVA), seguros (ASEMAS, RC) y visados están a nombre de cada socio, y los contratos de Ionos, Finetwork, Dropbox y licencias también, pero los paga CEREN: son deducibles y quedan anotados a nombre de ese socio;
+  - donaciones (cuenta 678): no deducibles;
+  - comidas: gastos de representación (6291), no deducibles sin factura;
+  - compras pequeñas sin ticket: no deducibles; comisiones del banco: deducibles (justifica el extracto);
+  - tasa del CEE de final de obra: la asume CEREN y no va en la factura; tasa propia (631), deducible.
+- Gastos a nombre de un socio: en «Gasto con factura» y «Gasto sin factura» se puede indicar a nombre de qué socio está el documento. Lo paga CEREN y es gasto de CEREN; es solo informativo y no cambia el reparto. Pendiente de confirmar con la asesoría cómo se refleja en el 184 y en el IRPF de cada socio.
+- «No deducible en el IRPF»: casilla en los gastos (las donaciones siempre). Cuenta en el resultado contable, pero no restará en los modelos (fase 8).
+  - Titulares cuando el concepto no lo dice: Ionos, ASEMAS, COAVA (y su lista de peritos), Finetwork y las licencias, a nombre de David; los visados, seguramente de David; el COAL, seguramente de Miguel. Dropbox (factura desde Irlanda) no se sabe: queda como gasto de CEREN.
+- Inversiones de 2025 (decidido): CYPE (licencias perpetuas pagadas a plazos), el PC y el móvil se declararon a Hacienda como gasto entero del año, con su IVA deducido como gasto corriente. La migración los deja así, aunque lo correcto sería amortizarlos. Desde 2026, CerenGEST propone amortizar las compras de más de 300 € sin IVA. Pendiente de preguntar a la asesoría: amortización acelerada de empresa de reducida dimensión.
+- IRPF de los socios (decidido): cada socio presenta su propio 130, distinto porque los dos tienen actividad fuera de CEREN. Por acuerdo entre ellos, CEREN les paga lo que le habría tocado de impuestos si fuera una sociedad (el 20 % del beneficio), a medias y a menudo con retraso, como complemento del sueldo. Contablemente es una retirada de cada socio a cuenta del beneficio, no un gasto ni un impuesto de CEREN.
+- Saldo inicial de 2025 (decidido): los 4.606,24 € de «IRPF pendiente» del Excel son lo que CEREN debía a los socios por ese acuerdo a 31/12/2024; van a las cuentas de los socios, a medias, y no al fondo de la comunidad.
+- Cuentas de los socios (decidido): cada socio tiene dos cuentas.
+  - Cuenta corriente (551x), como la del Excel: lo que adelanta o cobra por CEREN, préstamos y devoluciones. A 31/12/2025, David debe 394,07 € a CEREN y CEREN debe 1.193,30 € a Miguel.
+  - Retribución y resultado (557x): sueldos, pagos a cuenta (también los del IRPF), lo que CEREN les debía por ese acuerdo y, al cerrar el año, su parte del beneficio.
+  - «Reparto o retirada de un socio» va a la de resultado; con la casilla «Es un préstamo o la devolución de algo que adelantó», a la corriente.
+- Reparto del resultado (decidido): siempre por la participación (a partes iguales entre David y Miguel). Los gastos a nombre de un socio no lo cambian.
+- Gastos sin factura no deducibles (decidido): donaciones, comidas sin factura y compras sin ticket son gasto de CEREN no deducible. Restan en el resultado contable, pero no en el IRPF. No pueden quedar fuera de la contabilidad, porque el dinero salió del banco.
+- Resumen de Contabilidad: cada socio sale en dos bolsas, «cuenta corriente» (nos debe / le debemos) y «retribución y resultado» (repartido a cuenta del beneficio / beneficio pendiente de cobrar). Hasta que se cierra el año, lo repartido no tiene enfrente el beneficio: se le abona al cerrar.
+- Resumen de Contabilidad por año: un selector muestra las bolsas a 31/12 del año elegido. En la bolsa «retribución y resultado» de cada socio sale lo cobrado ese año (sueldos, repartos y pagos del IRPF; no los préstamos).
+- Más filas de 2025 decididas:
+  - las tasas pagadas por error en 2024 y devueltas en 2025 → ingreso extraordinario (778);
+  - el bizum de 15 € de Miguel → devolución al cliente de la F25_044 de lo que pagó de más;
+  - Cliente del expediente E25_049: los 1.053 € y los 800 € de provisión están pendientes de facturar y van a «Anticipos de clientes» (438), que cuenta en la bolsa de clientes. No son ingreso hasta que se facture; el IVA se devenga al cobrar, así que hay que emitir la factura.

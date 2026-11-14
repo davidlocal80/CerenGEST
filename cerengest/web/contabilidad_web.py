@@ -6,6 +6,7 @@ from datetime import date
 
 from flask import abort, flash, redirect, render_template, request, url_for
 
+from .. import ejercicios as ej
 from .. import operaciones as op
 from ..terceros import DatoInvalido
 
@@ -28,9 +29,14 @@ def registrar(app, con, ejecutar, volver):
     @app.get("/contabilidad")
     def contabilidad():
         hoy = date.today()
+        try:
+            anio = int(request.args.get("anio") or hoy.year)
+        except ValueError:
+            abort(404)
         trimestres = op.trimestres_recientes(hoy, 2)
         return render_template(
-            "contabilidad.html", saldos=op.saldos(con, hoy.year), anio=hoy.year, grupos=grupos_de_tipos(),
+            "contabilidad.html", saldos=op.saldos(con, anio), anio=anio, anios=range(hoy.year, hoy.year - 6, -1),
+            grupos=grupos_de_tipos(),
             iva=[op.iva_trimestre(con, t) for t in trimestres], recientes=op.movimientos(con, limite=12),
             por_cobrar=op.pendientes(con, "factura_emitida"), por_pagar=op.pendientes(con, "gasto_factura"))
 
@@ -153,3 +159,32 @@ def registrar(app, con, ejecutar, volver):
         return render_template("bienes.html", lista=op.bienes(con), plan=plan, anio=anio,
                                queda=op.asi_queda(con, plan["lineas"]) if plan["lineas"] else [],
                                anios=range(hoy.year, hoy.year - 6, -1), CLASES_BIEN=op.CLASES_BIEN)
+
+    @app.route("/contabilidad/cierre", methods=["GET", "POST"])
+    def contabilidad_cierre():
+        hoy = date.today()
+        lista = ej.anios(con, hoy)
+        try:
+            anio = int(request.values.get("anio") or next(
+                (a["anio"] for a in reversed(lista) if a["estado"] == "abierto"), hoy.year))
+        except ValueError:
+            abort(404)
+        if request.method == "POST":
+            accion = request.form.get("accion")
+            if accion == "cerrar":
+                p = ej.preparar_cierre(con, anio, hoy)
+                if p["avisos"] and not request.form.get("revisado"):
+                    flash("Marca «He revisado los avisos» para cerrar el ejercicio.", "error")
+                else:
+                    ejecutar(ej.cerrar, con, anio, ok=f"Ejercicio {anio} cerrado.")
+            elif accion == "reabrir":
+                ejecutar(ej.reabrir, con, anio, request.form.get("motivo", ""),
+                         ok=f"Ejercicio {anio} reabierto: se han deshecho los asientos del cierre.")
+            return redirect(url_for("contabilidad_cierre", anio=anio))
+        actual = next((a for a in lista if a["anio"] == anio), {"anio": anio, "estado": ej.estado(con, anio)})
+        p = ej.preparar_cierre(con, anio, hoy) if actual["estado"] == "abierto" else None
+        return render_template(
+            "cierre.html", lista=lista, anio=anio, actual=actual, p=p, historial=ej.historial(con),
+            queda_reg=op.asi_queda(con, p["regularizacion"]) if p and p["regularizacion"] else [],
+            queda_rep=op.asi_queda(con, p["lineas_reparto"]) if p and p["lineas_reparto"] else [],
+            cierre=ej.resumen_cierre(con, anio) if actual["estado"] == "cerrado" else None)

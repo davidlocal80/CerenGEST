@@ -15,8 +15,11 @@
   {% endfor %}
 </div>
 
-<h2>Bolsas</h2>
-<p class="sub">Bancos, clientes, Hacienda y socios: lo acumulado. Gastos e ingresos: los de {{ anio }}. Pulsa una para ver sus movimientos.</p>
+<form class="fila" method="get" style="margin-bottom:4px">
+  <h2 style="margin:0">Bolsas en</h2>
+  <select name="anio" onchange="this.form.submit()">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select>
+</form>
+<p class="sub">Bancos, clientes, Hacienda y socios: lo acumulado a 31/12/{{ anio }}. Gastos e ingresos y lo cobrado por los socios: los de {{ anio }}. Pulsa una para ver sus movimientos.</p>
 {% for clase, nombre_clase in CLASES_BOLSA.items() %}
 {% set de_clase = saldos | selectattr('clase', 'equalto', clase) | list %}
 {% if de_clase %}
@@ -26,6 +29,7 @@
     <div class="et">{{ s.nombre }}</div>
     <div class="val {{ 'negativo' if (s.clase == 'banco' and s.saldo < 0) }}">{{ s.importe | euros }}</div>
     <div class="et">{{ s.frase if s.importe else 'sin movimientos' }}</div>
+    {% if s.cobrado is defined %}<div class="et">cobrado en {{ anio }}: <strong>{{ s.cobrado | euros }}</strong></div>{% endif %}
   </a>
   {% endfor %}
 </div>

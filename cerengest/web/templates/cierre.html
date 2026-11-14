@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block titulo %}Cierre del ejercicio{% endblock %}
+{% block contenido %}
+<h1>Cierre del ejercicio</h1>
+<p class="sub">Todos los años están en la misma base de datos: no hace falta empezar nada nuevo en enero. Bancos, clientes, Hacienda y
+  socios siguen con su saldo; los gastos y los ingresos se cuentan por año. Cerrar un año es manual: pasa el resultado
+  a la cuenta de resultados, lo reparte entre los socios según su participación y bloquea el año. Si hace falta, se
+  reabre escribiendo el motivo.</p>
+
+<div class="tabla" style="margin-bottom:14px"><table>
+  <tr><th>Año</th><th>Estado</th><th class="num">Resultado</th><th></th></tr>
+  {% for a in lista %}
+  <tr>
+    <td>{% if a.anio == anio %}<strong>{{ a.anio }}</strong>{% else %}<a href="{{ url_for('contabilidad_cierre', anio=a.anio) }}">{{ a.anio }}</a>{% endif %}</td>
+    <td><span class="etiqueta {{ 'terminado' if a.estado == 'cerrado' }}">{{ a.estado }}</span>
+      {% if a.descuadre %}<span class="etiqueta rechazado" title="Hay gastos o ingresos apuntados después del cierre">revisar</span>{% endif %}</td>
+    <td class="num"><span class="{{ 'entra' if a.resultado > 0 else ('sale' if a.resultado < 0) }}">{{ a.resultado | abs | euros }}</span>
+      <span class="sub">{{ 'ganado' if a.resultado > 0 else ('perdido' if a.resultado < 0 else '') }}</span></td>
+    <td>{% if a.anio != anio %}<a class="sub" href="{{ url_for('contabilidad_cierre', anio=a.anio) }}">ver</a>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table></div>
+
+<div class="panel">
+{% if p %}
+  <h2 style="margin-top:0">Cerrar {{ anio }}</h2>
+  {% for b in p.bloqueos %}<p class="aviso error">{{ b }}</p>{% endfor %}
+  <div class="rejilla" style="margin-bottom:12px">
+    <div class="cifra"><div class="et">Ingresos de {{ anio }}</div><div class="val">{{ p.ingresos | euros }}</div></div>
+    <div class="cifra"><div class="et">Gastos de {{ anio }}</div><div class="val">{{ p.gastos | euros }}</div></div>
+    <div class="cifra"><div class="et">Resultado</div><div class="val {{ 'negativo' if p.resultado < 0 }}">{{ p.resultado | abs | euros }}</div>
+      <div class="et">{{ 'ganado' if p.resultado >= 0 else 'perdido' }}</div></div>
+  </div>
+  {% if p.reparto %}
+  <p><strong>Reparto entre los socios</strong> <span class="sub">(va a la cuenta corriente de cada uno)</span></p>
+  <div class="tabla"><table>
+    <tr><th>Socio</th><th class="num">Participación</th><th class="num">Le corresponde</th></tr>
+    {% for r in p.reparto %}<tr><td>{{ r.socio }}</td><td class="num">{{ r.participacion }} %</td>
+      <td class="num"><span class="{{ 'sale' if r.importe < 0 }}">{{ r.importe | abs | euros }}</span> <span class="sub">{{ 'ganado' if r.importe >= 0 else 'perdido' }}</span></td></tr>{% endfor %}
+  </table></div>
+  {% endif %}
+
+  {% if not p.bloqueos %}
+  {% if p.avisos %}
+  <p><strong>Antes de cerrar, revisa:</strong></p>
+  {% for a in p.avisos %}<p class="aviso importante">{{ a }}</p>{% endfor %}
+  {% else %}<p class="aviso ok">No se ha encontrado nada pendiente.</p>{% endif %}
+
+  {% if queda_reg %}
+  <details><summary class="sub">Así queda: gastos e ingresos al resultado (31/12/{{ anio }})</summary>
+    <div class="tabla"><table>{% for q in queda_reg %}<tr><td>{{ q.bolsa }}{% if q.detalle %} <span class="sub">· {{ q.detalle }}</span>{% endif %}</td>
+      <td><span class="{{ 'entra' if q.entra else 'sale' }}">{{ q.palabra }}</span></td><td class="num">{{ q.importe | euros }}</td></tr>{% endfor %}</table></div>
+  </details>{% endif %}
+  {% if queda_rep %}
+  <details><summary class="sub">Así queda: resultado a los socios (31/12/{{ anio }})</summary>
+    <div class="tabla"><table>{% for q in queda_rep %}<tr><td>{{ q.bolsa }}{% if q.detalle %} <span class="sub">· {{ q.detalle }}</span>{% endif %}</td>
+      <td><span class="{{ 'entra' if q.entra else 'sale' }}">{{ q.palabra }}</span></td><td class="num">{{ q.importe | euros }}</td></tr>{% endfor %}</table></div>
+  </details>{% endif %}
+
+  <form method="post" class="fila" style="margin-top:12px">
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="anio" value="{{ anio }}">
+    {% if p.avisos %}<label class="fila" style="gap:6px"><input type="checkbox" name="revisado" value="1" required> He revisado los avisos</label>{% endif %}
+    <button name="accion" value="cerrar" class="primario">Cerrar el ejercicio {{ anio }}</button>
+    <span class="sub">Después ya no se podrá apuntar nada con fecha de {{ anio }} o anterior, salvo que se reabra.</span>
+  </form>
+  {% endif %}
+{% else %}
+  <h2 style="margin-top:0">{{ anio }}: cerrado</h2>
+  {% if actual.descuadre %}<p class="aviso error">Se han apuntado gastos o ingresos de {{ anio }} después del cierre (por ejemplo, desde
+    otro equipo sin conexión). Reabre el ejercicio y vuelve a cerrarlo para que el resultado los incluya.</p>{% endif %}
+  <p>Resultado: <strong>{{ cierre.resultado | abs | euros }}</strong> {{ 'ganado' if cierre.resultado >= 0 else 'perdido' }}.
+    {% if cierre.reparto %}Repartido: {% for r in cierre.reparto %}{{ r.socio }} {{ r.importe | abs | euros }}{{ ', ' if not loop.last }}{% endfor %}.{% endif %}</p>
+  <details><summary>Reabrir {{ anio }}</summary>
+    <form method="post" class="fila">
+      <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="anio" value="{{ anio }}">
+      <label style="flex:1">Motivo<input name="motivo" required placeholder="p. ej. ajuste del asesor, factura de diciembre olvidada"></label>
+      <button name="accion" value="reabrir">Reabrir</button>
+    </form>
+    <p class="sub">Se deshacen los asientos del cierre (con su asiento inverso: no se borra nada) y se puede volver a apuntar en {{ anio }}.
+      Se reabre del último año cerrado hacia atrás.</p>
+  </details>
+{% endif %}
+</div>
+
+{% if historial %}
+<h2>Historial</h2>
+<div class="tabla"><table>
+  <tr><th>Cuándo</th><th>Año</th><th>Qué</th><th class="num">Resultado</th><th>Motivo</th></tr>
+  {% for h in historial %}<tr><td>{{ h.momento[:10] | fecha }}</td><td>{{ h.anio }}</td><td>{{ h.accion }}</td>
+    <td class="num">{% if h.resultado_cent is not none %}{{ h.resultado_cent | euros }}{% endif %}</td><td>{{ h.motivo or '' }}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

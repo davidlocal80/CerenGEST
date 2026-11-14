@@ -25,7 +25,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from .bd import ahora, nuevo_id, transaccion
-from .contabilidad import Linea, a_centimos, anular_asiento, registrar_asiento
+from .contabilidad import Linea, ejercicio_cerrado, a_centimos, anular_asiento, registrar_asiento
 from .terceros import DatoInvalido
 
 D = Decimal
@@ -43,6 +43,12 @@ PALABRAS = {
     "gastos": ("gastado", "gasto anulado", "gastado", "—"),
     "ingresos": ("ingreso anulado", "ganado", "—", "ganado"),
     "otros": ("debe", "haber", "saldo deudor", "saldo acreedor"),
+}
+# Bolsas de la clase «otros»: palabras llanas en lugar de «saldo deudor / acreedor».
+FRASES_OTRAS = {
+    "fondo": ("pérdidas acumuladas", "patrimonio de los socios"),
+    "equipos": ("valor de los equipos", "—"),
+    "otras": ("pendiente de aclarar", "pendiente de aclarar"),
 }
 CLASES = {"banco": "Bancos y caja", "clientes": "Clientes", "suplidos": "Tasas de clientes",
           "proveedores": "Proveedores", "socio": "Socios", "hacienda": "Hacienda", "gastos": "Gastos",
@@ -65,6 +71,9 @@ BOLSAS_INICIALES = [
 ]
 
 CUENTAS_NUEVAS = [
+    ("118", "Aportaciones de los socios", "patrimonio"),
+    ("6291", "Gastos de representación", "gasto"),
+    ("678", "Gastos excepcionales y donaciones", "gasto"),
     ("4400", "Deudores por suplidos y provisiones de clientes", "activo"),
     ("206", "Aplicaciones informáticas", "activo"),
     ("2806", "Amortización acumulada de aplicaciones informáticas", "activo"),
@@ -86,6 +95,8 @@ TIPOS_GASTO = {
     "626": "Comisiones bancarias",
     "627": "Publicidad y web",
     "631": "Tasas e impuestos propios",
+    "6291": "Gastos de representación (comidas con clientes…)",
+    "678": "Donaciones (no deducibles)",
     "600": "Material y compras",
     "640": "Sueldos",
     "642": "Seguridad Social de la empresa",
@@ -105,6 +116,7 @@ CLASES_BIEN = {
     "215": ("Instalaciones", "10", "2815"),
     "214": ("Útiles y herramientas", "30", "2814"),
 }
+NO_DEDUCIBLES = {"678"}            # tipos de gasto que nunca restan en el IRPF
 ESCASO_VALOR_CENT = 30000          # bienes de hasta 300 € (sin IVA): se pueden amortizar enteros el primer año
 LIMITE_ESCASO_VALOR_CENT = 2500000  # con un límite de 25.000 € al año
 GRUPOS_GASTO = {"comunes": "Gastos comunes", "arquitectura": "Gastos de arquitectura",
@@ -138,6 +150,37 @@ def _bolsa(con, codigo: str):
 def _cuenta_de(bolsa) -> str:
     """Cuenta en la que se apunta una bolsa (su primer prefijo)."""
     return bolsa["cuentas"].split("|")[0]
+
+
+def cuenta_resultado(socio) -> str:
+    """Cuenta de retribución y resultado de un socio (557x): sueldos, pagos a cuenta y su parte del
+    beneficio. La 551x es su cuenta corriente: lo que adelanta o cobra por CEREN, préstamos..."""
+    partes = socio["cuentas"].split("|")
+    return partes[1] if len(partes) > 1 else partes[0]
+
+
+def _cuenta_resultado_nueva(con, nombre: str) -> str:
+    return _nueva_subcuenta(con, "557", f"Retribución y resultado de {nombre}", "pasivo")
+
+
+def _cuenta_aportaciones_nueva(con, nombre: str) -> str:
+    return _nueva_subcuenta(con, "118", f"Aportaciones de {nombre}", "patrimonio")
+
+
+def cuentas_aportaciones_socios(con) -> None:
+    """Socios sin cuenta de aportaciones (lo que pagan de su bolsillo y CEREN no les devuelve): se les crea."""
+    for s in bolsas(con, "socio", todas=True):
+        if not s["cuenta_aportaciones"]:
+            con.execute("UPDATE bolsas SET cuenta_aportaciones = ? WHERE codigo = ?",
+                        (_cuenta_aportaciones_nueva(con, s["nombre"]), s["codigo"]))
+
+
+def separar_cuentas_socios(con) -> None:
+    """Socios dados de alta con una sola cuenta: se les añade la de retribución y resultado."""
+    for s in bolsas(con, "socio", todas=True):
+        if "|" not in s["cuentas"]:
+            con.execute("UPDATE bolsas SET cuentas = ? WHERE codigo = ?",
+                        (f"{s['cuentas']}|{_cuenta_resultado_nueva(con, s['nombre'])}", s["codigo"]))
 
 
 def bolsa_de_cuenta(cuenta: str, lista) -> dict | None:
@@ -219,8 +262,10 @@ def nuevo_socio(con, nombre: str, participacion=None) -> str:
         raise DatoInvalido(f"Ya existe el socio {nombre}.")
     with transaccion(con):
         cuenta = _nueva_subcuenta(con, "551", f"Cuenta corriente con {nombre}", "activo")
-        con.execute("INSERT INTO bolsas (codigo, nombre, clase, cuentas, orden, participacion)"
-                    " VALUES (?, ?, 'socio', ?, 50, ?)", (codigo, nombre, cuenta, participacion))
+        cuenta = f"{cuenta}|{_cuenta_resultado_nueva(con, nombre)}"
+        con.execute("INSERT INTO bolsas (codigo, nombre, clase, cuentas, orden, participacion, cuenta_aportaciones)"
+                    " VALUES (?, ?, 'socio', ?, 50, ?, ?)",
+                    (codigo, nombre, cuenta, participacion, _cuenta_aportaciones_nueva(con, nombre)))
     return codigo
 
 
@@ -294,14 +339,21 @@ TIPOS = {
                       ayuda="15 si es un profesional que nos factura (la ingresamos con el 111)"),
                 Campo("tipo_gasto", "Tipo de gasto", "tipo_gasto"), Campo("grupo", "Grupo", "grupo"),
                 Campo("expediente", "Expediente (si es de uno)", "expediente", True),
-                Campo("banco", "Pagado desde", "pagador", ayuda="«Pendiente» si aún no se ha pagado")]),
+                Campo("banco", "Pagado desde", "pagador", ayuda="«Pendiente» si aún no se ha pagado"),
+                Campo("asume_socio", "Si lo paga un socio, lo asume él (CEREN no se lo devuelve)", "casilla", True),
+                Campo("socio_imputado", "A nombre de un socio (lo paga CEREN; solo para saberlo)",
+                      "socio_opcional", True),
+                Campo("no_deducible", "No deducible en el IRPF (sin justificante, donación…)", "casilla", True)]),
     "gasto_sin_factura": dict(
         nombre="Gasto sin factura", grupo="Gastos",
         ayuda="Comisiones del banco, recibos de seguros, cuotas... sin IVA que deducir.",
         campos=[FECHA, Campo("concepto", "Concepto", "texto"), Campo("total", "Importe", "importe"),
                 Campo("tipo_gasto", "Tipo de gasto", "tipo_gasto"), Campo("grupo", "Grupo", "grupo"),
                 Campo("expediente", "Expediente (si es de uno)", "expediente", True),
-                Campo("banco", "Pagado desde", "pagador")]),
+                Campo("banco", "Pagado desde", "pagador"),
+                Campo("socio_imputado", "A nombre de un socio (lo paga CEREN; solo para saberlo)",
+                      "socio_opcional", True),
+                Campo("no_deducible", "No deducible en el IRPF (sin justificante, donación…)", "casilla", True)]),
     "pago_proveedor": dict(
         nombre="Pago de un gasto pendiente", grupo="Gastos",
         ayuda="Pagamos una factura de proveedor que se apuntó como pendiente.",
@@ -315,9 +367,11 @@ TIPOS = {
                 Campo("importe", "Importe", "importe"), CONCEPTO]),
     "socio_retira": dict(
         nombre="Reparto o retirada de un socio", grupo="Bancos y socios",
-        ayuda="Un socio se lleva dinero (reparto de beneficios, anticipo...).",
+        ayuda="Un socio se lleva dinero: su sueldo o un reparto, a cuenta de su parte del beneficio.",
         campos=[FECHA, Campo("socio", "Socio", "socio"), Campo("importe", "Importe", "importe"),
-                Campo("banco", "De dónde sale", "banco"), CONCEPTO]),
+                Campo("banco", "De dónde sale", "banco"), CONCEPTO,
+                Campo("corriente", "Es un préstamo o la devolución de algo que adelantó (no a cuenta del beneficio)",
+                      "casilla", True)]),
     "socio_aporta": dict(
         nombre="Aportación de un socio", grupo="Bancos y socios",
         ayuda="Un socio mete dinero en la comunidad.",
@@ -335,7 +389,17 @@ TIPOS = {
 
 
 # Operaciones que no salen de un formulario de TIPOS
-OTROS_TIPOS = {"amortizacion": "Amortizaciones del año"}
+OTROS_TIPOS = {"amortizacion": "Amortizaciones del año",
+               "regularizacion": "Cierre: resultado del año",
+               "reparto_resultado": "Cierre: resultado a los socios",
+               "apertura": "Saldos iniciales",
+               "migracion": "Importado del Excel (revisar)"}
+TIPOS_CIERRE = ("regularizacion", "reparto_resultado")   # solo se deshacen reabriendo el ejercicio
+
+# Asientos que no cuentan como gasto o ingreso del año: la regularización del cierre (que deja las
+# cuentas 6 y 7 a cero) y su anulación al reabrir. Condición SQL sobre el asiento «a».
+SIN_REGULARIZACION = ("COALESCE(a.origen, '') <> 'regularizacion' AND NOT EXISTS (SELECT 1 FROM asientos r"
+                      " WHERE r.id = a.anula_a AND r.origen = 'regularizacion')")
 
 
 # --- Cálculo ----------------------------------------------------------------------------------------
@@ -429,12 +493,20 @@ def trimestres_recientes(hoy: date | None = None, n: int = 6) -> list[str]:
     return lista
 
 
-def _movimiento(con, cuentas: list[str], desde: str, hasta: str) -> int:
-    """Debe − haber de unas cuentas (exactas) entre dos fechas."""
+def _movimiento(con, cuentas: list[str], desde: str, hasta: str, *, sin_liquidaciones: bool = False) -> int:
+    """Debe − haber de unas cuentas (exactas) entre dos fechas.
+
+    Con `sin_liquidaciones`, sin contar los pagos del 303 y del 111 (ni sus anulaciones): el pago del
+    trimestre anterior cae dentro de este y no debe restar en lo que se liquida ahora.
+    """
     huecos = ",".join("?" for _ in cuentas)
+    filtro = ""
+    if sin_liquidaciones:
+        filtro = """ AND NOT EXISTS (SELECT 1 FROM operaciones o WHERE o.tipo IN ('impuesto_303', 'impuesto_111')
+                                       AND o.asiento_id IN (a.id, a.anula_a))"""
     return con.execute(
         f"""SELECT COALESCE(SUM(ap.debe_cent - ap.haber_cent), 0) FROM apuntes ap JOIN asientos a ON a.id = ap.asiento_id
-            WHERE ap.cuenta IN ({huecos}) AND a.fecha BETWEEN ? AND ?""", (*cuentas, desde, hasta)).fetchone()[0]
+            WHERE ap.cuenta IN ({huecos}) AND a.fecha BETWEEN ? AND ?{filtro}""", (*cuentas, desde, hasta)).fetchone()[0]
 
 
 def pendiente_de(con, op) -> int:
@@ -630,6 +702,10 @@ class _Preparar:
         e = _expediente(con, d.get("expediente"))
         id_e = e["id"] if e else None
         proveedor = _tercero(con, d.get("tercero"), False, "proveedor")
+        imputado = d.get("socio_imputado") or None
+        if imputado:
+            _banco(con, imputado, "Gasto de un socio", ("socio",))
+        no_deducible = bool(d.get("no_deducible")) or tipo_gasto in NO_DEDUCIBLES
         deducible = grupo != "exenta"
         inversion = tipo_gasto in CLASES_BIEN
         coste = base + (0 if deducible else cuota_iva)
@@ -645,7 +721,15 @@ class _Preparar:
             lineas.append(Linea("410", haber_cent=total, tercero_id=proveedor, expediente_id=id_e))
         else:
             b = _banco(con, pagador, "Pagado desde", ("banco", "socio"))
-            lineas.append(Linea(_cuenta_de(b), haber_cent=total, expediente_id=id_e))
+            if d.get("asume_socio") and b["clase"] != "socio":
+                raise DatoInvalido("«Lo asume el socio» solo vale si lo ha pagado un socio de su bolsillo.")
+            if b["clase"] == "socio" and d.get("asume_socio"):
+                # Factura a nombre de CEREN que paga y asume el socio: CEREN no le debe nada;
+                # lo pagado es una aportación suya a la comunidad.
+                lineas.append(Linea(b["cuenta_aportaciones"] or "118", haber_cent=total,
+                                    concepto=f"Gasto asumido por {b['nombre']}"))
+            else:
+                lineas.append(Linea(_cuenta_de(b), haber_cent=total, expediente_id=id_e))
         numero = (d.get("numero") or "").strip() or None
         nombre = concepto or TIPOS_GASTO[tipo_gasto]
         detalle = [("Base" + (" (suma de las bases)" if len(tramos) > 1 else ""), base)]
@@ -658,6 +742,10 @@ class _Preparar:
         if cuota_ret:
             detalle.append((f"Retención {_p(ret)} % (la ingresamos con el 111)", -cuota_ret))
         detalle.append(("Total a pagar", total))
+        if imputado:
+            detalle.append((f"A nombre de {_bolsa(con, imputado)['nombre']} (lo paga CEREN)", coste))
+        if no_deducible:
+            detalle.append(("No deducible en el IRPF (cuenta en el resultado, no en los impuestos)", coste))
         bien = None
         if inversion:
             clase, pct, _ = CLASES_BIEN[tipo_gasto]
@@ -669,7 +757,8 @@ class _Preparar:
         return Plan("gasto_factura" if con_factura else "gasto_sin_factura", fecha,
                     nombre + (f" · factura {numero}" if numero else ""), total, lineas, id_e, proveedor, numero,
                     pendiente=pagador == "pendiente", grupo=grupo, detalle=detalle,
-                    iva=[_linea_iva("soportado", b, p, c, deducible, inversion) for b, p, c in tramos], bien=bien)
+                    iva=[_linea_iva("soportado", b, p, c, deducible, inversion) for b, p, c in tramos], bien=bien,
+                    datos_extra={"socio_imputado": imputado or "", "no_deducible": "1" if no_deducible else ""})
 
     @staticmethod
     def gasto_factura(con, fecha, concepto, d) -> Plan:
@@ -712,7 +801,10 @@ class _Preparar:
         s = _banco(con, d.get("socio"), "Socio", ("socio",))
         b = _banco(con, d.get("banco"), "Banco")
         importe = _importe(d.get("importe"), "El importe")
-        cs, cb = _cuenta_de(s), _cuenta_de(b)
+        # Retirada a cuenta del beneficio → cuenta de resultado (557x); préstamos, devoluciones y
+        # aportaciones → cuenta corriente (551x).
+        cs = cuenta_resultado(s) if retira and not d.get("corriente") else _cuenta_de(s)
+        cb = _cuenta_de(b)
         lineas = ([Linea(cs, debe_cent=importe), Linea(cb, haber_cent=importe)] if retira
                   else [Linea(cb, debe_cent=importe), Linea(cs, haber_cent=importe)])
         return Plan("socio_retira" if retira else "socio_aporta", fecha,
@@ -735,8 +827,8 @@ class _Preparar:
             raise DatoInvalido(f"El modelo {modelo} de {trimestre} ya está apuntado.")
         b = _banco(con, d.get("banco"), "De dónde sale", ("banco", "socio"))
         if modelo == "303":
-            repercutido = -_movimiento(con, ["477"], desde, hasta)
-            soportado = _movimiento(con, ["472"], desde, hasta)
+            repercutido = -_movimiento(con, ["477"], desde, hasta, sin_liquidaciones=True)
+            soportado = _movimiento(con, ["472"], desde, hasta, sin_liquidaciones=True)
             if not repercutido and not soportado:
                 raise DatoInvalido(f"No hay IVA apuntado en {trimestre}.")
             resultado = repercutido - soportado
@@ -753,7 +845,7 @@ class _Preparar:
                        ("A pagar" if resultado >= 0 else "A compensar o devolver", resultado)]
             return Plan("impuesto_303", fecha, f"IVA {trimestre} (modelo 303)", max(resultado, 0), lineas,
                         referencia=trimestre, detalle=detalle)
-        retenciones = -_movimiento(con, ["4751"], desde, hasta)
+        retenciones = -_movimiento(con, ["4751"], desde, hasta, sin_liquidaciones=True)
         if retenciones <= 0:
             raise DatoInvalido(f"No hay retenciones practicadas en {trimestre}.")
         return Plan("impuesto_111", fecha, f"Retenciones {trimestre} (modelo 111)", retenciones,
@@ -801,11 +893,13 @@ def _guardar(con, plan: Plan, datos: dict, usuario_id: str | None = None) -> str
     return id_op
 
 
-def deshacer(con, id_op: str, motivo: str = "", usuario_id: str | None = None) -> None:
+def deshacer(con, id_op: str, motivo: str = "", usuario_id: str | None = None, *, _reapertura: bool = False) -> None:
     """Registra el asiento inverso (con la misma fecha) y marca la operación como deshecha."""
     op = con.execute("SELECT * FROM operaciones WHERE id = ?", (id_op,)).fetchone()
     if op is None:
         raise DatoInvalido("No existe esa operación.")
+    if op["tipo"] in TIPOS_CIERRE and not _reapertura:
+        raise DatoInvalido("Es un asiento del cierre del ejercicio: para deshacerlo, reabre el ejercicio.")
     if op["estado"] != "activa":
         raise DatoInvalido("Esa operación ya está deshecha.")
     if con.execute("SELECT 1 FROM operaciones WHERE vinculo_id = ? AND estado = 'activa'", (id_op,)).fetchone():
@@ -845,36 +939,68 @@ def asi_queda(con, lineas: list[Linea]) -> list[dict]:
 
 
 def saldos(con, anio: int | None = None) -> list[dict]:
-    """Saldo de cada bolsa. Gastos e ingresos: los del año; el resto: acumulado."""
+    """Saldo de cada bolsa. Gastos e ingresos: los del año; el resto: acumulado hasta el 31/12 de ese año."""
     anio = anio or date.today().year
     lista = bolsas(con, todas=True)
     por_cuenta = con.execute(
         """SELECT ap.cuenta, SUM(ap.debe_cent - ap.haber_cent) AS total,
-                  SUM(CASE WHEN substr(a.fecha, 1, 4) = ? THEN ap.debe_cent - ap.haber_cent ELSE 0 END) AS del_anio
-           FROM apuntes ap JOIN asientos a ON a.id = ap.asiento_id GROUP BY ap.cuenta""", (str(anio),)).fetchall()
+                  SUM(CASE WHEN substr(a.fecha, 1, 4) = ? AND """ + SIN_REGULARIZACION + """
+                           THEN ap.debe_cent - ap.haber_cent ELSE 0 END) AS del_anio
+           FROM apuntes ap JOIN asientos a ON a.id = ap.asiento_id WHERE a.fecha <= ?
+           GROUP BY ap.cuenta""", (str(anio), f"{anio}-12-31")).fetchall()
     acumulado: dict[str, int] = {}
+    resultado_socio: dict[str, int] = {}    # socios: su cuenta de retribución y resultado, aparte
     for f in por_cuenta:
+        if f["cuenta"].startswith("118"):
+            continue        # aportaciones de los socios: quedan en la contabilidad, no en el resumen (decidido)
         b = bolsa_de_cuenta(f["cuenta"], lista)
         if b is None:
             continue
         valor = f["del_anio"] if b["clase"] in ("gastos", "ingresos") else f["total"]
+        if b["clase"] == "socio" and "|" in b["cuentas"] and f["cuenta"].startswith(cuenta_resultado(b)):
+            resultado_socio[b["codigo"]] = resultado_socio.get(b["codigo"], 0) + valor
+            continue
         acumulado[b["codigo"]] = acumulado.get(b["codigo"], 0) + valor
     salida = []
     for b in lista:
         s = acumulado.get(b["codigo"], 0)
-        if not b["activa"] and not s:
+        r = resultado_socio.get(b["codigo"], 0)
+        if not b["activa"] and not s and not r:
             continue
         if b["clase"] == "otros" and not s:
             continue
         p = PALABRAS[b["clase"]]
+        if b["clase"] == "socio":
+            salida.append({"codigo": b["codigo"], "nombre": f"{b['nombre']} · cuenta corriente", "clase": "socio",
+                           "saldo": s, "frase": ("nos debe" if s > 0 else "le debemos") if s else "en paz",
+                           "importe": abs(s)})
+            salida.append({"codigo": b["codigo"], "nombre": f"{b['nombre']} · retribución y resultado",
+                           "clase": "socio", "saldo": r, "importe": abs(r),
+                           "cobrado": cobrado_socio(con, b["codigo"], anio),
+                           "frase": ("repartido a cuenta del beneficio" if r > 0 else "beneficio pendiente de cobrar")
+                           if r else "en paz"})
+            continue
+        frase = p[2] if s >= 0 else p[3]
+        if b["codigo"] in FRASES_OTRAS:
+            frase = FRASES_OTRAS[b["codigo"]][0 if s >= 0 else 1]
         salida.append({"codigo": b["codigo"], "nombre": b["nombre"], "clase": b["clase"], "saldo": s,
-                       "frase": p[2] if s >= 0 else p[3], "importe": abs(s)})
+                       "frase": frase, "importe": abs(s)})
     return salida
+
+
+def cobrado_socio(con, socio: str, anio: int) -> int:
+    """Lo que se ha llevado un socio en el año a cuenta del beneficio: sueldos, repartos y pagos del IRPF."""
+    return con.execute(
+        """SELECT COALESCE(SUM(importe_cent), 0) FROM operaciones
+           WHERE tipo = 'socio_retira' AND estado = 'activa' AND substr(fecha, 1, 4) = ?
+             AND json_extract(datos, '$.socio') = ? AND COALESCE(json_extract(datos, '$.corriente'), '') = ''""",
+        (str(anio), socio)).fetchone()[0]
 
 
 def iva_trimestre(con, trimestre: str) -> dict:
     desde, hasta = trimestre_fechas(trimestre)
-    rep, sop = -_movimiento(con, ["477"], desde, hasta), _movimiento(con, ["472"], desde, hasta)
+    rep = -_movimiento(con, ["477"], desde, hasta, sin_liquidaciones=True)
+    sop = _movimiento(con, ["472"], desde, hasta, sin_liquidaciones=True)
     pagado = con.execute("SELECT 1 FROM operaciones WHERE tipo = 'impuesto_303' AND referencia = ? AND estado = 'activa'",
                          (trimestre,)).fetchone() is not None
     return {"trimestre": trimestre, "repercutido": rep, "soportado": sop, "resultado": rep - sop, "pagado": pagado}
@@ -931,7 +1057,8 @@ def _fila(a) -> dict:
     else:
         que = "Asiento manual"
     return {"asiento_id": a["id"], "fecha": a["fecha"], "concepto": a["concepto"], "que": que, "op_id": a["op_id"],
-            "deshecha": bool(a["anulado"]) or a["estado"] == "deshecha", "es_anulacion": bool(a["anula_a"])}
+            "deshecha": bool(a["anulado"]) or a["estado"] == "deshecha", "es_anulacion": bool(a["anula_a"]),
+            "cierre": tipo in TIPOS_CIERRE}
 
 
 # --- IVA por tipos: 303, 390 y libros registro ---------------------------------------------------
@@ -1176,5 +1303,7 @@ def baja_bien(con, id_bien: str, fecha: str) -> None:
     fecha = _fecha({"fecha": fecha})
     if fecha < b["fecha_alta"]:
         raise DatoInvalido("La baja no puede ser anterior al alta.")
+    if ejercicio_cerrado(con, fecha):
+        raise DatoInvalido(f"El ejercicio {fecha[:4]} está cerrado: reábrelo para dar de baja el bien en esa fecha.")
     with transaccion(con):
         con.execute("UPDATE bienes SET estado = 'baja', fecha_baja = ? WHERE id = ?", (fecha, id_bien))

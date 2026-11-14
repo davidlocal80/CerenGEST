@@ -430,3 +430,30 @@ def test_presupuesto_enviado_guarda_el_documento(tmp_path):
         assert "abrir" in _get(c, f"/expedientes/{id_e}")
     finally:
         con.close()
+
+
+def test_cierre_y_reapertura_del_ejercicio(cliente):
+    c, con = cliente
+    from cerengest import ejercicios as ej
+    from cerengest import operaciones as op
+
+    socios = op.bolsas(con, "socio")
+    for s in socios:
+        op.cambiar_bolsa(con, s["codigo"], participacion=str(100 / len(socios)))
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
+    op.apuntar(con, "factura_emitida", {"fecha": "2025-06-01", "numero": "F25_001", "expediente": id_e,
+                                        "base": "1.000,00", "iva_pct": "21", "ret_pct": "15"})
+    html = _get(c, "/contabilidad/cierre?anio=2025")
+    assert "Cerrar el ejercicio 2025" in html and "He revisado los avisos" in html and "1.000,00" in html
+    datos = {"_token": _token(html), "anio": "2025", "accion": "cerrar"}
+    c.post("/contabilidad/cierre", headers={"Host": "127.0.0.1"}, data=datos)
+    assert ej.estado(con, 2025) == "abierto"                       # sin marcar «revisado» no cierra
+    c.post("/contabilidad/cierre", headers={"Host": "127.0.0.1"}, data={**datos, "revisado": "1"})
+    assert ej.estado(con, 2025) == "cerrado"
+    html = _get(c, "/contabilidad/cierre?anio=2025")
+    assert "2025: cerrado" in html and "Reabrir 2025" in html
+    assert "cierre del ejercicio" in _get(c, "/contabilidad/movimientos")
+    c.post("/contabilidad/cierre", headers={"Host": "127.0.0.1"},
+           data={"_token": _token(html), "anio": "2025", "accion": "reabrir", "motivo": "Prueba"})
+    assert ej.estado(con, 2025) == "abierto"
+    assert "Prueba" in _get(c, "/contabilidad/cierre?anio=2025")

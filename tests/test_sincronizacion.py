@@ -115,6 +115,22 @@ def test_cierre_de_ejercicio_se_replica(entorno):
         cont.registrar_asiento(b, "2025-06-01", "X", [Linea("430", debe_cent=1), Linea("705", haber_cent=1)])
 
 
+def test_reapertura_de_ejercicio_se_replica(entorno):
+    from datetime import date
+
+    from cerengest import ejercicios
+
+    a, b = entorno["a"], entorno["b"]
+    ejercicios.cerrar(a, 2025, hoy=date(2026, 2, 1))
+    sinc(a); sinc(b)
+    assert ejercicios.estado(b, 2025) == "cerrado"
+    ejercicios.reabrir(a, 2025, "Falta una factura")
+    sinc(a); sinc(b)
+    assert ejercicios.estado(b, 2025) == "abierto"
+    assert [h["accion"] for h in ejercicios.historial(b, 2025)] == ["reapertura", "cierre"]
+    cont.registrar_asiento(b, "2025-06-01", "X", [Linea("430", debe_cent=1), Linea("705", haber_cent=1)])
+
+
 def test_codigo_duplicado_sin_conexion_se_avisa(entorno):
     a, b = entorno["a"], entorno["b"]
     exp.crear_expediente(a, "E26_042", "Encargo en el PC del estudio")

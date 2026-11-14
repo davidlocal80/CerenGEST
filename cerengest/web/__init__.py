@@ -105,6 +105,7 @@ AREAS = [
         ("Movimientos", "contabilidad_movimientos", ("contabilidad_movimientos",), ""),
         ("IVA por tipos y libros", "contabilidad_iva", ("contabilidad_iva",), ""),
         ("Bienes y amortizaciones", "contabilidad_bienes", ("contabilidad_bienes",), ""),
+        ("Cierre del ejercicio", "contabilidad_cierre", ("contabilidad_cierre",), ""),
         ("Libro diario (asesor)", "contabilidad_diario", ("contabilidad_diario", "asiento"), ""),
         ("Facturas", None, (), "fases 5–6"),
         ("Importar el banco", None, (), "fase 7"),

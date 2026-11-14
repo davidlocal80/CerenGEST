@@ -12,7 +12,10 @@
   {% for c in t.campos %}
     {% set v = datos.get(c.nombre, '') %}
     <label class="{{ 'ancho' if c.nombre in ('concepto', 'lineas') }}">{{ c.etiqueta }}{% if c.opcional %} <small class="sub">(opcional)</small>{% endif %}
-    {% if c.clase == 'fecha' %}<input type="date" name="{{ c.nombre }}" value="{{ v }}" required>
+    {% if c.clase == 'casilla' %}<input type="checkbox" name="{{ c.nombre }}" value="1" {{ 'checked' if v }}>
+    {% elif c.clase == 'socio_opcional' %}<select name="{{ c.nombre }}"><option value="">— de CEREN —</option>
+        {% for b in socios %}<option value="{{ b.codigo }}" {{ 'selected' if v == b.codigo }}>{{ b.nombre }}</option>{% endfor %}</select>
+    {% elif c.clase == 'fecha' %}<input type="date" name="{{ c.nombre }}" value="{{ v }}" required>
     {% elif c.clase in ('texto', 'importe', 'pct') %}<input name="{{ c.nombre }}" value="{{ v }}"{% if c.clase != 'texto' %} inputmode="decimal"{% endif %}{% if c.clase == 'importe' %} placeholder="0,00"{% endif %}>
     {% elif c.clase in ('banco', 'pagador', 'cobrador', 'socio') %}<select name="{{ c.nombre }}">
         {% if c.clase == 'pagador' and tipo == 'gasto_factura' %}<option value="pendiente" {{ 'selected' if v == 'pendiente' }}>Pendiente de pagar</option>{% endif %}

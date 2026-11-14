@@ -26,7 +26,7 @@ def test_bancos_y_socios_tienen_subcuenta(base):
     assert b["arquia"] == "banco_arquia" and b["bbva"] == "banco_bbva_ceren"
     cuentas = {f["codigo"]: f["cuentas"] for f in op.bolsas(con)}
     assert cuentas["banco_arquia"] == "5721" and cuentas["banco_bbva_ceren"] == "5722"
-    assert cuentas["socio_david"] == "5511"
+    assert cuentas["socio_david"] == "5511|5571"
     with pytest.raises(DatoInvalido):
         op.nuevo_banco(con, "arquia")
 
@@ -99,6 +99,21 @@ def test_iva_del_trimestre(base):
         op.preparar(con, "impuesto_303", {"trimestre": "2026-3T", "banco": b["bbva"]})
     with pytest.raises(DatoInvalido, match="No hay IVA"):
         op.preparar(con, "impuesto_303", {"trimestre": "2025-1T", "banco": b["bbva"]})
+    # El pago del 3T cae dentro del 4T: no debe contar en el 303 del 4T.
+    op.apuntar(con, "factura_emitida", {"fecha": "2026-11-10", "numero": "F26_060", "tercero": b["cliente"],
+                                        "base": "100", "iva_pct": "21"})
+    assert op.iva_trimestre(con, "2026-4T")["resultado"] == 2100
+    assert op.preparar(con, "impuesto_303", {"trimestre": "2026-4T", "banco": b["bbva"]}).importe_cent == 2100
+
+
+def test_111_no_cuenta_el_pago_del_trimestre_anterior(base):
+    con, b = base
+    gasto = {"total": "106", "iva_pct": "21", "ret_pct": "15", "tipo_gasto": "623", "grupo": "comunes",
+             "banco": b["bbva"]}
+    op.apuntar(con, "gasto_factura", {**gasto, "fecha": "2026-03-10"})
+    op.apuntar(con, "impuesto_111", {"fecha": "2026-04-15", "trimestre": "2026-1T", "banco": b["bbva"]})
+    op.apuntar(con, "gasto_factura", {**gasto, "fecha": "2026-05-10"})
+    assert op.preparar(con, "impuesto_111", {"trimestre": "2026-2T", "banco": b["bbva"]}).importe_cent == 1500
 
 
 def test_tasas_del_cliente_y_suplidos(base):
@@ -117,7 +132,12 @@ def test_socios_traspasos_y_deshacer(base):
     id_t = op.apuntar(con, "traspaso", {"fecha": "2026-01-03", "origen": b["bbva"], "destino": b["arquia"],
                                         "importe": "400"})
     op.apuntar(con, "socio_retira", {"fecha": "2026-06-30", "socio": b["david"], "importe": "250", "banco": b["arquia"]})
-    assert _saldo(con, "socio_david")["frase"] == "le debemos" and _saldo(con, "socio_david")["importe"] == 75000
+    op.apuntar(con, "socio_retira", {"fecha": "2026-07-01", "socio": b["david"], "importe": "100", "banco": b["arquia"],
+                                     "corriente": "1"})
+    # El resumen enseña por separado su cuenta corriente y su retribución
+    corriente, resultado = [x for x in op.saldos(con, 2026) if x["codigo"] == "socio_david"]
+    assert (corriente["frase"], corriente["importe"]) == ("le debemos", 90000)
+    assert (resultado["frase"], resultado["importe"]) == ("repartido a cuenta del beneficio", 25000)
     with pytest.raises(DatoInvalido):
         op.preparar(con, "traspaso", {"origen": b["bbva"], "destino": b["bbva"], "importe": "1"})
     # deshacer el traspaso: asiento inverso con la misma fecha
@@ -153,3 +173,14 @@ def test_validaciones(base):
     with pytest.raises(DatoInvalido):
         op.trimestre_fechas("2026-5T")
     assert op.trimestre_fechas("2026-1T") == ("2026-01-01", "2026-03-31")
+
+
+def test_cobrado_por_cada_socio_en_el_anio(base):
+    con, b = base
+    op.apuntar(con, "socio_retira", {"fecha": "2025-12-31", "socio": b["david"], "importe": "100", "banco": b["bbva"]})
+    op.apuntar(con, "socio_retira", {"fecha": "2026-01-31", "socio": b["david"], "importe": "1800", "banco": b["bbva"]})
+    op.apuntar(con, "socio_retira", {"fecha": "2026-02-01", "socio": b["david"], "importe": "50", "banco": b["bbva"],
+                                     "corriente": "1"})                       # préstamo: no es cobrar
+    resultado = [x for x in op.saldos(con, 2026) if x["codigo"] == "socio_david"][1]
+    assert resultado["cobrado"] == 180000 and resultado["importe"] == 190000
+    assert [x for x in op.saldos(con, 2025) if x["codigo"] == "socio_david"][1]["importe"] == 10000

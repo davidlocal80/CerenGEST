@@ -67,7 +67,7 @@ def registrar_asiento(
                 raise DatoInvalido(f"La cuenta {ln.cuenta} no existe en el plan de cuentas.")
             if not fila["activa"]:
                 raise DatoInvalido(f"La cuenta {ln.cuenta} está desactivada.")
-        if _ejercicio_cerrado(con, fecha):
+        if ejercicio_cerrado(con, fecha):
             raise DatoInvalido(f"El ejercicio {fecha[:4]} está cerrado.")
         con.execute(
             "INSERT INTO asientos (id, fecha, concepto, anula_a, origen, origen_id, usuario_id, creado)"
@@ -108,20 +108,19 @@ def anular_asiento(con, id_asiento: str, fecha: str, motivo: str, usuario_id: st
     )
 
 
-def _ejercicio_cerrado(con, fecha: str) -> bool:
-    fila = con.execute(
-        "SELECT valor FROM metadatos WHERE clave = 'ejercicio_cerrado_hasta'"
-    ).fetchone()
-    return bool(fila) and fecha[:4] <= fila[0]
+def ejercicio_cerrado(con, fecha: str) -> bool:
+    """Un año está bloqueado si está cerrado él o cualquier año posterior (los cierres van en orden)."""
+    return con.execute("SELECT 1 FROM ejercicios WHERE estado = 'cerrado' AND anio >= ?",
+                       (int(fecha[:4]),)).fetchone() is not None
 
 
 def cerrar_ejercicio(con, anio: int) -> None:
-    """Bloquea el año: ya no se admiten asientos con fecha de ese año o anteriores."""
+    """Solo bloquea el año (sin asientos de cierre). El cierre completo está en `ejercicios.cerrar`."""
     with transaccion(con):
         con.execute(
-            "INSERT INTO metadatos (clave, valor) VALUES ('ejercicio_cerrado_hasta', ?)"
-            " ON CONFLICT(clave) DO UPDATE SET valor = max(valor, excluded.valor)",
-            (str(anio),),
+            "INSERT INTO ejercicios (anio, estado, modificado) VALUES (?, 'cerrado', ?)"
+            " ON CONFLICT(anio) DO UPDATE SET estado = 'cerrado', modificado = excluded.modificado",
+            (anio, ahora()),
         )
 
 
