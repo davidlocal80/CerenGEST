@@ -7,7 +7,7 @@ from .bd import ahora, nuevo_id, transaccion
 
 _CAMPOS_TERCERO = {
     "codigo", "tipo_persona", "nombre", "nif", "direccion", "cp", "municipio",
-    "provincia", "pais", "telefono", "email", "notas", "es_cliente", "es_proveedor", "baja",
+    "provincia", "pais", "telefono", "email", "notas", "es_cliente", "es_proveedor", "baja", "exige_pedido",
 }
 _CAMPOS_TECNICO = {
     "tercero_id", "nombre", "nif", "titulacion", "colegio", "num_colegiado", "interno", "activo",

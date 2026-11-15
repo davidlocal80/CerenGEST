@@ -1,0 +1,18 @@
+#cerengest-boton {
+  position: fixed; left: 18px; bottom: 18px; z-index: 99999;
+  padding: 10px 14px; border: 0; border-radius: 8px; cursor: pointer;
+  background: #185fa5; color: #fff; font: 600 14px/1.2 system-ui, sans-serif; box-shadow: 0 2px 8px rgba(0,0,0,.25);
+}
+#cerengest-panel {
+  position: fixed; left: 18px; bottom: 64px; z-index: 99999; width: 380px; max-height: 60vh; overflow: auto;
+  padding: 12px 14px; border-radius: 8px; background: #fff; color: #1f1f1d; border: 1px solid #dddbd2;
+  font: 13px/1.4 system-ui, sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.2);
+}
+#cerengest-panel h3 { margin: 0 0 8px; font-size: 14px; }
+#cerengest-panel ul { padding-left: 18px; margin: 6px 0; }
+#cerengest-panel li { margin-bottom: 6px; }
+#cerengest-panel li button { padding: 2px 8px; cursor: pointer; }
+#cerengest-panel .cerrar { float: right; border: 0; background: none; font-size: 18px; cursor: pointer; }
+#cerengest-panel .error { color: #a32d2d; }
+#cerengest-panel .avisos { background: #faeeda; color: #854f0b; padding: 6px 8px; border-radius: 6px; }
+#cerengest-panel .nota { color: #6b6a65; }

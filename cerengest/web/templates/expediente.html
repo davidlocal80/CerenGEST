@@ -106,17 +106,19 @@
   <a href="{{ url_for('proforma_nueva', id_expediente=e.id) }}">Nueva proforma sin hito</a></p>
 {% if proformas %}
 <div class="tabla"><table>
-  <tr><th>Número</th><th>Fecha</th><th>Concepto</th><th class="num">Total</th><th>Estado</th><th></th></tr>
+  <tr><th>Número</th><th>Fecha</th><th>Concepto</th><th class="num">Total</th><th class="num">Cobrado</th><th>Estado</th><th></th></tr>
   {% for pf in proformas %}
   <tr><td>{{ pf.numero }}</td><td>{{ pf.fecha | fecha }}</td><td>{{ pf.concepto }}</td><td class="num">{{ pf.total_cent | euros }}</td>
-    <td>{{ ESTADOS_PROFORMA[pf.estado] }}{% if pf.factura_ref %}: {{ pf.factura_ref }}{% endif %}</td>
+    <td class="num">{{ pf.cobrado | euros if pf.cobrado else '—' }}</td>
+    <td>{{ ESTADOS_PROFORMA[pf.estado] }}{% if pf.factura_ref %}: {{ pf.factura_ref }}{% endif %}
+      {% if pf.estado == 'emitida' and pf.cobrado %}<br><span class="etiqueta rechazado">cobrada: emite la factura</span>{% endif %}</td>
     <td>{% if pf.estado == 'emitida' %}
       <form class="fila" method="post" action="{{ url_for('proforma_accion', id_proforma=pf.id) }}" style="margin:0">
         <input type="hidden" name="_token" value="{{ token }}">
         {% if hay_plantilla_proforma %}<button name="accion" value="documento">PDF</button>{% endif %}
-        <input name="factura" placeholder="Nº factura AEAT" style="width:9em">
-        <button name="accion" value="factura">Facturada</button>
-        <button name="accion" value="anular" class="enlace">Anular</button>
+        <a href="{{ url_for('contabilidad_operacion', tipo='cobro_proforma', proforma=pf.id) }}">Cobro</a>
+        <a href="{{ url_for('contabilidad_operacion', tipo='factura_emitida', proforma=pf.id) }}">Apuntar su factura</a>
+        {% if not pf.cobrado %}<button name="accion" value="anular" class="enlace">Anular</button>{% endif %}
       </form>{% endif %}</td></tr>
   {% endfor %}
 </table></div>

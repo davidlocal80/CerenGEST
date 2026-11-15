@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>CerenGEST → AEAT</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 14px; min-width: 340px; color: #1f1f1d; }
+  label { display: block; margin-bottom: 10px; }
+  input { width: 100%; box-sizing: border-box; padding: 6px; margin-top: 3px; }
+  button { padding: 6px 12px; }
+  .sub { color: #6b6a65; font-size: 12px; }
+</style>
+</head>
+<body>
+<h3>CerenGEST → AEAT</h3>
+<p class="sub">Copia la dirección y la clave de CerenGEST → Contabilidad → Facturas emitidas → «Extensión de Chrome».</p>
+<label>Dirección de CerenGEST<input id="url" placeholder="http://127.0.0.1:8765/"></label>
+<label>Clave<input id="clave" type="password"></label>
+<button id="guardar">Guardar</button> <span id="estado" class="sub"></span>
+<script src="opciones.js"></script>
+</body>
+</html>

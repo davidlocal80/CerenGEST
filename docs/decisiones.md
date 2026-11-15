@@ -163,3 +163,38 @@ Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante 
   - las tasas pagadas por error en 2024 y devueltas en 2025 → ingreso extraordinario (778);
   - el bizum de 15 € de Miguel → devolución al cliente de la F25_044 de lo que pagó de más;
   - Cliente del expediente E25_049: los 1.053 € y los 800 € de provisión están pendientes de facturar y van a «Anticipos de clientes» (438), que cuenta en la bolsa de clientes. No son ingreso hasta que se facture; el IVA se devenga al cobrar, así que hay que emitir la factura.
+
+## Fase 5: facturas emitidas y proformas (15/11/2026)
+- Todavía no se emite con la aplicación VERI*FACTU de la AEAT. El certificado es de representante (uno de los socios); los dos deberían poder entrar, cada uno apoderado.
+- Proforma → factura:
+  - la proforma lleva retención (por defecto 15 % si el cliente es persona jurídica);
+  - si se cobra antes de facturar, «Cobro de una proforma» lo apunta como anticipo (438) y avisa de que el IVA ya se ha devengado;
+  - «Apuntar su factura» rellena la «Factura emitida» con los datos de la proforma y, al guardarla, enlaza proforma, hito y factura y aplica el anticipo;
+  - deshacer la factura lo devuelve todo a como estaba.
+- Contabilidad → «Facturas emitidas»: facturas del año con lo cobrado, lo pendiente y su proforma; proformas pendientes de facturar y avisos de lo cobrado sin factura.
+- Extensión de Chrome «CerenGEST → AEAT» (extension_chrome/):
+  - en «Nueva factura» de la aplicación de la AEAT, el botón «Rellenar desde CerenGEST» rellena destinatario, serie y número, descripción (empieza por el código del expediente), línea con IVA, retención, anticipos, suplidos (en «Otros gastos») y pago por transferencia;
+  - no emite ni guarda: lo hace la persona;
+  - lee de CerenGEST (127.0.0.1) con una clave propia del equipo; si la AEAT cambia el formulario, no rellena nada y lo dice.
+- Probado en la aplicación real con un cliente inventado, sin guardar: la AEAT calcula sola la retención, suma «Otros gastos» al total sin IVA (1.000 + 210 − 150 + 29,10 = 1.089,10) y pone el vencimiento a 60 días. El número de factura lo rellena con ceros a 8 cifras («00000001»).
+- La aplicación tiene dos opciones ocultas para cargar una factura desde XML (una en formato UBL), sin botón visible. No se usan: no están documentadas.
+- Pendiente:
+  - importar las facturas emitidas desde la AEAT (servicio web de consulta con certificado) cuando haya facturas;
+  - confirmar con la asesoría que rellenar la factura con la extensión no convierte a CerenGEST en sistema de facturación.
+- Numeración (decidido 15/11/2026):
+  - facturas F26_001, F26_002… (serie «F26_» en la AEAT) y rectificativas R26_001… (serie «R26_»), las dos creadas en la aplicación de la AEAT sin «Rellenar con ceros»; F26_ es la serie por defecto;
+  - sin ceros, la AEAT no propone número: lo escribe CerenGEST (la extensión), con 3 cifras, a partir de las facturas apuntadas;
+  - la serie solo se elige con el botón «Series» de la AEAT; si no está puesta la correcta, la extensión no rellena nada;
+  - la fecha de expedición la fija la AEAT (la del día);
+  - cada enero hay que crear en la AEAT las series del año (F27_, R27_).
+- Por qué hacen falta controles: según la normativa, la numeración tiene que ser correlativa dentro de cada serie, y la FAQ de la AEAT admite cambiarla con el año. La AEAT rechaza la misma factura enviada dos veces (mismo emisor, número y fecha), pero no consta que avise si se repite el número en otro día. Por eso:
+  - CerenGEST avisa en «Facturas emitidas» de los números repetidos o que faltan en la serie;
+  - la importación desde la AEAT (pendiente) cruzará lo emitido con lo apuntado;
+  - costumbre: emitir siempre con la extensión y apuntar la factura en CerenGEST justo después.
+- Proformas: numeración P26_001 (antes PF26_…; las anteriores conservan su número).
+- Datos del emisor: la aplicación de la AEAT los toma de «Mis datos», que aún está vacío. La extensión los rellena con los datos del estudio de CerenGEST solo si están vacíos; al emitir con «Actualizar datos de emisor en Mis Datos» marcado, quedan guardados en la AEAT.
+- Concepto de la proforma y de la factura: CerenGEST lo propone a partir del hito o fase (nombre y % de los honorarios), de la descripción del presupuesto, del título y el emplazamiento del expediente y del presupuesto («Según presupuesto E26_001 del …»). Se puede retocar.
+- Número de pedido: en la ficha del cliente, «Exige nº de pedido en la factura». La proforma lo pide y lo añade al concepto («Pedido nº …»); sin él no deja crearla.
+- La extensión rellena también el contacto del emisor (si está vacío) y del cliente, y en el pago la observación «Indique el número de factura en el concepto». El botón está abajo a la izquierda (a la derecha está la ayuda de la AEAT).
+- Seguridad de la extensión: su clave no es la clave de la entidad ni sirve para descifrarla. Es una clave aparte de este equipo, que solo permite leer las proformas pendientes y los datos de una (cliente, concepto, importes), únicamente mientras CerenGEST está abierto y desde este mismo equipo (127.0.0.1). Las páginas web no pueden usarla: piden una cabecera propia que el navegador no les deja enviar a otro sitio. Se puede cambiar en cualquier momento («Cambiar la clave»).
+- Líneas de la factura: casi siempre una. Alguna vez se desglosa en dos o tres para aclarar al cliente qué y cuánto se le factura. La proforma admite hasta 3 líneas opcionales (descripción e importe): la base es su suma y el concepto queda como descripción general. La extensión añade un producto/servicio por línea en la AEAT, y la plantilla de ejemplo de la proforma las muestra (la plantilla propia del estudio necesita el bucle `{%tr for l in proforma.lineas %}` para mostrarlas).

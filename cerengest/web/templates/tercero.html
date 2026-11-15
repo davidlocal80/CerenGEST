@@ -23,6 +23,7 @@
   <p style="display:flex;gap:16px;align-items:center">
     <label class="check"><input type="checkbox" name="es_cliente" {{ 'checked' if t.es_cliente }}> Cliente</label>
     <label class="check"><input type="checkbox" name="es_proveedor" {{ 'checked' if t.es_proveedor }}> Proveedor</label>
+    <label class="check" title="Sus facturas deben llevar el número de pedido que nos da"><input type="checkbox" name="exige_pedido" {{ 'checked' if t.exige_pedido }}> Exige nº de pedido en la factura</label>
     <button class="primario">Guardar cambios</button>
   </p>
 </form>

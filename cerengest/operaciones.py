@@ -58,7 +58,7 @@ BOLSAS_INICIALES = [
     # codigo, nombre, clase, cuentas
     ("banco", "Banco", "banco", "572"),
     ("caja", "Caja (efectivo)", "banco", "570"),
-    ("clientes", "Clientes", "clientes", "430"),
+    ("clientes", "Clientes", "clientes", "430|438"),
     ("suplidos", "Tasas y provisiones de clientes", "suplidos", "4400"),
     ("proveedores", "Proveedores y colaboradores", "proveedores", "400|410"),
     ("hacienda_iva", "Hacienda: IVA", "hacienda", "472|477|4750|4709"),
@@ -72,6 +72,7 @@ BOLSAS_INICIALES = [
 
 CUENTAS_NUEVAS = [
     ("118", "Aportaciones de los socios", "patrimonio"),
+    ("438", "Anticipos de clientes", "pasivo"),
     ("6291", "Gastos de representación", "gasto"),
     ("678", "Gastos excepcionales y donaciones", "gasto"),
     ("4400", "Deudores por suplidos y provisiones de clientes", "activo"),
@@ -309,7 +310,16 @@ TIPOS = {
                 Campo("iva_pct", "IVA %", "pct", defecto="21", ayuda="0 en docencia u otras exentas"),
                 Campo("ret_pct", "Retención IRPF %", "pct", defecto="0",
                       ayuda="15 si el cliente es una empresa o un profesional; 0 a particulares"),
-                Campo("suplidos", "Suplidos: tasas repercutidas sin IVA", "importe", True)]),
+                Campo("suplidos", "Suplidos: tasas repercutidas sin IVA", "importe", True),
+                Campo("proforma", "Proforma a la que sustituye", "proforma", True,
+                      ayuda="la proforma y su hito quedan facturados; lo cobrado de ella se aplica a la factura")]),
+    "cobro_proforma": dict(
+        nombre="Cobro de una proforma (antes de facturar)", grupo="Ingresos",
+        ayuda="El cliente paga una proforma. Queda como anticipo hasta que se emite la factura en la AEAT: "
+              "el IVA se devenga al cobrar, así que hay que facturar cuanto antes.",
+        campos=[FECHA, Campo("proforma", "Proforma", "proforma"),
+                Campo("importe", "Importe cobrado", "importe", True, ayuda="vacío = todo lo pendiente"),
+                Campo("banco", "Dónde entra", "cobrador")]),
     "cobro": dict(
         nombre="Cobro de una factura", grupo="Ingresos",
         ayuda="Nos pagan una factura (o parte).",
@@ -393,6 +403,7 @@ OTROS_TIPOS = {"amortizacion": "Amortizaciones del año",
                "regularizacion": "Cierre: resultado del año",
                "reparto_resultado": "Cierre: resultado a los socios",
                "apertura": "Saldos iniciales",
+               "aplicar_anticipo": "Anticipo aplicado a la factura",
                "migracion": "Importado del Excel (revisar)"}
 TIPOS_CIERRE = ("regularizacion", "reparto_resultado")   # solo se deshacen reabriendo el ejercicio
 
@@ -603,7 +614,14 @@ class _Preparar:
                           (numero,)).fetchone()
         if dup:
             raise DatoInvalido(f"La factura {numero} ya está apuntada.")
-        e = _expediente(con, d.get("expediente"))
+        pro = None
+        if d.get("proforma"):
+            pro = con.execute("SELECT * FROM proformas WHERE id = ?", (d["proforma"],)).fetchone()
+            if pro is None or pro["estado"] != "emitida":
+                raise DatoInvalido("Esa proforma ya está sustituida por una factura o anulada.")
+            if d.get("expediente") and d["expediente"] != pro["expediente_id"]:
+                raise DatoInvalido(f"La proforma {pro['numero']} es de otro expediente.")
+        e = _expediente(con, d.get("expediente") or (pro["expediente_id"] if pro else None))
         cliente = _tercero(con, d.get("tercero") or (e["cliente_id"] if e else None), True, "cliente")
         base = _importe(d.get("base"), "La base imponible")
         iva, ret = _pct(d.get("iva_pct"), "El IVA"), _pct(d.get("ret_pct"), "La retención")
@@ -626,9 +644,17 @@ class _Preparar:
         if suplidos:
             detalle.append(("Suplidos", suplidos))
         detalle.append(("Total a cobrar", total))
+        if pro:
+            anticipo = con.execute(
+                "SELECT COALESCE(SUM(importe_cent), 0) FROM operaciones WHERE tipo = 'cobro_proforma'"
+                " AND estado = 'activa' AND json_extract(datos, '$.proforma') = ?", (pro["id"],)).fetchone()[0]
+            detalle.append((f"Sustituye a la proforma {pro['numero']}", total))
+            if anticipo:
+                detalle.append(("Ya cobrado de la proforma (se aplica a la factura)", -min(anticipo, total)))
         return Plan("factura_emitida", fecha, f"Factura {numero} · {concepto}", total, lineas, id_e, cliente, numero,
                     pendiente=True, detalle=detalle,
-                    iva=[_linea_iva("repercutido", base, iva, cuota_iva)])
+                    iva=[_linea_iva("repercutido", base, iva, cuota_iva)],
+                    datos_extra={"proforma": pro["id"]} if pro else {})
 
     @staticmethod
     def cobro(con, fecha, concepto, d) -> Plan:
@@ -648,6 +674,30 @@ class _Preparar:
         return Plan("cobro", fecha, concepto or f"Cobro factura {f['referencia']}", importe, lineas,
                     f["expediente_id"], f["tercero_id"], f["referencia"], vinculo_id=f["id"],
                     detalle=[("Pendiente antes", pend), ("Cobrado", importe), ("Queda", pend - importe)])
+
+    @staticmethod
+    def cobro_proforma(con, fecha, concepto, d) -> Plan:
+        from . import proformas
+
+        p = con.execute("SELECT * FROM proformas WHERE id = ?", (d.get("proforma") or "",)).fetchone()
+        if p is None:
+            raise DatoInvalido("Elige la proforma que se cobra.")
+        if p["estado"] != "emitida":
+            raise DatoInvalido(f"La proforma {p['numero']} ya está facturada o anulada: apunta el cobro de su factura.")
+        pend = p["total_cent"] - proformas.cobrado(con, p["id"])
+        if pend <= 0:
+            raise DatoInvalido(f"La proforma {p['numero']} ya está cobrada entera.")
+        importe = _importe(d.get("importe"), "El importe", opcional=True) or pend
+        e = con.execute("SELECT cliente_id FROM expedientes WHERE id = ?", (p["expediente_id"],)).fetchone()
+        b = _banco(con, d.get("banco"), "Dónde entra", ("banco", "socio"))
+        lineas = [Linea(_cuenta_de(b), debe_cent=importe, expediente_id=p["expediente_id"]),
+                  Linea("438", haber_cent=importe, tercero_id=e["cliente_id"], expediente_id=p["expediente_id"])]
+        detalle = [("Total de la proforma", p["total_cent"]), ("Cobrado ahora", importe),
+                   ("Queda por cobrar", pend - importe),
+                   ("Aviso: el IVA ya se ha devengado; emite la factura en la AEAT", importe)]
+        return Plan("cobro_proforma", fecha, concepto or f"Cobro proforma {p['numero']}", importe, lineas,
+                    p["expediente_id"], e["cliente_id"], p["numero"], detalle=detalle,
+                    datos_extra={"proforma": p["id"]})
 
     @staticmethod
     def provision_tasas(con, fecha, concepto, d) -> Plan:
@@ -864,7 +914,37 @@ class _Preparar:
 # --- Guardar y deshacer ----------------------------------------------------------------------------
 
 def apuntar(con, tipo: str, datos: dict, usuario_id: str | None = None) -> str:
-    return _guardar(con, preparar(con, tipo, datos), datos, usuario_id)
+    with transaccion(con):
+        plan = preparar(con, tipo, datos)
+        id_op = _guardar(con, plan, datos, usuario_id)
+        if plan.datos_extra.get("proforma") and tipo == "factura_emitida":
+            _sustituir_proforma(con, plan, id_op, usuario_id)
+    return id_op
+
+
+def _sustituir_proforma(con, factura: Plan, id_factura: str, usuario_id) -> None:
+    """Enlaza la proforma (y su hito) con la factura y le aplica lo cobrado de la proforma."""
+    from . import proformas
+
+    id_p = factura.datos_extra["proforma"]
+    proformas.vincular_factura(con, id_p, id_factura)
+    anticipo = min(proformas.cobrado(con, id_p), factura.importe_cent)
+    if anticipo > 0:
+        lineas = [Linea("438", debe_cent=anticipo, tercero_id=factura.tercero_id, expediente_id=factura.expediente_id),
+                  Linea("430", haber_cent=anticipo, tercero_id=factura.tercero_id, expediente_id=factura.expediente_id)]
+        _guardar(con, Plan("aplicar_anticipo", factura.fecha, f"Anticipo aplicado a la factura {factura.referencia}",
+                           anticipo, lineas, factura.expediente_id, factura.tercero_id, factura.referencia,
+                           vinculo_id=id_factura, datos_extra={"proforma": id_p}), {}, usuario_id)
+
+
+def siguiente_factura(con, anio: int | None = None) -> str:
+    """Siguiente número de la serie de facturas del año (F26_001, F26_002...)."""
+    anio = anio or date.today().year
+    prefijo = f"F{anio % 100:02d}_"
+    numeros = [int(r[0][len(prefijo):]) for r in con.execute(
+        "SELECT referencia FROM operaciones WHERE tipo = 'factura_emitida' AND referencia LIKE ?", (prefijo + "%",))
+        if r[0][len(prefijo):].isdigit()]
+    return f"{prefijo}{max(numeros, default=0) + 1:03d}"
 
 
 def _guardar(con, plan: Plan, datos: dict, usuario_id: str | None = None) -> str:
@@ -902,16 +982,33 @@ def deshacer(con, id_op: str, motivo: str = "", usuario_id: str | None = None, *
         raise DatoInvalido("Es un asiento del cierre del ejercicio: para deshacerlo, reabre el ejercicio.")
     if op["estado"] != "activa":
         raise DatoInvalido("Esa operación ya está deshecha.")
-    if con.execute("SELECT 1 FROM operaciones WHERE vinculo_id = ? AND estado = 'activa'", (id_op,)).fetchone():
-        raise DatoInvalido("Tiene cobros o pagos apuntados: deshaz antes esos.")
-    bienes_op = [b["id"] for b in con.execute("SELECT id FROM bienes WHERE operacion_id = ? AND estado <> 'anulado'",
-                                              (id_op,))]
-    if any(amortizado(con, b) for b in bienes_op):
-        raise DatoInvalido("El bien comprado con este gasto ya tiene amortizaciones apuntadas: deshaz antes esas.")
+    if op["tipo"] == "aplicar_anticipo":
+        raise DatoInvalido("Se deshace junto con su factura.")
+    if op["tipo"] == "cobro_proforma":
+        p = con.execute("SELECT numero, estado FROM proformas WHERE id = ?",
+                        (json.loads(op["datos"]).get("proforma"),)).fetchone()
+        if p and p["estado"] == "facturada":
+            raise DatoInvalido(f"La proforma {p['numero']} ya está facturada: deshaz antes su factura.")
     with transaccion(con):
+        # El anticipo aplicado a una factura se deshace con ella.
+        for (id_ap,) in con.execute("SELECT id FROM operaciones WHERE vinculo_id = ? AND tipo = 'aplicar_anticipo'"
+                                    " AND estado = 'activa'", (id_op,)).fetchall():
+            ap = con.execute("SELECT * FROM operaciones WHERE id = ?", (id_ap,)).fetchone()
+            anular_asiento(con, ap["asiento_id"], ap["fecha"], motivo or "deshecha con su factura", usuario_id)
+            con.execute("UPDATE operaciones SET estado = 'deshecha' WHERE id = ?", (id_ap,))
+        if con.execute("SELECT 1 FROM operaciones WHERE vinculo_id = ? AND estado = 'activa'", (id_op,)).fetchone():
+            raise DatoInvalido("Tiene cobros o pagos apuntados: deshaz antes esos.")
+        bienes_op = [b["id"] for b in con.execute("SELECT id FROM bienes WHERE operacion_id = ? AND estado <> 'anulado'",
+                                                  (id_op,))]
+        if any(amortizado(con, b) for b in bienes_op):
+            raise DatoInvalido("El bien comprado con este gasto ya tiene amortizaciones apuntadas: deshaz antes esas.")
         anular_asiento(con, op["asiento_id"], op["fecha"], motivo or "deshecha", usuario_id)
         con.execute("UPDATE operaciones SET estado = 'deshecha' WHERE id = ?", (id_op,))
         con.execute("UPDATE bienes SET estado = 'anulado' WHERE operacion_id = ?", (id_op,))
+        if op["tipo"] == "factura_emitida":
+            from . import proformas
+
+            proformas.desvincular_factura(con, id_op)
 
 
 # --- Presentación: entra / sale ---------------------------------------------------------------------

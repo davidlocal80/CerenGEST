@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block titulo %}Facturas emitidas{% endblock %}
+{% block contenido %}
+<h1>Facturas emitidas</h1>
+<p class="sub">Las facturas se emiten en la aplicación VERI*FACTU de la AEAT. Aquí están las apuntadas en la contabilidad,
+  con lo cobrado y la proforma a la que sustituyen, y lo que falta por facturar.</p>
+
+{% if r.proformas_cobradas or r.anticipos %}
+<div class="aviso importante">
+  <strong>Cobrado sin factura:</strong> el IVA se devenga al cobrar, así que hay que emitir la factura cuanto antes.
+  {% for p in r.proformas_cobradas %}<br>Proforma {{ p.numero }} · {{ p.expediente }} · cobrado {{ p.cobrado | euros }}
+    · <a href="{{ url_for('contabilidad_operacion', tipo='factura_emitida', proforma=p.id) }}">apuntar su factura</a>{% endfor %}
+  {% for a in r.anticipos %}<br>{{ a.fecha | fecha }} · {{ a.concepto }}{% if a.expediente %} · {{ a.expediente }}{% endif %} · {{ a.importe | euros }}{% endfor %}
+</div>
+{% endif %}
+
+{% for a in r.numeracion %}<p class="aviso error">{{ a }}</p>{% endfor %}
+
+<div class="panel">
+  <form class="fila" method="get" style="margin-bottom:8px">
+    <h2 style="margin:0">Facturas de</h2>
+    <select name="anio" onchange="this.form.submit()">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select>
+    <span class="sub">{{ r.facturas | length }} facturas · {{ r.total | euros }} · pendiente de cobro {{ r.pendiente | euros }}</span>
+    <a href="{{ url_for('contabilidad_operacion', tipo='factura_emitida') }}" style="margin-left:auto">Apuntar una factura</a>
+  </form>
+  <div class="tabla"><table>
+    <tr><th>Número</th><th>Fecha</th><th>Cliente</th><th>Expediente</th><th>Proforma</th><th class="num">Total</th><th class="num">Pendiente</th><th></th></tr>
+    {% for f in r.facturas %}
+    <tr><td>{{ f.referencia }}</td><td>{{ f.fecha | fecha }}</td><td>{{ f.cliente or '' }}</td><td>{{ f.expediente or '' }}</td>
+      <td>{{ f.proforma or '' }}</td><td class="num">{{ f.importe_cent | euros }}</td>
+      <td class="num">{% if f.pendiente %}{{ f.pendiente | euros }}{% else %}<span class="etiqueta terminado">cobrada</span>{% endif %}</td>
+      <td>{% if f.pendiente %}<a href="{{ url_for('contabilidad_operacion', tipo='cobro', factura=f.id) }}">Cobro</a>{% endif %}</td></tr>
+    {% else %}
+    <tr><td colspan="8" class="sub">Ninguna factura en {{ anio }}.</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+
+<h2>Proformas pendientes de facturar</h2>
+<form class="fila" method="get" action="{{ url_for('proforma_elegir') }}" style="margin-bottom:8px">
+  <label>Nueva proforma del expediente
+    <select name="expediente" required><option value="">— elige —</option>
+      {% for e in expedientes %}<option value="{{ e.id }}">{{ e.codigo }} · {{ e.titulo }}</option>{% endfor %}</select></label>
+  <button>Nueva proforma</button>
+  <span class="sub">También desde el expediente: en cada hito de facturación pendiente o en «Facturas proforma».</span>
+</form>
+<div class="tabla"><table>
+  <tr><th>Proforma</th><th>Fecha</th><th>Expediente</th><th>Cliente</th><th class="num">Total</th><th class="num">Cobrado</th><th></th></tr>
+  {% for p in r.proformas %}
+  <tr><td>{{ p.numero }}</td><td>{{ p.fecha | fecha }}</td><td>{{ p.expediente }}</td><td>{{ p.cliente or '' }}</td>
+    <td class="num">{{ p.total_cent | euros }}</td><td class="num">{{ p.cobrado | euros if p.cobrado else '—' }}</td>
+    <td><a href="{{ url_for('contabilidad_operacion', tipo='cobro_proforma', proforma=p.id) }}">Cobro</a> ·
+      <a href="{{ url_for('contabilidad_operacion', tipo='factura_emitida', proforma=p.id) }}">Apuntar su factura</a></td></tr>
+  {% else %}
+  <tr><td colspan="7" class="sub">Ninguna proforma pendiente.</td></tr>
+  {% endfor %}
+</table></div>
+
+<p class="sub" style="margin-top:14px">Numeración en la aplicación de la AEAT: serie <strong>{{ r.serie }}</strong> para las facturas y
+  <strong>R{{ r.serie[1:] }}</strong> para las rectificativas, sin rellenar con ceros, y número de 3 cifras (001, 002…) que pone
+  CerenGEST. Cada enero hay que crear en la AEAT las series del año nuevo.</p>
+<details class="panel"><summary><strong>Extensión de Chrome: rellenar la factura de la AEAT</strong></summary>
+  <p class="sub">La extensión «CerenGEST → AEAT» añade a la pantalla de nueva factura de la aplicación de la AEAT un botón para
+    rellenarla con los datos de una proforma. No emite: revisas y pulsas tú «Validar/Generar Factura».
+    Para que pueda leer las proformas, configúrala con esta dirección y esta clave (solo funciona en este equipo).</p>
+  <p>Dirección: <code>{{ request.host_url }}</code><br>Clave: <code>{{ clave_extension }}</code></p>
+  <form method="post"><input type="hidden" name="_token" value="{{ token }}">
+    <button name="accion" value="nueva_clave">Cambiar la clave</button> <span class="sub">(la extensión dejará de funcionar hasta que pongas la nueva)</span></form>
+</details>
+{% endblock %}

@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "CerenGEST → AEAT",
+  "version": "0.1.0",
+  "description": "Rellena la factura de la aplicación VERI*FACTU de la AEAT con los datos de una proforma de CerenGEST. No emite: revisas y emites tú.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "background": {"service_worker": "background.js"},
+  "content_scripts": [
+    {
+      "matches": ["https://www1.agenciatributaria.gob.es/wlpl/TIKE-CONT/AplicacionFacturacion*"],
+      "js": ["rellenar.js", "content.js"],
+      "css": ["content.css"]
+    }
+  ],
+  "options_page": "opciones.html",
+  "action": {"default_title": "CerenGEST → AEAT: configuración", "default_popup": "opciones.html"}
+}

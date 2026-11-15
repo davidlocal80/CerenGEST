@@ -13,6 +13,8 @@
     {% set v = datos.get(c.nombre, '') %}
     <label class="{{ 'ancho' if c.nombre in ('concepto', 'lineas') }}">{{ c.etiqueta }}{% if c.opcional %} <small class="sub">(opcional)</small>{% endif %}
     {% if c.clase == 'casilla' %}<input type="checkbox" name="{{ c.nombre }}" value="1" {{ 'checked' if v }}>
+    {% elif c.clase == 'proforma' %}<select name="{{ c.nombre }}"><option value="">{{ '— ninguna —' if c.opcional else '— elige —' }}</option>
+        {% for p in proformas %}<option value="{{ p.id }}" {{ 'selected' if v == p.id }}>{{ p.numero }} · {{ p.expediente }} · {{ p.cliente or '' }} · {{ p.total_cent | euros }}{% if p.cobrado %} (cobrado {{ p.cobrado | euros }}){% endif %}</option>{% endfor %}</select>
     {% elif c.clase == 'socio_opcional' %}<select name="{{ c.nombre }}"><option value="">— de CEREN —</option>
         {% for b in socios %}<option value="{{ b.codigo }}" {{ 'selected' if v == b.codigo }}>{{ b.nombre }}</option>{% endfor %}</select>
     {% elif c.clase == 'fecha' %}<input type="date" name="{{ c.nombre }}" value="{{ v }}" required>

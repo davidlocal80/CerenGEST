@@ -535,26 +535,36 @@ def registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas=None, car
         else:
             ultimo = con.execute("SELECT id FROM presupuestos WHERE expediente_id = ? AND estado = 'aceptado'"
                                  " ORDER BY version DESC LIMIT 1", (id_expediente,)).fetchone()
-            propuesta = {"concepto": e["titulo"], "base_cent": 0,
+            propuesta = {"concepto": pf.concepto_propuesto(con, id_expediente), "base_cent": 0,
                          "iva_pct": pf.iva_del_presupuesto(con, ultimo[0] if ultimo else None)}
         base_txt = docs.euros(Decimal(propuesta["base_cent"]) / 100)[:-2] if propuesta["base_cent"] else ""
+        cliente = con.execute("SELECT tipo_persona FROM terceros WHERE id = ?", (e["cliente_id"],)).fetchone() \
+            if e["cliente_id"] else None
+        ret_defecto = 15 if cliente and cliente["tipo_persona"] == "juridica" else 0
         return render_template("proforma.html", e=e, id_hito=id_hito, propuesta=propuesta, base_txt=base_txt,
-                               numero=pf.siguiente_numero(con), hoy=date.today().isoformat())
+                               numero=pf.siguiente_numero(con), hoy=date.today().isoformat(), ret_defecto=ret_defecto,
+                               exige_pedido=pf.exige_pedido(con, id_expediente))
 
     @app.post("/expedientes/<id_expediente>/proforma")
     def proforma_crear(id_expediente):
         f = request.form
 
         def crear():
-            base = cont.a_centimos(f.get("base", ""))
+            lineas = [(d, cont.a_centimos(b) if b.strip() else 0)
+                      for d, b in zip(f.getlist("linea_desc"), f.getlist("linea_base")) if d.strip() or b.strip()]
+            if not lineas and not f.get("base", "").strip():
+                raise DatoInvalido("Escribe la base imponible o desglosa la proforma en líneas.")
+            base = cont.a_centimos(f.get("base", "")) if f.get("base", "").strip() else 0
             suplidos = cont.a_centimos(f.get("suplidos", "")) if f.get("suplidos", "").strip() else 0
             try:
                 iva = Decimal(f.get("iva_pct", "21").replace(",", "."))
+                ret = Decimal((f.get("ret_pct", "") or "0").replace(",", "."))
             except Exception as exc:
-                raise DatoInvalido("El IVA no es un número.") from exc
+                raise DatoInvalido("El IVA o la retención no son un número.") from exc
             return pf.crear(con, id_expediente, concepto=f.get("concepto", ""), base_cent=base, iva_pct=iva,
                             suplidos_cent=suplidos, hito_id=f.get("hito_id") or None, fecha=f.get("fecha") or None,
-                            notas=f.get("notas", "").strip() or None)
+                            notas=f.get("notas", "").strip() or None, ret_pct=ret, pedido=f.get("pedido"),
+                            lineas=lineas)
 
         id_p, ok = ejecutar(crear, ok="Proforma creada.")
         if not ok:

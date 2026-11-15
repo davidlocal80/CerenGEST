@@ -224,7 +224,7 @@ def test_proforma_desde_hito(cliente):
     html = _get(c, f"/expedientes/{id_e}")
     assert "Facturas proforma" in html and f"hito={h}" in html
     html = _get(c, f"/expedientes/{id_e}/proforma/nueva?hito={h}")
-    assert "PF26_001" in html or "PF" in html
+    assert "P26_001" in html
     c.post(f"/expedientes/{id_e}/proforma", headers={"Host": "127.0.0.1"}, data={
         "_token": _token(html), "hito_id": h, "fecha": "2026-11-13", "concepto": "Estudio previo",
         "base": "87,00", "iva_pct": "21", "suplidos": ""})
@@ -457,3 +457,52 @@ def test_cierre_y_reapertura_del_ejercicio(cliente):
            data={"_token": _token(html), "anio": "2025", "accion": "reabrir", "motivo": "Prueba"})
     assert ej.estado(con, 2025) == "abierto"
     assert "Prueba" in _get(c, "/contabilidad/cierre?anio=2025")
+
+
+def test_facturas_y_api_de_la_extension(cliente):
+    c, con = cliente
+    from cerengest import aeat_extension as aeat
+    from cerengest import proformas as pf
+
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
+    id_p = pf.crear(con, id_e, concepto="Proyecto básico", base_cent=100000, iva_pct=21, ret_pct=15,
+                    suplidos_cent=2910, fecha="2026-11-13")
+    html = _get(c, "/contabilidad/facturas")
+    assert "Proformas pendientes de facturar" in html and pf.obtener(con, id_p)["numero"] in html
+    # sin clave, la API no responde
+    assert c.get("/api/aeat/proformas", headers={"Host": "127.0.0.1"}).status_code == 401
+    cab = {"Host": "127.0.0.1", "X-CerenGEST-Clave": aeat.clave(con)}
+    datos = c.get("/api/aeat/proformas", headers=cab).get_json()
+    assert any(p["id"] == id_p for p in datos["proformas"])
+    ficha = c.get(f"/api/aeat/proformas/{id_p}", headers=cab).get_json()
+    assert ficha["lineas"][0]["importe_unitario"] == "1000,00" and ficha["lineas"][0]["tipo_iva"] == "21,0"
+    assert ficha["retencion"]["importe"] == "150,00" and ficha["suplidos"] == "29,10"
+    assert ficha["factura"]["descripcion"].startswith("E26_001")
+    assert ficha["emisor"]["persona"] == "J" and ficha["emisor"]["nombre"]
+    # cambiar la clave invalida la anterior
+    c.post("/contabilidad/facturas", headers={"Host": "127.0.0.1"}, data={"_token": _token(html), "accion": "nueva_clave"})
+    assert c.get("/api/aeat/proformas", headers=cab).status_code == 401
+
+
+def test_nueva_proforma_desde_facturas(cliente):
+    c, con = cliente
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
+    r = c.get(f"/proformas/nueva?expediente={id_e}", headers={"Host": "127.0.0.1"})
+    assert r.status_code == 302 and f"/expedientes/{id_e}/proforma/nueva" in r.headers["Location"]
+    assert "Retención IRPF" in _get(c, f"/expedientes/{id_e}/proforma/nueva")
+    assert c.get("/proformas/nueva", headers={"Host": "127.0.0.1"}).status_code == 302
+
+
+def test_crear_proforma_con_lineas_desde_el_formulario(cliente):
+    c, con = cliente
+    from cerengest import proformas as pf
+
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
+    html = _get(c, f"/expedientes/{id_e}/proforma/nueva")
+    assert "Desglosar en líneas" in html
+    c.post(f"/expedientes/{id_e}/proforma", headers={"Host": "127.0.0.1"},
+           data={"_token": _token(html), "fecha": "2026-11-15", "concepto": "Informe", "base": "", "iva_pct": "21",
+                 "ret_pct": "0", "suplidos": "", "pedido": "", "notas": "",
+                 "linea_desc": ["Toma de datos", "Redacción", ""], "linea_base": ["600", "400", ""]})
+    p = [x for x in pf.pendientes(con) if x["concepto"] == "Informe"][0]
+    assert p["base_cent"] == 100000

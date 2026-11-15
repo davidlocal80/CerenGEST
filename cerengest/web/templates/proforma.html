@@ -4,7 +4,7 @@
 <p class="sub"><a href="{{ url_for('expediente', id_expediente=e.id) }}#proformas">← {{ e.codigo }} · {{ e.titulo }}</a></p>
 <h1>Nueva factura proforma</h1>
 <p class="sub">Una proforma no es una factura: no lleva QR ni va a Verifactu y no tiene validez fiscal. Sirve para pedir
-  el pago; al cobrarlo, emite la factura en la aplicación de la AEAT y anota aquí su número.</p>
+  el pago; al cobrarlo, emite la factura en la aplicación de la AEAT y apúntala desde la proforma («Apuntar su factura»).</p>
 
 <form method="post" action="{{ url_for('proforma_crear', id_expediente=e.id) }}" class="panel">
   <input type="hidden" name="_token" value="{{ token }}">
@@ -12,10 +12,23 @@
   <div class="campos">
     <label>Número<input value="{{ numero }}" disabled></label>
     <label>Fecha<input type="date" name="fecha" value="{{ hoy }}" required></label>
-    <label class="ancho">Concepto<input name="concepto" value="{{ propuesta.concepto }}" required></label>
-    <label>Base imponible (€)<input name="base" value="{{ base_txt }}" required placeholder="1.800,00"></label>
+    <label class="ancho">Concepto <small class="sub">(propuesto a partir del hito, el presupuesto y el emplazamiento: retócalo si quieres; es el que irá en la factura)</small>
+      <textarea name="concepto" rows="3" required>{{ propuesta.concepto }}</textarea></label>
+    <label>Nº de pedido del cliente{% if exige_pedido %} <strong>(este cliente lo exige)</strong>{% endif %}
+      <input name="pedido" {{ 'required' if exige_pedido }} placeholder="se añade al concepto"></label>
+    <label>Base imponible (€)<input name="base" value="{{ base_txt }}" placeholder="1.800,00"
+      title="Si desglosas en líneas, la base es su suma"></label>
     <label>IVA (%)<input name="iva_pct" value="{{ propuesta.iva_pct }}" required></label>
+    <label>Retención IRPF (%)<input name="ret_pct" value="{{ ret_defecto }}" title="15 si el cliente es una empresa o un profesional; 0 a particulares"></label>
     <label>Suplidos: tasas sin IVA (€)<input name="suplidos" placeholder="0,00"></label>
+    <details class="ancho"{% if false %} open{% endif %}><summary class="sub">Desglosar en líneas (opcional, como mucho 3): para aclarar al cliente qué y cuánto se le factura</summary>
+      <div class="tabla"><table>
+        <tr><th>Descripción</th><th class="num">Importe sin IVA (€)</th></tr>
+        {% for i in range(3) %}<tr><td><input name="linea_desc" style="width:100%"></td>
+          <td class="num"><input name="linea_base" inputmode="decimal" placeholder="0,00" size="10"></td></tr>{% endfor %}
+      </table></div>
+      <p class="sub">Con líneas, la base imponible es su suma y el concepto de arriba queda como descripción general de la factura.</p>
+    </details>
     <label class="ancho">Nota (opcional)<input name="notas" placeholder="Provisión de fondos a la firma de la hoja de encargo"></label>
   </div>
   {% if hay_plantilla_proforma %}

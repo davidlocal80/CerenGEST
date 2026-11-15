@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from datetime import date
 
-from flask import abort, flash, redirect, render_template, request, url_for
+from flask import abort, flash, jsonify, redirect, render_template, request, url_for
 
+from .. import aeat_extension as aeat
 from .. import ejercicios as ej
+from .. import facturas as fac
 from .. import operaciones as op
+from .. import proformas as pf
 from ..terceros import DatoInvalido
 
 
@@ -47,7 +50,7 @@ def registrar(app, con, ejecutar, volver):
                                        " WHERE estado <> 'archivado' ORDER BY codigo DESC").fetchall(),
             "facturas": op.pendientes(con, "factura_emitida"), "gastos": op.pendientes(con, "gasto_factura"),
             "trimestres": op.trimestres_recientes(date.today(), 6), "tipos_gasto": op.TIPOS_GASTO,
-            "grupos_gasto": op.GRUPOS_GASTO,
+            "grupos_gasto": op.GRUPOS_GASTO, "proformas": pf.pendientes(con),
         }
 
     @app.route("/contabilidad/operacion/<tipo>", methods=["GET", "POST"])
@@ -60,6 +63,13 @@ def registrar(app, con, ejecutar, volver):
             datos["fecha"] = date.today().isoformat()
             if tipo.startswith("impuesto_"):
                 datos["trimestre"] = op.trimestres_recientes(date.today(), 2)[1]
+            if tipo == "factura_emitida":
+                datos["numero"] = op.siguiente_factura(con)
+                if request.args.get("proforma"):
+                    try:
+                        datos.update(pf.datos_factura(con, request.args["proforma"]))
+                    except DatoInvalido as exc:
+                        flash(str(exc), "error")
             datos.update({k: v for k, v in request.args.items() if k in datos})
             return render_template("operacion.html", tipo=tipo, t=t, datos=datos, plan=None, queda=None,
                                    **opciones_formulario(tipo))
@@ -188,3 +198,47 @@ def registrar(app, con, ejecutar, volver):
             queda_reg=op.asi_queda(con, p["regularizacion"]) if p and p["regularizacion"] else [],
             queda_rep=op.asi_queda(con, p["lineas_reparto"]) if p and p["lineas_reparto"] else [],
             cierre=ej.resumen_cierre(con, anio) if actual["estado"] == "cerrado" else None)
+
+    @app.route("/contabilidad/facturas", methods=["GET", "POST"])
+    def contabilidad_facturas():
+        hoy = date.today()
+        if request.method == "POST" and request.form.get("accion") == "nueva_clave":
+            aeat.nueva_clave(con)
+            flash("Clave de la extensión cambiada: ponla en la extensión.", "ok")
+            return redirect(url_for("contabilidad_facturas"))
+        try:
+            anio = int(request.args.get("anio") or hoy.year)
+        except ValueError:
+            abort(404)
+        expedientes = con.execute("SELECT id, codigo, titulo FROM expedientes WHERE estado IN ('encargo', 'presupuesto')"
+                                  " ORDER BY codigo DESC").fetchall()
+        return render_template("facturas.html", r=fac.resumen(con, anio), anio=anio, expedientes=expedientes,
+                               anios=range(hoy.year, hoy.year - 6, -1), clave_extension=aeat.clave(con))
+
+    @app.get("/proformas/nueva")
+    def proforma_elegir():
+        id_e = request.args.get("expediente") or ""
+        if not con.execute("SELECT 1 FROM expedientes WHERE id = ?", (id_e,)).fetchone():
+            flash("Elige el expediente de la proforma.", "error")
+            return redirect(url_for("contabilidad_facturas"))
+        return redirect(url_for("proforma_nueva", id_expediente=id_e))
+
+    # --- API para la extensión de Chrome (solo lectura, con la clave de este equipo) ---
+    def _clave_ok():
+        return aeat.clave_valida(con, request.headers.get("X-CerenGEST-Clave"))
+
+    @app.get("/api/aeat/proformas")
+    def api_aeat_proformas():
+        if not _clave_ok():
+            return jsonify({"error": "Clave de la extensión incorrecta."}), 401
+        return jsonify({"entidad": con.execute("SELECT valor FROM metadatos WHERE clave = 'nombre'").fetchone()[0],
+                        "proformas": aeat.lista(con)})
+
+    @app.get("/api/aeat/proformas/<id_proforma>")
+    def api_aeat_proforma(id_proforma):
+        if not _clave_ok():
+            return jsonify({"error": "Clave de la extensión incorrecta."}), 401
+        try:
+            return jsonify(aeat.ficha(con, id_proforma))
+        except DatoInvalido as exc:
+            return jsonify({"error": str(exc)}), 400

@@ -706,6 +706,35 @@ def _semillas_m14(con) -> None:
     operaciones.cuentas_aportaciones_socios(con)
 
 
+# Fase 5: proformas con retención y enlazadas con su factura; cobro de una proforma como anticipo (438).
+_M15 = """
+ALTER TABLE proformas ADD COLUMN ret_pct REAL NOT NULL DEFAULT 0;
+ALTER TABLE proformas ADD COLUMN ret_cent INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE proformas ADD COLUMN factura_op_id TEXT REFERENCES operaciones(id);
+"""
+
+
+def _semillas_m15(con) -> None:
+    from . import operaciones
+
+    operaciones.sembrar(con)
+    # Los anticipos de clientes cuentan en la bolsa de clientes (rebajan lo que nos deben).
+    con.execute("UPDATE bolsas SET cuentas = '430|438' WHERE codigo = 'clientes' AND cuentas = '430'")
+
+
+# Clientes que exigen su número de pedido en la factura; la proforma lo lleva.
+_M16 = """
+ALTER TABLE terceros ADD COLUMN exige_pedido INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE proformas ADD COLUMN pedido TEXT;
+"""
+
+
+# Proforma desglosada en hasta 3 líneas (descripción e importe), para aclarar al cliente qué se le factura.
+_M17 = """
+ALTER TABLE proformas ADD COLUMN lineas TEXT;
+"""
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -722,6 +751,9 @@ MIGRACIONES = [
     ("", _semillas_m12),
     ("", _semillas_m13),
     (_M14, _semillas_m14),
+    (_M15, _semillas_m15),
+    (_M16, None),
+    (_M17, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

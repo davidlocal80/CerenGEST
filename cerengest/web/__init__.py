@@ -18,6 +18,7 @@ from .. import contabilidad as cont
 from .. import copias, entidad
 from .. import horas as horas_mod
 from .. import presupuestos as presupuestos_mod
+from .. import proformas as proformas_mod
 from .. import expedientes as exp
 from .. import terceros as ter
 from ..bd import transaccion
@@ -107,7 +108,8 @@ AREAS = [
         ("Bienes y amortizaciones", "contabilidad_bienes", ("contabilidad_bienes",), ""),
         ("Cierre del ejercicio", "contabilidad_cierre", ("contabilidad_cierre",), ""),
         ("Libro diario (asesor)", "contabilidad_diario", ("contabilidad_diario", "asiento"), ""),
-        ("Facturas", None, (), "fases 5–6"),
+        ("Facturas emitidas", "contabilidad_facturas", ("contabilidad_facturas",), ""),
+        ("Facturas recibidas", None, (), "fase 6"),
         ("Importar el banco", None, (), "fase 7"),
         ("Modelos de impuestos", None, (), "fase 8"),
     ]),
@@ -268,6 +270,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         datos = {k: v for k, v in datos.items() if v is not None}
         datos["es_cliente"] = 1 if request.form.get("es_cliente") else 0
         datos["es_proveedor"] = 1 if request.form.get("es_proveedor") else 0
+        datos["exige_pedido"] = 1 if request.form.get("exige_pedido") else 0
         id_t, ok = ejecutar(ter.crear_tercero, con, ok="Tercero dado de alta.", **datos)
         return volver(url_for("tercero", id_tercero=id_t) if ok else None)
 
@@ -277,6 +280,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             datos = form(*_CAMPOS_TERCERO_FORM)
             datos["es_cliente"] = 1 if request.form.get("es_cliente") else 0
             datos["es_proveedor"] = 1 if request.form.get("es_proveedor") else 0
+            datos["exige_pedido"] = 1 if request.form.get("exige_pedido") else 0
             ejecutar(ter.modificar_tercero, con, id_tercero, ok="Cambios guardados.", **datos)
             return volver()
         fila = con.execute("SELECT * FROM terceros WHERE id = ?", (id_tercero,)).fetchone() or abort(404)
@@ -397,8 +401,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                                    (id_expediente,)).fetchall(),
             partes_exp=horas_mod.partes(con, expediente_id=id_expediente, limite=20),
             equipo=horas_mod.equipo(con), hoy=date.today().isoformat(),
-            proformas=con.execute("SELECT * FROM proformas WHERE expediente_id = ? ORDER BY numero DESC",
-                                  (id_expediente,)).fetchall(),
+            proformas=proformas_mod.de_expediente(con, id_expediente),
             hitos=con.execute(
                 "SELECT * FROM hitos_facturacion WHERE expediente_id = ? AND estado <> 'anulado' ORDER BY orden",
                 (id_expediente,)).fetchall(),

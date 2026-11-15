@@ -276,7 +276,10 @@ def crear_proforma(destino: Path, logo: Path | None = None) -> None:
     _p(doc, antes=8)
     t = doc.add_table(rows=0, cols=2)
     t.style = "Table Grid"
-    filas = [("CONCEPTO", "IMPORTE"), ("{{ proforma.concepto }}", "{{ proforma.base }}"),
+    filas = [("CONCEPTO", "IMPORTE"),
+             ("{%tr if proforma.desglose %}", ""), ("{{ proforma.concepto }}", ""), ("{%tr endif %}", ""),
+             ("{%tr for l in proforma.lineas %}", ""), ("{{ l.descripcion }}", "{{ l.importe }}"),
+             ("{%tr endfor %}", ""),
              ("BASE IMPONIBLE", "{{ proforma.base }}"), ("IVA {{ proforma.iva_pct }}", "{{ proforma.iva }}"),
              ("{%tr if proforma.suplidos %}", ""), ("Suplidos: tasas (sin IVA)", "{{ proforma.suplidos }}"),
              ("{%tr endif %}", ""), ("TOTAL", "{{ proforma.total }}")]
