@@ -11,7 +11,7 @@ from cerengest.web import crear_app
 @pytest.fixture
 def cliente(tmp_path):
     con, recuperacion = crear_demo(tmp_path)
-    app = crear_app(con, recuperacion)
+    app = crear_app(con, recuperacion, carpeta_recibidos=tmp_path / "recibidos")
     app.testing = True
     c = app.test_client()
     c.environ_base["HTTP_HOST"] = "127.0.0.1"
@@ -506,3 +506,27 @@ def test_crear_proforma_con_lineas_desde_el_formulario(cliente):
                  "linea_desc": ["Toma de datos", "Redacción", ""], "linea_base": ["600", "400", ""]})
     p = [x for x in pf.pendientes(con) if x["concepto"] == "Informe"][0]
     assert p["base_cent"] == 100000
+
+
+def test_bandeja_de_recibidos(cliente):
+    import io
+
+    c, con = cliente
+    from cerengest import recibidos as rec
+
+    html = _get(c, "/recibidos")
+    assert "Recoger de la carpeta de entrada" in html
+    c.post("/recibidos/subir", headers={"Host": "127.0.0.1"}, content_type="multipart/form-data",
+           data={"_token": _token(html), "tipo": "ticket", "archivos": (io.BytesIO(b"%PDF-1.4 ticket"), "ticket.pdf")})
+    doc = rec.lista(con)[0]
+    assert doc["nombre"] == "ticket.pdf" and doc["tipo"] == "ticket"
+    html = _get(c, f"/recibidos/{doc['id']}")
+    assert "Validar y apuntar el gasto" in html and "Ticket sin el NIF de CEREN" in html
+    assert c.get(f"/recibidos/{doc['id']}/archivo", headers={"Host": "127.0.0.1"}).data == b"%PDF-1.4 ticket"
+    c.post(f"/recibidos/{doc['id']}", headers={"Host": "127.0.0.1"},
+           data={"_token": _token(html), "accion": "validar", "fecha": "2026-05-10", "concepto": "Material",
+                 "total": "12,10", "iva_pct": "21", "ret_pct": "0", "tipo_gasto": "600", "grupo": "comunes",
+                 "banco": "banco", "justificante": "ticket"})
+    assert rec.obtener(con, doc["id"])["estado"] == "validado"
+    for url in ("/vivienda", "/este-equipo", "/recibidos?estado=validado"):
+        _get(c, url)

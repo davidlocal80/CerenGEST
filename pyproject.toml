@@ -9,6 +9,13 @@ dependencies = [
     "cryptography>=44",
     "openpyxl>=3.1",
     "flask>=3.1",
+    # Lectura de facturas recibidas (fase 6): texto del PDF, páginas como imagen y QR de VERI*FACTU
+    "pypdf>=5",
+    "pypdfium2>=4",
+    "pillow>=10",
+    "zxing-cpp>=2.2",
+    # Lector con Claude (último recurso, a petición): API de Anthropic
+    "anthropic>=2",
 ]
 
 [project.optional-dependencies]

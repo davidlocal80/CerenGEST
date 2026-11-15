@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Este equipo{% endblock %}
+{% block contenido %}
+<h1>Carpetas de este equipo</h1>
+<p class="sub">Cada ordenador tiene su estructura de carpetas. Estas rutas son solo de este equipo: no se sincronizan.
+  Se guardan en <code>{{ archivo }}</code>. Si dejas una vacía, se usa la de siempre (la que se muestra).</p>
+{% if not configurado %}<p class="aviso importante">Este equipo aún no tiene sus carpetas configuradas: revisa cada ruta y guarda.</p>{% endif %}
+<form method="post" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  {% for r in rutas %}
+  <label style="display:block;margin-bottom:12px"><strong>{{ r.nombre }}</strong>
+    <input name="{{ r.clave }}" value="{{ valores[r.clave] }}" style="width:100%">
+    <span class="sub">{{ r.ayuda }}</span></label>
+  {% endfor %}
+  <button class="primario">Guardar</button>
+  <span class="sub">Al guardar se crean las carpetas que falten. Para usarlas hay que cerrar y volver a abrir CerenGEST.</span>
+</form>
+
+<h2>Lector con Claude</h2>
+<p class="sub">Cuando el lector de CerenGEST no saca los datos (fotos de tickets sin QR, PDF escaneados), un socio puede pedir
+  en ese documento «Leer con Claude». El documento sale del ordenador; nunca se envía sin pedirlo.</p>
+<form method="post" action="{{ url_for('este_equipo_lector') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  {% for k, t in formas.items() %}<label style="display:block"><input type="radio" name="forma" value="{{ k }}"
+    {{ 'checked' if lector.forma == k }}> {{ t }}</label>{% endfor %}
+  <label style="display:block;margin-top:12px"><strong>Ruta de Claude Code</strong> (vacío: buscarlo)
+    <input name="claude" value="{{ lector.claude }}" style="width:100%" placeholder="{{ claude_encontrado or 'No encontrado en este equipo' }}">
+    <span class="sub">{{ 'Encontrado: ' ~ claude_encontrado if claude_encontrado else 'Claude Code no está instalado o no está en el PATH.' }}
+      Usa la suscripción de quien lo tenga instalado.</span></label>
+  <label style="display:block;margin-top:12px"><strong>Clave de la API</strong>
+    <input name="clave_api" type="password" autocomplete="off" style="width:100%"
+      placeholder="{{ 'Guardada en el almacén de credenciales de Windows' if hay_clave else 'sk-ant-...' }}">
+    <span class="sub">Se guarda en el almacén de credenciales de Windows de este equipo, no en la base ni en Dropbox.</span></label>
+  <label style="display:block;margin-top:12px"><strong>Tope mensual de la API</strong> (euros)
+    <input name="tope" value="{{ lector.tope }}" inputmode="numeric" style="width:6em">
+    <span class="sub">Gastado este mes: {{ '%.2f' % gasto }} $ (aprox. 1–3 céntimos por documento).</span></label>
+  <p><button class="primario">Guardar</button>
+    {% if hay_clave %}<button name="accion" value="borrar_clave" class="enlace">Borrar la clave de este equipo</button>{% endif %}</p>
+</form>
+{% endblock %}

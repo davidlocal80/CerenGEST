@@ -74,6 +74,7 @@ CUENTAS_NUEVAS = [
     ("118", "Aportaciones de los socios", "patrimonio"),
     ("438", "Anticipos de clientes", "pasivo"),
     ("6291", "Gastos de representación", "gasto"),
+    ("6292", "Gastos de manutención en desplazamientos", "gasto"),
     ("678", "Gastos excepcionales y donaciones", "gasto"),
     ("4400", "Deudores por suplidos y provisiones de clientes", "activo"),
     ("206", "Aplicaciones informáticas", "activo"),
@@ -96,7 +97,8 @@ TIPOS_GASTO = {
     "626": "Comisiones bancarias",
     "627": "Publicidad y web",
     "631": "Tasas e impuestos propios",
-    "6291": "Gastos de representación (comidas con clientes…)",
+    "6291": "Comida con clientes o proveedores (representación)",
+    "6292": "Comida en viaje de trabajo (manutención)",
     "678": "Donaciones (no deducibles)",
     "600": "Material y compras",
     "640": "Sueldos",
@@ -118,6 +120,11 @@ CLASES_BIEN = {
     "214": ("Útiles y herramientas", "30", "2814"),
 }
 NO_DEDUCIBLES = {"678"}            # tipos de gasto que nunca restan en el IRPF
+IVA_NO_DEDUCIBLE = {"6291"}        # atenciones a clientes: su IVA no se deduce nunca (art. 96 LIVA)
+MANUTENCION = "6292"
+LIMITE_MANUTENCION = {False: 2667, True: 5334}   # €/día en España: sin pernoctar / pernoctando fuera
+LIMITE_REPRESENTACION = Decimal("0.01")          # 1 % de la cifra de negocios del año
+JUSTIFICANTES = {"factura", "ticket_nif", "ticket", "recibo"}
 ESCASO_VALOR_CENT = 30000          # bienes de hasta 300 € (sin IVA): se pueden amortizar enteros el primer año
 LIMITE_ESCASO_VALOR_CENT = 2500000  # con un límite de 25.000 € al año
 GRUPOS_GASTO = {"comunes": "Gastos comunes", "arquitectura": "Gastos de arquitectura",
@@ -353,7 +360,13 @@ TIPOS = {
                 Campo("asume_socio", "Si lo paga un socio, lo asume él (CEREN no se lo devuelve)", "casilla", True),
                 Campo("socio_imputado", "A nombre de un socio (lo paga CEREN; solo para saberlo)",
                       "socio_opcional", True),
-                Campo("no_deducible", "No deducible en el IRPF (sin justificante, donación…)", "casilla", True)]),
+                Campo("no_deducible", "No deducible en el IRPF (sin justificante, donación…)", "casilla", True),
+                Campo("justificante", "Justificante", "justificante", True,
+                      ayuda="un ticket sin el NIF de CEREN no permite deducir el IVA"),
+                Campo("pago_electronico", "Comida en viaje: pagada con tarjeta, Bizum o transferencia", "casilla", True,
+                      ayuda="en efectivo no es deducible"),
+                Campo("pernocta", "Comida en viaje: se durmió fuera (límite 53,34 €/día en lugar de 26,67 €)",
+                      "casilla", True)]),
     "gasto_sin_factura": dict(
         nombre="Gasto sin factura", grupo="Gastos",
         ayuda="Comisiones del banco, recibos de seguros, cuotas... sin IVA que deducir.",
@@ -604,6 +617,43 @@ def preparar(con, tipo: str, datos: dict) -> Plan:
     return g(con, fecha, concepto, datos)
 
 
+def _coste_gastos(con, tipo_gasto: str, desde: str, hasta: str, socio: str | None = None) -> int:
+    """Lo ya apuntado en un tipo de gasto entre dos fechas (lo que resta en el resultado), opcionalmente de un socio."""
+    filas = con.execute(
+        """SELECT o.datos, SUM(ap.debe_cent - ap.haber_cent) AS coste FROM operaciones o
+           JOIN apuntes ap ON ap.asiento_id = o.asiento_id
+           WHERE o.estado = 'activa' AND ap.cuenta = ? AND o.fecha BETWEEN ? AND ? GROUP BY o.id""",
+        (tipo_gasto, desde, hasta)).fetchall()
+    return sum(f["coste"] for f in filas
+               if socio is None or (json.loads(f["datos"]).get("socio_imputado") or "") == (socio or ""))
+
+
+def _exceso_manutencion(con, fecha, coste, socio, d, detalle) -> int:
+    """Comida en viaje de trabajo: en efectivo no es deducible; con medio electrónico, hasta el límite diario."""
+    if not d.get("pago_electronico"):
+        detalle.append(("Comida pagada en efectivo: no deducible en el IRPF", coste))
+        return coste
+    limite = LIMITE_MANUTENCION[bool(d.get("pernocta"))]
+    ya = _coste_gastos(con, MANUTENCION, fecha, fecha, socio)
+    exceso = max(0, ya + coste - limite) if ya < limite else coste
+    if exceso:
+        detalle.append((f"Pasa del límite diario de {_eur(limite)} € por persona: no deducible", min(exceso, coste)))
+    return min(exceso, coste)
+
+
+def _exceso_representacion(con, fecha, coste, detalle) -> int:
+    """Atenciones a clientes: deducibles hasta el 1 % de la cifra de negocios del año (estimada con lo facturado)."""
+    anio = fecha[:4]
+    ingresos = -_movimiento(con, ["705"], f"{anio}-01-01", f"{anio}-12-31")
+    limite = _r(D(max(ingresos, 0)) * LIMITE_REPRESENTACION)
+    ya = _coste_gastos(con, "6291", f"{anio}-01-01", f"{anio}-12-31")
+    exceso = min(coste, max(0, ya + coste - limite))
+    if exceso:
+        detalle.append((f"Pasa del 1 % de la cifra de negocios ({_eur(limite)} € con lo facturado hasta hoy): "
+                        "no deducible", exceso))
+    return exceso
+
+
 class _Preparar:
     @staticmethod
     def factura_emitida(con, fecha, concepto, d) -> Plan:
@@ -756,7 +806,12 @@ class _Preparar:
         if imputado:
             _banco(con, imputado, "Gasto de un socio", ("socio",))
         no_deducible = bool(d.get("no_deducible")) or tipo_gasto in NO_DEDUCIBLES
-        deducible = grupo != "exenta"
+        justificante = d.get("justificante") or ("factura" if con_factura else "recibo")
+        if justificante not in JUSTIFICANTES:
+            raise DatoInvalido("Tipo de justificante desconocido.")
+        # El IVA solo se deduce con factura (o ticket con el NIF de CEREN) y nunca en atenciones a clientes
+        # ni en la actividad exenta: si no, va al gasto.
+        deducible = grupo != "exenta" and justificante != "ticket" and tipo_gasto not in IVA_NO_DEDUCIBLE
         inversion = tipo_gasto in CLASES_BIEN
         coste = base + (0 if deducible else cuota_iva)
         lineas = [Linea(tipo_gasto, debe_cent=coste, tercero_id=proveedor, expediente_id=id_e)]
@@ -794,6 +849,14 @@ class _Preparar:
         detalle.append(("Total a pagar", total))
         if imputado:
             detalle.append((f"A nombre de {_bolsa(con, imputado)['nombre']} (lo paga CEREN)", coste))
+        importe_no_deducible = coste if no_deducible else 0
+        if tipo_gasto == MANUTENCION and not no_deducible:
+            importe_no_deducible = _exceso_manutencion(con, fecha, coste, imputado, d, detalle)
+        elif tipo_gasto == "6291" and not no_deducible:
+            importe_no_deducible = _exceso_representacion(con, fecha, coste, detalle)
+        if cuota_iva and not deducible and con_factura and grupo != "exenta":
+            detalle.append(("IVA no deducible: " + ("ticket sin el NIF de CEREN" if justificante == "ticket"
+                                                     else "atenciones a clientes"), cuota_iva))
         if no_deducible:
             detalle.append(("No deducible en el IRPF (cuenta en el resultado, no en los impuestos)", coste))
         bien = None
@@ -808,7 +871,8 @@ class _Preparar:
                     nombre + (f" · factura {numero}" if numero else ""), total, lineas, id_e, proveedor, numero,
                     pendiente=pagador == "pendiente", grupo=grupo, detalle=detalle,
                     iva=[_linea_iva("soportado", b, p, c, deducible, inversion) for b, p, c in tramos], bien=bien,
-                    datos_extra={"socio_imputado": imputado or "", "no_deducible": "1" if no_deducible else ""})
+                    datos_extra={"socio_imputado": imputado or "", "no_deducible": "1" if no_deducible else "",
+                                 "importe_no_deducible": importe_no_deducible, "justificante": justificante})
 
     @staticmethod
     def gasto_factura(con, fecha, concepto, d) -> Plan:
@@ -1009,6 +1073,10 @@ def deshacer(con, id_op: str, motivo: str = "", usuario_id: str | None = None, *
             from . import proformas
 
             proformas.desvincular_factura(con, id_op)
+        if op["tipo"] in ("gasto_factura", "gasto_sin_factura"):
+            from . import recibidos
+
+            recibidos.al_deshacer(con, id_op)
 
 
 # --- Presentación: entra / sale ---------------------------------------------------------------------

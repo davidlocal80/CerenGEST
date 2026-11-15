@@ -10,16 +10,18 @@ import threading
 import webbrowser
 from pathlib import Path
 
-from .. import claves, copias, entidad
+from .. import claves, copias, entidad, equipo
 from ..demo import ID_DEMO, completar_demo_fase2, crear_demo
 from . import crear_app
 
-RAIZ = Path(__file__).resolve().parents[2]
-CARPETA_DATOS = RAIZ / "datos"
-CARPETA_COPIAS = RAIZ / "copias"
-CARPETA_EXPORTACIONES = RAIZ / "exportaciones"
-CARPETA_PLANTILLAS = RAIZ / "plantillas"
-CARPETA_DOCUMENTOS = RAIZ / "exportaciones" / "documentos"  # con las carpetas de expediente irán allí
+# Rutas de este equipo (Configuración → Este equipo); sin configurar, las de siempre.
+RUTAS = equipo.leer()
+CARPETA_DATOS = RUTAS["datos"]
+CARPETA_COPIAS = RUTAS["copias"]
+CARPETA_EXPORTACIONES = RUTAS["exportaciones"]
+CARPETA_PLANTILLAS = RUTAS["plantillas"]
+CARPETA_DOCUMENTOS = RUTAS["expedientes"]
+CARPETA_RECIBIDOS = RUTAS["recibidos"]
 
 
 def main() -> None:
@@ -51,7 +53,7 @@ def main() -> None:
     crear_si_faltan(CARPETA_PLANTILLAS)
     app = crear_app(con, recuperacion, clave=clave, carpeta_copias=CARPETA_COPIAS,
                     carpeta_exportaciones=CARPETA_EXPORTACIONES, carpeta_plantillas=CARPETA_PLANTILLAS,
-                    carpeta_documentos=CARPETA_DOCUMENTOS)
+                    carpeta_documentos=CARPETA_DOCUMENTOS, carpeta_recibidos=CARPETA_RECIBIDOS)
     url = f"http://127.0.0.1:{args.puerto}/"
     if not args.sin_navegador:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()

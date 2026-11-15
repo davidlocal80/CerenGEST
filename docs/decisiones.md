@@ -198,3 +198,42 @@ Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante 
 - La extensión rellena también el contacto del emisor (si está vacío) y del cliente, y en el pago la observación «Indique el número de factura en el concepto». El botón está abajo a la izquierda (a la derecha está la ayuda de la AEAT).
 - Seguridad de la extensión: su clave no es la clave de la entidad ni sirve para descifrarla. Es una clave aparte de este equipo, que solo permite leer las proformas pendientes y los datos de una (cliente, concepto, importes), únicamente mientras CerenGEST está abierto y desde este mismo equipo (127.0.0.1). Las páginas web no pueden usarla: piden una cabecera propia que el navegador no les deja enviar a otro sitio. Se puede cambiar en cualquier momento («Cambiar la clave»).
 - Líneas de la factura: casi siempre una. Alguna vez se desglosa en dos o tres para aclarar al cliente qué y cuánto se le factura. La proforma admite hasta 3 líneas opcionales (descripción e importe): la base es su suma y el concepto queda como descripción general. La extensión añade un producto/servicio por línea en la AEAT, y la plantilla de ejemplo de la proforma las muestra (la plantilla propia del estudio necesita el bucle `{%tr for l in proforma.lineas %}` para mostrarlas).
+
+## Fase 6: facturas y tickets recibidos (15/11/2026)
+- Las facturas llegan por todas las vías: PDF por correo, papel, alguna electrónica y los portales de suministros, de los que a menudo no se descargan.
+- Rutas de cada equipo: Configuración → «Este equipo». Se guardan en %APPDATA%\CerenGEST\equipo.json, no se sincronizan y, si no se configuran, se usan las de siempre. Son: datos, sincronización (Dropbox), recibidos (Dropbox), carpetas de expedientes, plantillas, copias y exportaciones.
+- Bandeja: Contabilidad → «Facturas y tickets recibidos».
+  - Los documentos se suben, o se dejan en <recibidos>/Entrada (también desde el móvil) y se recogen con un botón.
+  - Se archivan en <recibidos>/<año>/, sin duplicados: los repetidos van a Entrada/Repetidos.
+  - Se validan con el documento al lado: el gasto se apunta enlazado al documento.
+  - Cada proveedor se propone como en su última factura (tipo de gasto, pagador, socio…).
+  - Si el gasto se deshace, el documento vuelve a estar por revisar.
+- Justificante de cada gasto: factura, ticket con el NIF de CEREN, ticket sin él (el IVA no se deduce) o recibo sin IVA.
+- Comidas (ver docs/gastos_deducibles.md):
+  - comida con clientes (6291): el IVA no se deduce; lo que pase del 1 % de lo facturado en el año queda como no deducible;
+  - comida en viaje de trabajo (6292): en efectivo no es deducible; con pago electrónico, hasta 26,67 €/día por persona (53,34 € si se pernocta fuera), y el exceso no es deducible.
+- Vivienda afecta de un socio (Contabilidad → «Gastos de la vivienda»):
+  - metros y fecha de afectación;
+  - recibos con su parte deducible (suministros: 30 % de la parte afecta; inmueble: la parte afecta);
+  - resumen anual por socio para su IRPF;
+  - no es gasto de CEREN.
+- Lector local (cerengest/lector.py), de lo más fiable a lo menos:
+  - XML Facturae y UBL: datos exactos, con el IVA por tipos;
+  - QR de VERI*FACTU, en el PDF o en la foto: NIF, número, fecha y total, con enlace para cotejar la factura en la AEAT;
+  - texto del PDF por reglas: NIF del proveedor (sin tomar el de CEREN), número, fecha, base, IVA, retención y total, con aviso si la base y el IVA no dan el total.
+  - Las fotos solo se leen por su QR; el texto de una foto queda para Claude. Si el proveedor leído no existe, se ofrece darlo de alta. Botón «Leer de nuevo».
+  - Librerías: pypdf, pypdfium2, Pillow y zxing-cpp.
+- Pendiente: adjuntos de Outlook (fase 3).
+- Facturas recurrentes que faltan (cerengest/recurrentes.py):
+  - con el historial de gastos, detecta los proveedores que facturan cada mes o cada trimestre y su día habitual. Se agrupan por proveedor o, si no lo hay (los migrados del Excel), por la primera palabra del concepto;
+  - exige importes estables (±30 %) y excluye desplazamientos, gasolina, comidas y donaciones;
+  - si ha pasado el día habitual más una semana y no está la factura del periodo, avisa en la bandeja y en Inicio, solo de los últimos 4 meses;
+  - cada aviso se puede ignorar («No avisar»).
+  - Con los datos de 2025 detecta como mensuales Artilugio, Finetwork, Ionos, O2 y Pepephone.
+- Lector con Claude (cerengest/lector_claude.py), último recurso para fotos de tickets sin QR y PDF escaneados:
+  - solo a petición de un socio en cada documento («Leer con Claude», con confirmación): el documento sale del ordenador; nunca automático;
+  - dos formas intercambiables, elegidas en «Este equipo» (equipo.json, sección «lector», sin sincronizar):
+    - Claude Code instalado en el equipo: «claude -p» sin conversación, solo con la herramienta Read y en la carpeta del documento; usa la suscripción;
+    - API de Anthropic (modelo claude-opus-5-5, esfuerzo bajo, salida JSON con esquema): la clave se guarda en el almacén de credenciales de Windows (keyring), nunca en la base, en equipo.json ni en Dropbox;
+  - tope mensual de la API por equipo (5 € por defecto; se compara con lo gastado en dólares, aprox. 1–3 céntimos por documento). El uso se anota en la tabla uso_lector (M20), sincronizada;
+  - la respuesta pasa por las mismas comprobaciones que el lector local: nunca toma el NIF de CEREN como proveedor, avisa si las bases y el IVA no suman el total, si el destinatario no es CEREN y de las dudas que indique Claude. Lo leído es siempre una propuesta que se revisa.

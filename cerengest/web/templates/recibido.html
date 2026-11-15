@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "_buscador.html" import buscador_tercero %}
+{% block titulo %}{{ doc.nombre }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('recibidos') }}">← Facturas y tickets recibidos</a></p>
+<h1>{{ doc.nombre }}</h1>
+<p class="sub">{{ TIPOS_RECIBIDO[doc.tipo] }} · {{ ESTADOS_RECIBIDO[doc.estado] }} · recibido el {{ doc.recibido[:10] | fecha }}
+  {% if doc.notas %}· {{ doc.notas }}{% endif %}</p>
+
+<div class="dos" style="align-items:start">
+  <div class="panel" style="position:sticky;top:8px">
+    {% if doc.ruta.lower().endswith('.pdf') %}
+      <iframe src="{{ url_for('recibido_archivo', id_doc=doc.id) }}" style="width:100%;height:80vh;border:0"></iframe>
+    {% elif doc.ruta.lower().endswith('.xml') %}
+      <p><a href="{{ url_for('recibido_archivo', id_doc=doc.id) }}" target="_blank">Abrir el XML</a></p>
+    {% else %}
+      <img src="{{ url_for('recibido_archivo', id_doc=doc.id) }}" alt="{{ doc.nombre }}" style="max-width:100%">
+    {% endif %}
+  </div>
+
+  <div>
+  {% if doc.estado == 'pendiente' %}
+    <form method="post" class="fila" style="margin-bottom:8px">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <label>Es<select name="tipo" onchange="this.form.submit()">{% for k, t in TIPOS_RECIBIDO.items() %}<option value="{{ k }}" {{ 'selected' if doc.tipo == k }}>{{ t }}</option>{% endfor %}</select></label>
+      <input type="hidden" name="accion" value="tipo">
+    </form>
+
+    {% if doc.tipo == 'vivienda' %}
+    <form method="post" class="panel">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <p class="sub">No es gasto de CEREN: se anota para que el socio lo reste en su IRPF (suministros: el 30 % de la parte
+        afecta; IBI, comunidad, seguro...: la parte afecta). Ver <a href="{{ url_for('vivienda') }}">Gastos de la vivienda</a>.</p>
+      <div class="campos">
+        <label>Socio<select name="socio" required>{% for b in socios %}<option value="{{ b.codigo }}">{{ b.nombre }}</option>{% endfor %}</select></label>
+        <label>Fecha<input type="date" name="fecha" value="{{ datos.fecha }}" required></label>
+        <label class="ancho">Concepto<input name="concepto" placeholder="Luz octubre, IBI 2026..." required></label>
+        <label>Clase<select name="clase"><option value="suministro">Suministro (luz, agua, gas, teléfono, internet)</option>
+          <option value="inmueble">Gasto del inmueble (IBI, comunidad, seguro, intereses, alquiler)</option></select></label>
+        <label>Importe del recibo (€)<input name="importe" value="{{ datos.total }}" inputmode="decimal" required></label>
+      </div>
+      <p><button name="accion" value="vivienda" class="primario">Anotar</button></p>
+    </form>
+    {% else %}
+    {% if datos._fuente %}<p class="aviso ok">Leído del {{ datos._fuente }}: revisa los datos antes de validar.
+      {% if datos._verifactu %}<a href="{{ datos._verifactu }}" target="_blank" rel="noopener">Cotejar en la AEAT</a>{% endif %}</p>
+    {% else %}<p class="sub">No se ha podido leer nada del documento: rellena los datos.</p>{% endif %}
+    <form method="post" style="margin:-6px 0 8px"><input type="hidden" name="_token" value="{{ token }}">
+      <button name="accion" value="releer" class="enlace">Leer de nuevo</button>
+      {% if doc.estado == 'pendiente' %}{% set motivo = claude_no_disponible() %}
+      {% if not motivo %}· <button name="accion" value="claude" class="enlace"
+        onclick="return confirm('El documento se enviará a Claude (Anthropic) para leerlo. ¿Seguir?')">Leer con Claude</button>
+        <span class="sub">(el documento sale del ordenador)</span>
+      {% else %}<span class="sub">· {{ motivo }}</span>{% endif %}{% endif %}</form>
+    {% for a in datos._avisos %}<p class="aviso importante">{{ a }}</p>{% endfor %}
+    {% if datos._proveedor_nuevo %}
+    <form method="post" class="aviso importante fila">
+      <input type="hidden" name="_token" value="{{ token }}">
+      El proveedor con NIF <strong>{{ datos._proveedor_nuevo.nif }}</strong> no está dado de alta.
+      <input type="hidden" name="nif" value="{{ datos._proveedor_nuevo.nif }}">
+      <input name="nombre" value="{{ datos._proveedor_nuevo.nombre }}" placeholder="Nombre o razón social" required>
+      <button name="accion" value="alta_proveedor">Dar de alta</button>
+    </form>
+    {% endif %}
+    <form method="get" class="fila" style="margin-bottom:8px">
+      <label>Proveedor {{ buscador_tercero('tercero', datos.get('tercero', ''), nombre_tercero(datos.get('tercero', '')), tipo='proveedores', nuevo=True) }}</label>
+      <button>Proponer como la última vez</button>
+      <span class="sub">Rellena el tipo de gasto, quién lo paga, el socio... como en el último gasto de ese proveedor.</span>
+    </form>
+    <form method="post" class="panel">
+      <input type="hidden" name="_token" value="{{ token }}">
+      {% set t = TIPOS_OPERACION['gasto_factura'] %}{% set tipo = 'gasto_factura' %}
+      {% include "_campos_operacion.html" %}
+      <p class="fila"><button name="accion" value="previa">Ver cómo queda</button>
+        <button name="accion" value="validar" class="primario">Validar y apuntar el gasto</button></p>
+    </form>
+    {% include "_resultado_plan.html" %}
+    {% endif %}
+
+    <details class="panel" style="margin-top:12px"><summary>Descartar (no es una factura, está repetido...)</summary>
+      <form method="post" class="fila"><input type="hidden" name="_token" value="{{ token }}">
+        <input name="motivo" placeholder="motivo"><button name="accion" value="descartar">Descartar</button></form>
+    </details>
+  {% elif doc.estado == 'descartado' %}
+    <form method="post"><input type="hidden" name="_token" value="{{ token }}">
+      <button name="accion" value="recuperar">Volver a revisarlo</button></form>
+  {% else %}
+    <p class="aviso ok">Validado{% if doc.validado_en %} el {{ doc.validado_en[:10] | fecha }}{% endif %}.
+      {% if doc.operacion_id %}Su gasto está en <a href="{{ url_for('contabilidad_movimientos') }}">Movimientos</a>; si se deshace, el documento vuelve a estar por revisar.{% endif %}</p>
+  {% endif %}
+  </div>
+</div>
+{% endblock %}

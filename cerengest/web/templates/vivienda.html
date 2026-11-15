@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block titulo %}Gastos de la vivienda{% endblock %}
+{% block contenido %}
+<h1>Gastos de la vivienda de los socios</h1>
+<p class="sub">Para el socio que trabaja en su casa. No es gasto de CEREN: cada socio resta la parte deducible en su IRPF.
+  Suministros (luz, agua, gas, teléfono, internet): el 30 % de la parte afecta. Gastos del inmueble (IBI, comunidad,
+  seguro, intereses, alquiler): la parte afecta. Hay que declarar la afectación en la censal. Pendiente de confirmar con la asesoría.</p>
+
+<div class="dos">
+  <form method="post" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h2 style="margin-top:0">Vivienda afecta</h2>
+    <div class="campos">
+      <label>Socio<select name="socio">{% for c, n in socios.items() %}<option value="{{ c }}">{{ n }}</option>{% endfor %}</select></label>
+      <label>Metros de la vivienda<input name="m2_total" inputmode="decimal" required></label>
+      <label>Metros del despacho<input name="m2_afectos" inputmode="decimal" required></label>
+      <label>Desde<input type="date" name="desde" value="{{ hoy }}" required></label>
+    </div>
+    <p><button name="accion" value="afectar" class="primario">Guardar</button></p>
+    <div class="tabla"><table>
+      <tr><th>Socio</th><th class="num">m²</th><th class="num">Despacho</th><th class="num">% afecto</th><th>Desde</th><th>Hasta</th></tr>
+      {% for a in afectaciones %}<tr><td>{{ socios.get(a.socio, a.socio) }}</td><td class="num">{{ a.m2_total | numero }}</td>
+        <td class="num">{{ a.m2_afectos | numero }}</td><td class="num">{{ (a.m2_afectos / a.m2_total * 100) | round(1) }} %</td>
+        <td>{{ a.desde | fecha }}</td><td>{{ a.hasta | fecha if a.hasta else '—' }}</td></tr>
+      {% else %}<tr><td colspan="6" class="sub">Ningún socio tiene vivienda afecta.</td></tr>{% endfor %}
+    </table></div>
+  </form>
+
+  <form method="post" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h2 style="margin-top:0">Anotar un recibo a mano</h2>
+    <p class="sub">También desde «Facturas y tickets recibidos», marcándolo como «Recibo de la vivienda de un socio».</p>
+    <div class="campos">
+      <label>Socio<select name="socio">{% for c, n in socios.items() %}<option value="{{ c }}">{{ n }}</option>{% endfor %}</select></label>
+      <label>Fecha<input type="date" name="fecha" value="{{ hoy }}" required></label>
+      <label class="ancho">Concepto<input name="concepto" required></label>
+      <label>Clase<select name="clase"><option value="suministro">Suministro</option><option value="inmueble">Gasto del inmueble</option></select></label>
+      <label>Importe (€)<input name="importe" inputmode="decimal" required></label>
+    </div>
+    <p><button name="accion" value="gasto">Anotar</button></p>
+  </form>
+</div>
+
+<form class="fila" method="get"><h2 style="margin:0">Año</h2>
+  <select name="anio" onchange="this.form.submit()">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>
+<div class="tabla"><table>
+  <tr><th>Socio</th><th class="num">Suministros</th><th class="num">Gastos del inmueble</th><th class="num">Deducible en su IRPF</th></tr>
+  {% for r in resumen %}<tr><td>{{ socios.get(r.socio, r.socio) }}</td><td class="num">{{ r.suministro | euros }}</td>
+    <td class="num">{{ r.inmueble | euros }}</td><td class="num"><strong>{{ r.deducible | euros }}</strong></td></tr>
+  {% else %}<tr><td colspan="4" class="sub">Sin recibos en {{ anio }}.</td></tr>{% endfor %}
+</table></div>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Socio</th><th>Concepto</th><th>Clase</th><th class="num">Importe</th><th class="num">Deducible</th><th></th></tr>
+  {% for g in gastos %}<tr><td>{{ g.fecha | fecha }}</td><td>{{ socios.get(g.socio, g.socio) }}</td><td>{{ g.concepto }}</td>
+    <td>{{ 'Suministro' if g.clase == 'suministro' else 'Inmueble' }}</td><td class="num">{{ g.importe_cent | euros }}</td>
+    <td class="num">{{ g.deducible_cent | euros }}</td>
+    <td><form method="post" style="margin:0"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="gasto" value="{{ g.id }}">
+      <input type="hidden" name="anio" value="{{ anio }}"><button name="accion" value="anular" class="enlace">Anular</button></form></td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

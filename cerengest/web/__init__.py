@@ -19,6 +19,7 @@ from .. import copias, entidad
 from .. import horas as horas_mod
 from .. import presupuestos as presupuestos_mod
 from .. import proformas as proformas_mod
+from .. import recurrentes
 from .. import expedientes as exp
 from .. import terceros as ter
 from ..bd import transaccion
@@ -109,7 +110,8 @@ AREAS = [
         ("Cierre del ejercicio", "contabilidad_cierre", ("contabilidad_cierre",), ""),
         ("Libro diario (asesor)", "contabilidad_diario", ("contabilidad_diario", "asiento"), ""),
         ("Facturas emitidas", "contabilidad_facturas", ("contabilidad_facturas",), ""),
-        ("Facturas recibidas", None, (), "fase 6"),
+        ("Facturas y tickets recibidos", "recibidos", ("recibido",), ""),
+        ("Gastos de la vivienda (socios)", "vivienda", ("vivienda",), ""),
         ("Importar el banco", None, (), "fase 7"),
         ("Modelos de impuestos", None, (), "fase 8"),
     ]),
@@ -120,6 +122,7 @@ AREAS = [
         ("Técnicos", "tecnicos", ("tecnico",), ""),
         ("Equipo y coste hora", "equipo_pantalla", ("equipo",), ""),
         ("Costes de obras", "costes_obras", ("costes_obras",), ""),
+        ("Este equipo (carpetas)", "este_equipo", ("este_equipo",), ""),
         ("Personal y nóminas", None, (), "fase 10"),
     ]),
 ]
@@ -149,7 +152,8 @@ def opcion_activa(endpoint: str | None) -> str | None:
 
 def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None = None,
               carpeta_copias: Path | None = None, carpeta_exportaciones: Path | None = None,
-              carpeta_plantillas: Path | None = None, carpeta_documentos: Path | None = None) -> Flask:
+              carpeta_plantillas: Path | None = None, carpeta_documentos: Path | None = None,
+              carpeta_recibidos: Path | None = None) -> Flask:
     app = Flask(__name__)
     app.secret_key = secrets.token_bytes(32)
     token = secrets.token_urlsafe(32)
@@ -210,6 +214,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             "bancos": cont.saldo(con, "572"),
             "pendiente_cobro": cont.saldo(con, "430"),
             "cambios_sin_enviar": con.execute("SELECT count(*) FROM sync_cambios").fetchone()[0],
+            "facturas_faltan": len(recurrentes.faltan(con)),
+            "recibidos_pendientes": con.execute("SELECT count(*) FROM documentos_recibidos"
+                                                " WHERE estado = 'pendiente'").fetchone()[0],
         }
         recientes = con.execute(
             """SELECT e.*, t.nombre AS cliente FROM expedientes e LEFT JOIN terceros t ON t.id = e.cliente_id
@@ -528,4 +535,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import contabilidad_web
 
     contabilidad_web.registrar(app, con, ejecutar, volver)
+
+    from . import recibidos_web
+
+    recibidos_web.registrar(app, con, ejecutar, volver, carpeta_recibidos)
     return app

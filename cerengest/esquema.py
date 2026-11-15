@@ -735,6 +735,84 @@ ALTER TABLE proformas ADD COLUMN lineas TEXT;
 """
 
 
+# Fase 6: facturas y tickets recibidos (bandeja), vivienda afecta de los socios y sus gastos.
+_M18 = """
+CREATE TABLE documentos_recibidos (
+    id            TEXT PRIMARY KEY,
+    hash          TEXT NOT NULL,              -- sha256 del archivo: evita duplicados
+    nombre        TEXT NOT NULL,              -- nombre original
+    ruta          TEXT NOT NULL,              -- relativa a la carpeta de recibidos de cada equipo
+    tipo          TEXT NOT NULL DEFAULT 'factura' CHECK (tipo IN ('factura', 'ticket', 'vivienda')),
+    estado        TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'validado', 'descartado')),
+    origen        TEXT NOT NULL DEFAULT 'subido',   -- subido, entrada, correo...
+    recibido      TEXT NOT NULL,
+    lectura       TEXT,                       -- JSON: lo leído del documento (propuesta)
+    operacion_id  TEXT REFERENCES operaciones(id),
+    gasto_vivienda_id TEXT,
+    validado_por  TEXT,
+    validado_en   TEXT,
+    notas         TEXT,
+    modificado    TEXT NOT NULL
+);
+CREATE INDEX documentos_recibidos_hash ON documentos_recibidos(hash);
+CREATE INDEX documentos_recibidos_estado ON documentos_recibidos(estado);
+
+CREATE TABLE viviendas_afectas (
+    id          TEXT PRIMARY KEY,
+    socio       TEXT NOT NULL,                -- código de la bolsa del socio (socio_david)
+    m2_total    REAL NOT NULL,
+    m2_afectos  REAL NOT NULL,
+    desde       TEXT NOT NULL,
+    hasta       TEXT,
+    notas       TEXT,
+    creado      TEXT NOT NULL
+);
+
+CREATE TABLE gastos_vivienda (
+    id              TEXT PRIMARY KEY,
+    socio           TEXT NOT NULL,
+    fecha           TEXT NOT NULL,
+    concepto        TEXT NOT NULL,
+    clase           TEXT NOT NULL CHECK (clase IN ('suministro', 'inmueble')),
+    importe_cent    INTEGER NOT NULL,
+    deducible_cent  INTEGER NOT NULL,
+    documento_id    TEXT REFERENCES documentos_recibidos(id),
+    estado          TEXT NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'anulado')),
+    creado          TEXT NOT NULL
+);
+CREATE INDEX gastos_vivienda_socio ON gastos_vivienda(socio, fecha);
+"""
+
+
+def _semillas_m18(con) -> None:
+    from . import operaciones
+
+    operaciones.sembrar(con)
+
+
+# Avisos de facturas recurrentes que faltan: los que se deciden ignorar.
+_M19 = """
+CREATE TABLE avisos_ignorados (
+    clave    TEXT NOT NULL,
+    periodo  TEXT NOT NULL,
+    creado   TEXT NOT NULL,
+    PRIMARY KEY (clave, periodo)
+);
+"""
+
+_M20 = """
+CREATE TABLE uso_lector (
+    id              TEXT PRIMARY KEY,
+    fecha           TEXT NOT NULL,
+    documento_id    TEXT,
+    forma           TEXT NOT NULL,          -- api | claude_code
+    tokens_entrada  INTEGER NOT NULL DEFAULT 0,
+    tokens_salida   INTEGER NOT NULL DEFAULT 0,
+    coste_micro     INTEGER NOT NULL DEFAULT 0   -- millonésimas de dólar
+);
+"""
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -754,6 +832,9 @@ MIGRACIONES = [
     (_M15, _semillas_m15),
     (_M16, None),
     (_M17, None),
+    (_M18, _semillas_m18),
+    (_M19, None),
+    (_M20, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

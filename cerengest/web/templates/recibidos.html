@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titulo %}Facturas y tickets recibidos{% endblock %}
+{% block contenido %}
+<h1>Facturas y tickets recibidos</h1>
+<p class="sub">Sube los PDF o las fotos, o déjalos en la carpeta de entrada (también desde el móvil) y pulsa «Recoger».
+  Cada documento se revisa junto a sus datos y, al validarlo, se apunta el gasto enlazado a él.</p>
+
+{% if faltan %}
+<div class="panel">
+  <h2 style="margin-top:0">Facturas que faltan</h2>
+  <p class="sub">Proveedores que facturan cada mes o cada trimestre y de los que no está apuntada la factura del periodo.
+    Descárgala del portal (o pide que la envíen por correo) y súbela. Si no va a llegar, «No avisar».</p>
+  <div class="tabla"><table>
+    <tr><th>Proveedor</th><th>Falta la de</th><th>Cada</th><th class="num">Importe habitual</th><th></th></tr>
+    {% for a in faltan %}<tr><td>{{ a.proveedor }}</td><td>{{ a.texto }}</td><td>{{ a.cada }} (hacia el día {{ a.dia }})</td>
+      <td class="num">{{ a.importe | euros }}</td>
+      <td><form method="post" action="{{ url_for('recibidos_no_avisar') }}" style="margin:0">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="clave" value="{{ a.clave }}">
+        <input type="hidden" name="periodo" value="{{ a.periodo }}"><button class="enlace">No avisar</button></form></td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endif %}
+
+<div class="dos">
+  <form class="panel" method="post" action="{{ url_for('recibidos_subir') }}" enctype="multipart/form-data">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h2 style="margin-top:0">Subir</h2>
+    <p><input type="file" name="archivos" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.xml"></p>
+    <p class="fila"><label>Son<select name="tipo">{% for k, t in TIPOS_RECIBIDO.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></label>
+      <button class="primario">Subir</button></p>
+  </form>
+  <form class="panel" method="post" action="{{ url_for('recibidos_recoger') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h2 style="margin-top:0">Carpeta de entrada</h2>
+    <p class="sub"><code>{{ entrada }}</code></p>
+    <p><button>Recoger de la carpeta de entrada</button></p>
+  </form>
+</div>
+
+<p class="fila">
+  {% for k, t in ESTADOS_RECIBIDO.items() %}<a href="{{ url_for('recibidos', estado=k) }}" class="{{ 'etiqueta encargo' if estado == k else 'etiqueta' }}">{{ t }}</a>{% endfor %}
+  <a href="{{ url_for('recibidos', estado='') }}" class="{{ 'etiqueta encargo' if not estado else 'etiqueta' }}">Todos</a>
+</p>
+<div class="tabla"><table>
+  <tr><th>Recibido</th><th>Documento</th><th>Tipo</th><th>Estado</th><th>Gasto</th><th></th></tr>
+  {% for d in lista %}
+  <tr><td>{{ d.recibido[:10] | fecha }}</td><td>{{ d.nombre }}</td><td>{{ TIPOS_RECIBIDO[d.tipo] }}</td>
+    <td>{{ ESTADOS_RECIBIDO[d.estado] }}</td>
+    <td>{% if d.operacion_id %}{{ d.proveedor or '' }} {{ d.referencia or '' }} · {{ d.importe_cent | euros }}{% endif %}</td>
+    <td><a href="{{ url_for('recibido', id_doc=d.id) }}">{{ 'Revisar' if d.estado == 'pendiente' else 'Ver' }}</a></td></tr>
+  {% else %}
+  <tr><td colspan="6" class="sub">Nada {{ ESTADOS_RECIBIDO.get(estado, '').lower() }}.</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

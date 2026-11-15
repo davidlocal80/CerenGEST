@@ -1,0 +1,22 @@
+{% if plan %}
+<div class="dos">
+  <div class="panel">
+    <h2 style="margin-top:0">Cuentas hechas</h2>
+    <div class="tabla"><table>
+      {% for et, v in plan.detalle %}<tr><td>{{ et }}</td><td class="num">{{ v | euros }}</td></tr>{% endfor %}
+    </table></div>
+  </div>
+  <div class="panel">
+    <h2 style="margin-top:0">Así queda</h2>
+    <div class="tabla"><table>
+      <tr><th>Bolsa</th><th>Qué pasa</th><th class="num">Importe</th></tr>
+      {% for q in queda %}<tr><td>{{ q.bolsa }}{% if q.detalle %} <span class="sub">· {{ q.detalle }}</span>{% endif %}</td>
+        <td><span class="{{ 'entra' if q.entra else 'sale' }}">{{ q.palabra }}</span></td><td class="num">{{ q.importe | euros }}</td></tr>{% endfor %}
+    </table></div>
+    <details><summary class="sub">Asiento (para el asesor)</summary>
+      <div class="tabla"><table><tr><th>Cuenta</th><th class="num">Debe</th><th class="num">Haber</th></tr>
+      {% for l in plan.lineas %}<tr><td>{{ l.cuenta }}</td><td class="num">{{ l.debe_cent | euros if l.debe_cent }}</td><td class="num">{{ l.haber_cent | euros if l.haber_cent }}</td></tr>{% endfor %}
+      </table></div></details>
+  </div>
+</div>
+{% endif %}

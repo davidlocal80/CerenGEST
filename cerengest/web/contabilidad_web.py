@@ -21,7 +21,10 @@ def registrar(app, con, ejecutar, volver):
         f = con.execute("SELECT nombre FROM terceros WHERE id = ?", (id_t,)).fetchone()
         return f[0] if f else ""
 
-    app.jinja_env.globals.update(TIPOS_OPERACION=op.TIPOS, CLASES_BOLSA=op.CLASES, nombre_tercero=nombre_tercero)
+    from .. import recibidos
+
+    app.jinja_env.globals.update(TIPOS_OPERACION=op.TIPOS, CLASES_BOLSA=op.CLASES, nombre_tercero=nombre_tercero,
+                                 JUSTIFICANTES=recibidos.JUSTIFICANTES)
 
     def grupos_de_tipos():
         grupos: dict[str, list] = {}

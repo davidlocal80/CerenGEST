@@ -1,0 +1,51 @@
+{# Campos de una operación (t = TIPOS[tipo], datos). Lo usan «operación» y «documento recibido». #}
+{% from "_buscador.html" import buscador_tercero %}
+  <div class="campos">
+  {% for c in t.campos %}
+    {% set v = datos.get(c.nombre, '') %}
+    <label class="{{ 'ancho' if c.nombre in ('concepto', 'lineas') }}">{{ c.etiqueta }}{% if c.opcional %} <small class="sub">(opcional)</small>{% endif %}
+    {% if c.clase == 'casilla' %}<input type="checkbox" name="{{ c.nombre }}" value="1" {{ 'checked' if v }}>
+    {% elif c.clase == 'justificante' %}<select name="{{ c.nombre }}">
+        {% for k, t in JUSTIFICANTES.items() %}<option value="{{ k }}" {{ 'selected' if v == k }}>{{ t }}</option>{% endfor %}</select>
+    {% elif c.clase == 'proforma' %}<select name="{{ c.nombre }}"><option value="">{{ '— ninguna —' if c.opcional else '— elige —' }}</option>
+        {% for p in proformas %}<option value="{{ p.id }}" {{ 'selected' if v == p.id }}>{{ p.numero }} · {{ p.expediente }} · {{ p.cliente or '' }} · {{ p.total_cent | euros }}{% if p.cobrado %} (cobrado {{ p.cobrado | euros }}){% endif %}</option>{% endfor %}</select>
+    {% elif c.clase == 'socio_opcional' %}<select name="{{ c.nombre }}"><option value="">— de CEREN —</option>
+        {% for b in socios %}<option value="{{ b.codigo }}" {{ 'selected' if v == b.codigo }}>{{ b.nombre }}</option>{% endfor %}</select>
+    {% elif c.clase == 'fecha' %}<input type="date" name="{{ c.nombre }}" value="{{ v }}" required>
+    {% elif c.clase in ('texto', 'importe', 'pct') %}<input name="{{ c.nombre }}" value="{{ v }}"{% if c.clase != 'texto' %} inputmode="decimal"{% endif %}{% if c.clase == 'importe' %} placeholder="0,00"{% endif %}>
+    {% elif c.clase in ('banco', 'pagador', 'cobrador', 'socio') %}<select name="{{ c.nombre }}">
+        {% if c.clase == 'pagador' and tipo == 'gasto_factura' %}<option value="pendiente" {{ 'selected' if v == 'pendiente' }}>Pendiente de pagar</option>{% endif %}
+        {% if c.clase == 'socio' %}{% for b in socios %}<option value="{{ b.codigo }}" {{ 'selected' if v == b.codigo }}>{{ b.nombre }}</option>{% endfor %}
+        {% else %}<optgroup label="Bancos y caja">{% for b in bancos %}<option value="{{ b.codigo }}" {{ 'selected' if v == b.codigo }}>{{ b.nombre }}</option>{% endfor %}</optgroup>
+        {% if c.clase in ('pagador', 'cobrador') and socios %}<optgroup label="Socios">{% for b in socios %}<option value="{{ b.codigo }}" {{ 'selected' if v == b.codigo }}>{{ 'Lo pagó ' ~ b.nombre ~ ' de su bolsillo' if c.clase == 'pagador' else 'Lo cobró ' ~ b.nombre ~ ' directamente' }}</option>{% endfor %}</optgroup>{% endif %}
+        {% endif %}
+      </select>
+    {% elif c.clase == 'expediente' %}<select name="{{ c.nombre }}"><option value="">—</option>
+        {% for e in expedientes %}<option value="{{ e.id }}" {{ 'selected' if v == e.id }}>{{ e.codigo }} · {{ e.titulo[:50] }}</option>{% endfor %}</select>
+    {% elif c.clase == 'tercero' %}{{ buscador_tercero(c.nombre, v, nombre_tercero(v), tipo=('proveedores' if 'Proveedor' in c.etiqueta else 'clientes')) }}
+    {% elif c.clase == 'tipo_gasto' %}<select name="{{ c.nombre }}"><option value="">— elige —</option>
+        {% for k, n in tipos_gasto.items() %}<option value="{{ k }}" {{ 'selected' if v == k }}>{{ n }}</option>{% endfor %}</select>
+    {% elif c.clase == 'grupo' %}<select name="{{ c.nombre }}">
+        {% for k, n in grupos_gasto.items() %}<option value="{{ k }}" {{ 'selected' if v == k }}>{{ n }}</option>{% endfor %}</select>
+    {% elif c.clase == 'factura' %}<select name="{{ c.nombre }}"><option value="">— elige —</option>
+        {% for f, p in facturas %}<option value="{{ f.id }}" {{ 'selected' if v == f.id }}>{{ f.referencia }} · {{ f.tercero or '' }} · quedan {{ p | euros }}</option>{% endfor %}</select>
+    {% elif c.clase == 'gasto_pendiente' %}<select name="{{ c.nombre }}"><option value="">— elige —</option>
+        {% for g, p in gastos %}<option value="{{ g.id }}" {{ 'selected' if v == g.id }}>{{ g.fecha | fecha }} · {{ g.concepto }} · quedan {{ p | euros }}</option>{% endfor %}</select>
+    {% elif c.clase == 'lineas_iva' %}
+      {% set filas_iva = (v.split(';') if v else []) %}
+      <details class="lineas-iva" {{ 'open' if v }}><summary class="sub">Escribir una base por cada tipo de IVA</summary>
+        <table><tr><th>Base</th><th>IVA %</th></tr>
+          {% for i in range([filas_iva | length + 1, 4] | max) %}{% set par = (filas_iva[i].split(':') if i < filas_iva | length else ['', '']) %}
+          <tr><td><input name="{{ c.nombre }}_base" value="{{ par[0] }}" inputmode="decimal" placeholder="0,00" size="10"></td>
+            <td><select name="{{ c.nombre }}_pct">{% for t in ['21', '10', '4', '0'] %}<option {{ 'selected' if par[1] == t or (not par[1] and t == ['21', '10', '4', '0'][i % 4]) }}>{{ t }}</option>{% endfor %}</select></td></tr>
+          {% endfor %}
+        </table>
+        <small class="sub">Si escribes bases aquí, se usan estas en lugar del «IVA %» de arriba. La retención se calcula sobre la suma de las bases.</small>
+      </details>
+    {% elif c.clase == 'trimestre' %}<select name="{{ c.nombre }}">
+        {% for q in trimestres %}<option {{ 'selected' if v == q }}>{{ q }}</option>{% endfor %}</select>
+    {% endif %}
+    {% if c.ayuda %}<small class="sub">{{ c.ayuda }}</small>{% endif %}
+    </label>
+  {% endfor %}
+  </div>
