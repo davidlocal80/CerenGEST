@@ -20,8 +20,14 @@ def registrar(app, con, ejecutar, volver):
             anio = int(request.args.get("anio") or (hoy.year if hoy.month > 1 else hoy.year - 1))
         except ValueError:
             abort(404)
+        datos_130 = []
+        for per in md.PERIODOS:
+            try:
+                datos_130.append((per, md.datos_130(con, anio, per)))
+            except DatoInvalido:
+                datos_130.append((per, []))
         return render_template("modelos.html", filas=md.resumen(con, anio), anio=anio,
-                               anios=range(hoy.year, hoy.year - 6, -1), MODELOS=md.MODELOS)
+                               anios=range(hoy.year, hoy.year - 6, -1), MODELOS=md.MODELOS, datos_130=datos_130)
 
     @app.route("/contabilidad/modelos/<modelo>/<int:anio>/<periodo>", methods=["GET", "POST"])
     def modelo_pantalla(modelo, anio, periodo):

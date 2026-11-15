@@ -35,13 +35,28 @@ def test_todas_las_pantallas(cliente):
                 "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/equipo", "/estudio", "/costes-obras", "/contabilidad/diario",
                 "/contabilidad/internacional", "/contabilidad/bancos", "/contabilidad/bancos?estado=",
                 "/contabilidad/iva?libro=recibidas", "/contabilidad/modelos", "/contabilidad/modelos/303/2026/2T",
-                "/contabilidad/modelos/111/2026/2T", "/contabilidad/modelos/349/2026/2T", "/contabilidad/modelos/390/2026/0A", "/contabilidad/bolsas"]:
+                "/contabilidad/modelos/111/2026/2T", "/contabilidad/modelos/349/2026/2T", "/contabilidad/modelos/390/2026/0A", "/contabilidad/modelos/190/2026/0A", "/contabilidad/modelos/184/2026/0A", "/contabilidad/bolsas"]:
         _get(c, url)
     for (id_e,) in con.execute("SELECT id FROM expedientes"):
         _get(c, f"/expedientes/{id_e}")
         _get(c, f"/expedientes/{id_e}/presupuesto/nuevo")
     for (id_p,) in con.execute("SELECT id FROM presupuestos"):
         _get(c, f"/presupuestos/{id_p}")
+
+
+def test_modelos_con_comuneros_y_perceptores(cliente):
+    """Las tablas de registros de cada modelo (comuneros del 184, perceptores del 190) se pintan."""
+    from cerengest import operaciones as op
+
+    c, con = cliente
+    socios = op.bolsas(con, "socio")
+    for s in socios:
+        op.cambiar_bolsa(con, s["codigo"], participacion=str(100 / len(socios)))
+    if not socios:
+        op.nuevo_socio(con, "Socio", 100)
+    html = _get(c, "/contabilidad/modelos/184/2026/0A")
+    assert "Comuneros" in html
+    _get(c, "/contabilidad/modelos?anio=2026")
 
 
 def test_aviso_de_presupuesto_sin_respuesta(cliente):

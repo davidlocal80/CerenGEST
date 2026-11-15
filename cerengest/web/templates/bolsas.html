@@ -27,7 +27,9 @@
       <td>{% if b.clase == 'socio' %}<input name="participacion:{{ b.codigo }}" value="{{ (b.participacion or '') | replace('.', ',') }}" size="5" inputmode="decimal"> %
         <div class="fila" style="margin-top:4px"><input name="nif:{{ b.codigo }}" value="{{ b.nif or '' }}" placeholder="NIF" size="10">
           <input name="nombre_fiscal:{{ b.codigo }}" value="{{ b.nombre_fiscal or '' }}" placeholder="Apellido1 Apellido2 Nombre" size="26"></div>
-        <small class="sub">NIF y nombre completo: para el 184 y los datos de su 130</small>{% endif %}</td>
+        <div class="fila" style="margin-top:4px"><input name="domicilio:{{ b.codigo }}" value="{{ b.domicilio or '' }}" placeholder="Domicilio fiscal" size="26">
+          <input name="cp:{{ b.codigo }}" value="{{ b.cp or '' }}" placeholder="C.P." size="6" inputmode="numeric"></div>
+        <small class="sub">NIF, nombre completo y domicilio fiscal: para el 184 y los datos de su 130</small>{% endif %}</td>
       <td><input type="checkbox" name="activa:{{ b.codigo }}" value="1" {{ 'checked' if b.activa }}></td></tr>
     {% endfor %}
   </table></div>

@@ -26,7 +26,7 @@
     <div class="tabla"><table>
       <tr><td>NIF</td><td><strong>{{ impreso.identificacion.nif }}</strong></td></tr>
       <tr><td>Apellidos y nombre o razón social</td><td><strong>{{ impreso.identificacion.nombre }}</strong></td></tr>
-      <tr><td>Ejercicio · periodo</td><td><strong>{{ anio }} · {{ periodo }}</strong></td></tr>
+      <tr><td>Ejercicio · periodo</td><td><strong>{{ anio }} · {{ 'anual' if periodo == '0A' else periodo }}</strong></td></tr>
     </table></div>
     {% for s in impreso.secciones %}
     <h3>{{ s.titulo }}</h3>
@@ -37,10 +37,22 @@
       {% endfor %}
     </table></div>
     {% endfor %}
-    {% if impreso.registros %}
+    {% if impreso.registros and modelo == '349' %}
     <h3>Declarados</h3>
     <div class="tabla"><table><tr><th>País</th><th>NIF-IVA</th><th>Nombre</th><th>Clave</th><th class="num">Base</th></tr>
       {% for r in impreso.registros %}<tr><td>{{ r.pais }}</td><td>{{ r.nif }}</td><td>{{ r.nombre }}</td><td>{{ r.clave }}</td><td class="num">{{ r.base | euros }}</td></tr>{% endfor %}
+    </table></div>
+    {% elif impreso.registros and modelo == '190' %}
+    <h3>Perceptores</h3>
+    <div class="tabla"><table><tr><th>NIF</th><th>Nombre</th><th>Provincia</th><th>Clave</th><th class="num">Percepción</th><th class="num">Retención</th></tr>
+      {% for r in impreso.registros %}<tr><td>{{ r.nif }}</td><td>{{ r.nombre }}</td><td>{{ r.provincia }}</td><td>{{ r.clave }}{{ r.subclave }}</td>
+        <td class="num">{{ r.percepcion | euros }}</td><td class="num">{{ r.retencion | euros }}</td></tr>{% endfor %}
+    </table></div>
+    {% elif impreso.registros and modelo == '184' %}
+    <h3>Comuneros</h3>
+    <div class="tabla"><table><tr><th>NIF</th><th>Nombre</th><th>Domicilio</th><th class="num">%</th></tr>
+      {% for r in impreso.registros %}<tr><td>{{ r.nif or '—' }}</td><td>{{ r.nombre }}</td><td>{{ r.domicilio or '—' }} ({{ r.provincia }})</td>
+        <td class="num">{{ r.participacion }}</td></tr>{% endfor %}
     </table></div>
     {% endif %}
     {% if guardado and guardado.opciones and (presentado or (p and not cambiado)) %}
@@ -53,7 +65,7 @@
       <h2 style="margin-top:0">Comprobaciones</h2>
       {% for c in b.comprobaciones %}<p class="aviso {{ 'error' if c.nivel == 'error' else 'importante' }}">{{ c.texto }}</p>
       {% else %}<p class="aviso ok">Todo en orden.</p>{% endfor %}
-      <p class="sub">Se basa en {{ b.operaciones | length }} operación(es) del periodo.</p>
+      {% if b.operaciones %}<p class="sub">Se basa en {{ b.operaciones | length }} operación(es) del periodo.</p>{% endif %}
     </div>
 
     {% if not presentado %}

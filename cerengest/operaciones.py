@@ -281,9 +281,16 @@ def nuevo_socio(con, nombre: str, participacion=None) -> str:
 
 
 def cambiar_bolsa(con, codigo: str, *, nombre: str | None = None, activa: bool | None = None,
-                  participacion=None, nif: str | None = None, nombre_fiscal: str | None = None) -> None:
+                  participacion=None, nif: str | None = None, nombre_fiscal: str | None = None,
+                  domicilio: str | None = None, cp: str | None = None) -> None:
     b = _bolsa(con, codigo)
     with transaccion(con):
+        if b["clase"] == "socio" and domicilio is not None:
+            con.execute("UPDATE bolsas SET domicilio = ? WHERE codigo = ?", (domicilio.strip() or None, codigo))
+        if b["clase"] == "socio" and cp is not None:
+            if cp.strip() and not re.fullmatch(r"\d{5}", cp.strip()):
+                raise DatoInvalido(f"Código postal de {b['nombre']}: cinco cifras.")
+            con.execute("UPDATE bolsas SET cp = ? WHERE codigo = ?", (cp.strip() or None, codigo))
         if b["clase"] == "socio" and nif is not None:
             from . import nif as nifmod
 

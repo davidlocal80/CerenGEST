@@ -153,6 +153,59 @@ def test_390_resumen_anual(base):
     assert p6[:11] == "<T39006000>" and p6[97:114] == "00000000000021000"                  # [86]
 
 
+def test_190_resumen_anual_de_retenciones(base):
+    con, p = base
+    ter.modificar_tercero(con, p["arq"], cp="37001")
+    _gasto(con, p, "2026-04-15", total="106", ret="15", tercero=p["arq"])      # base 100, retención 15
+    _gasto(con, p, "2026-10-15", total="212", ret="15", tercero=p["arq"])      # base 200, retención 30
+    b = md.borrador(con, "190", 2026, "0A")
+    assert not b.errores() and b.casillas == {"percepciones": 1, "importe": 30000, "retenciones": 4500}
+    assert b.registros[0] | {} == {"nif": "12345678Z", "nombre": "JESUS PERALTA", "provincia": "37", "clave": "G",
+                                   "subclave": "01", "percepcion": 30000, "retencion": 4500}
+    lineas = md.fichero(con, md.autorizar(con, "190", 2026, "0A", "T"))[1].decode("latin-1").split("\r\n")[:-1]
+    assert [len(x) for x in lineas] == [500, 500]
+    t1, t2 = lineas
+    assert t1[:17] == "11902026E12345674" and t1[57] == "T" and t1[135:144] == "000000001"
+    assert t1[145:160] == "000000000030000" and t1[160:175] == "000000000004500"
+    assert t2[17:26] == "12345678Z" and t2[75:80] == "37G01" and t2[81:94] == "0000000030000" and t2[94:107] == "0000000004500"
+    ter.modificar_tercero(con, p["arq"], cp="")
+    assert any("código postal" in e for e in md.borrador(con, "190", 2026, "0A").errores())
+
+
+def test_184_y_datos_del_130(base):
+    con, p = base
+    docs.guardar_datos_estudio(con, iae="301", representante_nif="12345678Z", representante_nombre="López García David")
+    for nombre, nif, fiscal in (("David", "12345678Z", "López García David"), ("Miguel", "X1234567L", "Pérez Ruiz Miguel")):
+        s = op.nuevo_socio(con, nombre, 50)
+        op.cambiar_bolsa(con, s, nif=nif, nombre_fiscal=fiscal, domicilio="C/ Mayor 1", cp="37001")
+    op.apuntar(con, "factura_emitida", {"fecha": "2026-03-10", "numero": "F26_001", "tercero": p["cliente"],
+                                        "concepto": "Proyecto", "base": "10000", "iva_pct": "21", "ret_pct": "15"})
+    _gasto(con, p, "2026-05-10", total="1210")                                  # 1.000 de material (600)
+    op.apuntar(con, "gasto_sin_factura", {"fecha": "2026-06-01", "concepto": "Donación", "total": "100",
+                                          "tipo_gasto": "678", "grupo": "comunes", "banco": p["banco"]})
+    b = md.borrador(con, "184", 2026, "0A")
+    c = b.casillas
+    assert (c["ingresos"], c["gastos"], c["rendimiento"], c["retenciones"]) == (1000000, 100000, 900000, 150000)
+    assert dict(c["apartados"])["Consumos de explotación"] == 100000          # la donación no es deducible
+    david = b.registros[0]
+    # 5 % de 9.000 × 50 % = 225 €; rendimiento atribuido 4.500 − 225
+    assert (david["previo"], david["provision"], david["rendimiento"], david["retenciones"]) == (450000, 22500, 427500, 75000)
+    assert not b.errores()
+    lineas = md.fichero(con, md.autorizar(con, "184", 2026, "0A", "T"))[1].decode("latin-1").split("\r\n")[:-1]
+    assert [len(x) for x in lineas] == [500] * 7                             # declarante, D y K de la entidad, D y K por socio
+    t1, e_d, e_k, s_d = lineas[:4]
+    assert t1[:17] == "11842026E12345674" and t1[135:144] == "000000004" and t1[144:146] == "22"
+    assert t1[220:229] == "000000002"
+    assert e_d[75:79] == "ED01" and e_d[81:87] == "250301" and e_d[150:164] == " 0000001000000"
+    assert e_d[164:176] == "000000100000" and e_d[176:190] == " 0000000900000"
+    assert e_k[75:79] == "EK03" and e_k[232:244] == "000000150000"
+    assert s_d[75] == "S" and s_d[76:78] == "37" and s_d[85:92] == "0500000" and s_d[92:95] == "D02"
+    assert s_d[95:108] == " 000000427500" and s_d[159:171] == "000000022500"
+    # datos para el 130 del 2T: acumulado de enero a junio, por socio
+    d130 = md.datos_130(con, 2026, "2T")
+    assert [(x["01"], x["02"], x["03"], x["06"]) for x in d130] == [(500000, 50000, 450000, 75000)] * 2
+
+
 def test_349(base):
     con, p = base
     op.apuntar(con, "compra_ue", {"fecha": "2026-05-20", "tercero": p["dropbox"], "base": "119,88", "iva_pct": "21",

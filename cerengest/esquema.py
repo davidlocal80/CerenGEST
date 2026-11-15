@@ -919,6 +919,13 @@ CREATE INDEX presentaciones_modelo ON presentaciones(modelo, ejercicio, periodo,
 """
 
 
+# Domicilio fiscal de cada socio (modelo 184: domicilio y provincia del comunero)
+_M24 = """
+ALTER TABLE bolsas ADD COLUMN domicilio TEXT;
+ALTER TABLE bolsas ADD COLUMN cp TEXT;
+"""
+
+
 def _semillas_m23(con) -> None:
     from . import operaciones
 
@@ -958,6 +965,7 @@ MIGRACIONES = [
     (_M21, None),
     (_M22, _semillas_m22),
     (_M23, _semillas_m23),
+    (_M24, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
