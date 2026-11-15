@@ -126,6 +126,33 @@ def test_111_retenciones_profesionales(base):
     assert [k for k, _ in vacio.tipos_declaracion] == ["N"]
 
 
+def test_390_resumen_anual(base):
+    con, p = base
+    docs.guardar_datos_estudio(con, iae="301", representante_nif="12345678Z", representante_nombre="López García David")
+    _gasto(con, p, "2026-02-10", total="1210")                      # 1T: -210 a compensar
+    md.registrar_presentacion(con, md.autorizar(con, "303", 2026, "1T", "C"), "3030000000010", "2026-04-15")
+    _factura(con, p, "2026-04-10", base="2000")                     # 2T: 420 - 210 compensado = 210
+    op.apuntar(con, "compra_ue", {"fecha": "2026-11-20", "tercero": p["dropbox"], "base": "100", "iva_pct": "21",
+                                  "tipo_gasto": "629", "grupo": "comunes", "banco": p["banco"], "moneda": "EUR"})
+    b = md.borrador(con, "390", 2026, "0A")
+    c = b.casillas
+    assert (c["05"], c["06"], c["551"], c["552"], c["33"], c["34"], c["47"]) == (200000, 42000, 10000, 2100, 210000, 44100, 44100)
+    assert (c["605"], c["606"], c["48"], c["49"], c["637"], c["597"], c["598"], c["64"], c["65"]) == (
+        100000, 21000, 100000, 21000, 10000, 10000, 2100, 23100, 21000)
+    # el 1T salió a compensar (210) y se compensó en el 2T: al año, 420 + 21 − 210 − 21 = 210 a ingresar
+    assert (c["85"], c["86"], c["95"], c["662"], c["99"], c["108"]) == (0, 21000, 21000, 0, 200000, 200000)
+    assert any("4T aún no está presentado" in x["texto"] for x in b.comprobaciones) and not b.errores()
+    texto = md.fichero(con, md.autorizar(con, "390", 2026, "0A", "T"))[1].decode("latin-1")
+    largos = [1188, 1806, 531, 1840, 854, 862, 781]
+    assert len(texto) == 328 + sum(largos) + 18 and texto.startswith("<T390020260A0000><AUX>")
+    p1 = texto[328:328 + 1188]
+    assert p1[13:22] == "E12345674" and p1[191:195] == "301 " and p1[477:486] == "12345678Z"
+    p2 = texto[328 + 1188:328 + 1188 + 1806]
+    assert p2[216:233] == "00000000000200000" and p2[233:250] == "00000000000042000"      # [05] [06]
+    p6 = texto[328 + 1188 + 1806 + 531 + 1840 + 854:][:862]
+    assert p6[:11] == "<T39006000>" and p6[97:114] == "00000000000021000"                  # [86]
+
+
 def test_349(base):
     con, p = base
     op.apuntar(con, "compra_ue", {"fecha": "2026-05-20", "tercero": p["dropbox"], "base": "119,88", "iva_pct": "21",

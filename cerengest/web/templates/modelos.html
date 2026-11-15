@@ -14,11 +14,11 @@
   {% for modelo, m in MODELOS.items() %}
   <tr><td><strong>{{ modelo }}</strong> <span class="sub">{{ m.nombre }}</span></td>
     {% for f in filas if f.modelo == modelo %}
-    <td><a href="{{ url_for('modelo_pantalla', modelo=modelo, anio=anio, periodo=f.periodo) }}">
+    <td {% if f.periodo == '0A' %}colspan="4"{% endif %}>{% if f.periodo == '0A' %}<span class="sub">anual · </span>{% endif %}<a href="{{ url_for('modelo_pantalla', modelo=modelo, anio=anio, periodo=f.periodo) }}">
       {% if f.estado == 'sin preparar' %}Preparar{% else %}<span class="etiqueta">{{ etiquetas[f.estado] }}</span>{% endif %}</a>
       {% if f.presentacion and f.presentacion.justificante %}<br><span class="sub">{{ f.presentacion.justificante }}</span>{% endif %}</td>
     {% endfor %}</tr>
   {% endfor %}
 </table></div>
-<p class="sub">Anuales (390, 190, 184 y 347) y los datos del 130 de cada socio: siguientes pasos de esta fase.</p>
+<p class="sub">Próximos: 190, 184 y 347, y los datos del 130 de cada socio.</p>
 {% endblock %}

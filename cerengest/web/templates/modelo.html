@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block titulo %}Modelo {{ modelo }} · {{ periodo }} {{ anio }}{% endblock %}
+{% block titulo %}Modelo {{ modelo }} · {{ 'anual' if periodo == '0A' else periodo }} {{ anio }}{% endblock %}
 {% block contenido %}
 <p class="sub"><a href="{{ url_for('modelos_pantalla', anio=anio) }}">← Modelos de impuestos</a></p>
-<h1>Modelo {{ modelo }} · {{ periodo }} {{ anio }}</h1>
+<h1>Modelo {{ modelo }} · {{ 'anual' if periodo == '0A' else periodo }} {{ anio }}</h1>
 {% if error %}<p class="aviso error">{{ error }}</p>{% else %}
 
 {% set presentado = p and p.estado == 'presentado' %}

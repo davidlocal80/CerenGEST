@@ -408,11 +408,244 @@ def _fichero_349(d: dict) -> str:
     return "\r\n".join(lineas) + "\r\n"
 
 
+# --- Escritor genérico con el diseño extraído de la AEAT --------------------------------------------
+
+def diseno(modelo: str) -> dict:
+    """Diseño de registro extraído del archivo oficial de la AEAT (cerengest/disenos/aeat_<modelo>.json)."""
+    from pathlib import Path
+
+    ruta = Path(__file__).parent / "disenos" / f"aeat_{modelo}.json"
+    return json.loads(ruta.read_text(encoding="utf-8"))
+
+
+def pagina(p: dict, valores: dict, especiales: dict | None = None) -> str:
+    """Una página del diseño: constantes, casillas (céntimos) y campos especiales por número de campo.
+
+    Lo que no tiene valor va a ceros (numéricos) o a blancos (texto), como piden los diseños.
+    """
+    especiales = especiales or {}
+    salida = ""
+    for c in p["campos"]:
+        lon, tipo = c["lon"], c["tipo"]
+        if c["n"] in especiales:
+            v = especiales[c["n"]]
+            trozo = (an(v, lon) if tipo in ("An", "A") else (sn if tipo == "N" else num)(int(v), lon))
+        elif c["constante"] is not None and len(c["constante"]) == lon:
+            trozo = c["constante"]
+        elif c["casilla"] is not None and c["casilla"] in valores:
+            v = valores[c["casilla"]]
+            trozo = an(v, lon) if tipo in ("An", "A") else (sn if tipo == "N" else num)(int(v), lon)
+        else:
+            trozo = "0" * lon if tipo in ("N", "Num") else " " * lon
+        if len(trozo) != lon:
+            raise RuntimeError(f"Campo {c['n']} de {p['hoja']}: {len(trozo)} posiciones en lugar de {lon}.")
+        salida += trozo
+    return salida
+
+
+# --- Modelo 390 -------------------------------------------------------------------------------------
+
+_POR_TIPO_DEV = {"interior": {"4": ("01", "02"), "10": ("03", "04"), "21": ("05", "06")},
+                 "ue_bienes": {"4": ("21", "22"), "10": ("23", "24"), "21": ("25", "26")},
+                 "ue_servicios": {"4": ("545", "546"), "10": ("547", "548"), "21": ("551", "552")},
+                 "isp_extranjero": {"4": ("27", "28"), "10": ("27", "28"), "21": ("27", "28")}}
+_POR_TIPO_DED = {("interior", 0): ({"4": ("190", "191"), "10": ("603", "604"), "21": ("605", "606")}, ("48", "49")),
+                 ("interior", 1): ({"4": ("196", "197"), "10": ("611", "612"), "21": ("613", "614")}, ("50", "51")),
+                 ("importacion", 0): ({"4": ("202", "203"), "10": ("619", "620"), "21": ("621", "622")}, ("52", "53")),
+                 ("importacion", 1): ({"4": ("208", "209"), "10": ("623", "624"), "21": ("625", "626")}, ("54", "55")),
+                 ("ue_bienes", 0): ({"4": ("214", "215"), "10": ("627", "628"), "21": ("629", "630")}, ("56", "57")),
+                 ("ue_bienes", 1): ({"4": ("220", "221"), "10": ("631", "632"), "21": ("633", "634")}, ("58", "59")),
+                 ("ue_servicios", 0): ({"4": ("587", "588"), "10": ("635", "636"), "21": ("637", "638")}, ("597", "598")),
+                 ("ue_servicios", 1): ({"4": ("587", "588"), "10": ("635", "636"), "21": ("637", "638")}, ("597", "598"))}
+
+
+def obligado_347(con, ejercicio: int) -> bool:
+    """Si algún cliente o proveedor pasa de 3.005,06 € en el año (facturas sin retención ni operaciones exteriores)."""
+    fila = con.execute(
+        """SELECT MAX(t) FROM (SELECT o.tercero_id, SUM(o.importe_cent) AS t FROM operaciones o
+           WHERE o.estado = 'activa' AND o.tipo IN ('factura_emitida', 'gasto_factura') AND o.tercero_id IS NOT NULL
+             AND substr(o.fecha, 1, 4) = ? AND COALESCE(json_extract(o.datos, '$.ret_pct'), '0') IN ('', '0')
+           GROUP BY o.tercero_id)""", (str(ejercicio),)).fetchone()
+    return bool(fila and fila[0] and fila[0] > 300506)
+
+
+def _borrador_390(con, ejercicio: int, periodo: str) -> Borrador:
+    desde, hasta = f"{ejercicio}-01-01", f"{ejercicio}-12-31"
+    b = Borrador("390", ejercicio, "0A", "IVA. Declaración-resumen anual", desde, hasta, "472|477",
+                 presentacion="Sede de la AEAT → Modelo 390 → «Presentación (con fichero)»: «Leer declaración», "
+                              "revisa con «Ver fichero» y después «Firmar y enviar».")
+    _identificacion(con, b)
+    m = _meta(con)
+    c: dict[str, int] = {}
+
+    def suma(k, v):
+        c[k] = c.get(k, 0) + v
+
+    filas = con.execute(
+        """SELECT l.lado, l.pct, l.deducible, l.inversion, l.regimen, SUM(l.base_cent) AS base, SUM(l.cuota_cent) AS cuota
+           FROM iva_lineas l JOIN operaciones o ON o.id = l.operacion_id
+           WHERE o.estado = 'activa' AND l.fecha BETWEEN ? AND ?
+           GROUP BY l.lado, l.pct, l.deducible, l.inversion, l.regimen""", (desde, hasta)).fetchall()
+    otros = no_sujetas = no_deducible = 0
+    for f in filas:
+        reg, pct = f["regimen"] or "interior", f["pct"]
+        if f["lado"] == "repercutido":
+            if reg == "interior" and pct == "0":
+                no_sujetas += f["base"]
+                continue
+            par = _POR_TIPO_DEV.get(reg, {}).get(pct)
+            if not par:
+                otros += 1
+                continue
+            suma(par[0], f["base"])
+            suma(par[1], f["cuota"])
+        elif not f["deducible"]:
+            no_deducible += f["base"]
+        else:
+            grupo = "interior" if reg == "isp_extranjero" else reg
+            tipos, total = _POR_TIPO_DED[(grupo, int(bool(f["inversion"])))]
+            par = tipos.get(pct)
+            if not par:
+                otros += 1
+                continue
+            suma(par[0], f["base"])
+            suma(par[1], f["cuota"])
+            suma(total[0], f["base"])
+            suma(total[1], f["cuota"])
+    if otros:
+        b._c("error", "Hay IVA a un tipo distinto del 4, 10 o 21 %: CerenGEST aún no lo lleva al 390.")
+    dev = [("01", "02"), ("03", "04"), ("05", "06"), ("21", "22"), ("23", "24"), ("25", "26"), ("545", "546"),
+           ("547", "548"), ("551", "552"), ("27", "28")]
+    c["33"] = sum(c.get(x, 0) for x, _ in dev)
+    c["34"] = sum(c.get(y, 0) for _, y in dev)
+    c["47"] = c["34"]
+    c["64"] = sum(c.get(k, 0) for k in ("49", "51", "53", "55", "57", "59", "598", "61", "661", "62", "652", "63", "522"))
+    c["65"] = c["47"] - c["64"]
+    c["84"] = c["65"]
+    # Compensaciones y resultados de los cuatro 303 del año (por orden: primero lo más antiguo)
+    pendientes_antes = op.pendiente_compensar(con, f"{ejercicio}-1T")
+    generado, aplicado_anterior, positivos, ultimo = [], 0, 0, None
+    for per in PERIODOS:
+        t = _borrador_303(con, ejercicio, per).casillas
+        aplicar = t["78"]
+        del_anterior = min(aplicar, pendientes_antes)
+        pendientes_antes -= del_anterior
+        aplicado_anterior += del_anterior
+        aplicar -= del_anterior
+        while aplicar and generado:
+            usado = min(aplicar, generado[0])
+            generado[0] -= usado
+            aplicar -= usado
+            if not generado[0]:
+                generado.pop(0)
+        if t["71"] > 0:
+            positivos += t["71"]
+        elif t["71"] < 0 and per != "4T":
+            generado.append(-t["71"])
+        if per == "4T":
+            ultimo = t["71"]
+        v = vigente(con, "303", ejercicio, per)
+        if v is None or v["estado"] != "presentado":
+            b._c("aviso", f"El 303 del {per} aún no está presentado: el 390 debe coincidir con los cuatro trimestres.")
+    c["85"] = aplicado_anterior
+    c["86"] = c["84"] - c["85"]
+    c["92"], c["93"], c["94"] = c["84"], c["85"], c["86"]
+    c["95"] = positivos
+    tipo_4t = None
+    v4 = vigente(con, "303", ejercicio, "4T")
+    if v4 is not None:
+        tipo_4t = json.loads(v4["datos"])["opciones"]["tipo"]
+    if ultimo is not None and ultimo < 0:
+        c["98" if tipo_4t == "D" else "97"] = -ultimo
+    c["662"] = sum(generado)
+    # Volumen de operaciones
+    c["99"] = c.get("01", 0) + c.get("03", 0) + c.get("05", 0)
+    c["110"] = no_sujetas
+    c["108"] = c["99"] + c["110"]
+    c["232"] = no_deducible
+    b.casillas = c
+    b.identificacion.update({"actividad": texto_aeat(m.get("actividad_390") or "SERVICIOS DE ARQUITECTURA"),
+                             "clave_actividad": (m.get("clave_actividad_390") or "A03").upper(),
+                             "iae": (m.get("iae") or "").strip(),
+                             "representante_nif": (m.get("representante_nif") or "").upper(),
+                             "representante": texto_aeat(m.get("representante_nombre") or ""),
+                             "obligado_347": obligado_347(con, ejercicio)})
+    if not b.identificacion["iae"]:
+        b._c("error", "Falta el epígrafe del IAE: ponlo en Configuración → Datos del estudio.")
+    if not b.identificacion["representante_nif"]:
+        b._c("aviso", "No hay representante de la comunidad de bienes en Datos del estudio.")
+    b._c("aviso", f"Clave de actividad {b.identificacion['clave_actividad']} (profesional): compruébala en las "
+                  "instrucciones del 390 antes de autorizar.")
+    b.tipos_declaracion = [("T", "Presentación con fichero")]
+    b.operaciones = [r[0] for r in con.execute(
+        "SELECT DISTINCT o.id FROM iva_lineas l JOIN operaciones o ON o.id = l.operacion_id"
+        " WHERE o.estado = 'activa' AND l.fecha BETWEEN ? AND ?", (desde, hasta))]
+    g = c.get
+    b.secciones = [
+        {"titulo": "Datos estadísticos", "filas": [
+            ("A", "Actividad principal", b.identificacion["actividad"]),
+            ("B", "Clave de actividad", b.identificacion["clave_actividad"]),
+            ("C", "Epígrafe del IAE", b.identificacion["iae"] or "—"),
+            ("D", "Obligado a la declaración de operaciones con terceros (347)",
+             "Sí" if b.identificacion["obligado_347"] else "No")]},
+        {"titulo": "IVA devengado", "filas": [
+            ("01", "Régimen ordinario 4 %: base", g("01", 0)), ("02", "… cuota", g("02", 0)),
+            ("03", "Régimen ordinario 10 %: base", g("03", 0)), ("04", "… cuota", g("04", 0)),
+            ("05", "Régimen ordinario 21 %: base", g("05", 0)), ("06", "… cuota", g("06", 0)),
+            ("25", "Adquisiciones intracomunitarias de bienes 21 %: base", g("25", 0)), ("26", "… cuota", g("26", 0)),
+            ("551", "Adquisiciones intracomunitarias de servicios 21 %: base", g("551", 0)), ("552", "… cuota", g("552", 0)),
+            ("27", "IVA devengado por inversión del sujeto pasivo: base", g("27", 0)), ("28", "… cuota", g("28", 0)),
+            ("33", "Total bases", c["33"]), ("34", "Total cuotas", c["34"]),
+            ("47", "Total cuotas de IVA y recargo de equivalencia", c["47"])]},
+        {"titulo": "IVA deducible", "filas": [
+            ("48", "Operaciones interiores corrientes: base", g("48", 0)), ("49", "… cuota", g("49", 0)),
+            ("50", "Operaciones interiores con bienes de inversión: base", g("50", 0)), ("51", "… cuota", g("51", 0)),
+            ("52", "Importaciones de bienes corrientes: base", g("52", 0)), ("53", "… cuota", g("53", 0)),
+            ("54", "Importaciones de bienes de inversión: base", g("54", 0)), ("55", "… cuota", g("55", 0)),
+            ("56", "Adquisiciones intracomunitarias de bienes corrientes: base", g("56", 0)), ("57", "… cuota", g("57", 0)),
+            ("58", "Adquisiciones intracomunitarias de bienes de inversión: base", g("58", 0)), ("59", "… cuota", g("59", 0)),
+            ("597", "Adquisiciones intracomunitarias de servicios: base", g("597", 0)), ("598", "… cuota", g("598", 0)),
+            ("64", "Suma de deducciones", c["64"]), ("65", "Resultado del régimen general", c["65"])]},
+        {"titulo": "Resultado de las liquidaciones", "filas": [
+            ("84", "Suma de resultados", c["84"]), ("85", "Compensación de cuotas del ejercicio anterior", c["85"]),
+            ("86", "Resultado de la liquidación", c["86"]),
+            ("95", "Total resultados a ingresar en las autoliquidaciones del ejercicio", c["95"]),
+            ("97", "Resultado del último periodo: a compensar", g("97", 0)),
+            ("98", "Resultado del último periodo: a devolver", g("98", 0)),
+            ("662", "Cuotas pendientes de compensación generadas en el ejercicio", c["662"])]},
+        {"titulo": "Volumen de operaciones", "filas": [
+            ("99", "Operaciones en régimen general", c["99"]),
+            ("110", "Operaciones no sujetas por reglas de localización", c["110"]),
+            ("108", "Total volumen de operaciones", c["108"]),
+            ("232", "Bases del IVA soportado no deducible", c["232"])]},
+    ]
+    return b
+
+
+def _fichero_390(d: dict) -> str:
+    dis = diseno("390")
+    paginas = {p["hoja"]: p for p in dis["paginas"]}
+    c, ej, ident = dict(d["casillas"]), d["ejercicio"], d["identificacion"]
+    c["87"] = 10000                                             # 100 % territorio común
+    p1 = pagina(paginas["Pág. 1"], {}, {
+        7: ident["nif"], 8: ident["nombre"], 10: ej, 12: "0", 13: "0", 15: "0", 16: "0", 17: "0", 19: "2", 20: "2",
+        21: "2", 22: "2", 23: 0, 24: 0, 26: ident["actividad"], 27: ident["clave_actividad"], 28: ident["iae"],
+        44: "1" if ident["obligado_347"] else "0", 47: ident["representante_nif"], 48: ident["representante"]})
+    cuerpo = p1
+    for hoja in ("Pág. 2", "Pág. 2 bis", "Pág. 3", "Pág. 4", "Pág. 6", "Pág. 7"):
+        cuerpo += pagina(paginas[hoja], c)
+    return _cabecera("390", ej, "0A", ident["nif"]) + cuerpo + _cierre("390", ej, "0A")
+
+
 MODELOS = {
-    "303": {"nombre": "IVA trimestral", "borrador": _borrador_303, "fichero": _fichero_303, "pago": "impuesto_303"},
+    "303": {"nombre": "IVA trimestral", "borrador": _borrador_303, "fichero": _fichero_303, "pago": "impuesto_303",
+            "periodos": PERIODOS},
     "111": {"nombre": "Retenciones a profesionales", "borrador": _borrador_111, "fichero": _fichero_111,
-            "pago": "impuesto_111"},
-    "349": {"nombre": "Operaciones intracomunitarias", "borrador": _borrador_349, "fichero": _fichero_349, "pago": None},
+            "pago": "impuesto_111", "periodos": PERIODOS},
+    "349": {"nombre": "Operaciones intracomunitarias", "borrador": _borrador_349, "fichero": _fichero_349, "pago": None,
+            "periodos": PERIODOS},
+    "390": {"nombre": "IVA: resumen anual", "borrador": _borrador_390, "fichero": _fichero_390, "pago": None,
+            "periodos": ("0A",)},
 }
 
 
@@ -424,18 +657,18 @@ def _modelo(modelo: str):
     return MODELOS[modelo]
 
 
-def _periodo(ejercicio, periodo) -> tuple[int, str]:
+def _periodo(modelo: str, ejercicio, periodo) -> tuple[int, str]:
     try:
         ejercicio = int(ejercicio)
     except (TypeError, ValueError) as exc:
         raise DatoInvalido("Ejercicio no válido.") from exc
-    if periodo not in PERIODOS:
+    if periodo not in _modelo(modelo)["periodos"]:
         raise DatoInvalido("Periodo no válido.")
     return ejercicio, periodo
 
 
 def borrador(con, modelo: str, ejercicio, periodo: str) -> Borrador:
-    ejercicio, periodo = _periodo(ejercicio, periodo)
+    ejercicio, periodo = _periodo(modelo, ejercicio, periodo)
     return _modelo(modelo)["borrador"](con, ejercicio, periodo)
 
 
@@ -463,6 +696,8 @@ def autorizar(con, modelo: str, ejercicio, periodo: str, tipo: str, iban: str | 
     if modelo == "349":
         n = con.execute("SELECT count(*) FROM presentaciones WHERE modelo = '349'").fetchone()[0]
         opciones["numero"] = f"349{b.ejercicio}{PERIODOS.index(b.periodo) + 1}{n + 1:05d}"
+    if modelo == "390" and not b.identificacion.get("iae"):
+        raise DatoInvalido("Falta el epígrafe del IAE.")
     datos = {**asdict(b), "opciones": opciones, "huella": b.huella()}
     id_p = nuevo_id()
     with transaccion(con):
@@ -547,7 +782,7 @@ def resumen(con, ejercicio: int) -> list[dict]:
     """Estado de cada modelo y trimestre del año, para la pantalla de modelos."""
     filas = []
     for modelo, m in MODELOS.items():
-        for periodo in PERIODOS:
+        for periodo in m["periodos"]:
             p = vigente(con, modelo, ejercicio, periodo)
             estado = "sin preparar"
             if p is not None:

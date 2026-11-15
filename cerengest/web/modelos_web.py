@@ -25,7 +25,7 @@ def registrar(app, con, ejecutar, volver):
 
     @app.route("/contabilidad/modelos/<modelo>/<int:anio>/<periodo>", methods=["GET", "POST"])
     def modelo_pantalla(modelo, anio, periodo):
-        if modelo not in md.MODELOS or periodo not in md.PERIODOS:
+        if modelo not in md.MODELOS or periodo not in md.MODELOS[modelo]["periodos"]:
             abort(404)
         if request.method == "POST":
             accion = request.form.get("accion")

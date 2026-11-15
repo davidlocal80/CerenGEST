@@ -282,5 +282,6 @@ Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante 
 - 111: retenciones de los profesionales que nos facturan (casillas 07-09), con el nº de perceptores.
 - 349: un registro por proveedor y clave (A o I); exige NIF-IVA válido y que cuadre con la casilla 10 del 303.
 - Datos fiscales nuevos: epígrafe IAE, persona de contacto y representante (Datos del estudio); NIF y nombre completo de cada socio (Bancos y socios). Esquema M23: presentaciones.
-- Pendiente de esta fase: 390, 190, 184, 347, datos del 130 para cada socio y complementarias.
+- 390 (resumen anual): el diseño oficial (dr390e2026) se convierte en una tabla de campos (cerengest/disenos/aeat_390.json, comprobada: cada página suma su total) y un escritor genérico rellena constantes, casillas y campos especiales. Páginas 1, 2, 2 bis, 3, 4, 6 y 7 (sin régimen simplificado ni sectores diferenciados). Devengado y deducible por tipo y origen; resultados de los cuatro 303 (95), compensación del ejercicio anterior (85), cuotas pendientes generadas en el año (662), resultado del 4T a compensar o devolver (97/98), volumen de operaciones y bases del IVA no deducible (232). Avisa si algún 303 del año no está presentado. La clave de actividad (A03, profesional) se enseña para comprobarla.
+- Pendiente de esta fase: 190, 184, 347, datos del 130 para cada socio y complementarias.
 
