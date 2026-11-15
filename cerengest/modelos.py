@@ -459,14 +459,100 @@ _POR_TIPO_DED = {("interior", 0): ({"4": ("190", "191"), "10": ("603", "604"), "
                  ("ue_servicios", 1): ({"4": ("587", "588"), "10": ("635", "636"), "21": ("637", "638")}, ("597", "598"))}
 
 
+UMBRAL_347 = 300506                 # 3.005,06 € al año con una misma persona o entidad
+UMBRAL_METALICO_347 = 600000        # cobros en efectivo de más de 6.000 €
+
+
+def operaciones_347(con, ejercicio: int) -> list[dict]:
+    """Clientes (clave B) y proveedores (clave A) que pasan de 3.005,06 € en el año, IVA incluido.
+
+    Solo operaciones interiores con factura: fuera quedan las compras y ventas con otros países (349,
+    importaciones), los gastos sin factura y todo lo que lleva retención, que ya se declara en un 190:
+    las compras a profesionales (en el nuestro) y las ventas en que el cliente nos retiene (en el suyo).
+    """
+    filas = con.execute(
+        """SELECT o.id, o.tipo, o.fecha, o.tercero_id, o.datos,
+                  SUM(l.base_cent + l.cuota_cent) AS importe
+           FROM operaciones o JOIN iva_lineas l ON l.operacion_id = o.id
+           WHERE o.estado = 'activa' AND o.tipo IN ('factura_emitida', 'gasto_factura') AND substr(o.fecha, 1, 4) = ?
+             AND l.regimen = 'interior' AND l.lado = CASE o.tipo WHEN 'factura_emitida' THEN 'repercutido' ELSE 'soportado' END
+           GROUP BY o.id""", (str(ejercicio),)).fetchall()
+    por_tercero: dict[tuple, dict] = {}
+    for f in filas:
+        datos = json.loads(f["datos"])
+        if (datos.get("ret_pct") or "0").strip("0,. ") != "":
+            continue                                    # con retención: ya está declarado en un 190 (RGAT 33.2.i)
+        if datos.get("justificante") == "ticket":
+            continue                                    # ticket sin nuestro NIF: no identifica al destinatario (33.2.a)
+        clave = "B" if f["tipo"] == "factura_emitida" else "A"
+        r = por_tercero.setdefault((f["tercero_id"], clave), {"total": 0, "trimestres": [0, 0, 0, 0]})
+        r["total"] += f["importe"]
+        r["trimestres"][(int(f["fecha"][5:7]) - 1) // 3] += f["importe"]
+    # Cobros en efectivo (caja, 570) de cada cliente
+    metalico = dict(con.execute(
+        """SELECT o.tercero_id, SUM(ap.debe_cent - ap.haber_cent) FROM operaciones o
+           JOIN apuntes ap ON ap.asiento_id = o.asiento_id
+           WHERE o.estado = 'activa' AND o.tipo IN ('cobro', 'cobro_proforma') AND ap.cuenta LIKE '570%'
+             AND substr(o.fecha, 1, 4) = ? GROUP BY o.tercero_id""", (str(ejercicio),)).fetchall())
+    resultado = []
+    for (id_t, clave), r in por_tercero.items():
+        if r["total"] <= UMBRAL_347:
+            continue
+        t = con.execute("SELECT * FROM terceros WHERE id = ?", (id_t,)).fetchone() if id_t else None
+        efectivo = metalico.get(id_t, 0) if clave == "B" else 0
+        resultado.append({"tercero_id": id_t, "nif": (t["nif"] if t else "") or "", "nombre": t["nombre"] if t else "",
+                          "cp": t["cp"] if t else None, "pais": (t["pais"] if t else "ES") or "ES", "clave": clave,
+                          "total": r["total"], "trimestres": r["trimestres"],
+                          "metalico": efectivo if efectivo > UMBRAL_METALICO_347 else 0})
+    return sorted(resultado, key=lambda x: (x["clave"], x["nombre"]))
+
+
 def obligado_347(con, ejercicio: int) -> bool:
-    """Si algún cliente o proveedor pasa de 3.005,06 € en el año (facturas sin retención ni operaciones exteriores)."""
-    fila = con.execute(
-        """SELECT MAX(t) FROM (SELECT o.tercero_id, SUM(o.importe_cent) AS t FROM operaciones o
-           WHERE o.estado = 'activa' AND o.tipo IN ('factura_emitida', 'gasto_factura') AND o.tercero_id IS NOT NULL
-             AND substr(o.fecha, 1, 4) = ? AND COALESCE(json_extract(o.datos, '$.ret_pct'), '0') IN ('', '0')
-           GROUP BY o.tercero_id)""", (str(ejercicio),)).fetchone()
-    return bool(fila and fila[0] and fila[0] > 300506)
+    """Si hay que presentar el 347: algún cliente o proveedor pasa de 3.005,06 € en el año."""
+    return bool(operaciones_347(con, ejercicio))
+
+
+def _borrador_347(con, ejercicio: int, periodo: str) -> Borrador:
+    desde, hasta = f"{ejercicio}-01-01", f"{ejercicio}-12-31"
+    b = Borrador("347", ejercicio, "0A", "Declaración anual de operaciones con terceras personas", desde, hasta, "",
+                 presentacion="Sede de la AEAT → Modelo 347 → Presentación mediante fichero (TGVI online): "
+                              "«Leer fichero», «Validar», revisa el resumen y «Firmar y enviar».")
+    _identificacion(con, b)
+    for x in operaciones_347(con, ejercicio):
+        if not x["nif"]:
+            b._c("error", f"«{x['nombre'] or 'Sin nombre'}» pasa de 3.005,06 € y no tiene NIF.")
+        provincia = _provincia(x["cp"])
+        if not provincia:
+            b._c("error", f"«{x['nombre']}» no tiene código postal: el 347 pide su provincia.")
+        b.registros.append({"nif": x["nif"], "nombre": texto_aeat(x["nombre"]), "provincia": provincia or "00",
+                            "clave": x["clave"], "total": x["total"], "trimestres": x["trimestres"],
+                            "metalico": x["metalico"]})
+    if not b.registros:
+        b._c("error", "Nadie pasa de 3.005,06 € en el año: no hay que presentar el 347.")
+    if not b.identificacion["telefono"] or not b.identificacion["contacto"]:
+        b._c("error", "Falta el teléfono o la persona de contacto: ponlos en Configuración → Datos del estudio.")
+    b.casillas = {"declarados": len(b.registros), "importe": sum(r["total"] for r in b.registros)}
+    b.tipos_declaracion = [("T", "Presentación por fichero")]
+    b.secciones = [{"titulo": "Resumen", "filas": [
+        ("", "Número total de personas y entidades", ("n", b.casillas["declarados"])),
+        ("", "Importe total anual de las operaciones", b.casillas["importe"])]}]
+    return b
+
+
+def _fichero_347(d: dict) -> str:
+    ident, ej, regs, c = d["identificacion"], d["ejercicio"], d["registros"], d["casillas"]
+    t1 = ("1347" + str(ej) + nif9(ident["nif"]) + an(ident["nombre"], 40) + "T" + num(int(ident["telefono"] or 0), 9)
+          + an(ident["contacto"], 40) + d["opciones"]["numero"] + "  " + "0" * 13 + num(c["declarados"], 9)
+          + _signo(c["importe"], 15) + num(0, 9) + _signo(0, 15) + " " * 205 + " " * 9 + " " * 88 + " " * 13)
+    lineas = [_comprobar_largo(t1, 500, "347 registro 1")]
+    for r in regs:
+        trimestres = "".join(_signo(v, 15) + _signo(0, 15) for v in r["trimestres"])
+        t2 = ("2347" + str(ej) + nif9(ident["nif"]) + nif9(r["nif"]) + " " * 9 + an(r["nombre"], 40) + "D"
+              + r["provincia"] + "  " + " " + r["clave"] + _signo(r["total"], 15) + " " + " "
+              + num(r["metalico"], 15) + _signo(0, 15) + (str(ej) if r["metalico"] else "0000") + trimestres
+              + " " * 17 + " " + " " + " " + _signo(0, 15) + "000000" + " " * 195)
+        lineas.append(_comprobar_largo(t2, 500, "347 registro de declarado"))
+    return "\r\n".join(lineas) + "\r\n"
 
 
 def _borrador_390(con, ejercicio: int, periodo: str) -> Borrador:
@@ -928,6 +1014,8 @@ MODELOS = {
             "periodos": ("0A",)},
     "184": {"nombre": "Atribución de rentas (comunidad de bienes)", "borrador": _borrador_184, "fichero": _fichero_184,
             "pago": None, "periodos": ("0A",)},
+    "347": {"nombre": "Operaciones con terceros (más de 3.005,06 €)", "borrador": _borrador_347,
+            "fichero": _fichero_347, "pago": None, "periodos": ("0A",)},
 }
 
 
@@ -975,7 +1063,7 @@ def autorizar(con, modelo: str, ejercicio, periodo: str, tipo: str, iban: str | 
     if previa and previa["estado"] == "presentado":
         raise DatoInvalido("Ese modelo ya está presentado. Las correcciones van en una complementaria (aún no disponible).")
     opciones = {"tipo": tipo, "iban": iban if tipo in ("U", "D") else None}
-    if modelo in ("349", "190", "184"):           # número identificativo de la declaración (13 cifras)
+    if modelo in ("349", "190", "184", "347"):    # número identificativo de la declaración (13 cifras)
         opciones["numero"] = _numero_declaracion(con, modelo, b.ejercicio)
     if modelo == "390" and not b.identificacion.get("iae"):
         raise DatoInvalido("Falta el epígrafe del IAE.")

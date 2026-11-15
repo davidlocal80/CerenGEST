@@ -206,6 +206,38 @@ def test_184_y_datos_del_130(base):
     assert [(x["01"], x["02"], x["03"], x["06"]) for x in d130] == [(500000, 50000, 450000, 75000)] * 2
 
 
+def test_347_operaciones_con_terceros(base):
+    con, p = base
+    ter.modificar_tercero(con, p["cliente"], cp="37008")
+    ter.modificar_tercero(con, p["prov"], cp="28001")
+    _factura(con, p, "2026-02-10", base="2000")                    # 2.420 en el 1T
+    _factura(con, p, "2026-11-10", base="1000")                    # 1.210 en el 4T → 3.630 en el año
+    _gasto(con, p, "2026-05-10", total="1210")                     # Papelería: 1.210, no llega
+    _gasto(con, p, "2026-06-10", total="3000", ret="15", tercero=p["arq"])   # profesional con retención: va en el 190
+    empresa = ter.crear_tercero(con, nombre="Constructora", nif="A87654323", cp="37001", es_cliente=1)
+    op.apuntar(con, "factura_emitida", {"fecha": "2026-07-10", "numero": "F26_100", "tercero": empresa,
+                                        "concepto": "Dirección de obra", "base": "8000", "iva_pct": "21",
+                                        "ret_pct": "15"})   # el cliente nos retiene: va en su 190, no en el 347
+    for _ in range(3):                                       # tickets sin el NIF de CEREN: no identifican al destinatario
+        op.apuntar(con, "gasto_factura", {"fecha": "2026-08-01", "tercero": p["prov"], "concepto": "Material",
+                                          "total": "1210", "iva_pct": "21", "ret_pct": "0", "tipo_gasto": "600",
+                                          "grupo": "comunes", "banco": p["banco"], "justificante": "ticket"})
+    op.apuntar(con, "compra_ue", {"fecha": "2026-05-20", "tercero": p["dropbox"], "base": "5000", "iva_pct": "21",
+                                  "tipo_gasto": "629", "grupo": "comunes", "banco": p["banco"], "moneda": "EUR"})
+    b = md.borrador(con, "347", 2026, "0A")
+    assert not b.errores()
+    assert [(r["nombre"], r["clave"], r["total"], r["trimestres"]) for r in b.registros] == [
+        ("PROMOCIONES TORMES", "B", 363000, [242000, 0, 0, 121000])]
+    assert md.obligado_347(con, 2026)
+    lineas = md.fichero(con, md.autorizar(con, "347", 2026, "0A", "T"))[1].decode("latin-1").split("\r\n")[:-1]
+    assert [len(x) for x in lineas] == [500, 500]
+    t1, t2 = lineas
+    assert t1[:17] == "13472026E12345674" and t1[135:144] == "000000001" and t1[144:160] == " 000000000363000"
+    assert t2[17:26] == "B12345674" and t2[75] == "D" and t2[76:78] == "37" and t2[81] == "B" and t2[82:98] == " 000000000363000"
+    assert t2[135:151] == " 000000000242000" and t2[231:247] == " 000000000121000"            # 1T y 4T
+    assert not md.obligado_347(con, 2025)
+
+
 def test_349(base):
     con, p = base
     op.apuntar(con, "compra_ue", {"fecha": "2026-05-20", "tercero": p["dropbox"], "base": "119,88", "iva_pct": "21",

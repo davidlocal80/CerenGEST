@@ -35,7 +35,7 @@ def test_todas_las_pantallas(cliente):
                 "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/equipo", "/estudio", "/costes-obras", "/contabilidad/diario",
                 "/contabilidad/internacional", "/contabilidad/bancos", "/contabilidad/bancos?estado=",
                 "/contabilidad/iva?libro=recibidas", "/contabilidad/modelos", "/contabilidad/modelos/303/2026/2T",
-                "/contabilidad/modelos/111/2026/2T", "/contabilidad/modelos/349/2026/2T", "/contabilidad/modelos/390/2026/0A", "/contabilidad/modelos/190/2026/0A", "/contabilidad/modelos/184/2026/0A", "/contabilidad/bolsas"]:
+                "/contabilidad/modelos/111/2026/2T", "/contabilidad/modelos/349/2026/2T", "/contabilidad/modelos/390/2026/0A", "/contabilidad/modelos/190/2026/0A", "/contabilidad/modelos/184/2026/0A", "/contabilidad/modelos/347/2026/0A", "/contabilidad/bolsas"]:
         _get(c, url)
     for (id_e,) in con.execute("SELECT id FROM expedientes"):
         _get(c, f"/expedientes/{id_e}")
@@ -57,6 +57,10 @@ def test_modelos_con_comuneros_y_perceptores(cliente):
     html = _get(c, "/contabilidad/modelos/184/2026/0A")
     assert "Comuneros" in html
     _get(c, "/contabilidad/modelos?anio=2026")
+    cliente = con.execute("SELECT id FROM terceros WHERE es_cliente = 1 LIMIT 1").fetchone()[0]
+    op.apuntar(con, "factura_emitida", {"fecha": "2026-03-01", "numero": "F26_900", "tercero": cliente,
+                                        "concepto": "Proyecto", "base": "5000", "iva_pct": "21", "ret_pct": "0"})
+    assert "Declarados" in _get(c, "/contabilidad/modelos/347/2026/0A")
 
 
 def test_aviso_de_presupuesto_sin_respuesta(cliente):

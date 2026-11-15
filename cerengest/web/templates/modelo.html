@@ -48,6 +48,13 @@
       {% for r in impreso.registros %}<tr><td>{{ r.nif }}</td><td>{{ r.nombre }}</td><td>{{ r.provincia }}</td><td>{{ r.clave }}{{ r.subclave }}</td>
         <td class="num">{{ r.percepcion | euros }}</td><td class="num">{{ r.retencion | euros }}</td></tr>{% endfor %}
     </table></div>
+    {% elif impreso.registros and modelo == '347' %}
+    <h3>Declarados</h3>
+    <div class="tabla"><table><tr><th>NIF</th><th>Nombre</th><th>Clave</th><th class="num">1T</th><th class="num">2T</th>
+      <th class="num">3T</th><th class="num">4T</th><th class="num">Año</th></tr>
+      {% for r in impreso.registros %}<tr><td>{{ r.nif }}</td><td>{{ r.nombre }}</td><td>{{ r.clave }}</td>
+        {% for t in r.trimestres %}<td class="num">{{ t | euros }}</td>{% endfor %}<td class="num"><strong>{{ r.total | euros }}</strong></td></tr>{% endfor %}
+    </table></div>
     {% elif impreso.registros and modelo == '184' %}
     <h3>Comuneros</h3>
     <div class="tabla"><table><tr><th>NIF</th><th>Nombre</th><th>Domicilio</th><th class="num">%</th></tr>
