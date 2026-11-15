@@ -42,7 +42,9 @@ TABLAS_SOLO_ANADIR = {"asientos", "apuntes"}
 # configuración local de cada equipo (carpeta, dispositivo, versión...).
 METADATOS_SINCRONIZADOS = ("id", "nombre", "tipo", "creada", "ejercicio_cerrado_hasta",
                            # Datos del estudio para documentos (fase 2)
-                           "nif", "direccion", "cp", "municipio", "provincia", "telefono", "email", "web", "iban")
+                           "nif", "direccion", "cp", "municipio", "provincia", "telefono", "email", "web", "iban",
+                           # Datos para los modelos de la AEAT (fase 8)
+                           "iae", "contacto_fiscal", "representante_nif", "representante_nombre")
 _NOMBRE_VALIDO = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
 

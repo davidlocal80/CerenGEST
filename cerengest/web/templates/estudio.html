@@ -12,6 +12,15 @@
     <label>{{ etiqueta }}<input name="{{ clave }}" value="{{ estudio[clave] or (info.nombre if clave == 'nombre' else '') }}"></label>
     {% endfor %}
   </div>
+  <h2>Para los modelos de la AEAT</h2>
+  <div class="campos">
+    <label>Epígrafe del IAE<input name="iae" value="{{ estudio.iae or '' }}" placeholder="301">
+      <small class="sub">grupo o epígrafe de la actividad principal (modelo 184)</small></label>
+    <label>Persona de contacto<input name="contacto_fiscal" value="{{ estudio.contacto_fiscal or '' }}" placeholder="Apellido1 Apellido2 Nombre">
+      <small class="sub">la «persona con quien relacionarse» de las declaraciones informativas</small></label>
+    <label>NIF del representante<input name="representante_nif" value="{{ estudio.representante_nif or '' }}"></label>
+    <label>Representante<input name="representante_nombre" value="{{ estudio.representante_nombre or '' }}" placeholder="Apellido1 Apellido2 Nombre"></label>
+  </div>
   <p><button class="primario">Guardar</button></p>
 </form>
 

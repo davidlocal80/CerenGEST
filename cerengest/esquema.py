@@ -891,6 +891,42 @@ CREATE TABLE reglas_banco (
 """
 
 
+# Fase 8, modelos: cada presentación (borrador autorizado y, después, presentado) con la copia fija
+# de sus casillas. Una vez presentado, sus cuentas quedan bloqueadas en su periodo.
+_M23 = """
+ALTER TABLE bolsas ADD COLUMN nif TEXT;              -- NIF de cada socio (130, 184)
+ALTER TABLE bolsas ADD COLUMN nombre_fiscal TEXT;    -- «Apellido1 Apellido2 Nombre»
+
+CREATE TABLE presentaciones (
+    id              TEXT PRIMARY KEY,
+    modelo          TEXT NOT NULL,                     -- 303, 111, 349...
+    ejercicio       INTEGER NOT NULL,
+    periodo         TEXT NOT NULL,                     -- 1T..4T, 0A (anual)
+    desde           TEXT NOT NULL,
+    hasta           TEXT NOT NULL,
+    cuentas         TEXT NOT NULL DEFAULT '',          -- prefijos que se bloquean al presentar: «472|477»
+    estado          TEXT NOT NULL CHECK (estado IN ('autorizado', 'sustituido', 'presentado')),
+    datos           TEXT NOT NULL,                     -- copia fija: casillas, registros, opciones (JSON)
+    huella          TEXT NOT NULL,                     -- para saber si los datos han cambiado después
+    autorizado_por  TEXT,
+    autorizado_en   TEXT NOT NULL,
+    justificante    TEXT,
+    presentado_en   TEXT,
+    operacion_id    TEXT REFERENCES operaciones(id),   -- el pago o la compensación apuntados
+    notas           TEXT
+);
+CREATE INDEX presentaciones_modelo ON presentaciones(modelo, ejercicio, periodo, estado);
+"""
+
+
+def _semillas_m23(con) -> None:
+    from . import operaciones
+
+    operaciones.sembrar(con)      # cuenta 4700 (IVA a devolver)
+    con.execute("UPDATE bolsas SET cuentas = cuentas || '|4700' WHERE codigo = 'hacienda_iva'"
+                " AND '|' || cuentas || '|' NOT LIKE '%|4700|%'")
+
+
 def _semillas_m22(con) -> None:
     from . import operaciones
 
@@ -921,6 +957,7 @@ MIGRACIONES = [
     (_M20, None),
     (_M21, None),
     (_M22, _semillas_m22),
+    (_M23, _semillas_m23),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

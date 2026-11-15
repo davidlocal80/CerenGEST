@@ -270,3 +270,17 @@ Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante 
 - Conciliación por banco: saldo del último movimiento importado frente al de la contabilidad ese día; lo «sin explicar» descuenta lo que queda por apuntar.
 - Esquema M22: bolsas.iban, extractos, movimientos_banco, movimiento_operaciones, reglas_banco; cuentas 668 y 768.
 
+## Fase 8: modelos de la AEAT (15/11/2026, primera parte)
+- Modelos de CEREN: 303 y 390 (IVA), 111 y 190 (retenciones a profesionales), 349 (compras a la UE), 184 (entidad en atribución de rentas) y 347. No hay 115 ni 180: el coworking es un servicio con IVA, no un alquiler con retención. Sin docencia: no hay prorrata.
+- El 130 y el 100 son de cada socio y van en sus cuentas personales (fase 12). CEREN les dará los datos de su parte (rendimiento y retenciones atribuidos), los mismos que el 184. El 5 % de gastos de difícil justificación va en el 100, no en el 130.
+- Manuales leídos (sede de la AEAT, diseños de registro vigentes): 303 (DR303e26v101, 2026), 390 (dr390e2026), 349 (Orden HAC/174/2020), 347, 111 (v1.8), 115, 130 (v1.2), 180, 184 (2025) y 190 (2025).
+  - Autoliquidaciones (303, 111, 130): fichero de longitud fija con cabecera <T...><AUX>, páginas <T30301000>…, importes de 17 posiciones (15 enteros y 2 decimales) y N delante de los negativos. Se importan en el formulario de la sede, que enseña la vista previa antes de firmar.
+  - Informativas (349, 347, 184, 190): registros de 500 posiciones (tipo 1 declarante, tipo 2 detalle), ISO-8859-1, mayúsculas sin tildes. Se presentan por TGVI online, que valida antes de firmar.
+- Flujo (decidido): borrador (calculado con la contabilidad y enseñado como el impreso, con comprobaciones) → autorizar (un socio lo revisa; se guarda una copia fija con su huella) → fichero (solo de la copia autorizada; si los datos cambian, hay que volver a autorizar) → presentado (justificante de 13 cifras y fecha; se apunta el pago o la compensación).
+- Lo presentado no se toca (decidido): una vez presentado un modelo, ningún asiento con fecha de su periodo puede tocar sus cuentas (303: 472 y 477; 111: 4751), ni para deshacer. Lo comprueba contabilidad.registrar_asiento. Las correcciones van al periodo abierto o a una complementaria.
+- 303: casillas 01-46 desde las líneas de IVA; 120 con las facturas emitidas sin IVA; 110/78/87 con lo pendiente de compensar de los 303 anteriores (por trimestre declarado, no por fecha). Resultado: domiciliar o ingresar; negativo, a compensar (4709) o, en el 4T, devolución (4700, y «Devolución de Hacienda» al cobrarla).
+- 111: retenciones de los profesionales que nos facturan (casillas 07-09), con el nº de perceptores.
+- 349: un registro por proveedor y clave (A o I); exige NIF-IVA válido y que cuadre con la casilla 10 del 303.
+- Datos fiscales nuevos: epígrafe IAE, persona de contacto y representante (Datos del estudio); NIF y nombre completo de cada socio (Bancos y socios). Esquema M23: presentaciones.
+- Pendiente de esta fase: 390, 190, 184, 347, datos del 130 para cada socio y complementarias.
+

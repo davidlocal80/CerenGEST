@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Modelos de impuestos{% endblock %}
+{% block contenido %}
+<h1>Modelos de impuestos · {{ anio }}</h1>
+<p class="sub">Cada modelo se prepara con la contabilidad. Revisa el borrador, que se ve como el impreso; si está bien,
+  autorízalo. Solo entonces se genera el fichero para la sede de la AEAT. Cuando lo presentes, anota el justificante:
+  se apunta el pago y lo declarado queda cerrado, ya no se puede cambiar.</p>
+<form class="fila" method="get" style="margin-bottom:12px">
+  <label>Año<select name="anio" onchange="this.form.submit()">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></label>
+</form>
+{% set etiquetas = {'sin preparar': '', 'autorizado': 'autorizado', 'cambiado': 'han cambiado los datos', 'presentado': 'presentado'} %}
+<div class="tabla"><table>
+  <tr><th>Modelo</th>{% for per in ['1T', '2T', '3T', '4T'] %}<th>{{ per }}</th>{% endfor %}</tr>
+  {% for modelo, m in MODELOS.items() %}
+  <tr><td><strong>{{ modelo }}</strong> <span class="sub">{{ m.nombre }}</span></td>
+    {% for f in filas if f.modelo == modelo %}
+    <td><a href="{{ url_for('modelo_pantalla', modelo=modelo, anio=anio, periodo=f.periodo) }}">
+      {% if f.estado == 'sin preparar' %}Preparar{% else %}<span class="etiqueta">{{ etiquetas[f.estado] }}</span>{% endif %}</a>
+      {% if f.presentacion and f.presentacion.justificante %}<br><span class="sub">{{ f.presentacion.justificante }}</span>{% endif %}</td>
+    {% endfor %}</tr>
+  {% endfor %}
+</table></div>
+<p class="sub">Anuales (390, 190, 184 y 347) y los datos del 130 de cada socio: siguientes pasos de esta fase.</p>
+{% endblock %}

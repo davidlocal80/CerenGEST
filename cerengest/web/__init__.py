@@ -114,7 +114,7 @@ AREAS = [
         ("Gastos de la vivienda (socios)", "vivienda", ("vivienda",), ""),
         ("Operaciones internacionales", "internacional", ("internacional",), ""),
         ("Bancos: importar y apuntar", "bancos_pantalla", ("bancos",), ""),
-        ("Modelos de impuestos", None, (), "fase 8"),
+        ("Modelos de impuestos", "modelos_pantalla", ("modelo",), ""),
     ]),
     ("Configuración", [
         ("Datos del estudio", "estudio", ("estudio", "categorias", "copia", "exportar"), ""),
@@ -551,4 +551,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import bancos_web
 
     bancos_web.registrar(app, con, ejecutar, volver)
+
+    from . import modelos_web
+
+    modelos_web.registrar(app, con, ejecutar, volver)
     return app

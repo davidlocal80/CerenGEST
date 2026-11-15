@@ -61,7 +61,7 @@ BOLSAS_INICIALES = [
     ("clientes", "Clientes", "clientes", "430|438"),
     ("suplidos", "Tasas y provisiones de clientes", "suplidos", "4400"),
     ("proveedores", "Proveedores y colaboradores", "proveedores", "400|410"),
-    ("hacienda_iva", "Hacienda: IVA", "hacienda", "472|477|4750|4709"),
+    ("hacienda_iva", "Hacienda: IVA", "hacienda", "472|477|4750|4709|4700"),
     ("hacienda_ret", "Hacienda: retenciones", "hacienda", "473|4751"),
     ("gastos", "Gastos", "gastos", "6"),
     ("ingresos", "Ingresos", "ingresos", "7"),
@@ -83,6 +83,7 @@ CUENTAS_NUEVAS = [
     ("2814", "Amortización acumulada de utillaje", "activo"),
     ("215", "Otras instalaciones", "activo"),
     ("2815", "Amortización acumulada de otras instalaciones", "activo"),
+    ("4700", "HP deudora por IVA a devolver", "activo"),
     ("668", "Diferencias negativas de cambio", "gasto"),
     ("768", "Diferencias positivas de cambio", "ingreso"),
 ]
@@ -280,9 +281,21 @@ def nuevo_socio(con, nombre: str, participacion=None) -> str:
 
 
 def cambiar_bolsa(con, codigo: str, *, nombre: str | None = None, activa: bool | None = None,
-                  participacion=None) -> None:
+                  participacion=None, nif: str | None = None, nombre_fiscal: str | None = None) -> None:
     b = _bolsa(con, codigo)
     with transaccion(con):
+        if b["clase"] == "socio" and nif is not None:
+            from . import nif as nifmod
+
+            valor = None
+            if nif.strip():
+                try:
+                    valor = nifmod.validar(nif).valor
+                except nifmod.NifInvalido as exc:
+                    raise DatoInvalido(f"NIF de {b['nombre']}: {exc}") from exc
+            con.execute("UPDATE bolsas SET nif = ? WHERE codigo = ?", (valor, codigo))
+        if b["clase"] == "socio" and nombre_fiscal is not None:
+            con.execute("UPDATE bolsas SET nombre_fiscal = ? WHERE codigo = ?", (nombre_fiscal.strip() or None, codigo))
         if participacion is not None and b["clase"] == "socio":
             con.execute("UPDATE bolsas SET participacion = ? WHERE codigo = ?", (_participacion(participacion), codigo))
         if nombre is not None:
@@ -408,7 +421,16 @@ TIPOS = {
     "impuesto_303": dict(
         nombre="Pago del IVA (modelo 303)", grupo="Impuestos",
         ayuda="Liquida el IVA de un trimestre: CerenGEST calcula el importe con lo apuntado.",
-        campos=[FECHA, Campo("trimestre", "Trimestre", "trimestre"), Campo("banco", "De dónde sale", "pagador")]),
+        campos=[FECHA, Campo("trimestre", "Trimestre", "trimestre"), Campo("banco", "De dónde sale", "pagador"),
+                Campo("compensar", "Compensar de trimestres anteriores (casilla 78)", "importe", True,
+                      ayuda="lo que quedó a compensar en trimestres anteriores y se aplica ahora"),
+                Campo("negativo", "Si sale negativo", "lista", True, defecto="compensar",
+                      opciones={"compensar": "A compensar en los siguientes trimestres",
+                                "devolver": "Pedir la devolución (solo en el 4T)"})]),
+    "devolucion_hacienda": dict(
+        nombre="Devolución de Hacienda", grupo="Impuestos",
+        ayuda="Hacienda nos ingresa una devolución de IVA pedida en el 4T.",
+        campos=[FECHA, Campo("importe", "Importe", "importe"), Campo("banco", "Dónde entra", "banco")]),
     "impuesto_111": dict(
         nombre="Pago de retenciones (modelo 111)", grupo="Impuestos",
         ayuda="Ingresa las retenciones practicadas a profesionales en un trimestre.",
@@ -565,6 +587,31 @@ def desglose_desde_total(total: int, iva: Decimal, ret: Decimal) -> tuple[int, i
     cuota_iva, cuota_ret = _r(base * iva), _r(base * ret)
     base = total - cuota_iva + cuota_ret   # cuadra al céntimo con el total
     return base, cuota_iva, cuota_ret
+
+
+def pendiente_compensar(con, trimestre: str) -> int:
+    """Casilla 110 del 303: lo que quedó a compensar (4709) de los 303 de trimestres anteriores.
+
+    Cuenta por el trimestre declarado, no por la fecha: el 303 del 1T se presenta en abril y su
+    «a compensar» queda con fecha del 2T. Se suman también los saldos de 4709 anteriores que no
+    vienen de un 303 (saldos iniciales, migración).
+    """
+    desde, _ = trimestre_fechas(trimestre)
+    de_303 = con.execute(
+        """SELECT COALESCE(SUM(ap.debe_cent - ap.haber_cent), 0) FROM apuntes ap JOIN asientos a ON a.id = ap.asiento_id
+           JOIN operaciones o ON o.asiento_id IN (a.id, a.anula_a)
+           WHERE ap.cuenta = '4709' AND o.tipo = 'impuesto_303' AND o.referencia < ?""", (trimestre,)).fetchone()[0]
+    otros = con.execute(
+        """SELECT COALESCE(SUM(ap.debe_cent - ap.haber_cent), 0) FROM apuntes ap JOIN asientos a ON a.id = ap.asiento_id
+           WHERE ap.cuenta = '4709' AND a.fecha < ? AND NOT EXISTS (SELECT 1 FROM operaciones o
+             WHERE o.tipo = 'impuesto_303' AND o.asiento_id IN (a.id, a.anula_a))""", (desde,)).fetchone()[0]
+    return max(de_303 + otros, 0)
+
+
+def _dia_antes(fecha: str) -> str:
+    from datetime import timedelta
+
+    return (date.fromisoformat(fecha) - timedelta(days=1)).isoformat()
 
 
 def trimestre_fechas(trimestre: str) -> tuple[str, str]:
@@ -1042,19 +1089,35 @@ class _Preparar:
             if not repercutido and not soportado:
                 raise DatoInvalido(f"No hay IVA apuntado en {trimestre}.")
             resultado = repercutido - soportado
+            # Casillas 110 y 78: lo que quedó a compensar de trimestres anteriores (4709) y lo que se aplica ahora
+            pendiente = pendiente_compensar(con, trimestre)
+            compensado = _importe(d.get("compensar"), "Lo que se compensa", opcional=True) or 0
+            if compensado > pendiente:
+                raise DatoInvalido(f"Solo quedan {_eur(pendiente)} € a compensar de trimestres anteriores.")
+            if compensado > max(resultado, 0):
+                raise DatoInvalido("No se puede compensar más de lo que sale a pagar este trimestre.")
+            final = resultado - compensado
+            devolver = d.get("negativo") == "devolver"
+            if devolver and (final >= 0 or not trimestre.endswith("4T")):
+                raise DatoInvalido("La devolución solo se pide en el 4T y cuando el resultado sale negativo.")
             lineas = []
             if repercutido:
                 lineas.append(Linea("477", debe_cent=repercutido) if repercutido > 0 else Linea("477", haber_cent=-repercutido))
             if soportado:
                 lineas.append(Linea("472", haber_cent=soportado) if soportado > 0 else Linea("472", debe_cent=-soportado))
-            if resultado > 0:
-                lineas.append(Linea(_cuenta_de(b), haber_cent=resultado))
-            elif resultado < 0:
-                lineas.append(Linea("4709", debe_cent=-resultado))   # a compensar o devolver
-            detalle = [("IVA cobrado a clientes", repercutido), ("IVA pagado a proveedores", -soportado),
-                       ("A pagar" if resultado >= 0 else "A compensar o devolver", resultado)]
-            return Plan("impuesto_303", fecha, f"IVA {trimestre} (modelo 303)", max(resultado, 0), lineas,
-                        referencia=trimestre, detalle=detalle)
+            if compensado:
+                lineas.append(Linea("4709", haber_cent=compensado))
+            if final > 0:
+                lineas.append(Linea(_cuenta_de(b), haber_cent=final))
+            elif final < 0:
+                lineas.append(Linea("4700" if devolver else "4709", debe_cent=-final))
+            detalle = [("IVA cobrado a clientes", repercutido), ("IVA pagado a proveedores", -soportado)]
+            if compensado:
+                detalle.append(("Compensado de trimestres anteriores", -compensado))
+            detalle.append(("A pagar" if final >= 0 else ("A devolver" if devolver else "A compensar"), final))
+            return Plan("impuesto_303", fecha, f"IVA {trimestre} (modelo 303)", max(final, 0), lineas,
+                        referencia=trimestre, detalle=detalle,
+                        datos_extra={"compensado_cent": compensado, "pendiente_cent": pendiente})
         retenciones = -_movimiento(con, ["4751"], desde, hasta, sin_liquidaciones=True)
         if retenciones <= 0:
             raise DatoInvalido(f"No hay retenciones practicadas en {trimestre}.")
@@ -1069,6 +1132,17 @@ class _Preparar:
     @staticmethod
     def impuesto_111(con, fecha, concepto, d) -> Plan:
         return _Preparar._impuesto(con, fecha, d, "111")
+
+    @staticmethod
+    def devolucion_hacienda(con, fecha, concepto, d) -> Plan:
+        importe = _importe(d.get("importe"), "El importe")
+        pendiente = _movimiento(con, ["4700"], "0000-01-01", fecha)
+        if importe > pendiente:
+            raise DatoInvalido(f"Solo hay {_eur(max(pendiente, 0))} € de IVA pedido a devolver.")
+        b = _banco(con, d.get("banco"), "Dónde entra")
+        return Plan("devolucion_hacienda", fecha, concepto or "Devolución de IVA de Hacienda", importe,
+                    [Linea(_cuenta_de(b), debe_cent=importe), Linea("4700", haber_cent=importe)],
+                    detalle=[("Pedido a devolver", pendiente), ("Devuelto", importe)])
 
 
 # --- Guardar y deshacer ----------------------------------------------------------------------------

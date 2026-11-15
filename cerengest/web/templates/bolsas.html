@@ -24,7 +24,10 @@
     {% for b in lista %}
     <tr><td><input name="nombre:{{ b.codigo }}" value="{{ b.nombre }}"></td><td>{{ CLASES_BOLSA[b.clase] }}</td>
       <td class="sub">{{ b.cuentas | replace('|', ', ') }}</td>
-      <td>{% if b.clase == 'socio' %}<input name="participacion:{{ b.codigo }}" value="{{ (b.participacion or '') | replace('.', ',') }}" size="5" inputmode="decimal"> %{% endif %}</td>
+      <td>{% if b.clase == 'socio' %}<input name="participacion:{{ b.codigo }}" value="{{ (b.participacion or '') | replace('.', ',') }}" size="5" inputmode="decimal"> %
+        <div class="fila" style="margin-top:4px"><input name="nif:{{ b.codigo }}" value="{{ b.nif or '' }}" placeholder="NIF" size="10">
+          <input name="nombre_fiscal:{{ b.codigo }}" value="{{ b.nombre_fiscal or '' }}" placeholder="Apellido1 Apellido2 Nombre" size="26"></div>
+        <small class="sub">NIF y nombre completo: para el 184 y los datos de su 130</small>{% endif %}</td>
       <td><input type="checkbox" name="activa:{{ b.codigo }}" value="1" {{ 'checked' if b.activa }}></td></tr>
     {% endfor %}
   </table></div>

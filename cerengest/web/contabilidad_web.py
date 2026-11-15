@@ -175,7 +175,9 @@ def registrar(app, con, ejecutar, volver):
                         if nombre is not None:
                             op.cambiar_bolsa(con, b["codigo"], nombre=nombre,
                                              activa=bool(request.form.get(f"activa:{b['codigo']}")),
-                                             participacion=request.form.get(f"participacion:{b['codigo']}"))
+                                             participacion=request.form.get(f"participacion:{b['codigo']}"),
+                                             nif=request.form.get(f"nif:{b['codigo']}"),
+                                             nombre_fiscal=request.form.get(f"nombre_fiscal:{b['codigo']}"))
                 ejecutar(guardar, ok="Cambios guardados.")
             return volver()
         return render_template("bolsas.html", lista=op.bolsas(con, todas=True), participaciones=op.participaciones(con))

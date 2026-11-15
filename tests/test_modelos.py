@@ -1,0 +1,143 @@
+"""Fase 8: modelos 303, 111 y 349 — borrador, autorización, fichero, presentación y bloqueo de lo declarado."""
+
+import pytest
+
+from cerengest import documentos as docs
+from cerengest import internacional as intl
+from cerengest import modelos as md
+from cerengest import operaciones as op
+from cerengest import terceros as ter
+from cerengest.terceros import DatoInvalido
+
+
+@pytest.fixture
+def base(con):
+    banco = op.nuevo_banco(con, "Arquia")
+    con.execute("UPDATE bolsas SET iban = 'ES0231839999420000054321' WHERE codigo = ?", (banco,))
+    docs.guardar_datos_estudio(con, nombre="Ceren Arquitectura, C.B.", nif="E12345674", telefono="600 111 222",
+                               contacto_fiscal="López García David")
+    p = {"banco": banco,
+         "cliente": ter.crear_tercero(con, nombre="Promociones Tormes", nif="B12345674", es_cliente=1),
+         "prov": ter.crear_tercero(con, nombre="Papelería", nif="A12345674", es_proveedor=1),
+         "arq": ter.crear_tercero(con, nombre="Jesús Peralta", nif="12345678Z", es_proveedor=1),
+         "dropbox": ter.crear_tercero(con, nombre="Dropbox International", nif="IE9852817J", es_proveedor=1)}
+    return con, p
+
+
+def _factura(con, p, fecha, base="1000"):
+    return op.apuntar(con, "factura_emitida", {"fecha": fecha, "numero": f"F{fecha[2:4]}_{fecha[5:7]}{fecha[8:]}",
+                                               "tercero": p["cliente"], "concepto": "Honorarios", "base": base,
+                                               "iva_pct": "21", "ret_pct": "0"})
+
+
+def _gasto(con, p, fecha, total="121", ret="0", tercero=None):
+    return op.apuntar(con, "gasto_factura", {"fecha": fecha, "tercero": tercero or p["prov"], "concepto": "Material",
+                                             "total": total, "iva_pct": "21", "ret_pct": ret, "tipo_gasto": "600",
+                                             "grupo": "comunes", "banco": p["banco"]})
+
+
+def test_formato_de_campos():
+    assert md.an("Cerén Arquitectura, C.B.", 12) == "CEREN ARQUIT" and md.an("Peña", 6) == "PEÑA  "
+    assert md.num(12345, 17) == "00000000000012345" and md.sn(-12345, 17) == "N0000000000012345"
+    assert md.nif9("E1234567") == "0E1234567"
+    with pytest.raises(DatoInvalido):
+        md.num(-1, 5)
+
+
+def test_303_casillas_fichero_y_autorizacion(base):
+    con, p = base
+    _factura(con, p, "2026-04-10")                                  # 1.000 + 210
+    _gasto(con, p, "2026-05-10")                                    # 100 + 21
+    op.apuntar(con, "compra_ue", {"fecha": "2026-05-20", "tercero": p["dropbox"], "base": "100", "iva_pct": "21",
+                                  "tipo_gasto": "629", "grupo": "comunes", "banco": p["banco"], "moneda": "EUR"})
+    b = md.borrador(con, "303", 2026, "2T")
+    c = b.casillas
+    assert (c["07"], c["09"], c["10"], c["11"], c["27"]) == (100000, 21000, 10000, 2100, 23100)
+    assert (c["28"], c["29"], c["36"], c["37"], c["45"], c["46"], c["71"]) == (10000, 2100, 10000, 2100, 4200, 18900, 18900)
+    assert [k for k, _ in b.tipos_declaracion] == ["U", "I"] and not b.errores()
+    with pytest.raises(DatoInvalido, match="IBAN"):
+        md.autorizar(con, "303", 2026, "2T", "U")
+    id_p = md.autorizar(con, "303", 2026, "2T", "U", "ES02 3183 9999 4200 0005 4321")
+    nombre, contenido = md.fichero(con, id_p)
+    texto = contenido.decode("latin-1")
+    assert nombre == "303_2026_2T.txt" and len(texto) == 328 + 1581 + 1017 + 823 + 18
+    assert texto.startswith("<T303020262T0000><AUX>") and texto.endswith("</T303020262T0000>")
+    p1 = texto[328:328 + 1581]
+    assert p1[:11] == "<T30301000>" and p1[12] == "U" and p1[13:22] == "E12345674"
+    assert p1[325:342] == "00000000000100000" and p1[342:347] == "02100" and p1[347:364] == "00000000000021000"  # [07] [08] [09]
+    assert p1[1018:1035] == "00000000000018900"                                                                  # [46]
+    p3 = texto[328 + 1581:328 + 1581 + 1017]
+    assert p3[:11] == "<T30303000>" and p3[407:424] == "00000000000018900"                                      # [71]
+    assert "ES0231839999420000054321" in texto[328 + 1581 + 1017:]
+    # si cambian los datos después de autorizar, hay que volver a autorizar
+    _gasto(con, p, "2026-06-01")
+    with pytest.raises(DatoInvalido, match="han cambiado"):
+        md.fichero(con, id_p)
+    assert md.resumen(con, 2026)[1]["estado"] == "cambiado"
+
+
+def test_presentado_bloquea_lo_declarado(base):
+    con, p = base
+    id_f = _factura(con, p, "2026-04-10")
+    id_p = md.autorizar(con, "303", 2026, "2T", "I")
+    with pytest.raises(DatoInvalido, match="13 cifras"):
+        md.registrar_presentacion(con, id_p, "123", "2026-07-15")
+    with pytest.raises(DatoInvalido, match="anterior al final"):
+        md.registrar_presentacion(con, id_p, "3030000000001", "2026-06-15")
+    id_pago = md.registrar_presentacion(con, id_p, "3030000000001", "2026-07-15", p["banco"])
+    assert con.execute("SELECT importe_cent FROM operaciones WHERE id = ?", (id_pago,)).fetchone()[0] == 21000
+    # ni deshacer ni apuntar en el trimestre presentado lo que cambiaría el IVA declarado
+    with pytest.raises(DatoInvalido, match="ya está presentado"):
+        op.deshacer(con, id_f, "error")
+    with pytest.raises(DatoInvalido, match="ya está presentado"):
+        _gasto(con, p, "2026-05-31")
+    # sí lo que no toca el IVA, y el IVA del trimestre siguiente
+    op.apuntar(con, "socio_aporta", {"fecha": "2026-05-31", "socio": op.nuevo_socio(con, "David", 100),
+                                     "importe": "100", "banco": p["banco"]})
+    _gasto(con, p, "2026-07-01")
+    with pytest.raises(DatoInvalido, match="ya está presentado"):
+        md.autorizar(con, "303", 2026, "2T", "I")
+
+
+def test_303_compensa_trimestres_anteriores(base):
+    con, p = base
+    _gasto(con, p, "2026-02-10", total="1210")                      # 1T: 210 a compensar
+    b1 = md.borrador(con, "303", 2026, "1T")
+    assert b1.casillas["71"] == -21000 and [k for k, _ in b1.tipos_declaracion] == ["C"]
+    md.registrar_presentacion(con, md.autorizar(con, "303", 2026, "1T", "C"), "3030000000002", "2026-04-15")
+    _factura(con, p, "2026-04-10", base="500")                      # 2T: 105 devengado
+    c = md.borrador(con, "303", 2026, "2T").casillas
+    assert (c["46"], c["110"], c["78"], c["87"], c["71"]) == (10500, 21000, 10500, 10500, 0)
+    md.registrar_presentacion(con, md.autorizar(con, "303", 2026, "2T", "N"), "3030000000003", "2026-07-15", p["banco"])
+    assert md.borrador(con, "303", 2026, "3T").casillas["110"] == 10500
+
+
+def test_111_retenciones_profesionales(base):
+    con, p = base
+    _gasto(con, p, "2026-04-15", total="106", ret="15", tercero=p["arq"])     # base 100, IVA 21, retención 15
+    _gasto(con, p, "2026-05-15", total="212", ret="15", tercero=p["arq"])     # base 200
+    b = md.borrador(con, "111", 2026, "2T")
+    assert (b.casillas["07"], b.casillas["08"], b.casillas["09"], b.casillas["30"]) == (1, 30000, 4500, 4500)
+    texto = md.fichero(con, md.autorizar(con, "111", 2026, "2T", "I"))[1].decode("latin-1")
+    p1 = texto[328:1328]
+    assert len(texto) == 328 + 1000 + 18 and p1[:11] == "<T11101000>"
+    assert p1[192:200] == "00000001" and p1[200:217] == "00000000000030000" and p1[217:234] == "00000000000004500"
+    vacio = md.borrador(con, "111", 2026, "3T")
+    assert [k for k, _ in vacio.tipos_declaracion] == ["N"]
+
+
+def test_349(base):
+    con, p = base
+    op.apuntar(con, "compra_ue", {"fecha": "2026-05-20", "tercero": p["dropbox"], "base": "119,88", "iva_pct": "21",
+                                  "tipo_gasto": "629", "grupo": "comunes", "banco": p["banco"], "moneda": "EUR"})
+    intl.comprobar_vies(con, p["dropbox"], lambda *_: {"valid": True, "name": "DROPBOX"})
+    b = md.borrador(con, "349", 2026, "2T")
+    assert not b.errores() and b.registros == [{"pais": "IE", "nif": "9852817J", "nombre": "DROPBOX INTERNATIONAL",
+                                                "clave": "I", "base": 11988}]
+    lineas = md.fichero(con, md.autorizar(con, "349", 2026, "2T", "T"))[1].decode("latin-1").split("\r\n")[:-1]
+    assert [len(x) for x in lineas] == [500, 500]
+    t1, t2 = lineas
+    assert t1[:17] == "13492026E12345674" and t1[58:67] == "600111222" and t1[107:110] == "349"
+    assert t1[135:137] == "2T" and t1[137:146] == "000000001" and t1[146:161] == "000000000011988"
+    assert t2[75:77] == "IE" and t2[77:92] == "9852817J       " and t2[132] == "I" and t2[133:146] == "0000000011988"
+    assert "no hay que presentar" in md.borrador(con, "349", 2026, "3T").errores()[0]

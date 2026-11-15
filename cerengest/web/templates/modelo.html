@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block titulo %}Modelo {{ modelo }} · {{ periodo }} {{ anio }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('modelos_pantalla', anio=anio) }}">← Modelos de impuestos</a></p>
+<h1>Modelo {{ modelo }} · {{ periodo }} {{ anio }}</h1>
+{% if error %}<p class="aviso error">{{ error }}</p>{% else %}
+
+{% set presentado = p and p.estado == 'presentado' %}
+{% set impreso = guardado if (presentado or (p and not cambiado)) else b %}
+
+{% if presentado %}
+<p class="aviso ok">Presentado el {{ p.presentado_en | fecha }} · justificante <strong>{{ p.justificante }}</strong>.
+  Lo declarado ya no se puede cambiar: las correcciones van en el periodo abierto o en una complementaria.</p>
+{% elif p and cambiado %}
+<p class="aviso error">Los datos han cambiado desde que se autorizó el {{ p.autorizado_en[:10] | fecha }}: abajo está
+  el borrador nuevo. Revísalo y vuelve a autorizarlo; el fichero anterior ya no vale.</p>
+{% elif p %}
+<p class="aviso ok">Autorizado el {{ p.autorizado_en[:10] | fecha }}. El fichero sale de esta copia autorizada.</p>
+{% else %}
+<p class="aviso">Borrador: revísalo como si fuera el impreso. Si está bien, autorízalo para generar el fichero.</p>
+{% endif %}
+
+<div class="dos" style="align-items:start">
+  <div class="panel">
+    <h2 style="margin-top:0">{{ impreso.titulo if impreso.titulo is defined else b.titulo }}</h2>
+    <div class="tabla"><table>
+      <tr><td>NIF</td><td><strong>{{ impreso.identificacion.nif }}</strong></td></tr>
+      <tr><td>Apellidos y nombre o razón social</td><td><strong>{{ impreso.identificacion.nombre }}</strong></td></tr>
+      <tr><td>Ejercicio · periodo</td><td><strong>{{ anio }} · {{ periodo }}</strong></td></tr>
+    </table></div>
+    {% for s in impreso.secciones %}
+    <h3>{{ s.titulo }}</h3>
+    <div class="tabla"><table>
+      {% for casilla, texto, v in s.filas %}
+      <tr><td class="sub" style="width:3.5em">{% if casilla %}[{{ casilla }}]{% endif %}</td><td>{{ texto }}</td>
+        <td class="num"><strong>{% if v is number %}{{ v | euros }}{% elif v is string %}{{ v }}{% else %}{{ v[1] }}{% endif %}</strong></td></tr>
+      {% endfor %}
+    </table></div>
+    {% endfor %}
+    {% if impreso.registros %}
+    <h3>Declarados</h3>
+    <div class="tabla"><table><tr><th>País</th><th>NIF-IVA</th><th>Nombre</th><th>Clave</th><th class="num">Base</th></tr>
+      {% for r in impreso.registros %}<tr><td>{{ r.pais }}</td><td>{{ r.nif }}</td><td>{{ r.nombre }}</td><td>{{ r.clave }}</td><td class="num">{{ r.base | euros }}</td></tr>{% endfor %}
+    </table></div>
+    {% endif %}
+    {% if guardado and guardado.opciones and (presentado or (p and not cambiado)) %}
+    <p class="sub">Forma de pago o resultado: {{ guardado.opciones.tipo }}{% if guardado.opciones.iban %} · cuenta {{ guardado.opciones.iban }}{% endif %}</p>
+    {% endif %}
+  </div>
+
+  <div>
+    <div class="panel">
+      <h2 style="margin-top:0">Comprobaciones</h2>
+      {% for c in b.comprobaciones %}<p class="aviso {{ 'error' if c.nivel == 'error' else 'importante' }}">{{ c.texto }}</p>
+      {% else %}<p class="aviso ok">Todo en orden.</p>{% endfor %}
+      <p class="sub">Se basa en {{ b.operaciones | length }} operación(es) del periodo.</p>
+    </div>
+
+    {% if not presentado %}
+    {% if not p or cambiado %}
+    <form method="post" class="panel">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <h2 style="margin-top:0">Autorizar</h2>
+      {% if b.errores() %}<p class="sub">Corrige antes los errores de las comprobaciones.</p>{% else %}
+      {% for k, t in b.tipos_declaracion %}
+      <label class="check"><input type="radio" name="tipo" value="{{ k }}" {{ 'checked' if loop.first }}> {{ t }}</label><br>
+      {% endfor %}
+      {% if b.tipos_declaracion | map('first') | select('in', ['U', 'D']) | list %}
+      <label>Cuenta (para domiciliar o recibir la devolución)<select name="banco_domiciliacion">
+        {% for x in bancos if x.iban %}<option value="{{ x.codigo }}">{{ x.nombre }} · {{ x.iban }}</option>{% endfor %}</select></label>
+      <label>u otro IBAN<input name="iban" placeholder="ES00 0000 0000 0000 0000 0000" size="30"></label>
+      {% endif %}
+      <p><button name="accion" value="autorizar" class="primario"
+        onclick="return confirm('¿Autorizas el modelo {{ modelo }} de {{ periodo }} {{ anio }} tal como se ve?')">He revisado el borrador y lo autorizo</button></p>
+      {% endif %}
+    </form>
+    {% else %}
+    <div class="panel">
+      <h2 style="margin-top:0">Presentar</h2>
+      <p><a href="{{ url_for('modelo_fichero', id_p=p.id) }}"><button class="primario">Descargar el fichero</button></a></p>
+      <p class="sub">{{ b.presentacion }}</p>
+      <form method="post">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="presentacion" value="{{ p.id }}">
+        <h3>Cuando esté presentado</h3>
+        <div class="campos">
+          <label>Nº de justificante<input name="justificante" inputmode="numeric" maxlength="13" placeholder="13 cifras" required></label>
+          <label>Fecha<input type="date" name="fecha" value="{{ hoy }}" required></label>
+          {% if m.pago %}<label>Pagado desde<select name="banco">{% for x in bancos %}<option value="{{ x.codigo }}">{{ x.nombre }}</option>{% endfor %}</select></label>{% endif %}
+        </div>
+        <p><button name="accion" value="presentado"
+          onclick="return confirm('Al registrarlo, lo declarado queda cerrado y no se podrá cambiar. ¿Seguir?')">Registrar la presentación</button></p>
+      </form>
+    </div>
+    {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

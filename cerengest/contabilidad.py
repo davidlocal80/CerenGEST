@@ -69,6 +69,12 @@ def registrar_asiento(
                 raise DatoInvalido(f"La cuenta {ln.cuenta} está desactivada.")
         if ejercicio_cerrado(con, fecha):
             raise DatoInvalido(f"El ejercicio {fecha[:4]} está cerrado.")
+        bloqueo = modelo_presentado(con, fecha, [ln.cuenta for ln in lineas])
+        if bloqueo:
+            raise DatoInvalido(
+                f"El modelo {bloqueo['modelo']} de {bloqueo['periodo']} {bloqueo['ejercicio']} ya está presentado"
+                f" y este asiento cambiaría lo declarado (cuentas {bloqueo['cuentas'].replace('|', ', ')}). "
+                "Apúntalo con fecha del periodo abierto o prepara una declaración complementaria.")
         con.execute(
             "INSERT INTO asientos (id, fecha, concepto, anula_a, origen, origen_id, usuario_id, creado)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -106,6 +112,25 @@ def anular_asiento(con, id_asiento: str, fecha: str, motivo: str, usuario_id: st
         con, fecha, f"Anulación: {original['concepto']} — {motivo}", lineas,
         origen="anulacion", origen_id=id_asiento, usuario_id=usuario_id, _anula_a=id_asiento,
     )
+
+
+def modelo_presentado(con, fecha: str, cuentas: list[str]):
+    """El modelo ya presentado cuyo periodo incluye la fecha y que se basa en alguna de esas cuentas.
+
+    Lo usado para un modelo presentado no se toca: ni asientos nuevos con esa fecha en esas cuentas,
+    ni anulaciones (deshacer). Las correcciones van al periodo abierto o a una complementaria.
+    """
+    try:
+        filas = con.execute("SELECT modelo, ejercicio, periodo, cuentas FROM presentaciones"
+                            " WHERE estado = 'presentado' AND cuentas <> '' AND desde <= ? AND hasta >= ?",
+                            (fecha, fecha)).fetchall()
+    except Exception:          # bases anteriores a la fase 8 (migraciones en curso)
+        return None
+    for f in filas:
+        prefijos = f["cuentas"].split("|")
+        if any(c.startswith(p) for c in cuentas for p in prefijos):
+            return f
+    return None
 
 
 def ejercicio_cerrado(con, fecha: str) -> bool:

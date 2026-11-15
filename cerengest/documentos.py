@@ -23,7 +23,9 @@ from .terceros import DatoInvalido
 
 MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
          "noviembre", "diciembre")
-DATOS_ESTUDIO = ("nombre", "nif", "direccion", "cp", "municipio", "provincia", "telefono", "email", "web", "iban")
+DATOS_ESTUDIO = ("nombre", "nif", "direccion", "cp", "municipio", "provincia", "telefono", "email", "web", "iban",
+                 # Para los modelos de la AEAT (fase 8)
+                 "iae", "contacto_fiscal", "representante_nif", "representante_nombre")
 
 
 # --- Formatos -------------------------------------------------------------------------
