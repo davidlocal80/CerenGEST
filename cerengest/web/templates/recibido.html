@@ -74,6 +74,8 @@
     </form>
     <form method="post" class="panel">
       <input type="hidden" name="_token" value="{{ token }}">
+      {% if movimiento %}<input type="hidden" name="_movimiento" value="{{ movimiento }}">
+      <p class="aviso ok">Abierto desde un movimiento del banco: al validar quedará enlazado a él.</p>{% endif %}
       {% set t = TIPOS_OPERACION['gasto_factura'] %}{% set tipo = 'gasto_factura' %}
       {% include "_campos_operacion.html" %}
       <p class="fila"><button name="accion" value="previa">Ver cómo queda</button>

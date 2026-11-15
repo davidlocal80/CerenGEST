@@ -831,6 +831,71 @@ CREATE TABLE comprobaciones_vies (
 CREATE INDEX comprobaciones_vies_nif ON comprobaciones_vies(nif, fecha);
 """
 
+# Fase 7, bancos: extractos importados, sus movimientos, con qué operaciones se han apuntado y las
+# reglas aprendidas para proponer la clasificación. El id de cada movimiento se deriva del banco y
+# de su clave, así que dos equipos que importen el mismo extracto generan la misma fila.
+_M22 = """
+ALTER TABLE bolsas ADD COLUMN iban TEXT;            -- para reconocer el banco de cada extracto
+
+CREATE TABLE extractos (
+    id          TEXT PRIMARY KEY,
+    banco       TEXT NOT NULL REFERENCES bolsas(codigo),
+    nombre      TEXT NOT NULL,                     -- nombre del archivo subido
+    ruta        TEXT,                              -- copia archivada (relativa a la carpeta de recibidos)
+    formato     TEXT NOT NULL,                     -- norma43, bbva_historico, bbva_ultimos, arquia, excel
+    desde       TEXT,
+    hasta       TEXT,
+    nuevos      INTEGER NOT NULL DEFAULT 0,
+    repetidos   INTEGER NOT NULL DEFAULT 0,
+    importado   TEXT NOT NULL
+);
+
+CREATE TABLE movimientos_banco (
+    id            TEXT PRIMARY KEY,                -- derivado de banco + clave
+    banco         TEXT NOT NULL REFERENCES bolsas(codigo),
+    clave         TEXT NOT NULL,                   -- fecha|importe|orden del día con ese importe
+    fecha         TEXT NOT NULL,                   -- fecha contable (de la operación)
+    fecha_valor   TEXT,
+    orden         INTEGER NOT NULL DEFAULT 0,      -- orden dentro del día, como en el extracto
+    importe_cent  INTEGER NOT NULL,                -- + entra, − sale
+    saldo_cent    INTEGER,                         -- saldo tras el movimiento, si el extracto lo trae
+    concepto      TEXT,
+    contraparte   TEXT,                            -- ordenante o beneficiario
+    observaciones TEXT,
+    codigo        TEXT,                            -- concepto del banco (Norma 43)
+    referencia    TEXT,
+    extracto_id   TEXT REFERENCES extractos(id),
+    estado        TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'apuntado', 'ignorado')),
+    nota          TEXT,
+    creado        TEXT NOT NULL,
+    modificado    TEXT NOT NULL
+);
+CREATE INDEX movimientos_banco_estado ON movimientos_banco(estado, banco, fecha);
+
+CREATE TABLE movimiento_operaciones (
+    movimiento_id  TEXT NOT NULL REFERENCES movimientos_banco(id),
+    operacion_id   TEXT NOT NULL REFERENCES operaciones(id),
+    PRIMARY KEY (movimiento_id, operacion_id)
+);
+CREATE INDEX movimiento_operaciones_op ON movimiento_operaciones(operacion_id);
+
+CREATE TABLE reglas_banco (
+    id          TEXT PRIMARY KEY,                  -- derivado del patrón y el sentido
+    patron      TEXT NOT NULL,                     -- texto normalizado del ordenante o del concepto
+    sentido     TEXT NOT NULL CHECK (sentido IN ('entra', 'sale')),
+    tipo        TEXT NOT NULL,                     -- tipo de operación
+    datos       TEXT NOT NULL,                     -- lo que se repite (proveedor, tipo de gasto, socio...)
+    veces       INTEGER NOT NULL DEFAULT 1,
+    modificado  TEXT NOT NULL
+);
+"""
+
+
+def _semillas_m22(con) -> None:
+    from . import operaciones
+
+    operaciones.sembrar(con)      # cuentas 668 y 768 (diferencias de cambio)
+
 
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
@@ -855,6 +920,7 @@ MIGRACIONES = [
     (_M19, None),
     (_M20, None),
     (_M21, None),
+    (_M22, _semillas_m22),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

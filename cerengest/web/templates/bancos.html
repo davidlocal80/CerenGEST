@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block titulo %}Bancos{% endblock %}
+{% block contenido %}
+<h1>Bancos: importar y apuntar</h1>
+<p class="sub">Importa el extracto de cada banco (Norma 43 o el Excel que descarga la web del banco). CerenGEST propone qué es
+  cada movimiento: un cobro, el pago de un gasto, una retirada de un socio, un impuesto... Revisa y apunta con un clic, o
+  abre el formulario relleno. Lo que apuntes así lo recordará para la próxima vez.</p>
+
+<div class="dos">
+  <form method="post" enctype="multipart/form-data" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h2 style="margin-top:0">Importar un extracto</h2>
+    <div class="campos">
+      <label class="ancho">Archivo<input type="file" name="archivo" accept=".txt,.n43,.aeb,.csb,.xlsx" required>
+        <small class="sub">Norma 43 (.txt, .n43) o Excel (.xlsx) de BBVA, Arquia u otro banco</small></label>
+      <label>Banco<select name="banco"><option value="">Reconocerlo por la cuenta</option>
+        {% for b in bancos_lista %}<option value="{{ b.codigo }}">{{ b.nombre }}</option>{% endfor %}</select>
+        <small class="sub">la primera vez de cada cuenta, o si el extracto no trae la cuenta (tarjetas)</small></label>
+    </div>
+    <p><button name="accion" value="importar" class="primario">Importar</button></p>
+    {% if extractos %}<details><summary class="sub">Últimos importados</summary>
+      <div class="tabla"><table><tr><th>Importado</th><th>Banco</th><th>Archivo</th><th>Periodo</th><th class="num">Nuevos</th><th class="num">Ya estaban</th></tr>
+      {% for e in extractos %}<tr><td>{{ e.importado[:10] | fecha }}</td><td>{{ e.nombre_banco }}</td><td>{{ e.nombre }}</td>
+        <td>{{ e.desde | fecha if e.desde }} – {{ e.hasta | fecha if e.hasta }}</td><td class="num">{{ e.nuevos }}</td><td class="num">{{ e.repetidos }}</td></tr>{% endfor %}
+      </table></div></details>{% endif %}
+  </form>
+
+  <div class="panel">
+    <h2 style="margin-top:0">Conciliación</h2>
+    <p class="sub">El saldo del banco (último movimiento importado) frente al de la contabilidad ese mismo día.
+      Lo que queda «sin explicar» debería ser cero cuando todos los movimientos estén apuntados.</p>
+    <div class="tabla"><table>
+      <tr><th>Banco</th><th>Fecha</th><th class="num">Banco</th><th class="num">Contabilidad</th><th class="num">Por apuntar</th><th class="num">Sin explicar</th></tr>
+      {% for c in conciliacion %}<tr>
+        <td><a href="{{ url_for('bancos_pantalla', banco=c.banco, estado=f.get('estado', '')) }}">{{ c.nombre }}</a>
+          <details><summary class="sub">{{ c.iban or 'sin IBAN' }}</summary>
+            <form method="post" class="fila"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="banco" value="{{ c.banco }}">
+              <input name="iban" value="{{ c.iban or '' }}" placeholder="ES00 0000 0000 0000 0000 0000" size="28"><button name="accion" value="iban">Guardar</button></form></details></td>
+        <td>{{ c.fecha | fecha if c.fecha else '—' }}</td>
+        <td class="num">{{ c.saldo_banco | euros if c.saldo_banco is not none else '—' }}</td>
+        <td class="num">{{ c.saldo_contable | euros if c.saldo_contable is not none else '—' }}</td>
+        <td class="num">{% if c.pendientes %}{{ c.pendientes }} · {{ c.suma_pendientes | euros }}{% else %}—{% endif %}</td>
+        <td class="num">{% if c.fecha %}<span class="{{ 'entra' if c.sin_explicar == 0 else 'sale' }}">{{ c.sin_explicar | euros }}</span>{% else %}—{% endif %}</td></tr>
+      {% endfor %}
+    </table></div>
+  </div>
+</div>
+
+<h2>Movimientos</h2>
+<form class="fila" method="get" style="margin-bottom:8px">
+  <label>Estado<select name="estado" onchange="this.form.submit()">
+    {% for k, n in [('pendiente', 'Por apuntar'), ('apuntado', 'Apuntados'), ('ignorado', 'Ignorados'), ('', 'Todos')] %}
+    <option value="{{ k }}" {{ 'selected' if f.get('estado', 'pendiente') == k }}>{{ n }}</option>{% endfor %}</select></label>
+  <label>Banco<select name="banco" onchange="this.form.submit()"><option value="">Todos</option>
+    {% for b in bancos_lista %}<option value="{{ b.codigo }}" {{ 'selected' if f.get('banco') == b.codigo }}>{{ b.nombre }}</option>{% endfor %}</select></label>
+</form>
+
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Banco</th><th>Movimiento</th><th class="num">Importe</th><th>Qué es</th></tr>
+  {% for m in movs %}
+  <tr>
+    <td>{{ m.fecha | fecha }}</td><td>{{ m.nombre_banco }}</td>
+    <td>{% if m.contraparte %}<strong>{{ m.contraparte }}</strong><br>{% endif %}{{ m.concepto or '' }}
+      {% if m.observaciones %}<br><span class="sub">{{ m.observaciones }}</span>{% endif %}</td>
+    <td class="num"><span class="{{ 'entra' if m.importe_cent > 0 else 'sale' }}">{{ m.importe_cent | euros }}</span></td>
+    <td style="min-width:320px">
+    {% if m.estado == 'pendiente' %}
+      {% for p in m.propuestas or [] %}
+      <form method="post" action="{{ url_for('bancos_movimiento', id_m=m.id) }}" style="margin:0 0 4px">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="_volver" value="{{ request.full_path }}">
+        {% if p.accion == 'formulario' %}
+          <input type="hidden" name="tipo" value="{{ p.tipo }}">
+          <a href="{{ url_for('contabilidad_operacion', tipo=p.tipo, movimiento=m.id, **p.datos) }}"><button type="button" {{ 'class=primario' if loop.first }}>{{ p.texto }} →</button></a>
+        {% elif p.accion == 'documento' %}
+          <input type="hidden" name="documento" value="{{ p.documento }}">
+          <button name="accion" value="documento" {{ 'class=primario' if loop.first }}>{{ p.texto }} →</button>
+        {% else %}
+          <input type="hidden" name="propuesta" value="{{ loop.index0 }}">
+          <button name="accion" value="aplicar" {{ 'class=primario' if loop.first }}>{{ p.texto }}</button>
+        {% endif %}
+      </form>
+      {% endfor %}
+      <form method="post" action="{{ url_for('bancos_movimiento', id_m=m.id) }}" class="fila" style="margin:0">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="_volver" value="{{ request.full_path }}">
+        {% set defecto = 'cobro' if m.importe_cent > 0 else 'gasto_factura' %}
+        <select name="tipo">{% for k, t in tipos %}<option value="{{ k }}" {{ 'selected' if k == defecto }}>{{ t.nombre }}</option>{% endfor %}</select>
+        <button name="accion" value="otra">{{ 'Otra cosa…' if m.propuestas else 'Apuntar como…' }}</button>
+        <button name="accion" value="ignorar" class="enlace" title="No se apunta (ya lo recoge otro apunte...)">Ignorar</button>
+      </form>
+    {% else %}
+      {% if m.estado == 'ignorado' %}<span class="etiqueta">ignorado</span> {{ m.nota or '' }}{% endif %}
+      {% for o in m.operaciones %}<div>{{ TIPOS_OPERACION[o.tipo].nombre if o.tipo in TIPOS_OPERACION else o.tipo }} · {{ o.concepto }}</div>{% endfor %}
+      <form method="post" action="{{ url_for('bancos_movimiento', id_m=m.id) }}" style="margin:0">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="_volver" value="{{ request.full_path }}">
+        <button name="accion" value="reabrir" class="enlace">Volver a dejarlo por apuntar</button></form>
+    {% endif %}
+    </td>
+  </tr>
+  {% else %}<tr><td colspan="5" class="sub">{{ 'Nada por apuntar.' if f.get('estado', 'pendiente') == 'pendiente' else 'Nada.' }}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

@@ -83,6 +83,8 @@ CUENTAS_NUEVAS = [
     ("2814", "Amortización acumulada de utillaje", "activo"),
     ("215", "Otras instalaciones", "activo"),
     ("2815", "Amortización acumulada de otras instalaciones", "activo"),
+    ("668", "Diferencias negativas de cambio", "gasto"),
+    ("768", "Diferencias positivas de cambio", "ingreso"),
 ]
 
 # Tipos de gasto en palabras llanas → cuenta
@@ -383,7 +385,9 @@ TIPOS = {
         ayuda="Pagamos una factura de proveedor que se apuntó como pendiente.",
         campos=[FECHA, Campo("gasto", "Gasto pendiente", "gasto_pendiente"),
                 Campo("importe", "Importe pagado", "importe", True, ayuda="vacío = todo lo pendiente"),
-                Campo("banco", "De dónde sale", "pagador")]),
+                Campo("banco", "De dónde sale", "pagador"),
+                Campo("liquida", "Salda la factura (en otra moneda: la diferencia es de cambio)", "casilla", True,
+                      ayuda="solo para facturas en libras, yenes, dólares...")]),
     "traspaso": dict(
         nombre="Traspaso entre bancos", grupo="Bancos y socios",
         ayuda="Dinero que pasa de una cuenta a otra (o a la caja).",
@@ -966,9 +970,27 @@ class _Preparar:
         importe = _importe(d.get("importe"), "El importe", opcional=True) or pend
         if pend <= 0:
             raise DatoInvalido("Ese gasto ya está pagado.")
-        if importe > pend:
-            raise DatoInvalido(f"Solo quedan {pend / 100:.2f} € por pagar de ese gasto.")
+        moneda = json.loads(g["datos"]).get("moneda") or "EUR"
         b = _banco(con, d.get("banco"), "De dónde sale", ("banco", "socio"))
+        if d.get("liquida") and moneda != "EUR":
+            # Factura en otra moneda: se salda entera; lo que el banco cargó de más o de menos
+            # respecto a lo apuntado al cambio de la factura es diferencia de cambio (668 / 768).
+            diferencia = importe - pend
+            lineas = [Linea("410", debe_cent=pend, tercero_id=g["tercero_id"], expediente_id=g["expediente_id"]),
+                      Linea(_cuenta_de(b), haber_cent=importe, expediente_id=g["expediente_id"])]
+            if diferencia > 0:
+                lineas.append(Linea("668", debe_cent=diferencia))
+            elif diferencia < 0:
+                lineas.append(Linea("768", haber_cent=-diferencia))
+            detalle = [("Pendiente (al cambio de la factura)", pend), (f"Cargado por el banco (factura en {moneda})", importe),
+                       ("Diferencia de cambio: " + ("pérdida" if diferencia > 0 else "ganancia"), abs(diferencia)),
+                       ("Queda", 0)]
+            return Plan("pago_proveedor", fecha, concepto or f"Pago: {g['concepto']}", pend, lineas,
+                        g["expediente_id"], g["tercero_id"], g["referencia"], vinculo_id=g["id"], detalle=detalle,
+                        datos_extra={"pagado_banco_cent": importe, "diferencia_cambio_cent": diferencia})
+        if importe > pend:
+            raise DatoInvalido(f"Solo quedan {pend / 100:.2f} € por pagar de ese gasto."
+                               + (" Si la factura es en otra moneda, marca «Salda la factura»." if moneda != "EUR" else ""))
         lineas = [Linea("410", debe_cent=importe, tercero_id=g["tercero_id"], expediente_id=g["expediente_id"]),
                   Linea(_cuenta_de(b), haber_cent=importe, expediente_id=g["expediente_id"])]
         return Plan("pago_proveedor", fecha, concepto or f"Pago: {g['concepto']}", importe, lineas,
@@ -1156,6 +1178,9 @@ def deshacer(con, id_op: str, motivo: str = "", usuario_id: str | None = None, *
             from . import recibidos
 
             recibidos.al_deshacer(con, id_op)
+        from . import bancos
+
+        bancos.al_deshacer(con, id_op)       # sus movimientos del banco vuelven a estar por apuntar
 
 
 # --- Presentación: entra / sale ---------------------------------------------------------------------

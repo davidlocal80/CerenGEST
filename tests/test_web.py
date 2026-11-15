@@ -32,7 +32,9 @@ def _get(c, url):
 def test_todas_las_pantallas(cliente):
     c, con = cliente
     for url in ["/", "/terceros", "/tecnicos", "/expedientes", "/contabilidad", "/presupuestos",
-                "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/equipo", "/estudio", "/costes-obras", "/contabilidad/diario"]:
+                "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/equipo", "/estudio", "/costes-obras", "/contabilidad/diario",
+                "/contabilidad/internacional", "/contabilidad/bancos", "/contabilidad/bancos?estado=",
+                "/contabilidad/iva?libro=recibidas"]:
         _get(c, url)
     for (id_e,) in con.execute("SELECT id FROM expedientes"):
         _get(c, f"/expedientes/{id_e}")

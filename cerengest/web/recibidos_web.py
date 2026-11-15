@@ -8,6 +8,7 @@ from pathlib import Path
 
 from flask import abort, flash, redirect, render_template, request, send_file, url_for
 
+from .. import bancos
 from .. import contabilidad as cont
 from .. import equipo
 from .. import operaciones as op
@@ -145,7 +146,11 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
                                        zip(request.form.getlist("lineas_base"), request.form.getlist("lineas_pct"))
                                        if b.strip())
             if accion == "validar":
-                _, ok = ejecutar(rec.validar, con, id_doc, datos, None, raiz(), ok="Gasto apuntado y documento validado.")
+                id_op, ok = ejecutar(rec.validar, con, id_doc, datos, None, raiz(), ok="Gasto apuntado y documento validado.")
+                movimiento = request.form.get("_movimiento") or None
+                if ok and movimiento:      # se abrió desde un movimiento del banco: queda enlazado
+                    ejecutar(bancos.apuntado_desde_formulario, con, movimiento, id_op, "documento", datos)
+                    return redirect(url_for("bancos_pantalla"))
                 if ok:
                     siguiente = con.execute("SELECT id FROM documentos_recibidos WHERE estado = 'pendiente'"
                                             " ORDER BY recibido LIMIT 1").fetchone()
@@ -154,10 +159,14 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
             datos.update({k: v for k, v in leido.items() if k.startswith("_") and k != "_proveedor_nuevo"})
             plan, queda = _previa(datos)
             return render_template("recibido.html", doc=doc, datos=datos, plan=plan, queda=queda,
-                                   extranjero=rec.es_extranjero(con, datos), **_opciones())
+                                   extranjero=rec.es_extranjero(con, datos),
+                                   movimiento=request.form.get("_movimiento") or None, **_opciones())
         datos = rec.propuesta(con, doc, request.args.get("tercero") or None)
+        if request.args.get("banco"):        # abierto desde un movimiento del banco: pagado desde ese banco
+            datos["banco"] = request.args["banco"]
         return render_template("recibido.html", doc=doc, datos=datos, plan=None, queda=None,
-                               extranjero=rec.es_extranjero(con, datos), **_opciones())
+                               extranjero=rec.es_extranjero(con, datos),
+                               movimiento=request.args.get("movimiento") or None, **_opciones())
 
     @app.context_processor
     def _lector():

@@ -23,6 +23,7 @@ def registrar(app, con, ejecutar, volver):
 
     from .. import recibidos
 
+    from .. import bancos
     from .. import internacional as intl
 
     app.jinja_env.globals.update(TIPOS_OPERACION=op.TIPOS, CLASES_BOLSA=op.CLASES, nombre_tercero=nombre_tercero,
@@ -84,7 +85,8 @@ def registrar(app, con, ejecutar, volver):
                 datos.update(_desde_documento(documento, t))
             datos.update({k: v for k, v in request.args.items() if k in datos})
             return render_template("operacion.html", tipo=tipo, t=t, datos=datos, plan=None, queda=None,
-                                   documento=documento, **opciones_formulario(tipo))
+                                   documento=documento, movimiento=_movimiento(request.args.get("movimiento")),
+                                   **opciones_formulario(tipo))
         datos = {c.nombre: request.form.get(c.nombre, "").strip() for c in t["campos"]}
         for c in t["campos"]:
             if c.clase == "lineas_iva":
@@ -93,12 +95,16 @@ def registrar(app, con, ejecutar, volver):
                 datos[c.nombre] = ";".join(f"{b.strip()}:{p.strip()}" for b, p in pares if b.strip())
         if request.form.get("accion") == "apuntar":
             documento = request.form.get("_documento") or None
+            movimiento = request.form.get("_movimiento") or None
             if documento:      # viene de la bandeja de recibidos: el documento queda validado y enlazado
                 id_op, ok = ejecutar(recibidos.validar_como, con, documento, tipo, datos, None,
                                      app.config.get("CARPETA_RECIBIDOS"),
                                      ok=f"Apuntado: {t['nombre'].lower()}. Documento validado.")
             else:
                 id_op, ok = ejecutar(op.apuntar, con, tipo, datos, ok=f"Apuntado: {t['nombre'].lower()}.")
+            if ok and movimiento:   # viene de un movimiento del banco: se enlaza y se aprende la regla
+                ejecutar(bancos.apuntado_desde_formulario, con, movimiento, id_op, tipo, datos)
+                return redirect(url_for("bancos_pantalla"))
             if ok:
                 if documento:
                     return redirect(url_for("recibidos"))
@@ -110,7 +116,16 @@ def registrar(app, con, ejecutar, volver):
         except (DatoInvalido, ValueError) as exc:
             flash(str(exc), "error")
         return render_template("operacion.html", tipo=tipo, t=t, datos=datos, plan=plan, queda=queda,
-                               documento=request.form.get("_documento") or None, **opciones_formulario(tipo))
+                               documento=request.form.get("_documento") or None,
+                               movimiento=_movimiento(request.form.get("_movimiento")), **opciones_formulario(tipo))
+
+    def _movimiento(id_m):
+        if not id_m:
+            return None
+        try:
+            return bancos.obtener(con, id_m)
+        except DatoInvalido:
+            return None
 
     def _desde_documento(id_doc, t) -> dict:
         """Lo leído del documento de la bandeja que encaja en el formulario (fecha, número, proveedor...)."""

@@ -10,8 +10,12 @@
 {% if documento %}<p class="sub">Desde la bandeja de recibidos: al apuntar, el documento queda validado y archivado
   en la carpeta de su trimestre. <a href="{{ url_for('recibido', id_doc=documento) }}">Volver al documento</a></p>
 <iframe src="{{ url_for('recibido_archivo', id_doc=documento) }}" style="width:100%;height:420px;border:1px solid var(--borde, #ccc);border-radius:6px"></iframe>{% endif %}
+{% if movimiento %}<p class="aviso ok">Movimiento del banco del {{ movimiento.fecha | fecha }}: {{ texto_movimiento(movimiento) }} ·
+  <strong>{{ movimiento.importe_cent | euros }}</strong>. Al apuntar quedará enlazado y CerenGEST lo recordará para la próxima vez.
+  <a href="{{ url_for('bancos_pantalla') }}">Volver a los movimientos</a></p>{% endif %}
 <form method="post" class="panel">
   <input type="hidden" name="_token" value="{{ token }}">
+  {% if movimiento %}<input type="hidden" name="_movimiento" value="{{ movimiento.id }}">{% endif %}
   {% if documento %}<input type="hidden" name="_documento" value="{{ documento }}">{% endif %}
   {% include "_campos_operacion.html" %}
   <p class="fila"><button name="accion" value="previa">Ver cómo queda</button>

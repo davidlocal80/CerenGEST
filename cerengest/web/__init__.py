@@ -113,7 +113,7 @@ AREAS = [
         ("Facturas y tickets recibidos", "recibidos", ("recibido",), ""),
         ("Gastos de la vivienda (socios)", "vivienda", ("vivienda",), ""),
         ("Operaciones internacionales", "internacional", ("internacional",), ""),
-        ("Importar el banco", None, (), "fase 7"),
+        ("Bancos: importar y apuntar", "bancos_pantalla", ("bancos",), ""),
         ("Modelos de impuestos", None, (), "fase 8"),
     ]),
     ("Configuración", [
@@ -547,4 +547,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import internacional_web
 
     internacional_web.registrar(app, con, ejecutar, volver)
+
+    from . import bancos_web
+
+    bancos_web.registrar(app, con, ejecutar, volver)
     return app

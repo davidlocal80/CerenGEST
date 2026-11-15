@@ -253,3 +253,20 @@ Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante 
 - Proveedores extranjeros: NIF-IVA de la UE con su prefijo (pone el país solo) o país en la ficha (GB, JP…). VIES: consulta al servicio REST de la Comisión Europea, solo con el NIF del proveedor (sin el de CEREN, así que no da número de consulta).
 - Desde la bandeja de recibidos, si el proveedor es de otro país, se lleva el documento al formulario internacional; al apuntar queda validado y archivado en su trimestre.
 - Fuera por ahora: compras de hasta 150 € con IVA cobrado en la web (ventanilla única de importación, sin DUA), pendiente de la asesoría; fichero del 349 (fase 8).
+
+## Fase 7: bancos (15/11/2026)
+- Bancos de CEREN: BBVA CEREN (cuenta acabada en 7503), Arquia y BBVA tasas (tarjeta prepago para tasas, sin IBAN en su extracto).
+- Formatos (cerengest/extractos.py): Norma 43 de cualquier banco y Excel de BBVA (Histórico de movimientos, Últimos movimientos) y de Arquia. Los Excel se reconocen por los nombres de sus columnas.
+  - El Norma 43 de BBVA no trae ordenante ni beneficiario; el Excel «Histórico de movimientos» sí (y las observaciones, con números de factura): es el preferido.
+- Importar (Contabilidad → «Bancos: importar y apuntar»):
+  - el banco se reconoce por el IBAN (o, en Norma 43, por entidad, oficina y cuenta); la primera vez se elige y se recuerda. Las tarjetas sin cuenta en el extracto, eligiendo el banco;
+  - cada movimiento tiene una clave estable (fecha | importe | orden entre los del mismo día e importe) y un id derivado de ella: los extractos solapados, o el mismo periodo en Norma 43 y en Excel, no duplican; si el nuevo trae más datos, se completan. Dos equipos que importen el mismo extracto generan las mismas filas;
+  - se comprueba que los saldos encadenan y el archivo se guarda en <recibidos>/Extractos/<banco>/.
+- Propuestas para cada movimiento (cerengest/bancos.py), de lo más seguro a lo menos: ya apuntado (operación de ese banco con el mismo importe y fecha ±6 días: lo migrado o apuntado a mano no se duplica) · cobro de factura (por su número en el texto o por el importe) o de proforma · pago de gasto pendiente (en otra moneda, con diferencia de cambio) · factura en la bandeja de recibidos · regla aprendida · socio que aporta o retira · impuesto 303/111 del trimestre por su importe · traspaso entre bancos · comisiones (626) y Seguridad Social (642).
+- Las «nóminas» de BBVA son retiradas de los socios (decidido): si el texto nombra a un socio, a ese; «A FAVOR DE VARIOS», repartida por la participación. La Seguridad Social de 11,42 € es de un becario.
+- Se apunta con un clic o abriendo el formulario relleno (fecha, importe y banco). Lo apuntado desde el formulario enseña una regla (patrón del ordenante o del concepto, y si entra o sale) para proponerlo igual la próxima vez.
+- Un movimiento puede tener varias operaciones (reparto entre socios) y una operación, varios movimientos (traspaso). Si se deshace la operación, el movimiento vuelve a estar por apuntar. «Ignorar» para lo que no se apunta.
+- Diferencia de cambio: «Pago de un gasto pendiente» con «Salda la factura» en una compra en otra moneda: se cancela lo pendiente y la diferencia con lo cargado va a 668 o 768.
+- Conciliación por banco: saldo del último movimiento importado frente al de la contabilidad ese día; lo «sin explicar» descuenta lo que queda por apuntar.
+- Esquema M22: bolsas.iban, extractos, movimientos_banco, movimiento_operaciones, reglas_banco; cuentas 668 y 768.
+
