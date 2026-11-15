@@ -99,6 +99,43 @@ def test_presentado_bloquea_lo_declarado(base):
         md.autorizar(con, "303", 2026, "2T", "I")
 
 
+def test_303_rectificativa(base):
+    con, p = base
+    _factura(con, p, "2026-04-10")                                  # 210 de IVA
+    id_p = md.autorizar(con, "303", 2026, "2T", "I")
+    md.registrar_presentacion(con, id_p, "3030000000020", "2026-07-15", p["banco"])
+    with pytest.raises(DatoInvalido, match="ya está presentado"):
+        _factura(con, p, "2026-05-10", base="500")
+    with pytest.raises(DatoInvalido, match="motivo"):
+        md.abrir_rectificacion(con, id_p, "")
+    # abrir y cancelar sin tocar nada: vuelve a quedar cerrado
+    md.abrir_rectificacion(con, id_p, "Prueba")
+    md.cancelar_rectificacion(con, id_p)
+    with pytest.raises(DatoInvalido, match="ya está presentado"):
+        _factura(con, p, "2026-05-10", base="500")
+    # abrir de verdad: se apunta la factura olvidada y sale la rectificativa por la diferencia
+    md.abrir_rectificacion(con, id_p, "Factura F26_0510 olvidada")
+    with pytest.raises(DatoInvalido, match="nada que rectificar"):
+        md.autorizar(con, "303", 2026, "2T", "I")
+    _factura(con, p, "2026-05-10", base="500")                      # +105 de IVA
+    with pytest.raises(DatoInvalido, match="ya no son los presentados"):
+        md.cancelar_rectificacion(con, id_p)
+    b = md.borrador(con, "303", 2026, "2T")
+    assert b.rectificativa["justificante"] == "3030000000020"
+    assert (b.casillas["69"], b.casillas["70"], b.casillas["71"]) == (31500, 21000, 10500)
+    id_r = md.autorizar(con, "303", 2026, "2T", "I")
+    texto = md.fichero(con, id_r)[1].decode("latin-1")
+    p3 = texto[328 + 1581:328 + 1581 + 1017]
+    assert p3[356:373] == "00000000000021000" and p3[407:424] == "00000000000010500"          # [70] [71]
+    assert p3[425] == "X" and p3[426:439] == "3030000000020" and p3[457] == "X"
+    id_pago = md.registrar_presentacion(con, id_r, "3030000000021", "2026-09-01", p["banco"])
+    pago = con.execute("SELECT importe_cent, referencia FROM operaciones WHERE id = ?", (id_pago,)).fetchone()
+    assert (pago["importe_cent"], pago["referencia"]) == (10500, "2026-2T-R1")
+    assert md.obtener(con, id_p)["estado"] == "sustituido" and md.vigente(con, "303", 2026, "2T")["id"] == id_r
+    with pytest.raises(DatoInvalido, match="ya está presentado"):                # vuelve a estar cerrado
+        _factura(con, p, "2026-06-10", base="100")
+
+
 def test_303_compensa_trimestres_anteriores(base):
     con, p = base
     _gasto(con, p, "2026-02-10", total="1210")                      # 1T: 210 a compensar
@@ -253,3 +290,14 @@ def test_349(base):
     assert t1[135:137] == "2T" and t1[137:146] == "000000001" and t1[146:161] == "000000000011988"
     assert t2[75:77] == "IE" and t2[77:92] == "9852817J       " and t2[132] == "I" and t2[133:146] == "0000000011988"
     assert "no hay que presentar" in md.borrador(con, "349", 2026, "3T").errores()[0]
+    # sustitutiva: «S» y el número de la declaración a la que sustituye
+    id_p = md.vigente(con, "349", 2026, "2T")["id"]
+    numero = t1[107:120]
+    md.registrar_presentacion(con, id_p, "3490000000001", "2026-07-20")
+    md.abrir_rectificacion(con, id_p, "Falta un proveedor")
+    otro = ter.crear_tercero(con, nombre="Messtechnik GmbH", nif="DE123456789", es_proveedor=1)
+    intl.comprobar_vies(con, otro, lambda *_: {"valid": True})
+    op.apuntar(con, "compra_ue", {"fecha": "2026-06-20", "tercero": otro, "base": "50", "iva_pct": "21",
+                                  "tipo_gasto": "629", "grupo": "comunes", "banco": p["banco"], "moneda": "EUR"})
+    t1s = md.fichero(con, md.autorizar(con, "349", 2026, "2T", "T"))[1].decode("latin-1").split("\r\n")[0]
+    assert t1s[120:122] == " S" and t1s[122:135] == numero and t1s[107:120] != numero

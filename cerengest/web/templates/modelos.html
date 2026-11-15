@@ -8,7 +8,8 @@
 <form class="fila" method="get" style="margin-bottom:12px">
   <label>Año<select name="anio" onchange="this.form.submit()">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></label>
 </form>
-{% set etiquetas = {'sin preparar': '', 'autorizado': 'autorizado', 'cambiado': 'han cambiado los datos', 'presentado': 'presentado'} %}
+{% set etiquetas = {'sin preparar': '', 'autorizado': 'autorizado', 'cambiado': 'han cambiado los datos', 'presentado': 'presentado',
+                    'rectificando': 'abierto para rectificar'} %}
 <div class="tabla"><table>
   <tr><th>Modelo</th>{% for per in ['1T', '2T', '3T', '4T'] %}<th>{{ per }}</th>{% endfor %}</tr>
   {% for modelo, m in MODELOS.items() %}

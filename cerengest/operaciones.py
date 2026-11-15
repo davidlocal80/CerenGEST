@@ -1086,6 +1086,8 @@ class _Preparar:
     def _impuesto(con, fecha, d, modelo: str) -> Plan:
         trimestre = (d.get("trimestre") or "").strip()
         desde, hasta = trimestre_fechas(trimestre)
+        if d.get("rectificativa"):
+            return _Preparar._impuesto_rectificativa(con, fecha, d, modelo, trimestre, desde, hasta)
         if con.execute("SELECT 1 FROM operaciones WHERE tipo = ? AND referencia = ? AND estado = 'activa'",
                        (f"impuesto_{modelo}", trimestre)).fetchone():
             raise DatoInvalido(f"El modelo {modelo} de {trimestre} ya está apuntado.")
@@ -1131,6 +1133,47 @@ class _Preparar:
         return Plan("impuesto_111", fecha, f"Retenciones {trimestre} (modelo 111)", retenciones,
                     [Linea("4751", debe_cent=retenciones), Linea(_cuenta_de(b), haber_cent=retenciones)],
                     referencia=trimestre, detalle=[("Retenciones del trimestre", retenciones)])
+
+    @staticmethod
+    def _impuesto_rectificativa(con, fecha, d, modelo, trimestre, desde, hasta) -> Plan:
+        """Pago de una rectificativa (303) o complementaria (111): lo que queda en las cuentas del trimestre
+        después de lo ya liquidado en las declaraciones anteriores de ese trimestre."""
+        cuentas = ("477", "472") if modelo == "303" else ("4751", None)
+        tipo = f"impuesto_{modelo}"
+
+        def liquidado(cuenta):
+            return con.execute(
+                """SELECT COALESCE(SUM(ap.debe_cent - ap.haber_cent), 0) FROM apuntes ap
+                   JOIN operaciones o ON o.asiento_id = ap.asiento_id
+                   WHERE o.tipo = ? AND o.estado = 'activa' AND ap.cuenta = ? AND (o.referencia = ? OR o.referencia LIKE ?)""",
+                (tipo, cuenta, trimestre, f"{trimestre}-R%")).fetchone()[0]
+
+        b = _banco(con, d.get("banco"), "De dónde sale", ("banco", "socio"))
+        lineas, detalle = [], []
+        if modelo == "303":
+            rep = -_movimiento(con, ["477"], desde, hasta, sin_liquidaciones=True) - liquidado("477")
+            sop = _movimiento(con, ["472"], desde, hasta, sin_liquidaciones=True) + liquidado("472")
+            diferencia = rep - sop
+            if rep:
+                lineas.append(Linea("477", debe_cent=rep) if rep > 0 else Linea("477", haber_cent=-rep))
+            if sop:
+                lineas.append(Linea("472", haber_cent=sop) if sop > 0 else Linea("472", debe_cent=-sop))
+            detalle = [("IVA cobrado que faltaba", rep), ("IVA deducible que faltaba", -sop)]
+        else:
+            diferencia = -_movimiento(con, ["4751"], desde, hasta, sin_liquidaciones=True) - liquidado("4751")
+            if diferencia:
+                lineas.append(Linea("4751", debe_cent=diferencia))
+            detalle = [("Retenciones que faltaban", diferencia)]
+        if diferencia <= 0:
+            raise DatoInvalido("La rectificación no sale a ingresar: las que salen a devolver o a compensar aún no "
+                               "están disponibles en CerenGEST (consúltalo con la asesoría).")
+        lineas.append(Linea(_cuenta_de(b), haber_cent=diferencia))
+        n = con.execute("SELECT count(*) FROM operaciones WHERE tipo = ? AND referencia LIKE ?",
+                        (tipo, f"{trimestre}-R%")).fetchone()[0] + 1
+        detalle.append(("A ingresar por la rectificación", diferencia))
+        nombre = "IVA" if modelo == "303" else "Retenciones"
+        return Plan(tipo, fecha, f"{nombre} {trimestre}: {'rectificativa' if modelo == '303' else 'complementaria'} "
+                                 f"(modelo {modelo})", diferencia, lineas, referencia=f"{trimestre}-R{n}", detalle=detalle)
 
     @staticmethod
     def impuesto_303(con, fecha, concepto, d) -> Plan:

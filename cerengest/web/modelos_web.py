@@ -42,6 +42,12 @@ def registrar(app, con, ejecutar, volver):
                     iban = op._bolsa(con, banco)["iban"] or ""
                 ejecutar(md.autorizar, con, modelo, anio, periodo, request.form.get("tipo", ""), iban, None,
                          ok="Autorizado. Ya puedes descargar el fichero.")
+            elif accion == "abrir_rectificacion":
+                ejecutar(md.abrir_rectificacion, con, request.form.get("presentacion", ""), request.form.get("motivo", ""),
+                         None, ok="Abierto para rectificar: corrige lo que haga falta y autoriza la rectificativa.")
+            elif accion == "cancelar_rectificacion":
+                ejecutar(md.cancelar_rectificacion, con, request.form.get("presentacion", ""),
+                         ok="Rectificación cancelada: vuelve a estar cerrado.")
             elif accion == "presentado":
                 ejecutar(md.registrar_presentacion, con, request.form.get("presentacion", ""),
                          request.form.get("justificante", ""), request.form.get("fecha", ""),
@@ -56,9 +62,12 @@ def registrar(app, con, ejecutar, volver):
         p = md.vigente(con, modelo, anio, periodo)
         guardado = json.loads(p["datos"]) if p else None
         cambiado = bool(p and p["estado"] == "autorizado" and p["huella"] != b.huella())
+        anteriores = con.execute("SELECT * FROM presentaciones WHERE modelo = ? AND ejercicio = ? AND periodo = ?"
+                                 " AND estado = 'sustituido' AND justificante IS NOT NULL ORDER BY presentado_en",
+                                 (modelo, anio, periodo)).fetchall()
         return render_template("modelo.html", error=None, modelo=modelo, anio=anio, periodo=periodo,
                                m=md.MODELOS[modelo], b=b, p=p, guardado=guardado, cambiado=cambiado,
-                               bancos=op.bolsas(con, "banco"), hoy=date.today().isoformat())
+                               anteriores=anteriores, bancos=op.bolsas(con, "banco"), hoy=date.today().isoformat())
 
     @app.get("/contabilidad/modelos/fichero/<id_p>")
     def modelo_fichero(id_p):

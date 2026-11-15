@@ -101,9 +101,11 @@ class Borrador:
     tipos_declaracion: list = field(default_factory=list)  # [(clave, texto)]
     operaciones: list = field(default_factory=list)        # ids de las operaciones que lo forman
     presentacion: str = ""                                  # cómo se presenta en la sede
+    rectificativa: dict = field(default_factory=dict)      # la presentación a la que corrige, si la hay
 
     def huella(self) -> str:
-        datos = {"casillas": self.casillas, "registros": self.registros, "identificacion": self.identificacion}
+        datos = {"casillas": self.casillas, "registros": self.registros, "identificacion": self.identificacion,
+                 "rectificativa": self.rectificativa}
         return hashlib.sha256(json.dumps(datos, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
     def errores(self) -> list[str]:
@@ -270,8 +272,10 @@ def _fichero_303(d: dict) -> str:
     for k in ("59", "60", "120", "122", "123", "124", "62", "63", "74", "75", "76", "64"):
         p3 += sn(c.get(k, 0), 17)
     p3 += "10000" + sn(c["66"], 17) + num(c.get("77", 0), 17) + num(c["110"], 17) + num(c["78"], 17) + num(c["87"], 17)
-    p3 += sn(0, 17) + sn(0, 17) + sn(c["69"], 17) + num(0, 17) + num(0, 17) + num(0, 17) + sn(c["71"], 17)
-    p3 += ("X" if sin_actividad else " ") + " " + " " * 13 + " " + num(0, 17) + " " + " " + " " * 546 + "</T30303000>"
+    rect = d.get("rectificativa") or {}
+    p3 += sn(0, 17) + sn(0, 17) + sn(c["69"], 17) + num(c.get("70", 0), 17) + num(0, 17) + num(0, 17) + sn(c["71"], 17)
+    p3 += (("X" if sin_actividad else " ") + ("X" if rect else " ") + an(rect.get("justificante", ""), 13) + " "
+           + num(0, 17) + ("X" if rect else " ") + " " + " " * 546 + "</T30303000>")
     _comprobar_largo(p3, 1017, "303 página 3")
     paginas = p1 + p3
     if tipo in ("U", "D"):
@@ -348,7 +352,9 @@ def _fichero_111(d: dict) -> str:
     p += num(c["25"], 8) + num(c["26"], 17) + num(c["27"], 17)
     p += num(c["28"], 17) + sn(c["29"], 17) + num(c["30"], 17)
     iban = re.sub(r"\s", "", d["opciones"].get("iban") or "").upper() if d["opciones"]["tipo"] == "U" else ""
-    p += " " + " " * 13 + " " + iban.ljust(34)[:34] + " " * 389 + " " * 13 + "</T11101000>"
+    rect = d.get("rectificativa") or {}
+    p += (("X" if rect else " ") + an(rect.get("justificante", ""), 13) + " " + iban.ljust(34)[:34] + " " * 389
+          + " " * 13 + "</T11101000>")
     _comprobar_largo(p, 1000, "111 página 1")
     return _cabecera("111", ej, per, ident["nif"]) + p + _cierre("111", ej, per)
 
@@ -397,7 +403,7 @@ def _fichero_349(d: dict) -> str:
     ident, ej, per = d["identificacion"], d["ejercicio"], d["periodo"]
     regs = d["registros"]
     t1 = ("1349" + str(ej) + nif9(ident["nif"]) + an(ident["nombre"], 40) + " " + num(int(ident["telefono"] or 0), 9)
-          + an(ident["contacto"], 40) + d["opciones"]["numero"] + "  " + "0" * 13 + per
+          + an(ident["contacto"], 40) + d["opciones"]["numero"] + _sustitutiva(d) + per
           + num(len(regs), 9) + num(sum(r["base"] for r in regs), 15) + num(0, 9) + num(0, 15) + " " + " " * 204
           + " " * 9 + " " * 101)
     lineas = [_comprobar_largo(t1, 500, "349 registro 1")]
@@ -542,7 +548,7 @@ def _borrador_347(con, ejercicio: int, periodo: str) -> Borrador:
 def _fichero_347(d: dict) -> str:
     ident, ej, regs, c = d["identificacion"], d["ejercicio"], d["registros"], d["casillas"]
     t1 = ("1347" + str(ej) + nif9(ident["nif"]) + an(ident["nombre"], 40) + "T" + num(int(ident["telefono"] or 0), 9)
-          + an(ident["contacto"], 40) + d["opciones"]["numero"] + "  " + "0" * 13 + num(c["declarados"], 9)
+          + an(ident["contacto"], 40) + d["opciones"]["numero"] + _sustitutiva(d) + num(c["declarados"], 9)
           + _signo(c["importe"], 15) + num(0, 9) + _signo(0, 15) + " " * 205 + " " * 9 + " " * 88 + " " * 13)
     lineas = [_comprobar_largo(t1, 500, "347 registro 1")]
     for r in regs:
@@ -713,9 +719,10 @@ def _fichero_390(d: dict) -> str:
     paginas = {p["hoja"]: p for p in dis["paginas"]}
     c, ej, ident = dict(d["casillas"]), d["ejercicio"], d["identificacion"]
     c["87"] = 10000                                             # 100 % territorio común
+    rect = d.get("rectificativa") or {}
     p1 = pagina(paginas["Pág. 1"], {}, {
         7: ident["nif"], 8: ident["nombre"], 10: ej, 12: "0", 13: "0", 15: "0", 16: "0", 17: "0", 19: "2", 20: "2",
-        21: "2", 22: "2", 23: 0, 24: 0, 26: ident["actividad"], 27: ident["clave_actividad"], 28: ident["iae"],
+        21: "2", 22: "2", 23: 1 if rect else 0, 24: 0, 25: rect.get("justificante", ""), 26: ident["actividad"], 27: ident["clave_actividad"], 28: ident["iae"],
         44: "1" if ident["obligado_347"] else "0", 47: ident["representante_nif"], 48: ident["representante"]})
     cuerpo = p1
     for hoja in ("Pág. 2", "Pág. 2 bis", "Pág. 3", "Pág. 4", "Pág. 6", "Pág. 7"):
@@ -728,6 +735,14 @@ def _fichero_390(d: dict) -> str:
 def _provincia(cp) -> str | None:
     cp = re.sub(r"\D", "", str(cp or ""))
     return cp[:2] if len(cp) == 5 and 1 <= int(cp[:2]) <= 52 else None
+
+
+def _sustitutiva(d: dict) -> str:
+    """Posiciones 121-135 de las informativas: «S» (sustitutiva) y el número de la declaración a la que sustituye."""
+    rect = d.get("rectificativa") or {}
+    if not rect:
+        return "  " + "0" * 13
+    return " S" + num(int(rect["numero"] or 0), 13)
 
 
 def _numero_declaracion(con, modelo: str, ejercicio: int) -> str:
@@ -796,7 +811,7 @@ def _borrador_190(con, ejercicio: int, periodo: str) -> Borrador:
 def _fichero_190(d: dict) -> str:
     ident, ej, regs, c = d["identificacion"], d["ejercicio"], d["registros"], d["casillas"]
     t1 = ("1190" + str(ej) + nif9(ident["nif"]) + an(ident["nombre"], 40) + "T" + num(int(ident["telefono"] or 0), 9)
-          + an(ident["contacto"], 40) + d["opciones"]["numero"] + "  " + "0" * 13 + num(c["percepciones"], 9)
+          + an(ident["contacto"], 40) + d["opciones"]["numero"] + _sustitutiva(d) + num(c["percepciones"], 9)
           + " " + num(c["importe"], 15) + num(c["retenciones"], 15) + " " * 50 + " " * 262 + " " * 13)
     lineas = [_comprobar_largo(t1, 500, "190 registro 1")]
     for r in regs:
@@ -970,7 +985,7 @@ def _fichero_184(d: dict) -> str:
     registros_s = (2 if con_k else 1) * len(socios)
     registros_e = 2 if con_k else 1
     t1 = ("1184" + str(ej) + nif9(ident["nif"]) + an(ident["nombre"], 40) + "T" + num(int(ident["telefono"] or 0), 9)
-          + an(ident["contacto"], 40) + d["opciones"]["numero"] + "  " + "0" * 13 + num(registros_s, 9)
+          + an(ident["contacto"], 40) + d["opciones"]["numero"] + _sustitutiva(d) + num(registros_s, 9)
           + "2" + "2" + "0" + " " + "  " + "00000" + " " + num(max(c["cifra_negocios"], 0), 15)
           + nif9(ident["representante_nif"]) + an(ident["representante"], 40) + num(registros_e, 9)
           + " " * 258 + " " * 13)
@@ -1039,7 +1054,78 @@ def _periodo(modelo: str, ejercicio, periodo) -> tuple[int, str]:
 
 def borrador(con, modelo: str, ejercicio, periodo: str) -> Borrador:
     ejercicio, periodo = _periodo(modelo, ejercicio, periodo)
-    return _modelo(modelo)["borrador"](con, ejercicio, periodo)
+    b = _modelo(modelo)["borrador"](con, ejercicio, periodo)
+    abierta = con.execute("SELECT * FROM presentaciones WHERE modelo = ? AND ejercicio = ? AND periodo = ?"
+                          " AND estado = 'presentado' AND abierta = 1", (modelo, ejercicio, periodo)).fetchone()
+    if abierta is not None:
+        _como_rectificativa(b, abierta)
+    return b
+
+
+def _como_rectificativa(b: Borrador, anterior) -> None:
+    """El borrador corrige una declaración presentada: rectificativa (303), complementaria (111) o sustitutiva."""
+    d = json.loads(anterior["datos"])
+    b.rectificativa = {"id": anterior["id"], "justificante": anterior["justificante"],
+                       "numero": d["opciones"].get("numero") or "", "motivo": anterior["motivo_rectificacion"] or ""}
+    c, previo = b.casillas, d["casillas"]
+    if c == previo and b.registros == d["registros"]:
+        b._c("error", "No hay nada que rectificar: los datos son los mismos que los presentados. Corrige lo que haga "
+                      "falta o cancela la rectificación.")
+        b.titulo = f"{b.titulo} · abierto para rectificar"
+        return
+    if b.modelo == "303":
+        c["70"] = max(previo["71"], 0)                      # lo ya ingresado con la declaración anterior
+        c["71"] = c["69"] - c["70"]
+        b.tipos_declaracion = ([("U", "Domiciliar el pago de la diferencia"), ("I", "Ingreso de la diferencia")]
+                               if c["71"] > 0 else [])
+        if c["71"] <= 0:
+            b._c("error", "La rectificación no sale a ingresar: las que salen a devolver o a compensar aún no están "
+                          "disponibles en CerenGEST (consúltalo con la asesoría).")
+        b.secciones[-1]["filas"] = [f for f in b.secciones[-1]["filas"] if f[0] != "71"] + [
+            ("70", "Resultados a ingresar de autoliquidaciones anteriores del periodo", c["70"]),
+            ("71", "Resultado de la rectificativa", c["71"])]
+    elif b.modelo == "111":
+        c["29"] = previo["30"]
+        c["30"] = c["28"] - c["29"]
+        b.tipos_declaracion = ([("U", "Domiciliar el pago de la diferencia"), ("I", "Ingreso de la diferencia")]
+                               if c["30"] > 0 else [])
+        if c["30"] <= 0:
+            b._c("error", "La complementaria no sale a ingresar: si sobran retenciones declaradas, consúltalo con la asesoría.")
+        b.secciones[-1]["filas"] = [("28", "Suma de retenciones e ingresos a cuenta", c["28"]),
+                                    ("29", "Resultado de anteriores declaraciones", c["29"]),
+                                    ("30", "Resultado a ingresar", c["30"])]
+    nombre = {"303": "rectificativa", "111": "complementaria"}.get(b.modelo, "sustitutiva")
+    b.titulo = f"{b.titulo} · {nombre} de la {anterior['justificante']}"
+    b._c("aviso", f"Es una declaración {nombre}: corrige la presentada el {anterior['presentado_en']} "
+                  f"(justificante {anterior['justificante']}). Motivo: {b.rectificativa['motivo'] or '—'}.")
+
+
+def abrir_rectificacion(con, id_p: str, motivo: str, usuario: str | None = None) -> None:
+    """Abre a propósito una declaración presentada para corregirla: su periodo deja de estar bloqueado."""
+    p = obtener(con, id_p)
+    if p["estado"] != "presentado":
+        raise DatoInvalido("Solo se rectifica una declaración presentada.")
+    if p["abierta"]:
+        raise DatoInvalido("Ya está abierta para rectificar.")
+    if not (motivo or "").strip():
+        raise DatoInvalido("Escribe el motivo de la rectificación (queda anotado).")
+    with transaccion(con):
+        con.execute("UPDATE presentaciones SET abierta = 1, motivo_rectificacion = ? WHERE id = ?",
+                    (motivo.strip(), id_p))
+
+
+def cancelar_rectificacion(con, id_p: str) -> None:
+    """Vuelve a cerrar la declaración presentada sin rectificarla (si no ha cambiado nada)."""
+    p = obtener(con, id_p)
+    if not p["abierta"]:
+        raise DatoInvalido("No está abierta para rectificar.")
+    actual = _modelo(p["modelo"])["borrador"](con, p["ejercicio"], p["periodo"])
+    if actual.casillas != json.loads(p["datos"])["casillas"] or actual.registros != json.loads(p["datos"])["registros"]:
+        raise DatoInvalido("Los datos ya no son los presentados: presenta la rectificativa o deshaz los cambios.")
+    with transaccion(con):
+        con.execute("UPDATE presentaciones SET abierta = 0 WHERE id = ?", (id_p,))
+        con.execute("UPDATE presentaciones SET estado = 'sustituido' WHERE rectifica_a = ? AND estado = 'autorizado'",
+                    (id_p,))
 
 
 def vigente(con, modelo: str, ejercicio, periodo: str):
@@ -1060,8 +1146,11 @@ def autorizar(con, modelo: str, ejercicio, periodo: str, tipo: str, iban: str | 
     if tipo in ("U", "D") and not (iban and re.fullmatch(r"[A-Z]{2}\d{2}[0-9A-Z]{10,30}", iban)):
         raise DatoInvalido("Para domiciliar o pedir la devolución hace falta el IBAN de la cuenta.")
     previa = vigente(con, modelo, b.ejercicio, b.periodo)
-    if previa and previa["estado"] == "presentado":
-        raise DatoInvalido("Ese modelo ya está presentado. Las correcciones van en una complementaria (aún no disponible).")
+    if previa and previa["estado"] == "presentado" and not previa["abierta"]:
+        raise DatoInvalido("Ese modelo ya está presentado. Para corregirlo, ábrelo para rectificar.")
+    if b.rectificativa and b.casillas == json.loads(previa["datos"])["casillas"] \
+            and b.registros == json.loads(previa["datos"])["registros"]:
+        raise DatoInvalido("No hay nada que rectificar: los datos son los mismos que los presentados.")
     opciones = {"tipo": tipo, "iban": iban if tipo in ("U", "D") else None}
     if modelo in ("349", "190", "184", "347"):    # número identificativo de la declaración (13 cifras)
         opciones["numero"] = _numero_declaracion(con, modelo, b.ejercicio)
@@ -1073,9 +1162,10 @@ def autorizar(con, modelo: str, ejercicio, periodo: str, tipo: str, iban: str | 
         con.execute("UPDATE presentaciones SET estado = 'sustituido' WHERE modelo = ? AND ejercicio = ? AND periodo = ?"
                     " AND estado = 'autorizado'", (modelo, b.ejercicio, b.periodo))
         con.execute("INSERT INTO presentaciones (id, modelo, ejercicio, periodo, desde, hasta, cuentas, estado, datos,"
-                    " huella, autorizado_por, autorizado_en) VALUES (?,?,?,?,?,?,?,'autorizado',?,?,?,?)",
+                    " huella, autorizado_por, autorizado_en, rectifica_a) VALUES (?,?,?,?,?,?,?,'autorizado',?,?,?,?,?)",
                     (id_p, modelo, b.ejercicio, b.periodo, b.desde, b.hasta, b.cuentas,
-                     json.dumps(datos, ensure_ascii=False), b.huella(), usuario, ahora()))
+                     json.dumps(datos, ensure_ascii=False), b.huella(), usuario, ahora(),
+                     b.rectificativa.get("id")))
     return id_p
 
 
@@ -1122,7 +1212,18 @@ def registrar_presentacion(con, id_p: str, justificante: str, fecha: str, banco:
     d = json.loads(p["datos"])
     pago = _modelo(p["modelo"])["pago"]
     id_op = None
+    rect = d.get("rectificativa") or {}
     with transaccion(con):
+        if rect:
+            # Rectificativa o complementaria: se paga la diferencia; la anterior queda sustituida y el periodo
+            # se vuelve a cerrar con esta.
+            if pago:
+                id_op = op.apuntar(con, pago, {"fecha": fecha, "trimestre": f"{p['ejercicio']}-{p['periodo']}",
+                                               "banco": banco or _primer_banco(con), "rectificativa": "1"}, usuario)
+            con.execute("UPDATE presentaciones SET estado = 'sustituido', abierta = 0 WHERE id = ?", (rect["id"],))
+            con.execute("UPDATE presentaciones SET estado = 'presentado', justificante = ?, presentado_en = ?,"
+                        " operacion_id = ? WHERE id = ?", (justificante, fecha, id_op, id_p))
+            return id_op
         if pago == "impuesto_303" and any(v for k, v in d["casillas"].items() if k in ("27", "45")):
             datos_pago = {"fecha": fecha, "trimestre": f"{p['ejercicio']}-{p['periodo']}",
                           "banco": banco or _primer_banco(con), "compensar": op._eur(d["casillas"]["78"]),
@@ -1158,6 +1259,8 @@ def resumen(con, ejercicio: int) -> list[dict]:
                 estado = p["estado"]
                 if estado == "autorizado" and ha_cambiado(con, p):
                     estado = "cambiado"
+                elif estado == "presentado" and p["abierta"]:
+                    estado = "rectificando"
             filas.append({"modelo": modelo, "nombre": m["nombre"], "periodo": periodo, "estado": estado,
                           "presentacion": p})
     return filas

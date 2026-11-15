@@ -118,11 +118,13 @@ def modelo_presentado(con, fecha: str, cuentas: list[str]):
     """El modelo ya presentado cuyo periodo incluye la fecha y que se basa en alguna de esas cuentas.
 
     Lo usado para un modelo presentado no se toca: ni asientos nuevos con esa fecha en esas cuentas,
-    ni anulaciones (deshacer). Las correcciones van al periodo abierto o a una complementaria.
+    ni anulaciones (deshacer). Las correcciones van al periodo abierto o, si hay que corregir ese
+    periodo, se abre a propósito para rectificar (modelos.abrir_rectificacion) y se presenta la
+    rectificativa, que lo vuelve a cerrar.
     """
     try:
         filas = con.execute("SELECT modelo, ejercicio, periodo, cuentas FROM presentaciones"
-                            " WHERE estado = 'presentado' AND cuentas <> '' AND desde <= ? AND hasta >= ?",
+                            " WHERE estado = 'presentado' AND cuentas <> '' AND abierta = 0 AND desde <= ? AND hasta >= ?",
                             (fecha, fecha)).fetchall()
     except Exception:          # bases anteriores a la fase 8 (migraciones en curso)
         return None

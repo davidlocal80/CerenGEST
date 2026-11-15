@@ -63,6 +63,26 @@ def test_modelos_con_comuneros_y_perceptores(cliente):
     assert "Declarados" in _get(c, "/contabilidad/modelos/347/2026/0A")
 
 
+def test_modelo_presentado_y_abierto_para_rectificar(cliente):
+    from cerengest import documentos as docs
+    from cerengest import modelos as md
+    from cerengest import operaciones as op
+
+    c, con = cliente
+    docs.guardar_datos_estudio(con, nif="E12345674")
+    cliente_id = con.execute("SELECT id FROM terceros WHERE es_cliente = 1 LIMIT 1").fetchone()[0]
+    op.apuntar(con, "factura_emitida", {"fecha": "2026-04-10", "numero": "F26_901", "tercero": cliente_id,
+                                        "concepto": "Proyecto", "base": "1000", "iva_pct": "21", "ret_pct": "0"})
+    id_p = md.autorizar(con, "303", 2026, "2T", "I")
+    assert "Descargar el fichero" in _get(c, "/contabilidad/modelos/303/2026/2T")
+    md.registrar_presentacion(con, id_p, "3030000000099", "2026-07-15")
+    assert "Abrir para rectificar" in _get(c, "/contabilidad/modelos/303/2026/2T")
+    md.abrir_rectificacion(con, id_p, "Prueba")
+    html = _get(c, "/contabilidad/modelos/303/2026/2T")
+    assert "Abierto para rectificar" in html and "Cancelar la rectificación" in html
+    assert "abierto para rectificar" in _get(c, "/contabilidad/modelos?anio=2026")
+
+
 def test_aviso_de_presupuesto_sin_respuesta(cliente):
     c, _ = cliente
     assert "sin respuesta" in _get(c, "/")

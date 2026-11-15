@@ -926,6 +926,15 @@ ALTER TABLE bolsas ADD COLUMN cp TEXT;
 """
 
 
+# Rectificar lo presentado: se abre a propósito (con motivo), se corrige y se presenta la
+# rectificativa, complementaria o sustitutiva, que guarda a cuál sustituye.
+_M25 = """
+ALTER TABLE presentaciones ADD COLUMN abierta INTEGER NOT NULL DEFAULT 0;   -- 1 = abierta para rectificar
+ALTER TABLE presentaciones ADD COLUMN rectifica_a TEXT REFERENCES presentaciones(id);
+ALTER TABLE presentaciones ADD COLUMN motivo_rectificacion TEXT;
+"""
+
+
 def _semillas_m23(con) -> None:
     from . import operaciones
 
@@ -966,6 +975,7 @@ MIGRACIONES = [
     (_M22, _semillas_m22),
     (_M23, _semillas_m23),
     (_M24, None),
+    (_M25, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
