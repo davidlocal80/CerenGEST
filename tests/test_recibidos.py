@@ -64,6 +64,30 @@ def test_validar_aprender_del_proveedor_y_deshacer(base):
     assert rec.obtener(con, id_d)["estado"] == "pendiente"
 
 
+def test_subcarpeta_por_trimestre(base):
+    from datetime import date
+
+    con, raiz, prov = base
+    assert rec.carpeta_trimestre("2026-01-31") == "FR_2026_1T" and rec.carpeta_trimestre("2026-12-01") == "FR_2026_4T"
+    # llega en noviembre: va al trimestre del día de llegada
+    id_d = rec.anadir(con, raiz, "f.pdf", PDF, hoy=date(2026, 11, 15))
+    assert rec.obtener(con, id_d)["ruta"].startswith("FR_2026_4T/")
+    # al validar con fecha de mayo, pasa a FR_2026_2T
+    rec.validar(con, id_d, _gasto(prov), raiz=raiz)
+    doc = rec.obtener(con, id_d)
+    assert doc["ruta"].startswith("FR_2026_2T/") and rec.archivo_de(raiz, doc).read_bytes() == PDF
+    assert not any((raiz / "FR_2026_4T").iterdir())
+    # los archivados antes por años se ordenan al abrir la bandeja
+    viejo = raiz / "2025" / "antiguo.pdf"
+    viejo.parent.mkdir(parents=True)
+    viejo.write_bytes(b"%PDF antiguo")
+    id_v = rec.anadir(con, raiz, "antiguo.pdf", b"%PDF antiguo", hoy=date(2025, 8, 1))
+    con.execute("UPDATE documentos_recibidos SET ruta = '2025/antiguo.pdf', lectura = ? WHERE id = ?",
+                (json.dumps({"fecha": "2025-08-01"}), id_v))
+    assert rec.ordenar_por_trimestre(con, raiz) == 1
+    assert rec.obtener(con, id_v)["ruta"] == "FR_2025_3T/antiguo.pdf" and (raiz / "FR_2025_3T" / "antiguo.pdf").exists()
+
+
 def test_ticket_sin_nif_no_deduce_iva(base):
     con, _, prov = base
     plan = op.preparar(con, "gasto_factura", _gasto(prov, justificante="ticket", tipo_gasto="600"))

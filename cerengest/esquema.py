@@ -812,6 +812,25 @@ CREATE TABLE uso_lector (
 );
 """
 
+# Operaciones internacionales: régimen de cada línea de IVA (casillas del 303/390 y 349) y
+# comprobaciones del NIF-IVA de los proveedores de la UE en VIES.
+_M21 = """
+ALTER TABLE iva_lineas ADD COLUMN regimen TEXT NOT NULL DEFAULT 'interior'
+    CHECK (regimen IN ('interior', 'ue_bienes', 'ue_servicios', 'isp_extranjero', 'importacion'));
+
+CREATE TABLE comprobaciones_vies (
+    id          TEXT PRIMARY KEY,
+    tercero_id  TEXT REFERENCES terceros(id),
+    nif         TEXT NOT NULL,                 -- con prefijo del país: DE123456789
+    fecha       TEXT NOT NULL,
+    valido      INTEGER NOT NULL,
+    nombre      TEXT,                          -- lo que devuelve VIES
+    direccion   TEXT,
+    respuesta   TEXT                           -- JSON completo, como prueba
+);
+CREATE INDEX comprobaciones_vies_nif ON comprobaciones_vies(nif, fecha);
+"""
+
 
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
@@ -835,6 +854,7 @@ MIGRACIONES = [
     (_M18, _semillas_m18),
     (_M19, None),
     (_M20, None),
+    (_M21, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

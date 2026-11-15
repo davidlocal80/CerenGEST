@@ -2,8 +2,9 @@
 
 Los documentos (PDF, fotos, XML) llegan de tres maneras: se suben desde la pantalla, se
 dejan en la carpeta «Entrada» de la carpeta de recibidos (en Dropbox, también desde el
-móvil) o, más adelante, desde el correo. CerenGEST guarda una copia archivada por años en
-la carpeta de recibidos y la anota aquí, sin duplicados (por el hash del archivo).
+móvil) o, más adelante, desde el correo. CerenGEST guarda una copia en la carpeta de
+recibidos, en una subcarpeta por trimestre de la factura (FR_2026_1T, FR_2026_2T...), y la
+anota aquí, sin duplicados (por el hash del archivo).
 
 Cada documento pasa de «pendiente» a «validado» (un socio revisa los datos y se apunta el
 gasto, enlazado al documento) o a «descartado». Si el gasto se deshace, el documento vuelve
@@ -49,9 +50,81 @@ def _hash(contenido: bytes) -> str:
     return hashlib.sha256(contenido).hexdigest()
 
 
+def carpeta_trimestre(fecha: str | date) -> str:
+    """Subcarpeta del trimestre de una fecha: FR_2026_1T, FR_2026_2T..."""
+    f = fecha if isinstance(fecha, date) else date.fromisoformat(str(fecha)[:10])
+    return f"FR_{f.year}_{(f.month - 1) // 3 + 1}T"
+
+
+def _fecha_valida(texto) -> date | None:
+    try:
+        return date.fromisoformat(str(texto)[:10]) if texto else None
+    except ValueError:
+        return None
+
+
+def archivar(con, raiz: Path | str, id_doc: str, fecha: str | date) -> bool:
+    """Lleva el archivo a la subcarpeta del trimestre de la fecha (la de la factura) y actualiza su ruta.
+
+    Si el archivo aún no está en este equipo (Dropbox no lo ha bajado), se deja como está y devuelve False.
+    """
+    raiz = Path(raiz)
+    doc = obtener(con, id_doc)
+    actual = archivo_de(raiz, doc)
+    relativa = Path(carpeta_trimestre(fecha)) / actual.name
+    if relativa.as_posix() == doc["ruta"]:
+        return True
+    if not actual.exists():
+        return False
+    destino = raiz / relativa
+    if destino.exists():            # mismo nombre ya ocupado (no debería: el nombre lleva el hash)
+        return False
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(actual), str(destino))
+    try:
+        with transaccion(con):
+            con.execute("UPDATE documentos_recibidos SET ruta = ?, modificado = ? WHERE id = ?",
+                        (relativa.as_posix(), ahora(), id_doc))
+    except Exception:
+        shutil.move(str(destino), str(actual))
+        raise
+    return True
+
+
+def fecha_del_documento(con, doc) -> date:
+    """La fecha que decide su trimestre: la del gasto apuntado; si no, la leída; si no, la de llegada."""
+    if doc["operacion_id"]:
+        f = con.execute("SELECT fecha FROM operaciones WHERE id = ?", (doc["operacion_id"],)).fetchone()
+        if f and (d := _fecha_valida(f[0])):
+            return d
+    if doc["gasto_vivienda_id"]:
+        f = con.execute("SELECT fecha FROM gastos_vivienda WHERE id = ?", (doc["gasto_vivienda_id"],)).fetchone()
+        if f and (d := _fecha_valida(f[0])):
+            return d
+    lectura = json.loads(doc["lectura"]) if doc["lectura"] else {}
+    return _fecha_valida(lectura.get("fecha")) or _fecha_valida(doc["recibido"]) or date.today()
+
+
+def ordenar_por_trimestre(con, raiz: Path | str) -> int:
+    """Pasa a FR_AAAA_nT los documentos que aún estén en otra carpeta (los archivados por años antes)."""
+    movidos = 0
+    for doc in con.execute("SELECT * FROM documentos_recibidos").fetchall():
+        if doc["ruta"].startswith(carpeta_trimestre(fecha_del_documento(con, doc)) + "/"):
+            continue
+        try:
+            movidos += archivar(con, raiz, doc["id"], fecha_del_documento(con, doc))
+        except (OSError, DatoInvalido):
+            continue
+    return movidos
+
+
 def anadir(con, raiz: Path | str, nombre: str, contenido: bytes, origen: str = "subido",
            tipo: str = "factura", hoy: date | None = None) -> str:
-    """Archiva el documento en <raiz>/<año>/ y lo anota como pendiente. Rechaza los repetidos."""
+    """Archiva el documento en <raiz>/FR_AAAA_nT/ y lo anota como pendiente. Rechaza los repetidos.
+
+    El trimestre es el de la fecha leída de la factura; si no se lee, el del día de llegada. Al
+    validar, el archivo pasa al trimestre de la fecha con la que se apunta el gasto.
+    """
     raiz = Path(raiz)
     ext = Path(nombre).suffix.lower()
     if ext not in EXTENSIONES:
@@ -65,7 +138,7 @@ def anadir(con, raiz: Path | str, nombre: str, contenido: bytes, origen: str = "
     if previo:
         raise DatoInvalido(f"«{nombre}» ya está en la bandeja (como «{previo['nombre']}», {ESTADOS[previo['estado']].lower()}).")
     hoy = hoy or date.today()
-    relativa = Path(str(hoy.year)) / f"{hoy:%Y-%m-%d}_{h[:8]}_{_seguro(Path(nombre).stem)}{ext}"
+    relativa = Path(carpeta_trimestre(hoy)) / f"{hoy:%Y-%m-%d}_{h[:8]}_{_seguro(Path(nombre).stem)}{ext}"
     destino = raiz / relativa
     destino.parent.mkdir(parents=True, exist_ok=True)
     destino.write_bytes(contenido)
@@ -84,6 +157,12 @@ def anadir(con, raiz: Path | str, nombre: str, contenido: bytes, origen: str = "
             " VALUES (?,?,?,?,?,?,?,?,?)",
             (id_d, h, nombre, relativa.as_posix(), tipo, origen, ahora(),
              json.dumps(lectura, ensure_ascii=False) if lectura else None, ahora()))
+    leida = _fecha_valida((lectura or {}).get("fecha"))
+    if leida and carpeta_trimestre(leida) != carpeta_trimestre(hoy):
+        try:
+            archivar(con, raiz, id_d, leida)
+        except OSError:
+            pass
     return id_d
 
 
@@ -170,6 +249,18 @@ def propuesta(con, doc, tercero_id: str | None = None) -> dict:
     return datos
 
 
+def es_extranjero(con, datos: dict) -> bool:
+    """El proveedor propuesto (o el NIF leído) es de otro país: su factura va a operaciones internacionales."""
+    from . import nif as nifmod
+
+    if datos.get("tercero"):
+        t = con.execute("SELECT nif, pais FROM terceros WHERE id = ?", (datos["tercero"],)).fetchone()
+        if t:
+            return (t["pais"] or "ES") != "ES" or bool(nifmod.prefijo_ue(t["nif"]))
+    nuevo = datos.get("_proveedor_nuevo") or {}
+    return bool(nifmod.prefijo_ue(nuevo.get("nif")))
+
+
 def alta_proveedor(con, nif: str, nombre: str) -> str:
     """Da de alta el proveedor leído del documento (o devuelve el que ya tiene ese NIF)."""
     from . import nif as nifmod
@@ -198,8 +289,20 @@ def habitual_del_proveedor(con, tercero_id: str) -> dict:
                               "iva_pct", "ret_pct", "justificante", "concepto") if d.get(k)}
 
 
-def validar(con, id_doc: str, datos: dict, usuario: str | None = None) -> str:
-    """Apunta el gasto del documento (factura o ticket) y lo enlaza. Devuelve la operación."""
+def _archivar_tras_validar(con, raiz, id_doc: str) -> None:
+    if raiz is None:
+        return
+    try:
+        archivar(con, raiz, id_doc, fecha_del_documento(con, obtener(con, id_doc)))
+    except OSError:
+        pass        # el gasto ya está apuntado; el archivo se ordena la próxima vez que se abra la bandeja
+
+
+def validar(con, id_doc: str, datos: dict, usuario: str | None = None, raiz: Path | str | None = None) -> str:
+    """Apunta el gasto del documento (factura o ticket) y lo enlaza. Devuelve la operación.
+
+    Con la carpeta de recibidos, el archivo pasa a la subcarpeta del trimestre de la factura.
+    """
     doc = obtener(con, id_doc)
     if doc["estado"] != "pendiente":
         raise DatoInvalido("Ese documento ya está validado o descartado.")
@@ -214,6 +317,23 @@ def validar(con, id_doc: str, datos: dict, usuario: str | None = None) -> str:
         id_op = op.apuntar(con, tipo, datos, usuario)
         con.execute("UPDATE documentos_recibidos SET estado = 'validado', operacion_id = ?, validado_por = ?,"
                     " validado_en = ?, modificado = ? WHERE id = ?", (id_op, usuario, ahora(), ahora(), id_doc))
+    _archivar_tras_validar(con, raiz, id_doc)
+    return id_op
+
+
+def validar_como(con, id_doc: str, tipo: str, datos: dict, usuario: str | None = None,
+                 raiz: Path | str | None = None) -> str:
+    """Apunta el documento como otra operación (una compra a la UE, una importación, su DUA...)."""
+    doc = obtener(con, id_doc)
+    if doc["estado"] != "pendiente":
+        raise DatoInvalido("Ese documento ya está validado o descartado.")
+    if tipo not in op.TIPOS_INTERNACIONALES:
+        raise DatoInvalido("Desde la bandeja solo se llevan a otra pantalla las operaciones internacionales.")
+    with transaccion(con):
+        id_op = op.apuntar(con, tipo, {**datos, "documento": id_doc}, usuario)
+        con.execute("UPDATE documentos_recibidos SET estado = 'validado', operacion_id = ?, validado_por = ?,"
+                    " validado_en = ?, modificado = ? WHERE id = ?", (id_op, usuario, ahora(), ahora(), id_doc))
+    _archivar_tras_validar(con, raiz, id_doc)
     return id_op
 
 
@@ -310,7 +430,7 @@ def parte_deducible(con, socio: str, fecha: str, clase: str, importe_cent: int) 
 
 
 def anotar_gasto_vivienda(con, socio: str, fecha: str, concepto: str, clase: str, importe_cent: int,
-                          id_doc: str | None = None) -> str:
+                          id_doc: str | None = None, raiz: Path | str | None = None) -> str:
     if not (concepto or "").strip():
         raise DatoInvalido("Escribe el concepto (luz, agua, IBI...).")
     if importe_cent <= 0:
@@ -324,6 +444,8 @@ def anotar_gasto_vivienda(con, socio: str, fecha: str, concepto: str, clase: str
         if id_doc:
             con.execute("UPDATE documentos_recibidos SET estado = 'validado', gasto_vivienda_id = ?, validado_en = ?,"
                         " modificado = ? WHERE id = ?", (id_g, ahora(), ahora(), id_doc))
+    if id_doc:
+        _archivar_tras_validar(con, raiz, id_doc)
     return id_g
 
 

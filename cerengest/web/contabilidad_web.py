@@ -23,13 +23,18 @@ def registrar(app, con, ejecutar, volver):
 
     from .. import recibidos
 
+    from .. import internacional as intl
+
     app.jinja_env.globals.update(TIPOS_OPERACION=op.TIPOS, CLASES_BOLSA=op.CLASES, nombre_tercero=nombre_tercero,
-                                 JUSTIFICANTES=recibidos.JUSTIFICANTES)
+                                 JUSTIFICANTES=recibidos.JUSTIFICANTES, TIPOS_A_PAGAR=op.TIPOS_A_PAGAR,
+                                 CASILLAS_303=op.CASILLAS_303, REGIMENES_IVA=intl.REGIMENES)
 
     def grupos_de_tipos():
+        """Las operaciones del resumen; las internacionales tienen su propia pantalla."""
         grupos: dict[str, list] = {}
         for codigo, t in op.TIPOS.items():
-            grupos.setdefault(t["grupo"], []).append((codigo, t))
+            if t.get("pantalla") != "internacional":
+                grupos.setdefault(t["grupo"], []).append((codigo, t))
         return grupos
 
     @app.get("/contabilidad")
@@ -54,6 +59,7 @@ def registrar(app, con, ejecutar, volver):
             "facturas": op.pendientes(con, "factura_emitida"), "gastos": op.pendientes(con, "gasto_factura"),
             "trimestres": op.trimestres_recientes(date.today(), 6), "tipos_gasto": op.TIPOS_GASTO,
             "grupos_gasto": op.GRUPOS_GASTO, "proformas": pf.pendientes(con),
+            "importaciones": intl.importaciones_sin_despacho(con) if tipo == "despacho_aduana" else [],
         }
 
     @app.route("/contabilidad/operacion/<tipo>", methods=["GET", "POST"])
@@ -73,9 +79,12 @@ def registrar(app, con, ejecutar, volver):
                         datos.update(pf.datos_factura(con, request.args["proforma"]))
                     except DatoInvalido as exc:
                         flash(str(exc), "error")
+            documento = request.args.get("documento") or None
+            if documento and tipo in op.TIPOS_INTERNACIONALES:
+                datos.update(_desde_documento(documento, t))
             datos.update({k: v for k, v in request.args.items() if k in datos})
             return render_template("operacion.html", tipo=tipo, t=t, datos=datos, plan=None, queda=None,
-                                   **opciones_formulario(tipo))
+                                   documento=documento, **opciones_formulario(tipo))
         datos = {c.nombre: request.form.get(c.nombre, "").strip() for c in t["campos"]}
         for c in t["campos"]:
             if c.clase == "lineas_iva":
@@ -83,9 +92,17 @@ def registrar(app, con, ejecutar, volver):
                 pares = zip(request.form.getlist(f"{c.nombre}_base"), request.form.getlist(f"{c.nombre}_pct"))
                 datos[c.nombre] = ";".join(f"{b.strip()}:{p.strip()}" for b, p in pares if b.strip())
         if request.form.get("accion") == "apuntar":
-            id_op, ok = ejecutar(op.apuntar, con, tipo, datos, ok=f"Apuntado: {t['nombre'].lower()}.")
+            documento = request.form.get("_documento") or None
+            if documento:      # viene de la bandeja de recibidos: el documento queda validado y enlazado
+                id_op, ok = ejecutar(recibidos.validar_como, con, documento, tipo, datos, None,
+                                     app.config.get("CARPETA_RECIBIDOS"),
+                                     ok=f"Apuntado: {t['nombre'].lower()}. Documento validado.")
+            else:
+                id_op, ok = ejecutar(op.apuntar, con, tipo, datos, ok=f"Apuntado: {t['nombre'].lower()}.")
             if ok:
-                return redirect(request.form.get("_volver") or url_for("contabilidad"))
+                if documento:
+                    return redirect(url_for("recibidos"))
+                return redirect(request.form.get("_volver") or url_for(t.get("pantalla") or "contabilidad"))
         plan, queda = None, None
         try:
             plan = op.preparar(con, tipo, datos)
@@ -93,7 +110,19 @@ def registrar(app, con, ejecutar, volver):
         except (DatoInvalido, ValueError) as exc:
             flash(str(exc), "error")
         return render_template("operacion.html", tipo=tipo, t=t, datos=datos, plan=plan, queda=queda,
-                               **opciones_formulario(tipo))
+                               documento=request.form.get("_documento") or None, **opciones_formulario(tipo))
+
+    def _desde_documento(id_doc, t) -> dict:
+        """Lo leído del documento de la bandeja que encaja en el formulario (fecha, número, proveedor...)."""
+        try:
+            prop = recibidos.propuesta(con, recibidos.obtener(con, id_doc))
+        except DatoInvalido:
+            return {}
+        nombres = {c.nombre for c in t["campos"]}
+        datos = {k: v for k, v in prop.items() if k in nombres and k not in ("iva_pct", "tipo_gasto", "grupo", "banco")}
+        if "base" in nombres and prop.get("total") and not prop.get("iva_pct", "").strip("0"):
+            datos["base"] = prop["total"]          # factura sin IVA: el total es la base
+        return datos
 
     @app.post("/contabilidad/operaciones/<id_op>/deshacer")
     def contabilidad_deshacer(id_op):

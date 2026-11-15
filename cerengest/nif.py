@@ -1,4 +1,4 @@
-"""Validación y normalización de identificadores fiscales españoles (NIF, NIE, CIF)."""
+"""Validación y normalización de identificadores fiscales: españoles (NIF, NIE, CIF) y extranjeros."""
 
 from __future__ import annotations
 
@@ -19,6 +19,22 @@ class NifInvalido(ValueError):
 class Nif:
     valor: str  # normalizado: mayúsculas, sin espacios ni guiones
     tipo: str   # 'dni', 'nie', 'cif', 'especial' (K, L, M)
+
+
+# Prefijos del NIF-IVA de los demás países de la UE (Grecia usa EL; XI = Irlanda del Norte, que
+# sigue en la UE para los bienes).
+PAISES_UE = {"AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "FI", "FR", "HR", "HU", "IE", "IT", "LT",
+             "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK", "XI"}
+# Código de país (ISO) del prefijo del NIF-IVA
+PAIS_DEL_PREFIJO = {"EL": "GR", "XI": "GB"}
+
+
+def prefijo_ue(nif: str | None) -> str | None:
+    """«DE123456789» → «DE»; None si no es un NIF-IVA de otro país de la UE."""
+    v = re.sub(r"[\s.\-/]", "", nif or "").upper()
+    if len(v) >= 4 and v[:2] in PAISES_UE and v[2:].isalnum():
+        return v[:2]
+    return None
 
 
 def normalizar(texto: str) -> str:
@@ -43,11 +59,22 @@ def _control_cif(digitos: str) -> int:
     return (10 - suma % 10) % 10
 
 
-def validar(texto: str) -> Nif:
-    """Devuelve el NIF normalizado y su tipo, o lanza NifInvalido con el motivo."""
+def validar(texto: str, pais: str | None = None) -> Nif:
+    """Devuelve el NIF normalizado y su tipo, o lanza NifInvalido con el motivo.
+
+    Tipos: 'dni', 'nie', 'cif', 'especial' (K, L, M), 'ue' (NIF-IVA de otro país de la UE, con su
+    prefijo) y 'extranjero' (identificador fiscal de fuera de la UE: con `pais` distinto de ES o
+    con prefijo GB). Los extranjeros no se comprueban aquí: el NIF-IVA de la UE se comprueba en VIES.
+    """
     v = normalizar(texto)
     if not v:
         raise NifInvalido("El NIF está vacío.")
+    if prefijo_ue(v):
+        return Nif(v, "ue")
+    if re.fullmatch(r"GB(\d{9}|\d{12}|GD\d{3}|HA\d{3})", v) or (pais and pais.upper() != "ES"):
+        if not v.isalnum():
+            raise NifInvalido("El identificador fiscal solo puede tener letras y números.")
+        return Nif(v, "extranjero")
 
     # DNI: 8 cifras + letra (admite que falten ceros a la izquierda)
     m = re.fullmatch(r"(\d{1,8})([A-Z])", v)
@@ -86,7 +113,8 @@ def validar(texto: str) -> Nif:
             raise NifInvalido("El dígito de control del CIF no es correcto.")
         return Nif(v, "cif")
 
-    raise NifInvalido("El formato no corresponde a un NIF, NIE ni CIF español.")
+    raise NifInvalido("El formato no corresponde a un NIF, NIE ni CIF español. Si es de otro país, "
+                      "escríbelo con su prefijo (DE…, FR…, GB…) o indica el país en la ficha.")
 
 
 def es_valido(texto: str) -> bool:

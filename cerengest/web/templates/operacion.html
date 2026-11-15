@@ -2,12 +2,17 @@
 {% from "_buscador.html" import buscador_tercero %}
 {% block titulo %}{{ t.nombre }}{% endblock %}
 {% block contenido %}
-<p class="sub"><a href="{{ url_for('contabilidad') }}">← Contabilidad</a></p>
+{% if t.pantalla == 'internacional' %}<p class="sub"><a href="{{ url_for('internacional') }}">← Operaciones internacionales</a></p>
+{% else %}<p class="sub"><a href="{{ url_for('contabilidad') }}">← Contabilidad</a></p>{% endif %}
 <h1>{{ t.nombre }}</h1>
 <p class="sub">{{ t.ayuda }}</p>
 
+{% if documento %}<p class="sub">Desde la bandeja de recibidos: al apuntar, el documento queda validado y archivado
+  en la carpeta de su trimestre. <a href="{{ url_for('recibido', id_doc=documento) }}">Volver al documento</a></p>
+<iframe src="{{ url_for('recibido_archivo', id_doc=documento) }}" style="width:100%;height:420px;border:1px solid var(--borde, #ccc);border-radius:6px"></iframe>{% endif %}
 <form method="post" class="panel">
   <input type="hidden" name="_token" value="{{ token }}">
+  {% if documento %}<input type="hidden" name="_documento" value="{{ documento }}">{% endif %}
   {% include "_campos_operacion.html" %}
   <p class="fila"><button name="accion" value="previa">Ver cómo queda</button>
     <button name="accion" value="apuntar" class="primario">Apuntar</button></p>

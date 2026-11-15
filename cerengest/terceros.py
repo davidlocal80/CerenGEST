@@ -18,16 +18,25 @@ class DatoInvalido(ValueError):
     pass
 
 
-def _preparar_nif(datos: dict) -> None:
-    """Normaliza el NIF. Si no es válido, se rechaza: mejor corregirlo al darlo de alta."""
+def _preparar_nif(datos: dict, pais_actual: str | None = None) -> None:
+    """Normaliza el NIF y el país. Si no es válido, se rechaza: mejor corregirlo al darlo de alta.
+
+    Un NIF-IVA de otro país de la UE (DE…, FR…) pone ese país si no se ha dicho otro.
+    """
+    if datos.get("pais") is not None:
+        datos["pais"] = (datos["pais"] or "ES").strip().upper()[:2] or "ES"
     if datos.get("nif"):
         try:
-            nif = nifmod.validar(datos["nif"])
+            nif = nifmod.validar(datos["nif"], datos.get("pais") or pais_actual)
         except nifmod.NifInvalido as exc:
             raise DatoInvalido(f"NIF {datos['nif']}: {exc}") from exc
         datos["nif"] = nif.valor
+        if nif.tipo == "ue" and (datos.get("pais") or pais_actual or "ES") == "ES":
+            datos["pais"] = nifmod.PAIS_DEL_PREFIJO.get(nif.valor[:2], nif.valor[:2])
+        elif nif.tipo == "extranjero" and nif.valor.startswith("GB") and (datos.get("pais") or pais_actual or "ES") == "ES":
+            datos["pais"] = "GB"
         if "tipo_persona" not in datos:
-            datos["tipo_persona"] = "juridica" if nif.tipo == "cif" else "fisica"
+            datos["tipo_persona"] = "juridica" if nif.tipo in ("cif", "ue", "extranjero") else "fisica"
 
 
 def _comprobar_campos(datos: dict, permitidos: set[str]) -> None:
@@ -57,7 +66,8 @@ def modificar_tercero(con, id_tercero: str, **cambios) -> None:
     _comprobar_campos(cambios, _CAMPOS_TERCERO)
     if "nombre" in cambios and not (cambios["nombre"] or "").strip():
         raise DatoInvalido("El nombre es obligatorio.")
-    _preparar_nif(cambios)
+    actual = con.execute("SELECT pais FROM terceros WHERE id = ?", (id_tercero,)).fetchone()
+    _preparar_nif(cambios, actual[0] if actual else None)
     if not cambios:
         return
     cambios["modificado"] = ahora()

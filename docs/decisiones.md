@@ -204,7 +204,7 @@ Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante 
 - Rutas de cada equipo: Configuración → «Este equipo». Se guardan en %APPDATA%\CerenGEST\equipo.json, no se sincronizan y, si no se configuran, se usan las de siempre. Son: datos, sincronización (Dropbox), recibidos (Dropbox), carpetas de expedientes, plantillas, copias y exportaciones.
 - Bandeja: Contabilidad → «Facturas y tickets recibidos».
   - Los documentos se suben, o se dejan en <recibidos>/Entrada (también desde el móvil) y se recogen con un botón.
-  - Se archivan en <recibidos>/<año>/, sin duplicados: los repetidos van a Entrada/Repetidos.
+  - Se archivan en <recibidos>/FR_AAAA_nT/ (FR_2026_1T, FR_2026_2T…: el trimestre de la fecha de la factura), sin duplicados: los repetidos van a Entrada/Repetidos. Al llegar, el trimestre es el de la fecha leída (o el del día); al validar, pasan al de la fecha con la que se apunta el gasto. Los archivados antes por años se ordenan solos al abrir la bandeja (15/11/2026).
   - Se validan con el documento al lado: el gasto se apunta enlazado al documento.
   - Cada proveedor se propone como en su última factura (tipo de gasto, pagador, socio…).
   - Si el gasto se deshace, el documento vuelve a estar por revisar.
@@ -237,3 +237,19 @@ Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante 
     - API de Anthropic (modelo claude-opus-5-5, esfuerzo bajo, salida JSON con esquema): la clave se guarda en el almacén de credenciales de Windows (keyring), nunca en la base, en equipo.json ni en Dropbox;
   - tope mensual de la API por equipo (5 € por defecto; se compara con lo gastado en dólares, aprox. 1–3 céntimos por documento). El uso se anota en la tabla uso_lector (M20), sincronizada;
   - la respuesta pasa por las mismas comprobaciones que el lector local: nunca toma el NIF de CEREN como proveedor, avisa si las bases y el IVA no suman el total, si el destinatario no es CEREN y de las dudas que indique Claude. Lo leído es siempre una propuesta que se revisa.
+
+## Operaciones internacionales (15/11/2026)
+- CEREN está en el ROI. Compra sobre todo servicios de la UE (y algún bien) e importa equipos de medición, fotográficos y electrónica de Reino Unido y Japón.
+- Pantalla propia (Contabilidad → «Operaciones internacionales») para no complicar el gasto corriente; las operaciones van a la contabilidad, a los libros registro, al 303 y al 390 y, las de la UE, al 349. Código: cerengest/internacional.py.
+- Cuatro operaciones:
+  - Compra a la UE (bienes o servicios): inversión del sujeto pasivo. Factura sin IVA; se apunta el IVA español a la vez en 477 (devengado) y 472 (deducible). Casillas 10-11 y 36-37 (38-39 si es bien de inversión). 349 con clave A (bienes) o I (servicios). Exige NIF-IVA con prefijo; XI (Irlanda del Norte) solo para bienes. Avisa si el NIF-IVA no se ha comprobado en VIES o salió no válido.
+  - Servicio de fuera de la UE (UK, Japón, EE. UU.): inversión del sujeto pasivo, casillas 12-13 y 28-31; no va al 349.
+  - Importación en dos pasos, porque los documentos llegan por separado: (1) factura del vendedor sin IVA: el bien o gasto por su precio en euros; (2) despacho de aduana: el DUA (IVA de importación, casillas 32-33 o 34-35, deducible solo con DUA a nombre de CEREN) y la factura del transportista (aranceles y comisión con IVA español, más coste del bien). Si el bien es de inversión, aranceles y comisión se dan de alta como bien aparte con el mismo coeficiente. Aviso de importaciones sin DUA.
+- En actividad exenta (docencia) se devenga el IVA y no se deduce: va al gasto.
+- Moneda extranjera: importe en la moneda y tipo de cambio (1 € = x), o lo cargado en euros. La diferencia de cambio al pagar se calculará en la fase 7.
+- Las compras pendientes de pagar se pagan con «Pago de un gasto pendiente», cada una a su proveedor (vendedor y transportista por separado).
+- Esquema M21: régimen de cada línea de IVA (interior, ue_bienes, ue_servicios, isp_extranjero, importacion) y tabla comprobaciones_vies (respuesta guardada como prueba).
+- La pantalla de IVA muestra las casillas del 303 por trimestre. Libro de recibidas: régimen y cuota devengada junto a la deducible; las de inversión del sujeto pasivo no se anotan en el de emitidas (pendiente de confirmar con la asesoría).
+- Proveedores extranjeros: NIF-IVA de la UE con su prefijo (pone el país solo) o país en la ficha (GB, JP…). VIES: consulta al servicio REST de la Comisión Europea, solo con el NIF del proveedor (sin el de CEREN, así que no da número de consulta).
+- Desde la bandeja de recibidos, si el proveedor es de otro país, se lleva el documento al formulario internacional; al apuntar queda validado y archivado en su trimestre.
+- Fuera por ahora: compras de hasta 150 € con IVA cobrado en la web (ventanilla única de importación, sin DUA), pendiente de la asesoría; fichero del 349 (fase 8).

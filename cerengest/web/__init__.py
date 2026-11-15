@@ -112,6 +112,7 @@ AREAS = [
         ("Facturas emitidas", "contabilidad_facturas", ("contabilidad_facturas",), ""),
         ("Facturas y tickets recibidos", "recibidos", ("recibido",), ""),
         ("Gastos de la vivienda (socios)", "vivienda", ("vivienda",), ""),
+        ("Operaciones internacionales", "internacional", ("internacional",), ""),
         ("Importar el banco", None, (), "fase 7"),
         ("Modelos de impuestos", None, (), "fase 8"),
     ]),
@@ -156,6 +157,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
               carpeta_recibidos: Path | None = None) -> Flask:
     app = Flask(__name__)
     app.secret_key = secrets.token_bytes(32)
+    app.config["CARPETA_RECIBIDOS"] = carpeta_recibidos
     token = secrets.token_urlsafe(32)
     estado = {"recuperacion": recuperacion_nueva}
 
@@ -268,13 +270,14 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     def terceros_buscar():
         return jsonify(ter.buscar(con, request.args.get("q", ""), tipo=request.args.get("tipo", "")))
 
-    _CAMPOS_TERCERO_FORM = ("codigo", "nombre", "nif", "direccion", "cp", "municipio", "provincia",
+    _CAMPOS_TERCERO_FORM = ("codigo", "nombre", "nif", "pais", "direccion", "cp", "municipio", "provincia",
                             "telefono", "email", "notas")
 
     @app.post("/terceros/nuevo")
     def tercero_nuevo():
         datos = form(*_CAMPOS_TERCERO_FORM)
         datos = {k: v for k, v in datos.items() if v is not None}
+        datos.setdefault("pais", "ES")
         datos["es_cliente"] = 1 if request.form.get("es_cliente") else 0
         datos["es_proveedor"] = 1 if request.form.get("es_proveedor") else 0
         datos["exige_pedido"] = 1 if request.form.get("exige_pedido") else 0
@@ -285,6 +288,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     def tercero(id_tercero):
         if request.method == "POST":
             datos = form(*_CAMPOS_TERCERO_FORM)
+            datos["pais"] = datos["pais"] or "ES"
             datos["es_cliente"] = 1 if request.form.get("es_cliente") else 0
             datos["es_proveedor"] = 1 if request.form.get("es_proveedor") else 0
             datos["exige_pedido"] = 1 if request.form.get("exige_pedido") else 0
@@ -539,4 +543,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import recibidos_web
 
     recibidos_web.registrar(app, con, ejecutar, volver, carpeta_recibidos)
+
+    from . import internacional_web
+
+    internacional_web.registrar(app, con, ejecutar, volver)
     return app

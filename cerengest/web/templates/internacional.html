@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block titulo %}Operaciones internacionales{% endblock %}
+{% block contenido %}
+<h1>Operaciones internacionales</h1>
+<p class="sub">Compras a proveedores de otros países. Van aparte del gasto corriente, pero acaban en la contabilidad,
+  en los libros registro, en el 303 y el 390 (con sus casillas) y, las de la UE, en el modelo 349.
+  Ver <a href="{{ url_for('contabilidad_iva') }}">IVA por tipos y libros</a>.</p>
+
+<div class="panel">
+  <h2 style="margin-top:0">Apuntar</h2>
+  <div class="campos">
+  {% for k, t in tipos %}
+    <div><a href="{{ url_for('contabilidad_operacion', tipo=k) }}"><button {{ 'class=primario' if loop.first }}>{{ t.nombre }}</button></a>
+      <p class="sub" style="margin:4px 0 0">{{ t.ayuda }}</p></div>
+  {% endfor %}
+  </div>
+</div>
+
+{% if sin_despacho %}
+<div class="aviso importante">
+  <strong>Importaciones sin DUA</strong>: hasta que se apunte el despacho de aduana no se deduce su IVA.
+  Pide el DUA al transportista (debe ir a nombre de CEREN).
+  <ul>{% for i in sin_despacho %}<li>{{ i.fecha | fecha }} · {{ i.tercero or '' }} · {{ i.concepto }} · {{ i.importe_cent | euros }}
+    · <a href="{{ url_for('contabilidad_operacion', tipo='despacho_aduana', importacion=i.id) }}">apuntar el despacho</a></li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div class="dos">
+  <div class="panel">
+    <h2 style="margin-top:0">Modelo 349 · {{ r349.trimestre }}</h2>
+    <form class="fila" method="get">
+      <label>Trimestre<select name="trimestre" onchange="this.form.submit()">{% for q in trimestres %}<option {{ 'selected' if q == trimestre }}>{{ q }}</option>{% endfor %}</select></label>
+      <input type="hidden" name="anio" value="{{ anio }}">
+    </form>
+    <p class="sub">Declaración recapitulativa: cada proveedor de la UE con su NIF-IVA, la clave (A: bienes; I: servicios) y la base.
+      Se presenta cada trimestre en la sede de la AEAT; el fichero llegará con los modelos (fase 8).</p>
+    <div class="tabla"><table>
+      <tr><th>País</th><th>NIF-IVA</th><th>Proveedor</th><th>Clave</th><th class="num">Base</th></tr>
+      {% for l in r349.lineas %}<tr><td>{{ l.pais }}</td><td>{{ l.nif }}</td><td>{{ l.nombre }}</td><td>{{ l.clave }}</td><td class="num">{{ l.base | euros }}</td></tr>
+      {% else %}<tr><td colspan="5" class="sub">Sin operaciones intracomunitarias en {{ r349.trimestre }}: no hay que presentarlo.</td></tr>{% endfor %}
+      {% if r349.lineas %}<tr><td colspan="4"><strong>Total</strong></td><td class="num"><strong>{{ r349.total | euros }}</strong></td></tr>{% endif %}
+    </table></div>
+    {% if r349.lineas %}<p class="aviso {{ 'ok' if r349.cuadra else 'error' }}">{{ 'Cuadra con' if r349.cuadra else 'No cuadra con' }}
+      la casilla 10 del 303 ({{ r349.casilla10 | euros }}).</p>{% endif %}
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-top:0">Proveedores de otros países</h2>
+    <p class="sub">El NIF-IVA de los de la UE hay que comprobarlo en VIES (censo europeo) antes de comprarles sin IVA.
+      Solo se envía su NIF-IVA a la Comisión Europea; la respuesta queda guardada como prueba.
+      El país se pone en la ficha del proveedor.</p>
+    <div class="tabla"><table>
+      <tr><th>Proveedor</th><th>País</th><th>NIF</th><th>VIES</th></tr>
+      {% for p in proveedores %}<tr><td><a href="{{ url_for('tercero', id_tercero=p.t.id) }}">{{ p.t.nombre }}</a></td><td>{{ p.t.pais }}</td><td>{{ p.t.nif or '—' }}</td>
+        <td>{% if p.ue %}
+          {% if p.vies %}<span class="etiqueta">{{ 'válido' if p.vies.valido else 'NO válido' }}</span> <span class="sub">{{ p.vies.fecha[:10] | fecha }}</span>{% endif %}
+          <form method="post" style="display:inline"><input type="hidden" name="_token" value="{{ token }}">
+            <input type="hidden" name="tercero" value="{{ p.t.id }}"><button name="accion" value="vies" class="enlace">{{ 'Volver a comprobar' if p.vies else 'Comprobar' }}</button></form>
+          {% else %}<span class="sub">fuera de la UE</span>{% endif %}</td></tr>
+      {% else %}<tr><td colspan="4" class="sub">Ninguno. Al dar de alta un proveedor extranjero, escribe su NIF-IVA con el prefijo del país (DE…, IE…) o pon su país en la ficha.</td></tr>{% endfor %}
+    </table></div>
+  </div>
+</div>
+
+<h2>Apuntadas en {{ anio }}</h2>
+<form class="fila" method="get" style="margin-bottom:8px">
+  <label>Año<select name="anio" onchange="this.form.submit()">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></label>
+</form>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Qué</th><th>Proveedor</th><th>Concepto</th><th class="num">Importe</th><th></th></tr>
+  {% for o in lista %}<tr class="{{ 'sub' if o.estado != 'activa' }}"><td>{{ o.fecha | fecha }}</td><td>{{ TIPOS_OPERACION[o.tipo].nombre }}</td>
+    <td>{{ o.tercero or '' }}</td><td>{{ o.concepto }}</td><td class="num">{{ o.importe_cent | euros }}</td>
+    <td>{% if o.estado != 'activa' %}<span class="etiqueta">deshecha</span>{% elif o.queda > 0 %}<span class="etiqueta">quedan {{ o.queda | euros }} por pagar</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="sub">Nada en {{ anio }}.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

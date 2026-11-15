@@ -1,4 +1,5 @@
 {% if plan %}
+{% for a in plan.avisos %}<p class="aviso importante">{{ a }}</p>{% endfor %}
 <div class="dos">
   <div class="panel">
     <h2 style="margin-top:0">Cuentas hechas</h2>

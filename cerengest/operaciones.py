@@ -301,6 +301,7 @@ class Campo:
     opcional: bool = False         # tipo_gasto, grupo, factura, gasto_pendiente, trimestre
     defecto: str = ""
     ayuda: str = ""
+    opciones: dict | None = None   # clase «lista»: valor → texto
 
 
 FECHA = Campo("fecha", "Fecha", "fecha")
@@ -410,6 +411,71 @@ TIPOS = {
         campos=[FECHA, Campo("trimestre", "Trimestre", "trimestre"), Campo("banco", "De dónde sale", "pagador")]),
 }
 
+# Operaciones internacionales (pantalla propia; el cálculo está en internacional.py)
+_MONEDAS = {"EUR": "Euros", "GBP": "Libras (GBP)", "JPY": "Yenes (JPY)", "USD": "Dólares (USD)",
+            "CHF": "Francos suizos (CHF)", "CNY": "Yuanes (CNY)", "SEK": "Coronas suecas (SEK)",
+            "DKK": "Coronas danesas (DKK)", "PLN": "Eslotis (PLN)", "CZK": "Coronas checas (CZK)"}
+_MONEDA = [Campo("moneda", "Moneda de la factura", "lista", defecto="EUR", opciones=_MONEDAS),
+           Campo("importe_divisa", "Importe en esa moneda", "importe", True, ayuda="si no es en euros"),
+           Campo("tipo_cambio", "Tipo de cambio (1 € = …)", "texto", True,
+                 ayuda="el del BCE del día; o deja vacío y escribe abajo lo cargado en euros")]
+_CLASIFICAR = [Campo("tipo_gasto", "Tipo de gasto", "tipo_gasto"), Campo("grupo", "Grupo", "grupo"),
+               Campo("expediente", "Expediente (si es de uno)", "expediente", True)]
+TIPOS.update({
+    "compra_ue": dict(
+        nombre="Compra a la UE", grupo="Internacional", pantalla="internacional",
+        ayuda="Factura sin IVA de un proveedor de otro país de la UE con NIF-IVA (software, suscripciones, "
+              "material...). CerenGEST se aplica el IVA español y lo deduce a la vez (inversión del sujeto "
+              "pasivo): casillas 10-11 y 36-39 del 303, y modelo 349.",
+        campos=[FECHA, Campo("tercero", "Proveedor", "tercero"), Campo("numero", "Nº de su factura", "texto", True),
+                CONCEPTO, Campo("clase", "Qué se compra", "lista", defecto="servicios",
+                                opciones={"servicios": "Servicios (software, suscripciones, publicidad...)",
+                                          "bienes": "Bienes (material, equipos...)"}),
+                *_MONEDA, Campo("base", "Base en euros", "importe", True, ayuda="vacío = se calcula con el cambio"),
+                Campo("iva_pct", "IVA español que corresponde %", "pct", defecto="21"),
+                *_CLASIFICAR, Campo("banco", "Pagado desde", "pagador", ayuda="«Pendiente» si aún no se ha pagado")]),
+    "servicio_extranjero": dict(
+        nombre="Servicio de fuera de la UE", grupo="Internacional", pantalla="internacional",
+        ayuda="Un servicio de un proveedor de fuera de la UE (Reino Unido, Japón, EE. UU....): software, "
+              "suscripciones, licencias. Inversión del sujeto pasivo: casillas 12-13 y 28-31 del 303; no va al 349.",
+        campos=[FECHA, Campo("tercero", "Proveedor", "tercero"), Campo("numero", "Nº de su factura", "texto", True),
+                CONCEPTO, *_MONEDA, Campo("base", "Base en euros", "importe", True,
+                                          ayuda="vacío = se calcula con el cambio"),
+                Campo("iva_pct", "IVA español que corresponde %", "pct", defecto="21"),
+                *_CLASIFICAR, Campo("banco", "Pagado desde", "pagador", ayuda="«Pendiente» si aún no se ha pagado")]),
+    "importacion": dict(
+        nombre="Importación: factura del vendedor", grupo="Internacional", pantalla="internacional",
+        ayuda="Bienes comprados fuera de la UE (Reino Unido, Japón...). Primer paso: la factura del vendedor, "
+              "sin IVA. El IVA se paga en la aduana: apúntalo después en «Despacho de aduana» con el DUA.",
+        campos=[FECHA, Campo("tercero", "Proveedor (vendedor)", "tercero"),
+                Campo("numero", "Nº de su factura", "texto", True), CONCEPTO, *_MONEDA,
+                Campo("base", "Precio en euros", "importe", True,
+                      ayuda="vacío = se calcula con el cambio; si el banco cargó otra cosa, escribe lo cargado"),
+                *_CLASIFICAR, Campo("banco", "Pagado desde", "pagador", ayuda="«Pendiente» si aún no se ha pagado")]),
+    "despacho_aduana": dict(
+        nombre="Importación: despacho de aduana (DUA)", grupo="Internacional", pantalla="internacional",
+        ayuda="Segundo paso de una importación: el DUA (IVA de importación, casillas 32-35 del 303) y la "
+              "factura del transportista o agente de aduanas (aranceles y su comisión). El IVA del DUA solo se "
+              "deduce con el DUA a nombre de CEREN: pídeselo al transportista.",
+        campos=[Campo("fecha", "Fecha del DUA", "fecha"),
+                Campo("importacion", "Importación", "importacion"),
+                Campo("dua", "Número del DUA", "texto"),
+                Campo("base_iva", "Base del IVA en el DUA", "importe",
+                      ayuda="valor en aduana + aranceles + transporte hasta destino (viene en el DUA)"),
+                Campo("iva_pct", "IVA %", "pct", defecto="21"),
+                Campo("cuota_iva", "IVA del DUA", "importe", True, ayuda="vacío = base × IVA %"),
+                Campo("aranceles", "Aranceles", "importe", True),
+                Campo("tercero", "Proveedor (transportista o agente de aduanas)", "tercero", True),
+                Campo("numero", "Nº de la factura del transportista", "texto", True),
+                Campo("comision", "Comisión del transportista sin IVA", "importe", True),
+                Campo("comision_iva_pct", "IVA de la comisión %", "pct", defecto="21"),
+                CONCEPTO,
+                Campo("banco", "Pagado desde", "pagador", ayuda="«Pendiente» si aún no se ha pagado")]),
+})
+TIPOS_INTERNACIONALES = ("compra_ue", "servicio_extranjero", "importacion", "despacho_aduana")
+# Gastos que pueden quedar pendientes de pagar (y se pagan con «Pago de un gasto pendiente»)
+TIPOS_A_PAGAR = ("gasto_factura", *TIPOS_INTERNACIONALES)
+
 
 # Operaciones que no salen de un formulario de TIPOS
 OTROS_TIPOS = {"amortizacion": "Amortizaciones del año",
@@ -445,9 +511,9 @@ def _eur(cent: int) -> str:
 
 
 def _linea_iva(lado: str, base: int, pct: Decimal, cuota: int, deducible: bool = True,
-               inversion: bool = False) -> dict:
+               inversion: bool = False, regimen: str = "interior") -> dict:
     return {"lado": lado, "base_cent": base, "pct": _p(pct), "cuota_cent": cuota,
-            "deducible": int(deducible), "inversion": int(inversion)}
+            "deducible": int(deducible), "inversion": int(inversion), "regimen": regimen}
 
 
 def leer_lineas_iva(texto: str | None) -> list[tuple[int, Decimal]]:
@@ -541,11 +607,14 @@ def pendiente_de(con, op) -> int:
 
 
 def pendientes(con, tipo: str):
-    """Facturas emitidas por cobrar (tipo factura_emitida) o gastos por pagar (gasto_factura)."""
+    """Facturas emitidas por cobrar (tipo factura_emitida) o gastos por pagar (gasto_factura: también
+    las compras internacionales)."""
+    tipos = TIPOS_A_PAGAR if tipo == "gasto_factura" else (tipo,)
     filas = con.execute(
-        """SELECT o.*, t.nombre AS tercero, e.codigo AS expediente FROM operaciones o
+        f"""SELECT o.*, t.nombre AS tercero, e.codigo AS expediente FROM operaciones o
            LEFT JOIN terceros t ON t.id = o.tercero_id LEFT JOIN expedientes e ON e.id = o.expediente_id
-           WHERE o.tipo = ? AND o.pendiente = 1 AND o.estado = 'activa' ORDER BY o.fecha""", (tipo,)).fetchall()
+           WHERE o.tipo IN ({', '.join('?' for _ in tipos)}) AND o.pendiente = 1 AND o.estado = 'activa'
+           ORDER BY o.fecha""", tipos).fetchall()
     return [(f, p) for f in filas if (p := pendiente_de(con, f)) > 0]
 
 
@@ -566,6 +635,7 @@ class Plan:
     iva: list[dict] = field(default_factory=list)       # líneas de IVA por tipo (libros registro, 303, 390)
     bien: dict | None = None                            # bien de inversión que se da de alta
     datos_extra: dict = field(default_factory=dict)     # se guardan junto a lo escrito en el formulario
+    avisos: list[str] = field(default_factory=list)     # se enseñan antes de apuntar (no impiden apuntar)
 
 
 def _fecha(datos) -> str:
@@ -613,6 +683,10 @@ def preparar(con, tipo: str, datos: dict) -> Plan:
         raise DatoInvalido("Tipo de operación desconocido.")
     fecha = _fecha(datos)
     concepto = (datos.get("concepto") or "").strip()
+    if tipo in TIPOS_INTERNACIONALES:
+        from . import internacional
+
+        return internacional.PREPARAR[tipo](con, fecha, concepto, datos)
     g = getattr(_Preparar, tipo)
     return g(con, fecha, concepto, datos)
 
@@ -884,8 +958,8 @@ class _Preparar:
 
     @staticmethod
     def pago_proveedor(con, fecha, concepto, d) -> Plan:
-        g = con.execute("SELECT * FROM operaciones WHERE id = ? AND tipo = 'gasto_factura' AND pendiente = 1"
-                        " AND estado = 'activa'", (d.get("gasto") or "",)).fetchone()
+        g = con.execute(f"SELECT * FROM operaciones WHERE id = ? AND tipo IN ({', '.join('?' for _ in TIPOS_A_PAGAR)})"
+                        " AND pendiente = 1 AND estado = 'activa'", (d.get("gasto") or "", *TIPOS_A_PAGAR)).fetchone()
         if g is None:
             raise DatoInvalido("Elige el gasto pendiente que se paga.")
         pend = pendiente_de(con, g)
@@ -1028,12 +1102,13 @@ def _guardar(con, plan: Plan, datos: dict, usuario_id: str | None = None) -> str
              plan.grupo, usuario_id, ahora()))
         for l in plan.iva:
             con.execute("INSERT INTO iva_lineas (id, operacion_id, lado, fecha, base_cent, pct, cuota_cent, deducible,"
-                        " inversion) VALUES (?,?,?,?,?,?,?,?,?)",
+                        " inversion, regimen) VALUES (?,?,?,?,?,?,?,?,?,?)",
                         (nuevo_id(), id_op, l["lado"], plan.fecha, l["base_cent"], l["pct"], l["cuota_cent"],
-                         l["deducible"], l["inversion"]))
+                         l["deducible"], l["inversion"], l.get("regimen", "interior")))
         if plan.bien:
             b = plan.bien
-            _insertar_bien(con, id_op, b["nombre"], b["cuenta"], b["fecha_alta"], b["valor_cent"])
+            _insertar_bien(con, id_op, b["nombre"], b["cuenta"], b["fecha_alta"], b["valor_cent"],
+                           b.get("pct_anual"), b.get("escaso_valor"))
     return id_op
 
 
@@ -1048,6 +1123,10 @@ def deshacer(con, id_op: str, motivo: str = "", usuario_id: str | None = None, *
         raise DatoInvalido("Esa operación ya está deshecha.")
     if op["tipo"] == "aplicar_anticipo":
         raise DatoInvalido("Se deshace junto con su factura.")
+    if op["tipo"] == "importacion" and con.execute(
+            "SELECT 1 FROM operaciones WHERE tipo = 'despacho_aduana' AND estado = 'activa'"
+            " AND json_extract(datos, '$.importacion') = ?", (id_op,)).fetchone():
+        raise DatoInvalido("Tiene el despacho de aduana apuntado: deshaz antes el despacho.")
     if op["tipo"] == "cobro_proforma":
         p = con.execute("SELECT numero, estado FROM proformas WHERE id = ?",
                         (json.loads(op["datos"]).get("proforma"),)).fetchone()
@@ -1073,7 +1152,7 @@ def deshacer(con, id_op: str, motivo: str = "", usuario_id: str | None = None, *
             from . import proformas
 
             proformas.desvincular_factura(con, id_op)
-        if op["tipo"] in ("gasto_factura", "gasto_sin_factura"):
+        if op["tipo"] in ("gasto_factura", "gasto_sin_factura", *TIPOS_INTERNACIONALES):
             from . import recibidos
 
             recibidos.al_deshacer(con, id_op)
@@ -1228,6 +1307,27 @@ def _fila(a) -> dict:
 
 # --- IVA por tipos: 303, 390 y libros registro ---------------------------------------------------
 
+# Casillas del modelo 303 (régimen general) que salen de las líneas de IVA
+CASILLAS_303 = {
+    "01": "Base al 4 %", "03": "Cuota al 4 %", "04": "Base al 10 %", "06": "Cuota al 10 %",
+    "07": "Base al 21 %", "09": "Cuota al 21 %",
+    "10": "Adquisiciones intracomunitarias de bienes y servicios: base", "11": "… cuota",
+    "12": "Otras operaciones con inversión del sujeto pasivo: base", "13": "… cuota",
+    "27": "Total cuota devengada",
+    "28": "Operaciones interiores corrientes: base", "29": "… cuota",
+    "30": "Operaciones interiores con bienes de inversión: base", "31": "… cuota",
+    "32": "Importaciones de bienes corrientes: base", "33": "… cuota",
+    "34": "Importaciones de bienes de inversión: base", "35": "… cuota",
+    "36": "Adquisiciones intracomunitarias de bienes y servicios corrientes: base", "37": "… cuota",
+    "38": "Adquisiciones intracomunitarias de bienes de inversión: base", "39": "… cuota",
+    "45": "Total a deducir", "46": "Resultado del régimen general",
+}
+_CASILLAS_DEVENGADO = {"4": ("01", "03"), "10": ("04", "06"), "21": ("07", "09")}
+_CASILLAS_DEDUCIBLE = {("interior", False): ("28", "29"), ("interior", True): ("30", "31"),
+                       ("importacion", False): ("32", "33"), ("importacion", True): ("34", "35"),
+                       ("ue", False): ("36", "37"), ("ue", True): ("38", "39")}
+
+
 def _orden_pct(p: str):
     return -D(p.replace(",", "."))
 
@@ -1239,27 +1339,51 @@ def iva_por_tipos(con, desde: str, hasta: str) -> dict:
     de inversión (el 390 los separa así); aparte, el no deducible (actividad exenta).
     """
     filas = con.execute(
-        """SELECT l.lado, l.pct, l.deducible, l.inversion, SUM(l.base_cent) AS base, SUM(l.cuota_cent) AS cuota,
-                  count(*) AS n
+        """SELECT l.lado, l.pct, l.deducible, l.inversion, l.regimen, SUM(l.base_cent) AS base,
+                  SUM(l.cuota_cent) AS cuota, count(*) AS n
            FROM iva_lineas l JOIN operaciones o ON o.id = l.operacion_id
            WHERE o.estado = 'activa' AND l.fecha BETWEEN ? AND ?
-           GROUP BY l.lado, l.pct, l.deducible, l.inversion""", (desde, hasta)).fetchall()
+           GROUP BY l.lado, l.pct, l.deducible, l.inversion, l.regimen""", (desde, hasta)).fetchall()
     repercutido: dict[str, dict] = {}
     soportado_tipo: dict[str, dict] = {}
     soportado = {k: {"base": 0, "cuota": 0} for k in ("corrientes", "inversion", "no_deducible")}
+    casillas = {c: 0 for c in CASILLAS_303}
+    otros_tipos = 0
     for f in filas:
+        regimen = f["regimen"] or "interior"
         if f["lado"] == "repercutido":
-            destino = repercutido.setdefault(f["pct"], {"base": 0, "cuota": 0, "n": 0})
+            if regimen == "interior":
+                destino = repercutido.setdefault(f["pct"], {"base": 0, "cuota": 0, "n": 0})
+                par = _CASILLAS_DEVENGADO.get(f["pct"])
+                if par:
+                    casillas[par[0]] += f["base"]
+                    casillas[par[1]] += f["cuota"]
+                else:
+                    otros_tipos += f["cuota"]
+            else:
+                b, c = ("10", "11") if regimen in ("ue_bienes", "ue_servicios") else ("12", "13")
+                casillas[b] += f["base"]
+                casillas[c] += f["cuota"]
+                destino = None
         else:
             k = "no_deducible" if not f["deducible"] else ("inversion" if f["inversion"] else "corrientes")
             soportado[k]["base"] += f["base"]
             soportado[k]["cuota"] += f["cuota"]
             destino = soportado_tipo.setdefault(f["pct"], {"base": 0, "cuota": 0, "n": 0})
-        destino["base"] += f["base"]
-        destino["cuota"] += f["cuota"]
-        destino["n"] += f["n"]
-    total_rep = sum(r["cuota"] for r in repercutido.values())
+            if f["deducible"]:
+                grupo = {"importacion": "importacion", "ue_bienes": "ue", "ue_servicios": "ue"}.get(regimen, "interior")
+                b, c = _CASILLAS_DEDUCIBLE[(grupo, bool(f["inversion"]))]
+                casillas[b] += f["base"]
+                casillas[c] += f["cuota"]
+        if destino is not None:
+            destino["base"] += f["base"]
+            destino["cuota"] += f["cuota"]
+            destino["n"] += f["n"]
+    total_rep = sum(r["cuota"] for r in repercutido.values()) + casillas["11"] + casillas["13"]
     deducible = soportado["corrientes"]["cuota"] + soportado["inversion"]["cuota"]
+    casillas["27"] = total_rep
+    casillas["45"] = sum(casillas[c] for c in ("29", "31", "33", "35", "37", "39"))
+    casillas["46"] = casillas["27"] - casillas["45"]
     # Las cuentas 477 y 472 (sin contar la liquidación del 303) incluyen los ajustes manuales del asesor:
     # si no coinciden con las facturas, se avisa.
     sin_liq = """SELECT COALESCE(SUM(ap.debe_cent - ap.haber_cent), 0) FROM apuntes ap
@@ -1271,6 +1395,7 @@ def iva_por_tipos(con, desde: str, hasta: str) -> dict:
     cuentas_sop = con.execute(sin_liq, ("472", desde, hasta)).fetchone()[0]
     return {
         "repercutido": sorted(repercutido.items(), key=lambda kv: _orden_pct(kv[0])),
+        "casillas": casillas, "otros_tipos": otros_tipos,
         "soportado": soportado,
         "soportado_por_tipo": sorted(soportado_tipo.items(), key=lambda kv: _orden_pct(kv[0])),
         "total_repercutido": total_rep, "total_deducible": deducible, "resultado": total_rep - deducible,
@@ -1286,21 +1411,31 @@ def resumen_anual_iva(con, anio: int) -> dict:
 
 
 def libro_registro(con, lado: str, desde: str, hasta: str):
-    """Libro registro de facturas emitidas (repercutido) o recibidas (soportado): una fila por tipo de IVA."""
+    """Libro registro de facturas emitidas (repercutido) o recibidas (soportado): una fila por tipo de IVA.
+
+    Las compras con inversión del sujeto pasivo van solo en el de recibidas, con la cuota devengada
+    (la que nos aplicamos) junto a la deducible. Las importaciones, con el DUA como documento.
+    """
     return con.execute(
-        """SELECT o.id AS op_id, o.fecha, o.referencia, o.concepto, t.nombre AS tercero, t.nif, l.base_cent, l.pct,
-                  l.cuota_cent, l.deducible, l.inversion, o.importe_cent
+        """SELECT o.id AS op_id, o.tipo, o.fecha, o.referencia, o.concepto, t.nombre AS tercero, t.nif, t.pais,
+                  l.base_cent, l.pct, l.cuota_cent, l.deducible, l.inversion, l.regimen, o.importe_cent,
+                  (SELECT SUM(r.cuota_cent) FROM iva_lineas r WHERE r.operacion_id = l.operacion_id
+                     AND r.lado = 'repercutido' AND r.pct = l.pct AND r.regimen = l.regimen
+                     AND l.lado = 'soportado') AS cuota_devengada
            FROM iva_lineas l JOIN operaciones o ON o.id = l.operacion_id LEFT JOIN terceros t ON t.id = o.tercero_id
            WHERE o.estado = 'activa' AND l.lado = ? AND l.fecha BETWEEN ? AND ?
+             AND (l.lado = 'soportado' OR l.regimen = 'interior')
            ORDER BY o.fecha, o.referencia""", (lado, desde, hasta)).fetchall()
 
 
-def _insertar_bien(con, id_op, nombre, cuenta, fecha, coste) -> None:
-    escaso = coste <= ESCASO_VALOR_CENT
+def _insertar_bien(con, id_op, nombre, cuenta, fecha, coste, pct: str | None = None,
+                   escaso: bool | None = None) -> None:
+    """Da de alta el bien. Sin pct/escaso, se deciden por el coste (los aranceles de un bien heredan los suyos)."""
+    escaso = coste <= ESCASO_VALOR_CENT if escaso is None else bool(escaso)
     con.execute("INSERT INTO bienes (id, operacion_id, nombre, cuenta, fecha_alta, valor_cent, pct_anual,"
                 " escaso_valor, creado) VALUES (?,?,?,?,?,?,?,?,?)",
                 (nuevo_id(), id_op, nombre, cuenta, fecha, coste,
-                 "100" if escaso else CLASES_BIEN[cuenta][1], int(escaso), ahora()))
+                 pct or ("100" if escaso else CLASES_BIEN[cuenta][1]), int(escaso), ahora()))
 
 
 def rellenar_iva_lineas(con) -> int:

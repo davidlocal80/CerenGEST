@@ -62,6 +62,11 @@
       <button name="accion" value="alta_proveedor">Dar de alta</button>
     </form>
     {% endif %}
+    <details class="{{ 'aviso importante' if extranjero else 'sub' }}" {{ 'open' if extranjero }} style="margin-bottom:8px">
+      <summary>{{ 'El proveedor es de otro país: llévalo a operaciones internacionales' if extranjero else '¿Es de un proveedor de otro país?' }}</summary>
+      <p class="fila">{% for k in ('compra_ue', 'servicio_extranjero', 'importacion', 'despacho_aduana') %}
+        <a href="{{ url_for('contabilidad_operacion', tipo=k, documento=doc.id, tercero=datos.get('tercero', '')) }}"><button type="button">{{ TIPOS_OPERACION[k].nombre }}</button></a>{% endfor %}</p>
+    </details>
     <form method="get" class="fila" style="margin-bottom:8px">
       <label>Proveedor {{ buscador_tercero('tercero', datos.get('tercero', ''), nombre_tercero(datos.get('tercero', '')), tipo='proveedores', nuevo=True) }}</label>
       <button>Proponer como la última vez</button>

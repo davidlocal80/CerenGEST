@@ -13,7 +13,9 @@
 <div class="tabla"><table>
   <tr><th>IVA cobrado a clientes (devengado)</th><th class="num">Base</th><th class="num">Cuota</th></tr>
   {% for pct, x in t.repercutido %}<tr><td>Al {{ pct }} %</td><td class="num">{{ x.base | euros }}</td><td class="num">{{ x.cuota | euros }}</td></tr>
-  {% else %}<tr><td colspan="3" class="sub">Nada.</td></tr>{% endfor %}
+  {% else %}{% if not (t.casillas['11'] or t.casillas['13']) %}<tr><td colspan="3" class="sub">Nada.</td></tr>{% endif %}{% endfor %}
+  {% if t.casillas['11'] %}<tr><td>Compras a la UE (nos lo aplicamos)</td><td class="num">{{ t.casillas['10'] | euros }}</td><td class="num">{{ t.casillas['11'] | euros }}</td></tr>{% endif %}
+  {% if t.casillas['13'] %}<tr><td>Servicios de fuera de la UE (nos lo aplicamos)</td><td class="num">{{ t.casillas['12'] | euros }}</td><td class="num">{{ t.casillas['13'] | euros }}</td></tr>{% endif %}
   <tr><th>IVA pagado a proveedores (deducible)</th><th class="num">Base</th><th class="num">Cuota</th></tr>
   <tr><td>Gastos corrientes</td><td class="num">{{ t.soportado.corrientes.base | euros }}</td><td class="num">{{ t.soportado.corrientes.cuota | euros }}</td></tr>
   <tr><td>Bienes de inversión</td><td class="num">{{ t.soportado.inversion.base | euros }}</td><td class="num">{{ t.soportado.inversion.cuota | euros }}</td></tr>
@@ -21,6 +23,13 @@
   <tr><td><strong>Resultado</strong></td><td></td><td class="num"><strong>{{ t.resultado | euros }}</strong>
     <span class="sub">{{ 'a pagar' if t.resultado >= 0 else 'a compensar' }}</span></td></tr>
 </table></div>
+<details><summary class="sub">Casillas del 303</summary>
+  <div class="tabla"><table>
+    {% for c, nombre in CASILLAS_303.items() %}{% if t.casillas[c] or c in ('27', '45', '46') %}
+    <tr><td>[{{ c }}] {{ nombre }}</td><td class="num">{{ t.casillas[c] | euros }}</td></tr>{% endif %}{% endfor %}
+  </table></div>
+  {% if t.otros_tipos %}<p class="sub">Hay IVA cobrado a otros tipos ({{ t.otros_tipos | euros }}): va en sus casillas propias.</p>{% endif %}
+</details>
 {% if t.descuadre %}<p class="aviso error">Las cuentas de IVA no coinciden con las facturas (cobrado {{ t.cuentas_repercutido | euros }},
   deducible {{ t.cuentas_soportado | euros }}): hay ajustes manuales en el libro diario que no tienen desglose por tipo.</p>{% endif %}
 {% endmacro %}
@@ -50,13 +59,14 @@
 {% if filas is not none %}
 <div class="tabla"><table>
   <tr><th>Fecha</th><th>Factura</th><th>{{ 'Cliente' if libro == 'emitidas' else 'Proveedor' }}</th><th>NIF</th><th>Concepto</th>
-    <th class="num">Base</th><th class="num">Tipo</th><th class="num">Cuota</th>{% if libro == 'recibidas' %}<th></th>{% endif %}</tr>
+    <th class="num">Base</th><th class="num">Tipo</th><th class="num">Cuota</th>{% if libro == 'recibidas' %}<th class="num">Devengada (ISP)</th><th></th>{% endif %}</tr>
   {% for f in filas %}
-  <tr><td>{{ f.fecha | fecha }}</td><td>{{ f.referencia or '' }}</td><td>{{ f.tercero or '' }}</td><td>{{ f.nif or '' }}</td>
+  <tr><td>{{ f.fecha | fecha }}</td><td>{{ f.referencia or '' }}{% if f.tipo == 'despacho_aduana' %} <span class="sub">(DUA)</span>{% endif %}</td><td>{{ f.tercero or '' }}</td><td>{{ f.nif or '' }}</td>
     <td>{{ f.concepto }}</td><td class="num">{{ f.base_cent | euros }}</td><td class="num">{{ f.pct }} %</td>
     <td class="num">{{ f.cuota_cent | euros }}</td>
-    {% if libro == 'recibidas' %}<td>{% if not f.deducible %}<span class="etiqueta">no deducible</span>{% elif f.inversion %}<span class="etiqueta">inversión</span>{% endif %}</td>{% endif %}</tr>
-  {% else %}<tr><td colspan="9" class="sub">Sin facturas en {{ anio }}.</td></tr>{% endfor %}
+    {% if libro == 'recibidas' %}<td class="num">{{ f.cuota_devengada | euros if f.cuota_devengada }}</td>
+    <td>{% if f.regimen and f.regimen != 'interior' %}<span class="etiqueta">{{ REGIMENES_IVA[f.regimen] }}</span> {% endif %}{% if not f.deducible %}<span class="etiqueta">no deducible</span>{% elif f.inversion %}<span class="etiqueta">inversión</span>{% endif %}</td>{% endif %}</tr>
+  {% else %}<tr><td colspan="10" class="sub">Sin facturas en {{ anio }}.</td></tr>{% endfor %}
 </table></div>
 {% endif %}
 {% endblock %}

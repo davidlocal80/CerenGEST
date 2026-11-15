@@ -51,6 +51,10 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
     @app.get("/recibidos")
     def recibidos():
         estado = request.args.get("estado", "pendiente")
+        try:
+            rec.ordenar_por_trimestre(con, raiz())
+        except Exception:       # ordenar es una ayuda: nunca impide ver la bandeja
+            pass
         return render_template("recibidos.html", lista=rec.lista(con, estado or None), estado=estado,
                                entrada=raiz() / "Entrada", faltan=recurrentes.faltan(con))
 
@@ -131,7 +135,8 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
                 def anotar():
                     return rec.anotar_gasto_vivienda(con, request.form.get("socio", ""), request.form.get("fecha", ""),
                                                      request.form.get("concepto", ""), request.form.get("clase", ""),
-                                                     cont.a_centimos(request.form.get("importe", "0") or "0"), id_doc)
+                                                     cont.a_centimos(request.form.get("importe", "0") or "0"), id_doc,
+                                                     raiz())
                 _, ok = ejecutar(anotar, ok="Recibo anotado en los gastos de la vivienda.")
                 return redirect(url_for("recibidos") if ok else url_for("recibido", id_doc=id_doc))
             campos = [c.nombre for c in op.TIPOS["gasto_factura"]["campos"]]
@@ -140,7 +145,7 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
                                        zip(request.form.getlist("lineas_base"), request.form.getlist("lineas_pct"))
                                        if b.strip())
             if accion == "validar":
-                _, ok = ejecutar(rec.validar, con, id_doc, datos, None, ok="Gasto apuntado y documento validado.")
+                _, ok = ejecutar(rec.validar, con, id_doc, datos, None, raiz(), ok="Gasto apuntado y documento validado.")
                 if ok:
                     siguiente = con.execute("SELECT id FROM documentos_recibidos WHERE estado = 'pendiente'"
                                             " ORDER BY recibido LIMIT 1").fetchone()
@@ -148,9 +153,11 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
             leido = rec.propuesta(con, doc)
             datos.update({k: v for k, v in leido.items() if k.startswith("_") and k != "_proveedor_nuevo"})
             plan, queda = _previa(datos)
-            return render_template("recibido.html", doc=doc, datos=datos, plan=plan, queda=queda, **_opciones())
+            return render_template("recibido.html", doc=doc, datos=datos, plan=plan, queda=queda,
+                                   extranjero=rec.es_extranjero(con, datos), **_opciones())
         datos = rec.propuesta(con, doc, request.args.get("tercero") or None)
-        return render_template("recibido.html", doc=doc, datos=datos, plan=None, queda=None, **_opciones())
+        return render_template("recibido.html", doc=doc, datos=datos, plan=None, queda=None,
+                               extranjero=rec.es_extranjero(con, datos), **_opciones())
 
     @app.context_processor
     def _lector():
