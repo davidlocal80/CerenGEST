@@ -111,3 +111,15 @@ def test_logo_y_renovar(tmp_path):
     assert len(Document(str(tmp_path / "presupuesto.docx")).inline_shapes) == 1
     assert len(plantillas_ejemplo.renovar(tmp_path)) == 3
     assert len(list((tmp_path / "anteriores").glob("*.docx"))) == 3
+
+
+def test_la_demo_tiene_expedientes_variados(demo):
+    import json
+
+    con, _ = demo
+    tipos = {t for t, in con.execute("SELECT DISTINCT tipo_encargo FROM expedientes")}
+    assert con.execute("SELECT count(*) FROM expedientes").fetchone()[0] >= 10 and len(tipos) >= 10
+    modos = {json.loads(e)["modo"] for e, in con.execute("SELECT entrada FROM presupuestos")}
+    assert modos >= {"horas", "tareas", "superficie", "urbanismo", "precio"}
+    estados = {e for e, in con.execute("SELECT DISTINCT estado FROM presupuestos")}
+    assert estados >= {"borrador", "enviado", "aceptado", "rechazado"}

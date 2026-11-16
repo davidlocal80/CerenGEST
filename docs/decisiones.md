@@ -359,6 +359,16 @@ Calculadora, cambios de la tarde (David, 16/11/2026):
 - Estimación baja revisada el 16/11/2026: están todos los usos, tipologías e intervenciones. Los trabajos complementarios (topografía, geotécnico, dirección de ejecución, seguridad y salud, libro del edificio, derribo…) van como externalizado, en euros.
 - Precio cerrado por año, sin IVA: fijo + importe por unidad. Incluye tiempo y seguro; se suman kilometraje y externalizado; no se redondea. Si un año no tiene precio, vale el del último año anterior. 2026: CEE de piso 124,71 €; CEE de unifamiliar 141,24 €.
 
+Calculadora, cambios del final de la tarde (David, 16/11/2026):
+- «Calcular» enseña el resultado sin guardar; el presupuesto se guarda con «Guardar presupuesto» / «Guardar cambios». Si falta un dato o está mal, en esta y en todas las pantallas se conserva lo escrito y se marca la casilla que hay que corregir (cerengest/web/static/formularios.js).
+- La forma de cálculo por superficie se llama «Estimación por PEM y superficies». Pide una sola vez los factores de complejidad y rendimiento (Bajo / Medio / Alto) para las dos estimaciones: en la alta, cada factor de complejidad toma su primer, segundo o tercer nivel. Junto al PEM, enlace para calcularlo (se abre aparte) y para traer el de la ficha.
+- Por horas automático: un proyecto con dirección de obra de 200 m² y 15 visitas sale en unas 380 h (horas por m² de las tareas de proyecto recalibradas; esquema M30, que solo cambia las que siguen con el valor de partida). Los tipos proyecto básico, básico y de ejecución, dirección de obra y legalización proponen ya sus tareas.
+- Urgencia: incremento del 10 % al 50 % sobre los honorarios (vacía = sin urgencia).
+- Visado: se elige la provincia de la obra (de partida, la de la ficha) y se suma el precio de visado de su colegio como coste, con IVA (cerengest/visado.py: COACYLE 2025 y COAL 2018, de impresos/).
+- Impresión del proyecto (casilla, marcada de partida en los proyectos): 2 copias de 500 páginas A4 a doble cara, 25 planos por copia para 200 m² (en proporción a la superficie), caja, encuadernación en espiral y pegatinas. Precios orientativos editables en Configuración (euros de 2025 × factor).
+- Hitos de facturación de cada presupuesto: salen los del tipo de encargo y se pueden cambiar, quitar o añadir; tienen que sumar el 100 %. Al aceptar el presupuesto se crean esos hitos.
+- Demo con 12 expedientes de tipos distintos y presupuestos por horas, tareas, PEM y superficies, urbanismo y precio cerrado, en borrador, enviados, aceptados y rechazados.
+
 Otras ideas acordadas para más adelante:
 - Instalador para Windows con acceso directo, y «Registrar presentación anterior» para los modelos presentados fuera de CerenGEST (compensaciones pendientes y periodos cerrados).
 - Selector de entidades dentro de la aplicación (las que tienen clave en ese PC), una cada vez y siempre visible cuál está abierta.

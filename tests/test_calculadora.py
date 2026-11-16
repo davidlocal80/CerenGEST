@@ -146,7 +146,7 @@ def test_horas_rentables(cfg):
 
 
 def test_entrada_ida_y_vuelta_json(cfg):
-    e = ite(cfg, pem=D(3), niveles_alta={"Formal": "Alta"}, otro_precio=D("99.5"))
+    e = ite(cfg, pem=D(3), factores={"Formal": "Alto"}, otro_precio=D("99.5"))
     e.tareas.append({"id": None, "nombre": "x", "unidad": "", "cantidad": D(0), "horas_fijas": D("1.5"),
                      "horas_unidad": D(0), "horas": D(2)})
     assert Entrada.desde_json(e.a_json()) == e
@@ -173,20 +173,23 @@ def test_estimacion_alta_y_media(cfg):
     r = calc.calcular(cfg, e)
     ref = r.referencias
     assert ref["alta"] > ref["baja"] and ref["media"] == (ref["baja"] + ref["alta"]) / 2
-    assert r.horas_tecnicas == ref["media"]
+    assert abs(r.horas_tecnicas - ref["media"]) < D("0.000001")
     e.fuente_horas = "alta"
     assert abs(calc.calcular(cfg, e).horas_tecnicas - ref["alta"]) < D("0.000001")
     # horas base = k × (a·S^0,88 + b·(PEM/1000)^0,88 + c), con el coeficiente del estudio al 100 %
     base = D("3.64243385") * D(str(186.4 ** 0.88)) + D("4.20245448") * D(str(245 ** 0.88)) + D("29.26160007")
     assert abs(r.alta["horas_base"] - base) < D("0.001")
     assert r.alta["incremento_distancia"] == D("0.018")
-    assert abs(r.alta["horas_100"] - base * D("1.018") * estimacion_alta.COEFICIENTE) < D("0.001")
+    # con todos los factores en «Medio», cada complejidad de la alta toma su segundo nivel
+    complejidad = sum(list(o.values())[1] for g, o in estimacion_alta.FACTORES.values() if g == "complejidad")
+    esperado = base * (1 + complejidad) * D("1.018") * estimacion_alta.COEFICIENTE
+    assert abs(r.alta["horas_100"] - esperado) < D("0.001")
 
 
 def test_estimacion_alta_nivel_no_valido(cfg):
     with pytest.raises(DatoInvalido):
         calc.calcular(cfg, Entrada(tipo="PROYECTO_DO", modo="superficie", usos=VIVIENDA, pem=D(1000),
-                                   tipologia_alta="Unifamiliar aislada", niveles_alta={"Formal": "Barroca"}))
+                                   tipologia_alta="Unifamiliar aislada", factores={"Formal": "Barroca"}))
 
 
 def test_horas_propias(cfg):
@@ -197,10 +200,10 @@ def test_horas_propias(cfg):
         calc.calcular(cfg, e)
 
 
-def test_factores_baja_y_reformas(cfg):
+def test_factores_y_reformas(cfg):
     usos = [{**VIVIENDA[0], "intervencion": "Reforma general"}]
     r = calc.calcular(cfg, Entrada(tipo="PROYECTO_DO", modo="superficie", usos=usos,
-                                   factores_baja={"Formal": "Alto", "Posicionamiento": "Medio"}))
+                                   factores={"Formal": "Alto", "Posicionamiento": "Medio"}))
     assert abs(r.referencias["baja"] - D("271.7") * D("1.05") * estimacion_baja.COEFICIENTE) < D("0.03")
 
 
@@ -389,3 +392,46 @@ def test_migracion_m29_quita_tablas_y_parametros_antiguos(con):
     assert "tabla_antigua" not in tablas and {"metadatos", "catalogo_tareas", "presupuestos"} <= tablas
     assert not con.execute("SELECT 1 FROM calc_parametros WHERE clave = 'parametro_antiguo'").fetchone()
     assert con.execute("SELECT valor FROM calc_parametros WHERE clave = 'pem_distribuida'").fetchone()[0] == "1650"
+
+
+# --- Urgencia, visado e impresión -----------------------------------------------------------------
+
+def test_urgencia_sobre_los_honorarios(cfg):
+    sin = calc.calcular(cfg, ite(cfg))
+    con_ = calc.calcular(cfg, ite(cfg, urgencia_pct=D("0.20")))
+    assert con_.urgencia > 0 and con_.honorarios == sin.honorarios + con_.urgencia
+    with pytest.raises(DatoInvalido, match="urgencia"):
+        calc.calcular(cfg, ite(cfg, urgencia_pct=D("0.05")))
+
+
+def test_visado_e_impresion_como_costes(cfg):
+    base = Entrada(tipo="PROYECTO_DO", modo="superficie", usos=VIVIENDA)
+    sin = calc.calcular(cfg, base)
+    base.visado_provincia, base.impresion = "Segovia", True
+    r = calc.calcular(cfg, base)
+    assert r.visado > 0 and r.impresion > 0
+    assert r.base_calculada >= sin.base_calculada + r.visado + r.impresion - cfg.p["redondeo"]
+    e2 = Entrada.desde_json(base.a_json())
+    assert e2.visado_provincia == "Segovia" and e2.impresion
+
+
+def test_impresion_crece_con_la_superficie(cfg):
+    assert calc.impresion(cfg, D(400)) > calc.impresion(cfg, D(200)) > calc.impresion(cfg, D(50))
+
+
+def test_proyecto_de_200_m2_sale_en_unas_380_horas(cfg):
+    r = calc.calcular(cfg, Entrada(tipo="PROYECTO_DO", modo="horas", superficie=D(200), visitas=D(15)))
+    assert 360 <= r.horas_tecnicas <= 400
+
+
+def test_hitos_de_facturacion_elegidos(cfg):
+    e = ite(cfg)
+    r = calc.calcular(cfg, e)
+    assert [f["nombre"] for f in r.fases] == [n for n, _ in cfg.fases[cfg.tipos["IEE_ITE"].grupo_fases]]
+    e.hitos = [{"nombre": "Firma", "pct": D("0.5")}, {"nombre": "Entrega", "pct": D("0.5")}]
+    r = calc.calcular(cfg, e)
+    assert [(f["nombre"], f["importe"]) for f in r.fases] == [("Firma", r.base / 2), ("Entrega", r.base / 2)]
+    assert Entrada.desde_json(e.a_json()).hitos == e.hitos
+    e.hitos[1]["pct"] = D("0.4")
+    with pytest.raises(DatoInvalido, match="suman el 90"):
+        calc.calcular(cfg, e)

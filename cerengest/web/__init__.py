@@ -196,6 +196,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         except (DatoInvalido, ValueError) as exc:
             flash(str(exc), "error")
             g.campo_error = getattr(exc, "campo", None)
+            if g.campo_error:
+                flash(g.campo_error, "campo")     # la casilla que hay que corregir (ver formularios.js)
             return None, False
         if ok:
             flash(ok, "ok")

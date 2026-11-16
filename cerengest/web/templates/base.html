@@ -27,11 +27,14 @@
   </nav>
   <main class="principal">
     {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
-      <div class="aviso {{ categoria }}">{{ mensaje }}</div>
+      {% if categoria == 'campo' %}<span hidden data-campo-error="{{ mensaje }}"></span>
+      {% else %}<div class="aviso {{ categoria }}">{{ mensaje }}</div>{% endif %}
     {% endfor %}
+    {% if campo_error %}<span hidden data-campo-error="{{ campo_error }}"></span>{% endif %}
     {% block contenido %}{% endblock %}
   </main>
 </div>
 <script src="{{ url_for('static', filename='buscador.js') }}"></script>
+<script src="{{ url_for('static', filename='formularios.js') }}"></script>
 </body>
 </html>

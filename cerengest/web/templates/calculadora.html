@@ -11,7 +11,7 @@
         · {{ p.fecha | fecha }}{% if p.fecha_envio %} · enviado {{ p.fecha_envio | fecha }}{% endif %}
         {% if p.fecha_respuesta %} · respuesta {{ p.fecha_respuesta | fecha }}{% endif %}
         · validez {{ p.validez_dias }} días
-      {% else %}Rellena los datos y pulsa «Calcular». Se guarda como borrador; podrás cambiarlo hasta enviarlo.{% endif %}
+      {% else %}Rellena los datos y pulsa «Calcular» para ver el resultado; «Guardar presupuesto» lo guarda como borrador.{% endif %}
     </p>
   </div>
   {% if p %}
@@ -90,7 +90,7 @@
 <fieldset {{ 'disabled' if not editable }} style="border:none;padding:0;margin:0">
 {% set modo = entrada.modo %}
 {% set modo_tipo = tipo.modo if tipo else 'tareas' %}
-{% set NOMBRE_MODO = {'superficie': 'Por superficie y uso (estimaciones baja y alta)',
+{% set NOMBRE_MODO = {'superficie': 'Estimación por PEM y superficies',
                       'urbanismo': 'Por documento de urbanismo', 'tareas': 'Por tareas (eligiendo una a una)',
                       'precio': 'Precio cerrado', 'horas': 'Por horas (automático, con las tareas del tipo)'} %}
 {% set con_obra = e.categoria in ('EDIFICACION', 'URBANISMO') %}
@@ -123,7 +123,14 @@
       <label>Suplidos: tasas, visado (€)<input name="suplidos" value="{{ entrada.suplidos | numero if entrada.suplidos }}"></label>
       <label>Externalizado: coste (€)<input name="externalizado" value="{{ entrada.externalizado | numero if entrada.externalizado }}"></label>
       <label>Descuento comercial (%)<input name="descuento" value="{{ (entrada.descuento_pct * 100) | numero if entrada.descuento_pct }}"></label>
-      <label class="ancho">Notas<textarea name="notas" rows="2">{{ p.notas if p and p.notas else '' }}</textarea></label>
+      <label>Urgencia (% de los honorarios)<input name="urgencia" value="{{ (entrada.urgencia_pct * 100) | numero if entrada.urgencia_pct }}" placeholder="entre 10 y 50">
+        <small class="sub">vacía si no es urgente</small></label>
+      <label>Visado (provincia de la obra)<select name="visado_provincia"><option value="">— sin visado —</option>
+        {% for prov, colegio in PROVINCIAS_VISADO.items() %}<option {{ 'selected' if entrada.visado_provincia == prov }}>{{ prov }}</option>{% endfor %}
+      </select><small class="sub">se suma el precio de visado de su colegio, con IVA</small></label>
+      <label class="check ancho"><input type="checkbox" name="impresion" value="1" {{ 'checked' if entrada.impresion }}>
+        <span>Sumar la impresión del proyecto <span class="sub">(copias, planos según la superficie; precios en Configuración)</span></span></label>
+      <label class="ancho">Notas<textarea name="notas" rows="2">{{ notas if notas is defined else (p.notas if p and p.notas else '') }}</textarea></label>
     </div>
   </div>
   <div>
@@ -216,13 +223,25 @@
 </div>
 
 {% if modo_tipo == 'superficie' or modo == 'superficie' %}
+<div class="panel" data-modo="superficie">
+  <h2 style="margin-top:0">PEM y tipología</h2>
+  <div class="campos">
+    <label>PEM (€)<input name="pem" id="campo-pem" value="{{ entrada.pem | numero if entrada.pem }}">
+      <small class="sub"><a href="{{ url_for('pem_pantalla', id_expediente=e.id) }}" target="_blank" rel="noopener">Calcular el PEM</a>
+        (se abre aparte) · <a href="#" id="traer-pem">usar el de la ficha</a> <span id="aviso-pem"></span></small></label>
+    <label>Tipología<select name="tipologia_alta"><option value="">—</option>
+      {% for s in ALTA.TIPOLOGIAS %}<option {{ 'selected' if s == entrada.tipologia_alta }}>{{ s }}</option>{% endfor %}</select></label>
+  </div>
+  <p class="sub">Con el PEM y la tipología se calcula también la estimación alta; sin ellos, solo la baja.</p>
+</div>
+
 <div class="dos" data-modo="superficie">
   <div class="panel">
-    <h2 style="margin-top:0">Estimación baja: complejidad y rendimiento</h2>
-    <p class="sub" style="margin-top:-4px">Complejidad: −2 % / 0 / +5 %. Rendimiento: −2 % / 0 / +3 %.</p>
+    <h2 style="margin-top:0">Complejidad y rendimiento</h2>
+    <p class="sub" style="margin-top:-4px">Los mismos para las dos estimaciones. Complejidad: −2 % / 0 / +5 %. Rendimiento: −2 % / 0 / +3 %.</p>
     <div class="campos">
       {% for f in BAJA.FACTORES_COMPLEJIDAD + BAJA.FACTORES_RENDIMIENTO %}
-      <label>{{ f }}<select name="fb:{{ f }}">{% for n in BAJA.NIVELES %}<option {{ 'selected' if entrada.factores_baja.get(f, 'Medio') == n }}>{{ n }}</option>{% endfor %}</select></label>
+      <label>{{ f }}<select name="fb:{{ f }}">{% for n in BAJA.NIVELES %}<option {{ 'selected' if entrada.factores.get(f, 'Medio') == n }}>{{ n }}</option>{% endfor %}</select></label>
       {% endfor %}
     </div>
   </div>
@@ -237,23 +256,15 @@
     </div>
   </div>
 </div>
-
-<details class="panel" data-modo="superficie" {{ 'open' if entrada.pem }}>
-  <summary>Estimación alta (necesita el PEM y la tipología)</summary>
-  <div class="campos">
-    <label>PEM (€)<input name="pem" value="{{ entrada.pem | numero if entrada.pem }}"></label>
-    <label>Tipología<select name="tipologia_alta"><option value="">—</option>
-      {% for s in ALTA.TIPOLOGIAS %}<option {{ 'selected' if s == entrada.tipologia_alta }}>{{ s }}</option>{% endfor %}</select></label>
-    {% for factor, (grupo, niveles) in ALTA.FACTORES.items() %}
-    <label>{{ factor }} <span class="heredado">({{ grupo }})</span>
-      <select name="nivel_alta:{{ factor }}">
-        {% for nivel, inc in niveles.items() %}
-        <option value="{{ nivel }}" {{ 'selected' if entrada.niveles_alta.get(factor) == nivel }}>{{ nivel }}{% if inc %} (+{{ inc | pct }}){% endif %}</option>
-        {% endfor %}
-      </select></label>
-    {% endfor %}
-  </div>
-</details>
+<script>
+document.getElementById('traer-pem').addEventListener('click', async function (ev) {
+  ev.preventDefault();
+  const r = await fetch('{{ url_for('pem_de_la_ficha', id_expediente=e.id) }}', {headers: {'Accept': 'application/json'}});
+  const d = await r.json();
+  if (d.pem) { document.getElementById('campo-pem').value = d.pem; }
+  document.getElementById('aviso-pem').textContent = d.pem ? '' : '· la ficha aún no tiene PEM: calcúlalo y pulsa «Usar este PEM»';
+});
+</script>
 
 <div class="panel" data-modo="superficie">
   <h2 style="margin-top:0">Horas: elige</h2>
@@ -306,6 +317,23 @@
   <p class="sub">El catálogo se cambia en <a href="{{ url_for('calculadora_config') }}#catalogo">Calculadora y tarifas anuales</a>.</p>
 </div>
 
+{% set tipo_e = cfg.tipos.get(entrada.tipo) %}
+{% set hitos_e = entrada.hitos or [] %}
+{% if not hitos_e and tipo_e %}{% for n, pct in cfg.fases.get(tipo_e.grupo_fases, []) %}{% set _ = hitos_e.append({'nombre': n, 'pct': pct}) %}{% endfor %}{% endif %}
+<div class="panel">
+  <h2 style="margin-top:0">Hitos de facturación</h2>
+  <p class="sub" style="margin-top:-4px">Cuándo se factura y qué parte. Salen los del tipo de encargo; cámbialos, quita alguno
+    (deja la fila vacía) o añade otros. Tienen que sumar el 100 %. Al aceptar el presupuesto se crean estos hitos.</p>
+  <table class="compacta" data-campo="hitos">
+    <tr><th>Hito</th><th class="num">%</th></tr>
+    {% for i in range(10) %}{% set h = hitos_e[i] if i < hitos_e | length else none %}
+    {% if h or i < hitos_e | length + 3 %}
+    <tr><td><input name="hito_nombre:{{ i }}" value="{{ h.nombre if h }}" style="width:100%"></td>
+      <td class="num"><input name="hito_pct:{{ i }}" value="{{ (h.pct * 100) | numero if h }}" size="6"></td></tr>
+    {% endif %}{% endfor %}
+  </table>
+</div>
+
 {% if r %}
 <div class="panel">
   <h2 style="margin-top:0">Importe del presupuesto</h2>
@@ -319,7 +347,11 @@
   <p class="sub">Es el importe que irá al documento y a los hitos de facturación. Las horas rentables se calculan con él.</p>
 </div>
 {% endif %}
-{% if editable %}<p><button class="primario">{{ 'Recalcular' if p else 'Calcular' }}</button></p>{% endif %}
+{% if editable %}<p class="fila" style="gap:8px">
+  <button name="accion" value="calcular">Calcular</button>
+  <button class="primario" name="accion" value="guardar">{{ 'Guardar cambios' if p else 'Guardar presupuesto' }}</button>
+  <span class="sub">«Calcular» enseña el resultado sin guardar; prueba los números y guarda cuando estés conforme.</span>
+</p>{% endif %}
 </fieldset>
 </form>
 <script>
@@ -352,7 +384,10 @@ cgModo('{{ entrada.modo }}');
       <tr><td>Honorarios por horas (a {{ r.tarifa | eur }}/h)</td><td class="num">{{ r.honorarios | eur }}</td></tr>
       <tr><td>Responsabilidad civil ({{ r.pct_rc | pct }})</td><td class="num">{{ r.rc | eur }}</td></tr>
       {% endif %}
+      {% if r.urgencia and r.urgencia | float %}<tr><td>Incluida la urgencia</td><td class="num sub">{{ r.urgencia | eur }}</td></tr>{% endif %}
       <tr><td>Kilometraje</td><td class="num">{{ r.kilometraje | eur }}</td></tr>
+      {% if r.visado and r.visado | float %}<tr><td>Visado ({{ entrada.visado_provincia }})</td><td class="num">{{ r.visado | eur }}</td></tr>{% endif %}
+      {% if r.impresion and r.impresion | float %}<tr><td>Impresión del proyecto</td><td class="num">{{ r.impresion | eur }}</td></tr>{% endif %}
       {% if r.externalizado | float %}<tr><td>Externalizado (+ gestión)</td><td class="num">{{ r.externalizado | eur }}</td></tr>{% endif %}
       {% if r.descuento | float %}<tr><td>Descuento</td><td class="num">{{ r.descuento | eur }}</td></tr>{% endif %}
       {% if r.ajuste | float %}<tr><td>Base calculada</td><td class="num">{{ r.base_calculada | eur }}</td></tr>

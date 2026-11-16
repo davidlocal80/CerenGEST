@@ -61,6 +61,7 @@ def crear_demo(carpeta: Path | str):
                               cliente_id=c2, procedencia="Web")
 
     completar_demo_fase2(con, e1, e2, e3)
+    ampliar_demo(con, c1, c2, c3, t1, t2)
 
     # Contabilidad con operaciones guiadas (como la haría alguien sin formación contable)
     from . import operaciones as op
@@ -111,6 +112,110 @@ def completar_demo_fase2(con, id_vivienda: str | None = None, id_cee: str | None
             tipo="PROYECTO_DO", modo="superficie", visitas=D(20), km_ida=D(15), pem=D(245000),
             usos=[{"superficie": D("186.4"), "uso": "Residencial", "tipologia": "Unifamiliar",
                    "intervencion": "Nueva planta"}],
-            tipologia_alta="Unifamiliar aislada", factores_baja={"Topográfica": "Alto"}, plazo_semanas=D(16)))
+            tipologia_alta="Unifamiliar aislada", factores={"Topográfica": "Alto"}, plazo_semanas=D(16)))
         horas.registrar(con, dia(4), yo, 5, expediente_id=id_vivienda, nota="Anteproyecto")
         horas.registrar(con, dia(1), colab, 6, expediente_id=id_vivienda, nota="Planos de estado actual")
+
+
+def ampliar_demo(con, c1: str, c2: str, c3: str, t1: str, t2: str) -> None:
+    """Más expedientes de tipos distintos, cada uno con su forma de presupuestar y en su estado."""
+    from datetime import date, timedelta
+    from decimal import Decimal as D
+
+    from . import calculadora as calc
+    from . import presupuestos as pres
+
+    hace = lambda n: (date.today() - timedelta(days=n)).isoformat()  # noqa: E731
+    c4 = ter.crear_tercero(con, codigo="C_004", nombre="Comunidad de Propietarios Avda. Fernández Ladreda 21",
+                           nif="H40123457", municipio="Segovia", provincia="Segovia", es_cliente=1)
+    c5 = ter.crear_tercero(con, codigo="C_005", nombre="Ayuntamiento de Villacastín", nif="P4026300F",
+                           municipio="Villacastín", provincia="Segovia", es_cliente=1)
+    c6 = ter.crear_tercero(con, codigo="C_006", nombre="Lucía Sanz Herrero", nif="70123456K",
+                           municipio="La Granja de San Ildefonso", provincia="Segovia", es_cliente=1)
+
+    def expediente(codigo, titulo, tipo, cliente, provincia=None, municipio=None, **datos):
+        e = exp.crear_expediente(con, codigo, titulo, tipo_encargo=tipo, cliente_id=cliente, **datos)
+        exp.asignar_persona(con, e, cliente, "promotor")
+        exp.asignar_tecnico(con, e, t1, "proyectista")
+        if provincia:
+            exp.fijar_dato(con, e, "emplazamiento.provincia", provincia)
+        if municipio:
+            exp.fijar_dato(con, e, "emplazamiento.municipio", municipio)
+        return e
+
+    def presupuesto(e, entrada, estado="borrador", dias=0):
+        p = pres.crear(con, e, entrada, fecha=hace(dias))
+        if estado in ("enviado", "aceptado", "rechazado"):
+            pres.enviar(con, p, hace(max(dias - 2, 0)))
+        if estado == "aceptado":
+            pres.aceptar(con, p, hace(max(dias - 5, 0)))
+        elif estado == "rechazado":
+            pres.rechazar(con, p, hace(max(dias - 6, 0)), "Ha encargado el trabajo a otro estudio")
+        return p
+
+    # 4. Vivienda de 200 m² por horas automático, urgente, con visado, impresión e hitos propios
+    e = expediente("E26_004", "Vivienda unifamiliar en La Granja (200 m²)", "PROYECTO_DO", c6, "Segovia",
+                   "La Granja de San Ildefonso")
+    exp.fijar_dato(con, e, "obra.sup_construida", "200")
+    presupuesto(e, calc.Entrada(
+        tipo="PROYECTO_DO", modo="horas", superficie=D(200), visitas=D(15), km_ida=D(12), plazo_semanas=D(10),
+        urgencia_pct=D("0.20"), visado_provincia="Segovia", impresion=True,
+        hitos=[{"nombre": "Firma del encargo", "pct": D("0.20")},
+               {"nombre": "Proyecto básico", "pct": D("0.25")},
+               {"nombre": "Proyecto de ejecución", "pct": D("0.30")},
+               {"nombre": "Dirección de obra (por certificaciones)", "pct": D("0.20")},
+               {"nombre": "Certificado final", "pct": D("0.05")}]), "aceptado", 25)
+
+    # 5. ITE de una comunidad, por tareas con las cantidades del encargo
+    e = expediente("E26_005", "ITE del edificio Avda. Fernández Ladreda 21", "IEE_ITE", c4, "Segovia", "Segovia")
+    presupuesto(e, calc.Entrada(tipo="IEE_ITE", modo="horas", superficie=D(2100), unidades=D(18), km_ida=D(3),
+                                visado_provincia="Segovia"), "enviado", 10)
+
+    # 6. Reforma de local por estimación por PEM y superficies
+    e = expediente("E26_006", "Reforma de local para cafetería en Salamanca", "PROYECTO_BASICO_EJECUCION", c3,
+                   "Salamanca", "Salamanca")
+    presupuesto(e, calc.Entrada(
+        tipo="PROYECTO_BASICO_EJECUCION", modo="superficie", km_ida=D(180), pem=D(95000),
+        usos=[{"superficie": D(140), "uso": "Hostelería", "tipologia": "Bar / cafetería",
+               "intervencion": "Reforma general"}],
+        factores={"Instalaciones": "Alto", "Formal": "Alto"}, visado_provincia="Salamanca", impresion=True,
+        descuento_pct=D("0.05")), "borrador", 3)
+
+    # 7. Estudio de detalle (urbanismo)
+    e = expediente("E26_007", "Estudio de detalle de la manzana M-4 de Villacastín", "URB_ESTUDIO_DETALLE", c5,
+                   "Segovia", "Villacastín", procedencia="Ayuntamiento")
+    presupuesto(e, calc.Entrada(tipo="URB_ESTUDIO_DETALLE", modo="urbanismo", urb_x=D("1.8"), km_ida=D(35),
+                                visitas=D(3), visado_provincia="Segovia"), "enviado", 15)
+
+    # 8. Certificado energético de unifamiliar a precio cerrado
+    e = expediente("E26_008", "Certificado energético de vivienda en Palazuelos", "CEE_UNIFAM", c6, "Segovia",
+                   "Palazuelos de Eresma", procedencia="Recomendación")
+    presupuesto(e, calc.Entrada(tipo="CEE_UNIFAM", modo="precio", km_ida=D(8)), "aceptado", 30)
+    exp.cambiar_estado(con, e, "terminado")
+
+    # 9. Levantamiento de planos por tareas, rechazado
+    e = expediente("E26_009", "Levantamiento de planos de nave en Armilla", "LEVANTAMIENTO", c2, "Granada",
+                   "Armilla")
+    cfg = calc.cargar_config(con, date.today().year)
+    tareas = [calc.tarea_de_catalogo(cfg.catalogo[t]) for t in cfg.tipos["LEVANTAMIENTO"].sugeridas]
+    presupuesto(e, calc.Entrada(tipo="LEVANTAMIENTO", modo="tareas", superficie=D(850), km_ida=D(10),
+                                tareas=tareas), "rechazado", 40)
+    exp.cambiar_estado(con, e, "rechazado")
+
+    # 10. Tasación por horas escritas a mano
+    e = expediente("E26_010", "Tasación de vivienda para herencia", "TASACION", c1, "Granada", "Ogíjares")
+    presupuesto(e, calc.Entrada(tipo="TASACION", modo="horas", horas_totales=D(6), km_ida=D(5),
+                                urgencia_pct=D("0.30")), "aceptado", 12)
+
+    # 11. Dirección de obra de un proyecto ajeno, por horas con las visitas
+    e = expediente("E26_011", "Dirección de obra de ampliación de vivienda en Segovia", "DIRECCION_OBRA", c6,
+                   "Segovia", "Segovia")
+    presupuesto(e, calc.Entrada(tipo="DIRECCION_OBRA", modo="horas", superficie=D(90), visitas=D(12),
+                                km_ida=D(4), visado_provincia="Segovia"), "borrador", 1)
+
+    # 12. Licencia ambiental por tareas con descuento
+    e = expediente("E26_012", "Licencia ambiental para taller mecánico", "LICENCIA_DR", c2, "Granada", "Armilla")
+    cfg_t = cfg.tipos["LICENCIA_DR"].sugeridas or [t for t, x in cfg.catalogo.items() if x.categoria == "OTROS"][:4]
+    presupuesto(e, calc.Entrada(tipo="LICENCIA_DR", modo="tareas", superficie=D(320), km_ida=D(10),
+                                descuento_pct=D("0.10"),
+                                tareas=[calc.tarea_de_catalogo(cfg.catalogo[t]) for t in cfg_t]), "enviado", 6)

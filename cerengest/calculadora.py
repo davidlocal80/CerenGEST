@@ -55,12 +55,23 @@ PARAMETROS = {
     "beneficio_coste": ("0.15", "Beneficio sobre el coste para la tarifa sugerida"),
     "semanas_anio": ("46", "Semanas de trabajo al año"),
     "externalizado_pct": ("0.10", "Recargo de gestión sobre trabajos externalizados"),
+    # Impresión de un proyecto (euros de 2025, × factor): cada copia lleva las páginas A4 a doble cara,
+    # los planos (los de 200 m², en proporción a la superficie), caja, encuadernación y pegatinas.
+    "imp_copias": ("2", "Impresión: copias del proyecto"),
+    "imp_paginas": ("500", "Impresión: páginas A4 por copia (a doble cara)"),
+    "imp_hoja": ("0.05", "Impresión: € por hoja A4 a doble cara"),
+    "imp_planos": ("25", "Impresión: planos por copia para 200 m²"),
+    "imp_plano": ("3", "Impresión: € por plano"),
+    "imp_caja": ("6", "Impresión: € por caja de proyecto"),
+    "imp_espiral": ("3", "Impresión: € por encuadernación en espiral"),
+    "imp_pegatinas": ("5", "Impresión: € por pegatinas de cada copia"),
 }
+URGENCIA_MIN, URGENCIA_MAX = D("0.10"), D("0.50")
 
 # Forma de cálculo de cada tipo de encargo → modo con el que se abre la calculadora.
 # Además, cualquier presupuesto se puede hacer por tareas o «por horas».
 METODOS = {
-    "superficie": ("Por superficie y uso (estimaciones baja y alta, con el PEM)", "superficie"),
+    "superficie": ("Estimación por PEM y superficies", "superficie"),
     "urbanismo": ("Por documento de urbanismo (plan general, parcial, estudio de detalle, reparcelación…)",
                   "urbanismo"),
     "tareas": ("Por tareas del catálogo", "tareas"),
@@ -285,18 +296,21 @@ class Entrada:
     descuento_pct: Decimal = CERO       # tanto por uno
     plazo_semanas: Decimal | None = None
     importe_definitivo: Decimal | None = None   # base imponible elegida por el estudio
+    urgencia_pct: Decimal = CERO        # incremento por urgencia sobre los honorarios (0 o 10 %–50 %)
+    visado_provincia: str | None = None # provincia de la obra: se suma el visado de su colegio
+    impresion: bool = False             # se suma la impresión del proyecto
+    hitos: list[dict] | None = None     # hitos de facturación [{nombre, pct}] (None = los del tipo)
     # Unidades del encargo (viviendas, propietarios…: tareas por unidad y precio cerrado) y, en el precio
     # cerrado, otro precio para este encargo (sin IVA)
     unidades: Decimal = CERO
     otro_precio: Decimal | None = None
-    # Superficie (edificación): filas de uso para la estimación baja, sus factores y fases;
-    # PEM, tipología y niveles para la estimación alta; horas elegidas.
+    # Estimación por PEM y superficies (edificación): filas de uso, factores de complejidad y rendimiento
+    # (Bajo / Medio / Alto, los mismos para las dos estimaciones), fases, PEM y tipología; horas elegidas.
     usos: list[dict] = field(default_factory=list)          # [{"superficie", "uso", "tipologia", "intervencion"}]
-    factores_baja: dict[str, str] = field(default_factory=dict)
+    factores: dict[str, str] = field(default_factory=dict)
     fases: dict[str, Decimal] | None = None                 # None = todas
     pem: Decimal | None = None
     tipologia_alta: str | None = None
-    niveles_alta: dict[str, str] = field(default_factory=dict)
     fuente_horas: str = "baja"                              # baja / alta / media / propias / urbanismo
     horas_propias: Decimal | None = None
     # Por horas (automático): horas totales escritas a mano (None = las de las tareas del tipo)
@@ -338,11 +352,14 @@ class Entrada:
             viajes=num(d.get("viajes")), suplidos=dec("suplidos"), externalizado=dec("externalizado"),
             descuento_pct=dec("descuento_pct"), plazo_semanas=num(d.get("plazo_semanas")),
             importe_definitivo=num(d.get("importe_definitivo")), unidades=dec("unidades"),
+            urgencia_pct=dec("urgencia_pct"), visado_provincia=d.get("visado_provincia"),
+            hitos=[{"nombre": h["nombre"], "pct": D(h["pct"])} for h in d["hitos"]] if d.get("hitos") else None,
+            impresion=bool(d.get("impresion")),
             otro_precio=num(d.get("otro_precio")),
             usos=[{**u, "superficie": D(u["superficie"])} for u in d.get("usos", [])],
-            factores_baja=d.get("factores_baja", {}),
+            factores=d.get("factores", d.get("factores_baja", {})),
             fases={k: D(v) for k, v in d["fases"].items()} if d.get("fases") else None,
-            pem=num(d.get("pem")), tipologia_alta=d.get("tipologia_alta"), niveles_alta=d.get("niveles_alta", {}),
+            pem=num(d.get("pem")), tipologia_alta=d.get("tipologia_alta"),
             fuente_horas=d.get("fuente_horas", "baja"), horas_propias=num(d.get("horas_propias")),
             horas_totales=horas_totales,
             tareas=[{**t, "cantidad": num(t.get("cantidad")), "horas_fijas": D(t["horas_fijas"]),
@@ -408,6 +425,9 @@ class Resultado:
     base_calculada: Decimal | None = None # base antes de fijar el importe definitivo
     ajuste: Decimal = CERO                # importe definitivo − base calculada
     precio: dict | None = None            # precio cerrado: fijo, por_unidad, unidades, importe, otro
+    urgencia: Decimal = CERO              # importe del incremento por urgencia
+    visado: Decimal = CERO                # precio de visado (coste, con IVA)
+    impresion: Decimal = CERO             # impresión del proyecto (coste, con IVA)
 
     def a_dict(self) -> dict:
         def conv(v):
@@ -479,18 +499,26 @@ def calcular(cfg: Config, e: Entrada) -> Resultado:
 
     km = viajes * e.km_ida * 2 * cfg.eur_km
     ext = e.externalizado * (1 + p["externalizado_pct"])
+    if e.urgencia_pct and not URGENCIA_MIN <= e.urgencia_pct <= URGENCIA_MAX:
+        raise DatoInvalido("La urgencia va del 10 % al 50 % (o vacía, sin urgencia).", "urgencia")
+    superficie_total = sum((D(u["superficie"]) for u in e.usos), CERO) or e.superficie
+    visado_importe = _visado(tipo, e, superficie_total)
+    impresion_importe = impresion(cfg, superficie_total) if e.impresion else CERO
+    costes = visado_importe + impresion_importe
     if precio:
-        # Precio cerrado: ya incluye el tiempo y el seguro; solo se suman kilometraje y externalizado,
-        # y no se redondea (124,71 € se queda en 124,71 €).
+        # Precio cerrado: ya incluye el tiempo y el seguro; solo se suman kilometraje, externalizado,
+        # urgencia, visado e impresión, y no se redondea (124,71 € se queda en 124,71 €).
         importe_viajes = h_viaje = total_h = CERO
-        honorarios, rc = precio["importe"], CERO
+        urgencia = precio["importe"] * e.urgencia_pct
+        honorarios, rc = precio["importe"] + urgencia, CERO
         descuento = -(honorarios + km + ext) * e.descuento_pct
-        base_calculada = (honorarios + km + ext + descuento).quantize(D("0.01"), ROUND_HALF_UP)
+        base_calculada = (honorarios + km + ext + costes + descuento).quantize(D("0.01"), ROUND_HALF_UP)
     else:
-        honorarios = h_tec * tarifa + importe_viajes
+        urgencia = (h_tec * tarifa + importe_viajes) * e.urgencia_pct
+        honorarios = h_tec * tarifa + importe_viajes + urgencia
         rc = honorarios * cfg.pct_rc
         descuento = -(honorarios + rc + km + ext) * e.descuento_pct
-        base_calculada = _redondeo_arriba(honorarios + rc + km + ext + descuento, p["redondeo"])
+        base_calculada = _redondeo_arriba(honorarios + rc + km + ext + costes + descuento, p["redondeo"])
     base = base_calculada
     if e.importe_definitivo is not None:
         if e.importe_definitivo <= 0:
@@ -501,17 +529,17 @@ def calcular(cfg: Config, e: Entrada) -> Resultado:
 
     # Rentabilidad
     estructura = total_h * cfg.coste_indirecto_hora
-    beneficio = base - km - e.externalizado - rc - estructura
+    beneficio = base - km - e.externalizado - rc - costes - estructura
     impuestos = max(CERO, beneficio) * p["impuestos"]
     neto = beneficio - impuestos
     rentabilidad = {
         "estructura": estructura, "beneficio_antes_impuestos": beneficio, "impuestos": impuestos,
         "ingreso_neto": neto, "neto_por_hora": neto / total_h if total_h else CERO,
-        "margen_coste_completo": base - km - e.externalizado - rc - total_h * cfg.coste_hora,
-        **horas_rentables(cfg, base - km - e.externalizado - rc),
+        "margen_coste_completo": base - km - e.externalizado - rc - costes - total_h * cfg.coste_hora,
+        **horas_rentables(cfg, base - km - e.externalizado - rc - costes),
     }
 
-    fases = [{"nombre": n, "pct": pct, "importe": base * pct} for n, pct in cfg.fases.get(tipo.grupo_fases, [])]
+    fases = [{"nombre": n, "pct": pct, "importe": base * pct} for n, pct in hitos_de(cfg, e)]
 
     hs = cfg.horas_semana
     semanas = total_h / hs if hs else CERO
@@ -528,7 +556,44 @@ def calcular(cfg: Config, e: Entrada) -> Resultado:
         fuente_horas=e.fuente_horas if e.modo in ("superficie", "urbanismo") else (
             "propias" if e.modo == "horas" and e.horas_totales is not None else None),
         baja=baja, alta=alta, base_calculada=base_calculada, ajuste=base - base_calculada, precio=precio,
+        urgencia=urgencia, visado=visado_importe, impresion=impresion_importe,
     )
+
+
+def hitos_de(cfg: Config, e: Entrada) -> list[tuple[str, Decimal]]:
+    """Hitos de facturación del presupuesto: los elegidos (tienen que sumar el 100 %) o los del tipo."""
+    if not e.hitos:
+        tipo = cfg.tipos.get(e.tipo)
+        return cfg.fases.get(tipo.grupo_fases, []) if tipo else []
+    for h in e.hitos:
+        if not h["nombre"].strip() or h["pct"] <= 0:
+            raise DatoInvalido("Cada hito de facturación lleva un nombre y un porcentaje mayor que cero.", "hitos")
+    suma = sum((h["pct"] for h in e.hitos), CERO)
+    if abs(suma - 1) > D("0.0001"):
+        raise DatoInvalido(f"Los hitos de facturación suman el {suma * 100:.2f} %; tienen que sumar el 100 %.",
+                           "hitos")
+    return [(h["nombre"].strip(), h["pct"]) for h in e.hitos]
+
+
+def _visado(tipo: TipoEncargo, e: Entrada, superficie: Decimal) -> Decimal:
+    from . import visado
+
+    if not e.visado_provincia:
+        return CERO
+    if e.visado_provincia not in visado.PROVINCIAS:
+        raise DatoInvalido(f"Provincia de visado desconocida: {e.visado_provincia}.", "visado_provincia")
+    ha = e.urb_x if e.modo == "urbanismo" else superficie / 10000
+    return visado.precio(e.visado_provincia, tipo.codigo, tipo.categoria, e.usos, superficie, e.pem, ha)
+
+
+def impresion(cfg: Config, superficie: Decimal) -> Decimal:
+    """Impresión de un proyecto: por cada copia, las páginas A4 a doble cara, los planos (los de 200 m²
+    en proporción a la superficie, como mínimo uno), la caja, la encuadernación y las pegatinas."""
+    p = cfg.p
+    planos = max(D(1), (p["imp_planos"] * superficie / 200).to_integral_value(rounding=ROUND_CEILING))
+    por_copia = (p["imp_paginas"] / 2 * p["imp_hoja"] + planos * p["imp_plano"] + p["imp_caja"]
+                 + p["imp_espiral"] + p["imp_pegatinas"])
+    return (p["imp_copias"] * por_copia * cfg.factor).quantize(D("0.01"), ROUND_HALF_UP)
 
 
 def _partes_alta(fases: dict[str, Decimal] | None) -> dict[str, Decimal]:
@@ -541,13 +606,26 @@ def _partes_alta(fases: dict[str, Decimal] | None) -> dict[str, Decimal]:
     return partes
 
 
+def niveles_alta(factores: dict[str, str]) -> dict[str, str]:
+    """Los factores únicos (Bajo / Medio / Alto) llevados a la estimación alta: cada factor de complejidad
+    toma su primer, segundo o tercer nivel. La estimación alta no tiene esos factores de rendimiento (su
+    rendimiento depende de la distancia a la obra)."""
+    posicion = {"Bajo": 0, "Medio": 1, "Alto": 2}
+    niveles = {}
+    for factor, (grupo, opciones) in estimacion_alta.FACTORES.items():
+        if grupo == "complejidad":
+            nombres = list(opciones)
+            niveles[factor] = nombres[min(posicion.get(factores.get(factor, "Medio"), 1), len(nombres) - 1)]
+    return niveles
+
+
 def estimar_alta(e: Entrada) -> dict | None:
     """Estimación alta del encargo, si hay superficie, PEM y tipología."""
     superficie = sum((D(u["superficie"]) for u in e.usos), CERO)
     if not (superficie and e.pem and e.tipologia_alta):
         return None
     try:
-        return estimacion_alta.calcular(superficie, e.pem, e.tipologia_alta, e.niveles_alta, e.km_ida,
+        return estimacion_alta.calcular(superficie, e.pem, e.tipologia_alta, niveles_alta(e.factores), e.km_ida,
                                         _partes_alta(e.fases))
     except ValueError as exc:
         raise DatoInvalido(str(exc)) from exc
@@ -592,7 +670,7 @@ def _lineas_superficie(e: Entrada, tarifa):
             rb = estimacion_baja.calcular(estimacion_baja.EntradaBaja(
                 [estimacion_baja.Uso(D(u["superficie"]), u["uso"], u["tipologia"],
                                      u.get("intervencion", "Nueva planta")) for u in e.usos],
-                factores={k: v for k, v in e.factores_baja.items() if v and v != "Medio"},
+                factores={k: v for k, v in e.factores.items() if v and v != "Medio"},
                 fases=e.fases or dict(estimacion_baja.FASES_DEFECTO)))
         except ValueError as exc:
             raise DatoInvalido(str(exc)) from exc

@@ -219,7 +219,7 @@ def test_presupuesto_por_superficie_con_importe_definitivo(cliente):
     c, con = cliente
     id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
     html = _get(c, f"/expedientes/{id_e}/presupuesto/nuevo")
-    assert "Por superficie y uso" in html and "Residencial · Unifamiliar" in html
+    assert "Estimación por PEM y superficies" in html and "Residencial · Unifamiliar" in html
     token = _token(html)
     datos = {"_token": token, "modo": "superficie", "tipo": "PROYECTO_DO", "km_ida": "15",
              "uso_sup:0": "186,4", "uso_tip:0": "Residencial|Unifamiliar", "uso_int:0": "Nueva planta",
@@ -725,3 +725,29 @@ def test_presupuesto_por_horas_documento_y_eliminar_borrador(cliente):
     r = c.post(f"/presupuestos/{id_p}/borrar", headers={"Host": "127.0.0.1"}, data={"_token": _token(html)})
     assert r.status_code == 302 and r.headers["Location"].endswith(f"/expedientes/{id_e}")
     assert con.execute("SELECT 1 FROM presupuestos WHERE id = ?", (id_p,)).fetchone() is None
+
+
+def test_presupuesto_con_hitos_urgencia_y_visado(cliente):
+    """Hitos elegidos en el presupuesto, que se crean al aceptarlo; urgencia y visado en el resumen."""
+    c, con = cliente
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_003'").fetchone()[0]
+    html = _get(c, f"/expedientes/{id_e}/presupuesto/nuevo?tipo=IEE_ITE&modo=horas")
+    assert 'name="hito_nombre:0"' in html and 'name="urgencia"' in html and 'name="visado_provincia"' in html
+    datos = {"_token": _token(html), "modo": "horas", "tipo": "IEE_ITE", "superficie": "1.400", "unidades": "10",
+             "urgencia": "20", "visado_provincia": "Segovia",
+             "hito_nombre:0": "Firma del encargo", "hito_pct:0": "40", "hito_nombre:1": "Entrega", "hito_pct:1": "50"}
+    # no suman el 100 %: aviso y no se guarda
+    r = c.post(f"/expedientes/{id_e}/presupuesto", headers={"Host": "127.0.0.1"}, data={**datos, "accion": "guardar"},
+               follow_redirects=True)
+    assert "suman el 90" in r.get_data(as_text=True)
+    datos["hito_pct:1"] = "60"
+    r = c.post(f"/expedientes/{id_e}/presupuesto", headers={"Host": "127.0.0.1"}, data=datos)
+    assert r.status_code == 302
+    id_p = r.headers["Location"].rsplit("/", 1)[1]
+    html = _get(c, f"/presupuestos/{id_p}")
+    assert "Incluida la urgencia" in html and "Visado (Segovia)" in html and 'value="Firma del encargo"' in html
+    for accion in ("enviar", "aceptar"):
+        c.post(f"/presupuestos/{id_p}/{accion}", headers={"Host": "127.0.0.1"}, data={"_token": _token(html)})
+    hitos = con.execute("SELECT nombre, pct FROM hitos_facturacion WHERE presupuesto_id = ? ORDER BY orden",
+                        (id_p,)).fetchall()
+    assert [(h[0], h[1]) for h in hitos] == [("Firma del encargo", 0.4), ("Entrega", 0.6)]

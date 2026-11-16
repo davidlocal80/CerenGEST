@@ -978,6 +978,41 @@ def _semillas_m29(con) -> None:
     calculadora.cargar_configuracion_inicial(con)   # solo lo que falte
 
 
+# Horas por m² de las tareas de proyecto, calibradas para que una vivienda de 200 m² con dirección de
+# obra (15 visitas) salga en unas 380 h. Solo se cambian las que siguen con el valor de partida.
+_CALIBRADO_M30 = {
+    "Toma de datos y levantamiento del estado actual": (0.01, 0.05),
+    "Estudio previo / anteproyecto": (0.02, 0.12),
+    "Proyecto básico": (0.05, 0.27),
+    "Proyecto de ejecución (memoria, CTE, planos, detalles)": (0.1, 0.6),
+    "Mediciones y presupuesto": (0.02, 0.12),
+    "Estudio de seguridad y salud y gestión de residuos": (0.005, 0.03),
+    "Certificado final, libro del edificio y liquidación": (0.005, 0.03),
+    "Cambios del cliente durante el proyecto": (0.02, 0.1),
+    "Modificados y soluciones en obra": (0.01, 0.05),
+}
+
+
+def _semillas_m30(con) -> None:
+    from . import calculadora_inicial as ini
+
+    for nombre, (antes, ahora) in _CALIBRADO_M30.items():
+        con.execute("UPDATE catalogo_tareas SET horas_unidad = ? WHERE nombre = ? AND categoria = 'EDIFICACION'"
+                    " AND unidad = 'm²' AND abs(horas_unidad - ?) < 1e-9", (ahora, nombre, antes))
+    # tareas propuestas a los tipos de edificación que aún no proponen ninguna
+    for tipo in ("PROYECTO_BASICO", "PROYECTO_BASICO_EJECUCION", "DIRECCION_OBRA", "LEGALIZACION"):
+        if (not con.execute("SELECT 1 FROM tipos_encargo WHERE codigo = ?", (tipo,)).fetchone()
+                or con.execute("SELECT 1 FROM tareas_sugeridas WHERE tipo = ?", (tipo,)).fetchone()):
+            continue
+        for orden, i in enumerate(ini.SUGERIDAS[tipo], start=1):
+            fila = con.execute("SELECT id FROM catalogo_tareas WHERE nombre = ? AND activo = 1"
+                               " AND categoria IS ? ORDER BY orden LIMIT 1",
+                               (ini.TAREAS[i][1], ini.TAREAS[i][0])).fetchone()
+            if fila:
+                con.execute("INSERT OR IGNORE INTO tareas_sugeridas (tipo, tarea_id, orden) VALUES (?, ?, ?)",
+                            (tipo, fila[0], orden))
+
+
 def _semillas_m27(con) -> None:
     from . import calculadora, calculadora_inicial, urbanismo
 
@@ -1037,6 +1072,7 @@ MIGRACIONES = [
     (_M27, _semillas_m27),
     (_M28, None),
     (_M29, _semillas_m29),
+    ("", _semillas_m30),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

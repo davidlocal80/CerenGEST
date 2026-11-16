@@ -20,20 +20,25 @@ ETIQUETAS_PRESUPUESTO = {"borrador": "Borrador", "enviado": "Enviado", "aceptado
                          "rechazado": "Rechazado", "sustituido": "Sustituido"}
 
 
-def _num(texto, defecto=None) -> Decimal | None:
+def _num(texto, defecto=None, campo: str | None = None) -> Decimal | None:
     texto = (texto or "").strip()
     if not texto:
         return defecto
     try:
         return leer_numero(texto)
     except Exception as exc:
-        raise DatoInvalido(f"«{texto}» no es un número.") from exc
+        raise DatoInvalido(f"«{texto}» no es un número.", campo) from exc
+
+
+def _n(form, nombre: str, defecto=None) -> Decimal | None:
+    """Número de una casilla del formulario; si no lo es, el error señala esa casilla."""
+    return _num(form.get(nombre), defecto, nombre)
 
 
 def _fases_del_formulario(form, prefijo: str, defecto: dict) -> dict | None:
     if not any(f"{prefijo}{n}" in form for n in defecto):
         return None
-    fases = {n: (_num(form.get(f"{prefijo}{n}"), Decimal(0)) / 100) for n in defecto}
+    fases = {n: (_n(form, f"{prefijo}{n}", Decimal(0)) / 100) for n in defecto}
     if sum(fases.values()) > 1:
         raise DatoInvalido("Las fases no pueden sumar más del 100 %.")
     return None if fases == dict(defecto) else fases
@@ -46,17 +51,15 @@ def entrada_desde_formulario(form, cfg: calc.Config, anterior: calc.Entrada | No
     """
     usos = []
     for i in range(4):
-        sup, tip = _num(form.get(f"uso_sup:{i}")), form.get(f"uso_tip:{i}", "")
+        sup, tip = _n(form, f"uso_sup:{i}"), form.get(f"uso_tip:{i}", "")
         if sup and tip:
             uso, tipologia = tip.split("|", 1)
             usos.append({"superficie": sup, "uso": uso, "tipologia": tipologia,
                          "intervencion": form.get(f"uso_int:{i}", "Nueva planta")})
         elif sup and not tip:
             raise DatoInvalido(f"Fila {i + 1} de usos: elige el uso y la tipología.")
-    factores_baja = {f: form.get(f"fb:{f}") for f in baja.FACTORES_COMPLEJIDAD + baja.FACTORES_RENDIMIENTO
+    factores = {f: form.get(f"fb:{f}") for f in baja.FACTORES_COMPLEJIDAD + baja.FACTORES_RENDIMIENTO
                      if form.get(f"fb:{f}") not in (None, "", "Medio")}
-    niveles_alta = {f: form.get(f"nivel_alta:{f}") for f, (_, niveles) in alta.FACTORES.items()
-                    if form.get(f"nivel_alta:{f}") and form.get(f"nivel_alta:{f}") != next(iter(niveles))}
 
     # Tareas: las marcadas del catálogo (o de la entrada anterior) y las líneas libres
     previas = {t["id"]: t for t in (anterior.tareas if anterior else []) if t.get("id")}
@@ -64,37 +67,50 @@ def entrada_desde_formulario(form, cfg: calc.Config, anterior: calc.Entrada | No
     for clave in (form.get("_tareas") or "").split(","):
         if not clave or form.get(f"t_incluir:{clave}") != "1":
             continue
-        cantidad = _num(form.get(f"t_cantidad:{clave}"))      # vacía = la de los datos del encargo
-        horas = _num(form.get(f"t_horas:{clave}"))
+        cantidad = _n(form, f"t_cantidad:{clave}")      # vacía = la de los datos del encargo
+        horas = _n(form, f"t_horas:{clave}")
         if clave in previas:
             tareas.append({**previas[clave], "cantidad": cantidad, "horas": horas})
         elif clave in cfg.catalogo:
             tareas.append(calc.tarea_de_catalogo(cfg.catalogo[clave], cantidad, horas))
     for i in range(1, 4):
-        nombre, horas = (form.get(f"libre_nombre:{i}") or "").strip(), _num(form.get(f"libre_horas:{i}"))
+        nombre, horas = (form.get(f"libre_nombre:{i}") or "").strip(), _n(form, f"libre_horas:{i}")
         if nombre or horas:
             if not (nombre and horas):
                 raise DatoInvalido(f"Línea libre {i}: escribe la tarea y sus horas.")
             tareas.append({"id": None, "nombre": nombre, "unidad": "", "cantidad": None,
                            "horas_fijas": horas, "horas_unidad": Decimal(0), "horas": None})
 
+    hitos = []
+    for i in range(10):
+        nombre, pct = (form.get(f"hito_nombre:{i}") or "").strip(), _n(form, f"hito_pct:{i}")
+        if nombre or pct:
+            if not (nombre and pct):
+                raise DatoInvalido(f"Hito {i + 1}: escribe el nombre y el porcentaje.", "hitos")
+            hitos.append({"nombre": nombre, "pct": pct / 100})
+    # si son los de un grupo de fases tal cual (p. ej. al cambiar de tipo), se usan los del tipo
+    if [(h["nombre"], h["pct"]) for h in hitos] in [list(v) for v in cfg.fases.values()]:
+        hitos = []
+
     return calc.Entrada(
-        tipo=form.get("tipo", ""), modo=form.get("modo", "tareas"), superficie=_num(form.get("superficie"), Decimal(0)),
-        visitas=_num(form.get("visitas"), Decimal(0)), km_ida=_num(form.get("km_ida"), Decimal(0)),
-        viajes=_num(form.get("viajes")), suplidos=_num(form.get("suplidos"), Decimal(0)),
-        externalizado=_num(form.get("externalizado"), Decimal(0)),
-        descuento_pct=_num(form.get("descuento"), Decimal(0)) / 100, plazo_semanas=_num(form.get("plazo_semanas")),
-        importe_definitivo=_num(form.get("importe_definitivo")),
-        unidades=_num(form.get("unidades"), Decimal(0)), otro_precio=_num(form.get("otro_precio")),
-        usos=usos, factores_baja=factores_baja, fases=_fases_del_formulario(form, "fase:", baja.FASES_DEFECTO),
-        pem=_num(form.get("pem")), tipologia_alta=form.get("tipologia_alta") or None, niveles_alta=niveles_alta,
-        fuente_horas=form.get("fuente_horas") or "baja", horas_propias=_num(form.get("horas_propias")),
-        horas_totales=_num(form.get("horas_totales")),
+        tipo=form.get("tipo", ""), modo=form.get("modo", "tareas"), superficie=_n(form, "superficie", Decimal(0)),
+        visitas=_n(form, "visitas", Decimal(0)), km_ida=_n(form, "km_ida", Decimal(0)),
+        viajes=_n(form, "viajes"), suplidos=_n(form, "suplidos", Decimal(0)),
+        externalizado=_n(form, "externalizado", Decimal(0)),
+        descuento_pct=_n(form, "descuento", Decimal(0)) / 100, plazo_semanas=_n(form, "plazo_semanas"),
+        importe_definitivo=_n(form, "importe_definitivo"),
+        urgencia_pct=_n(form, "urgencia", Decimal(0)) / 100, visado_provincia=form.get("visado_provincia") or None,
+        impresion=form.get("impresion") == "1", hitos=hitos or None,
+        unidades=_n(form, "unidades", Decimal(0)), otro_precio=_n(form, "otro_precio"),
+        usos=usos, factores=factores, fases=_fases_del_formulario(form, "fase:", baja.FASES_DEFECTO),
+        pem=_n(form, "pem"), tipologia_alta=form.get("tipologia_alta") or None,
+        fuente_horas=form.get("fuente_horas") or "baja", horas_propias=_n(form, "horas_propias"),
+        horas_totales=_n(form, "horas_totales"),
         tareas=tareas,
-        urb_x=_num(form.get("urb_x"), Decimal(0)), urb_unidades=_num(form.get("urb_unidades"), Decimal(0)),
+        urb_x=_n(form, "urb_x", Decimal(0)), urb_unidades=_n(form, "urb_unidades", Decimal(0)),
         urb_factor=form.get("urb_factor") == "1", urb_opcionales=form.getlist("urb_opcional"),
         urb_fases=_fases_del_formulario(form, "urb_fase:", urbanismo.FASES_DEFECTO),
-        urb_innovacion=_num(form.get("urb_innovacion"), Decimal(100)) / 100,
+        urb_innovacion=_n(form, "urb_innovacion", Decimal(100)) / 100,
     )
 
 
@@ -135,6 +151,16 @@ def filas_tareas(con, cfg: calc.Config, categoria: str | None, entrada: calc.Ent
     return filas, libres
 
 
+def _provincia_de_visado(texto: str | None) -> str | None:
+    """Provincia de la ficha llevada a la lista de visado (sin importar tildes ni mayúsculas)."""
+    import unicodedata
+
+    from .. import visado
+
+    llano = lambda t: unicodedata.normalize("NFKD", t or "").encode("ascii", "ignore").decode().strip().lower()  # noqa: E731
+    return next((p for p in visado.PROVINCIAS if llano(p) == llano(texto)), None)
+
+
 def tipos_del_expediente(cfg: calc.Config, e) -> dict[str, calc.TipoEncargo]:
     """Tipos de la calculadora de la categoría del expediente (todos, si no tiene o no hay ninguno)."""
     propios = {c: t for c, t in cfg.tipos.items() if e["categoria"] and t.categoria == e["categoria"]}
@@ -142,6 +168,9 @@ def tipos_del_expediente(cfg: calc.Config, e) -> dict[str, calc.TipoEncargo]:
 
 
 def registrar(app, con, ejecutar, volver):
+    from .. import visado
+
+    app.jinja_env.globals.update(PROVINCIAS_VISADO=visado.PROVINCIAS)
     app.jinja_env.globals.update(BAJA=baja, ALTA=alta, URB=urbanismo, FUENTES_HORAS=calc.FUENTES_HORAS,
                                  METODOS=calc.METODOS, ETIQUETAS_PRESUPUESTO=ETIQUETAS_PRESUPUESTO)
     app.jinja_env.filters["horas"] = lambda v: "" if v in (None, "") else f"{Decimal(str(v)):.1f}".replace(".", ",")
@@ -195,19 +224,45 @@ def registrar(app, con, ejecutar, volver):
 
         pem_ficha = exp.ficha(con, id_expediente).get("obra.pem")
         modo = request.args.get("modo") if request.args.get("modo") in calc.MODOS else cfg.tipos[tipo].modo
-        entrada = calc.Entrada(tipo=tipo, modo=modo, pem=Decimal(pem_ficha) if pem_ficha else None,
-                               fases=cfg.tipos[tipo].fases)
+        from .. import visado
+
+        t = cfg.tipos[tipo]
+        clase = visado.clase_de(tipo, t.categoria)
+        provincia = _provincia_de_visado(exp.ficha(con, id_expediente).get("emplazamiento.provincia"))
+        entrada = calc.Entrada(tipo=tipo, modo=modo, pem=Decimal(pem_ficha) if pem_ficha else None, fases=t.fases,
+                               visado_provincia=provincia if t.categoria in ("EDIFICACION", "URBANISMO") else None,
+                               impresion=clase in ("proyecto", "proyecto_cfo", "basico", "derribo", "urbanizacion"))
         return pantalla(e, cfg, entrada, editable=True)
+
+    def avisar(exc: DatoInvalido):
+        flash(str(exc), "error")
+        if getattr(exc, "campo", None):
+            flash(exc.campo, "campo")
+
+    def solo_calcular(e, cfg, entrada, p=None, **extra):
+        """«Calcular»: enseña el resultado sin guardar nada (para probar números antes de guardar)."""
+        try:
+            r = calc.calcular(cfg, entrada)
+        except DatoInvalido as exc:
+            avisar(exc)
+            return volver()
+        flash("Calculado. Aún no está guardado: pulsa «Guardar» cuando estés conforme.", "ok")
+        return pantalla(e, cfg, entrada, p=p, r=json.loads(json.dumps(r.a_dict())), editable=True, sin_guardar=True,
+                        notas=request.form.get("notas") or "", **extra)
 
     @app.post("/expedientes/<id_expediente>/presupuesto")
     def presupuesto_crear(id_expediente):
+        e = con.execute("SELECT * FROM expedientes WHERE id = ?", (id_expediente,)).fetchone() or abort(404)
+        cfg = config()
         try:
-            entrada = entrada_desde_formulario(request.form, config())
+            entrada = entrada_desde_formulario(request.form, cfg)
         except DatoInvalido as exc:
-            flash(str(exc), "error")
+            avisar(exc)
             return volver()
+        if request.form.get("accion") == "calcular":
+            return solo_calcular(e, cfg, entrada)
         id_p, ok = ejecutar(pres.crear, con, id_expediente, entrada, notas=request.form.get("notas") or None,
-                            ok="Presupuesto calculado y guardado como borrador.")
+                            ok="Presupuesto guardado como borrador.")
         return redirect(url_for("presupuesto", id_presupuesto=id_p)) if ok else volver()
 
     @app.get("/presupuestos/<id_presupuesto>")
@@ -227,14 +282,19 @@ def registrar(app, con, ejecutar, volver):
     @app.post("/presupuestos/<id_presupuesto>/recalcular")
     def presupuesto_recalcular(id_presupuesto):
         p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_presupuesto,)).fetchone() or abort(404)
+        cfg = calc.cargar_config(con, int(p["fecha"][:4]))
         try:
-            entrada = entrada_desde_formulario(request.form, calc.cargar_config(con, int(p["fecha"][:4])),
-                                               calc.Entrada.desde_json(p["entrada"]))
+            entrada = entrada_desde_formulario(request.form, cfg, calc.Entrada.desde_json(p["entrada"]))
         except DatoInvalido as exc:
-            flash(str(exc), "error")
+            avisar(exc)
             return volver()
-        ejecutar(pres.recalcular, con, id_presupuesto, entrada, request.form.get("notas") or None, ok="Recalculado.")
-        return volver()
+        if request.form.get("accion") == "calcular":
+            e = con.execute("SELECT * FROM expedientes WHERE id = ?", (p["expediente_id"],)).fetchone()
+            return solo_calcular(e, cfg, entrada, p=p, hitos=[], docs_presupuesto=[], doc_enviado=None,
+                                 hoy_iso=date.today().isoformat())
+        _, ok = ejecutar(pres.recalcular, con, id_presupuesto, entrada, request.form.get("notas") or None,
+                         ok="Cambios guardados.")
+        return redirect(url_for("presupuesto", id_presupuesto=id_presupuesto)) if ok else volver()
 
     @app.post("/presupuestos/<id_presupuesto>/<accion>")
     def presupuesto_accion(id_presupuesto, accion):
@@ -528,10 +588,10 @@ def registrar_pem(app, con, ejecutar, volver):
         try:
             partidas = []
             for i in range(8):
-                sup = _num(f.get(f"sup:{i}"))
+                sup = _n(f, f"sup:{i}")
                 if not sup:
                     continue
-                partidas.append(pem.Partida(f.get(f"tipo:{i}", "distribuida"), sup, _num(f.get(f"modulo:{i}")),
+                partidas.append(pem.Partida(f.get(f"tipo:{i}", "distribuida"), sup, _n(f, f"modulo:{i}"),
                                             (f.get(f"concepto:{i}") or "").strip(),
                                             f.get(f"grado:{i}", "completa")))
             muni = pem.buscar_municipio(f.get("municipio", ""), f.get("provincia") or None)
@@ -546,6 +606,14 @@ def registrar_pem(app, con, ejecutar, volver):
             return volver()
         ejecutar(pem.guardar, con, id_expediente, entrada, ok="PEM estimado.")
         return redirect(url_for("pem_pantalla", id_expediente=id_expediente))
+
+    @app.get("/expedientes/<id_expediente>/pem/ficha")
+    def pem_de_la_ficha(id_expediente):
+        """PEM guardado en la ficha del expediente (para traerlo al presupuesto sin salir)."""
+        from flask import jsonify
+
+        valor = exp.ficha(con, id_expediente).get("obra.pem")
+        return jsonify({"pem": str(valor).replace(".", ",") if valor else None})
 
     @app.post("/expedientes/<id_expediente>/pem/usar")
     def pem_usar(id_expediente):
@@ -580,13 +648,13 @@ def registrar_costes_obras(app, con, ejecutar, volver):
             muni = pem.buscar_municipio(f.get("municipio", ""), f.get("provincia") or None) if f.get("municipio") else None
             if f.get("municipio") and not muni:
                 raise DatoInvalido(f"No encuentro el municipio «{f.get('municipio')}».")
-            superficie, importe = _num(f.get("superficie")), _num(f.get("importe"))
+            superficie, importe = _n(f, "superficie"), _n(f, "importe")
         except DatoInvalido as exc:
             flash(str(exc), "error")
             return volver()
         ejecutar(costes.registrar_obra, con, fecha=f.get("fecha", ""), tipologia=f.get("tipologia", ""),
                  calidad=f.get("calidad", "media"), superficie=superficie or 0, importe=importe or 0,
-                 tipo_importe=f.get("tipo_importe", "PEC"), iva_pct=_num(f.get("iva_pct"), Decimal(10)),
+                 tipo_importe=f.get("tipo_importe", "PEC"), iva_pct=_n(f, "iva_pct", Decimal(10)),
                  expediente_id=f.get("expediente_id") or None, codigo_ine=muni["codigo_ine"] if muni else None,
                  origen=f.get("origen") or None, notas=f.get("notas") or None,
                  ok="Coste de obra apuntado: ya cuenta como fuente para estimar el PEM.")
