@@ -935,6 +935,25 @@ ALTER TABLE presentaciones ADD COLUMN motivo_rectificacion TEXT;
 """
 
 
+# Tipo de identificador del cliente o proveedor (nif, nif_iva, pasaporte, documento_pais,
+# certificado_residencia, otro; ver nif.TIPOS_IDENTIFICADOR). NULL = sin identificador o sin saber.
+_M26 = """
+ALTER TABLE terceros ADD COLUMN tipo_identificador TEXT;
+"""
+
+
+def _semillas_m26(con) -> None:
+    from . import nif as nifmod
+
+    for id_t, nif, pais in con.execute("SELECT id, nif, pais FROM terceros WHERE nif IS NOT NULL AND nif <> ''").fetchall():
+        try:
+            tipo = nifmod.tipo_identificador(nifmod.validar(nif, pais))
+        except nifmod.NifInvalido:
+            tipo = None
+        if tipo:
+            con.execute("UPDATE terceros SET tipo_identificador = ? WHERE id = ?", (tipo, id_t))
+
+
 def _semillas_m23(con) -> None:
     from . import operaciones
 
@@ -976,6 +995,7 @@ MIGRACIONES = [
     (_M23, _semillas_m23),
     (_M24, None),
     (_M25, None),
+    (_M26, _semillas_m26),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

@@ -1,45 +1,51 @@
 {% extends "base.html" %}
 {% from "_buscador.html" import buscador_tercero %}
+{% from "_identificador.html" import identificador with context %}
 {% block titulo %}Expedientes{% endblock %}
 {% block contenido %}
 <h1>Expedientes</h1>
 <p class="sub">Entra en uno para ver y editar su ficha de datos generales.
   La lista de tipos de encargo se cambia en <a href="{{ url_for('estudio') }}#categorias">Estudio</a>.</p>
 
-<details class="panel">
+{% set cliente_nuevo = previo.cliente_nuevo == '1' %}
+<details class="panel" {{ 'open' if previo }}>
   <summary>Nuevo expediente</summary>
   <form method="post" action="{{ url_for('expediente_nuevo') }}">
     <input type="hidden" name="_token" value="{{ token }}">
     <div class="campos">
-      <label>Código<input name="codigo" value="{{ codigo_sugerido }}" required></label>
-      <label class="ancho">Título<input name="titulo" required placeholder="Vivienda unifamiliar en…"></label>
+      <label class="{{ 'con-error' if campo_error == 'codigo' }}">Código<input name="codigo" value="{{ previo.codigo or codigo_sugerido }}" required
+        {{ 'autofocus' if campo_error == 'codigo' }}></label>
+      <label class="ancho">Título<input name="titulo" required placeholder="Vivienda unifamiliar en…" value="{{ previo.titulo or '' }}"></label>
       <label>Tipo de encargo<select name="categoria" required>
         <option value="">— elige —</option>
-        {% for k in categorias %}<option value="{{ k.codigo }}">{{ k.nombre }}</option>{% endfor %}
+        {% for k in categorias %}<option value="{{ k.codigo }}"{{ ' selected' if previo.categoria == k.codigo }}>{{ k.nombre }}</option>{% endfor %}
       </select></label>
-      <label>Cliente (será también promotor){{ buscador_tercero('cliente_id', tipo='clientes', nuevo=True) }}
-        <small class="sub" id="aviso-cliente-nuevo" hidden>Cliente nuevo: rellena sus datos abajo.
+      <label>Cliente (será también promotor){{ buscador_tercero('cliente_id', valor=previo.cliente_id or '',
+          texto=cliente_previo or (previo.nuevo_nombre if cliente_nuevo else ''), tipo='clientes', nuevo=True) }}
+        <small class="sub" id="aviso-cliente-nuevo" {{ '' if cliente_nuevo else 'hidden' }}>Cliente nuevo: rellena sus datos abajo.
           <a href="#" id="cancelar-cliente-nuevo">Buscar otro</a></small></label>
-      <label>Procedencia<input name="procedencia" placeholder="Web, recomendación…"></label>
-      <label>Importe presupuestado (IVA incl.)<input name="importe" placeholder="1.500,00"></label>
+      <label>Procedencia<input name="procedencia" placeholder="Web, recomendación…" value="{{ previo.procedencia or '' }}"></label>
+      <label class="{{ 'con-error' if campo_error == 'importe' }}">Importe presupuestado (IVA incl.)<input name="importe" placeholder="1.500,00"
+        value="{{ previo.importe or '' }}" {{ 'autofocus' if campo_error == 'importe' }}></label>
     </div>
-    <input type="hidden" name="cliente_nuevo" value="0">
-    <fieldset id="datos-cliente-nuevo" class="campos" hidden style="border:1px dashed var(--borde); border-radius:var(--radio); padding:10px; margin-top:10px">
+    <input type="hidden" name="cliente_nuevo" value="{{ '1' if cliente_nuevo else '0' }}">
+    <fieldset id="datos-cliente-nuevo" class="campos" {{ '' if cliente_nuevo else 'hidden' }} style="border:1px dashed var(--borde); border-radius:var(--radio); padding:10px; margin-top:10px">
       <legend class="sub">Datos del cliente nuevo</legend>
-      <label class="ancho">Nombre o razón social<input name="nuevo_nombre"></label>
-      <label>NIF<input name="nuevo_nif" placeholder="12345678Z / B12345678"></label>
-      <label>Teléfono<input name="nuevo_telefono" type="tel"></label>
-      <label>Email<input name="nuevo_email" type="email"></label>
-      <label class="ancho">Dirección<input name="nuevo_direccion"></label>
-      <label>CP<input name="nuevo_cp" size="6"></label>
-      <label>Población<input name="nuevo_municipio"></label>
-      <label>Provincia<input name="nuevo_provincia"></label>
+      <label class="ancho {{ 'con-error' if campo_error == 'nuevo_nombre' }}">Nombre o razón social<input name="nuevo_nombre"
+        value="{{ previo.nuevo_nombre or '' }}" {{ 'required' if cliente_nuevo }}></label>
+      {{ identificador(previo.nuevo_nif, previo.nuevo_tipo_identificador, previo.nuevo_pais, prefijo='nuevo_') }}
+      <label>Teléfono<input name="nuevo_telefono" type="tel" value="{{ previo.nuevo_telefono or '' }}"></label>
+      <label>Email<input name="nuevo_email" type="email" value="{{ previo.nuevo_email or '' }}"></label>
+      <label class="ancho">Dirección<input name="nuevo_direccion" value="{{ previo.nuevo_direccion or '' }}"></label>
+      <label>CP<input name="nuevo_cp" size="6" value="{{ previo.nuevo_cp or '' }}"></label>
+      <label>Población<input name="nuevo_municipio" value="{{ previo.nuevo_municipio or '' }}"></label>
+      <label>Provincia<input name="nuevo_provincia" value="{{ previo.nuevo_provincia or '' }}"></label>
     </fieldset>
     <p><button class="primario">Crear expediente</button></p>
   </form>
 </details>
 
-<form class="fila" method="get" style="margin-bottom:12px">
+<form class="fila" method="get" action="{{ url_for('expedientes') }}" style="margin-bottom:12px">
   <label>Buscar<input name="q" value="{{ q }}" placeholder="código, título o cliente"></label>
   <label>Estado<select name="estado">
     <option value="">Todos</option>
@@ -65,24 +71,6 @@
   <tr><td colspan="7" class="sub">No hay expedientes.</td></tr>
   {% endfor %}
 </table></div>
-<script>
-(function () {
-  const datos = document.getElementById('datos-cliente-nuevo');
-  if (!datos) return;
-  const form = datos.closest('form'), flag = form.querySelector('[name=cliente_nuevo]');
-  const aviso = document.getElementById('aviso-cliente-nuevo');
-  function mostrar(si, nombre) {
-    datos.hidden = !si; aviso.hidden = !si; flag.value = si ? '1' : '0';
-    form.querySelector('[name=nuevo_nombre]').required = si;
-    if (si) { form.querySelector('[name=nuevo_nombre]').value = nombre || ''; form.querySelector('[name=nuevo_nif]').focus(); }
-  }
-  form.addEventListener('buscador:nuevo', e => mostrar(true, e.detail.nombre));
-  form.addEventListener('buscador:elegido', () => mostrar(false));
-  document.getElementById('cancelar-cliente-nuevo').addEventListener('click', e => {
-    e.preventDefault(); mostrar(false); form.querySelector('.buscador-texto').focus();
-  });
-})();
-</script>
 <script>
 (function () {
   const datos = document.getElementById('datos-cliente-nuevo');

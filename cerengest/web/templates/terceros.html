@@ -1,33 +1,35 @@
 {% extends "base.html" %}
+{% from "_identificador.html" import identificador with context %}
 {% block titulo %}Clientes y proveedores{% endblock %}
 {% block contenido %}
 <h1>Clientes y proveedores</h1>
-<p class="sub">Prueba a dar de alta uno con un NIF mal escrito: te dirá qué letra corresponde.</p>
+<p class="sub">Si el NIF español está mal escrito, te dirá qué letra corresponde. Para clientes de otro país,
+  elige pasaporte, NIF-IVA de la UE u otro documento, y su país.</p>
 
-<details class="panel">
+<details class="panel" {{ 'open' if previo }}>
   <summary>Nuevo cliente o proveedor</summary>
   <form method="post" action="{{ url_for('tercero_nuevo') }}">
     <input type="hidden" name="_token" value="{{ token }}">
     <div class="campos">
-      <label>Nombre o razón social<input name="nombre" required></label>
-      <label>NIF / NIE / CIF<input name="nif" placeholder="12345678Z"></label>
-      <label>Código<input name="codigo" placeholder="C_004"></label>
-      <label>Teléfono<input name="telefono"></label>
-      <label>Email<input name="email" type="email"></label>
-      <label>Dirección<input name="direccion"></label>
-      <label>C.P.<input name="cp"></label>
-      <label>Municipio<input name="municipio"></label>
-      <label>Provincia<input name="provincia"></label>
+      <label class="{{ 'con-error' if campo_error == 'nombre' }}">Nombre o razón social<input name="nombre" required value="{{ previo.nombre or '' }}"></label>
+      {{ identificador(previo.nif, previo.tipo_identificador, previo.pais) }}
+      <label>Código<input name="codigo" placeholder="C_004" value="{{ previo.codigo or '' }}"></label>
+      <label>Teléfono<input name="telefono" value="{{ previo.telefono or '' }}"></label>
+      <label>Email<input name="email" type="email" value="{{ previo.email or '' }}"></label>
+      <label>Dirección<input name="direccion" value="{{ previo.direccion or '' }}"></label>
+      <label>C.P.<input name="cp" value="{{ previo.cp or '' }}"></label>
+      <label>Municipio<input name="municipio" value="{{ previo.municipio or '' }}"></label>
+      <label>Provincia<input name="provincia" value="{{ previo.provincia or '' }}"></label>
     </div>
     <p class="fila" style="display:flex;gap:16px;align-items:center">
-      <label class="check"><input type="checkbox" name="es_cliente" checked> Cliente</label>
-      <label class="check"><input type="checkbox" name="es_proveedor"> Proveedor</label>
+      <label class="check"><input type="checkbox" name="es_cliente" {{ 'checked' if previo.es_cliente or not previo }}> Cliente</label>
+      <label class="check"><input type="checkbox" name="es_proveedor" {{ 'checked' if previo.es_proveedor }}> Proveedor</label>
       <button class="primario">Dar de alta</button>
     </p>
   </form>
 </details>
 
-<form class="fila" method="get" style="margin-bottom:12px">
+<form class="fila" method="get" action="{{ url_for('terceros') }}" style="margin-bottom:12px">
   <label>Buscar<input name="q" value="{{ q }}" placeholder="nombre, NIF o código"></label>
   <label>Tipo<select name="tipo">
     <option value="">Todos</option>

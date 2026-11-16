@@ -1,0 +1,19 @@
+{# Casillas del identificador fiscal de un cliente o proveedor: tipo de documento, número y país.
+   Uso: {% from "_identificador.html" import identificador with context %}{{ identificador(nif, tipo, pais, prefijo="nuevo_") }}
+   Con pasaporte o documento de otro país no se comprueba el formato; con NIF español, sí. #}
+{% macro identificador(nif='', tipo='', pais='ES', prefijo='') %}
+<label class="{{ 'con-error' if campo_error == prefijo ~ 'tipo_identificador' }}">Tipo de documento
+  <select name="{{ prefijo }}tipo_identificador">
+    {% for codigo, (nombre, _) in TIPOS_IDENTIFICADOR.items() %}
+    <option value="{{ codigo }}" {{ 'selected' if (tipo or 'nif') == codigo }}>{{ nombre }}</option>
+    {% endfor %}
+  </select></label>
+<label class="{{ 'con-error' if campo_error == prefijo ~ 'nif' }}">Número
+  <input name="{{ prefijo }}nif" value="{{ nif or '' }}" placeholder="12345678Z · DE123456789 · pasaporte…"
+         {{ 'autofocus' if campo_error == prefijo ~ 'nif' }}>
+  <small class="sub">puede quedar vacío y añadirse después</small></label>
+<label class="{{ 'con-error' if campo_error == prefijo ~ 'pais' }}">País
+  <input name="{{ prefijo }}pais" value="{{ pais or 'ES' }}" maxlength="2" size="3" list="paises">
+  <small class="sub">dos letras: ES, PT, FR, GB, US…</small></label>
+<datalist id="paises">{% for p in ['ES', 'PT', 'FR', 'DE', 'IT', 'IE', 'NL', 'BE', 'LU', 'AT', 'GB', 'CH', 'US', 'MA', 'AR', 'CO', 'MX', 'VE', 'CN', 'JP'] %}<option>{{ p }}</option>{% endfor %}</datalist>
+{% endmacro %}

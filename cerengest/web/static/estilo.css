@@ -113,3 +113,7 @@ a.enlace-cifra:hover { border-color: var(--acento); }
 
 .opciones-envio { display: grid; gap: 8px; margin: 8px 0; }
 .opciones-envio label.check { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* Casilla que hay que corregir tras un error al guardar */
+.con-error input, .con-error select { border-color: var(--error); background: var(--error-fondo); }
+.con-error { color: var(--error); }

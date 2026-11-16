@@ -11,7 +11,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from flask import Flask, abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, g, jsonify, redirect, render_template, request, url_for
 
 from .. import categorias as cat
 from .. import contabilidad as cont
@@ -21,6 +21,7 @@ from .. import presupuestos as presupuestos_mod
 from .. import proformas as proformas_mod
 from .. import recurrentes
 from .. import expedientes as exp
+from .. import nif as nifmod
 from .. import terceros as ter
 from ..bd import transaccion
 from ..contabilidad import Linea
@@ -180,7 +181,10 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     @app.context_processor
     def comunes():
         return {"token": token, "info": entidad.info(con), "seccion": request.endpoint or "", "AREAS": AREAS,
-                "area_activa": area_de(request.endpoint), "opcion_activa": opcion_activa(request.endpoint)}
+                "area_activa": area_de(request.endpoint), "opcion_activa": opcion_activa(request.endpoint),
+                "TIPOS_IDENTIFICADOR": nifmod.TIPOS_IDENTIFICADOR,
+                # Lo escrito en un formulario que ha fallado (para no perderlo) y la casilla que hay que corregir
+                "previo": g.get("previo") or {}, "campo_error": g.get("campo_error")}
 
     def volver(destino: str | None = None):
         return redirect(destino or request.referrer or url_for("inicio"))
@@ -191,6 +195,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             resultado = funcion(*args, **kwargs)
         except (DatoInvalido, ValueError) as exc:
             flash(str(exc), "error")
+            g.campo_error = getattr(exc, "campo", None)
             return None, False
         if ok:
             flash(ok, "ok")
@@ -270,8 +275,12 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     def terceros_buscar():
         return jsonify(ter.buscar(con, request.args.get("q", ""), tipo=request.args.get("tipo", "")))
 
-    _CAMPOS_TERCERO_FORM = ("codigo", "nombre", "nif", "pais", "direccion", "cp", "municipio", "provincia",
-                            "telefono", "email", "notas")
+    _CAMPOS_TERCERO_FORM = ("codigo", "nombre", "nif", "tipo_identificador", "pais", "direccion", "cp", "municipio",
+                            "provincia", "telefono", "email", "notas")
+
+    def _rellenar_con_lo_escrito():
+        """Tras un error, la pantalla se vuelve a pintar con lo escrito en vez de redirigir y perderlo."""
+        g.previo = {k: v for k, v in request.form.items() if k != "_token"}
 
     @app.post("/terceros/nuevo")
     def tercero_nuevo():
@@ -282,19 +291,24 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         datos["es_proveedor"] = 1 if request.form.get("es_proveedor") else 0
         datos["exige_pedido"] = 1 if request.form.get("exige_pedido") else 0
         id_t, ok = ejecutar(ter.crear_tercero, con, ok="Tercero dado de alta.", **datos)
-        return volver(url_for("tercero", id_tercero=id_t) if ok else None)
+        if ok:
+            return redirect(url_for("tercero", id_tercero=id_t))
+        _rellenar_con_lo_escrito()
+        return terceros()
 
     @app.route("/terceros/<id_tercero>", methods=["GET", "POST"])
     def tercero(id_tercero):
+        fila = con.execute("SELECT * FROM terceros WHERE id = ?", (id_tercero,)).fetchone() or abort(404)
         if request.method == "POST":
             datos = form(*_CAMPOS_TERCERO_FORM)
             datos["pais"] = datos["pais"] or "ES"
             datos["es_cliente"] = 1 if request.form.get("es_cliente") else 0
             datos["es_proveedor"] = 1 if request.form.get("es_proveedor") else 0
             datos["exige_pedido"] = 1 if request.form.get("exige_pedido") else 0
-            ejecutar(ter.modificar_tercero, con, id_tercero, ok="Cambios guardados.", **datos)
-            return volver()
-        fila = con.execute("SELECT * FROM terceros WHERE id = ?", (id_tercero,)).fetchone() or abort(404)
+            _, ok = ejecutar(ter.modificar_tercero, con, id_tercero, ok="Cambios guardados.", **datos)
+            if ok:
+                return volver()
+            fila = {**dict(fila), **{k: v or "" for k, v in datos.items()}, "nombre_guardado": fila["nombre"]}
         expedientes_t = con.execute(
             """SELECT DISTINCT e.* FROM expedientes e
                LEFT JOIN expediente_personas p ON p.expediente_id = e.id
@@ -340,9 +354,13 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             sql += " AND e.categoria = ?"
             params.append(filtro_cat)
         filas = con.execute(sql + " ORDER BY e.codigo DESC", params).fetchall()
+        previo = g.get("previo") or {}
+        cliente_previo = previo.get("cliente_id") and con.execute(
+            "SELECT nombre FROM terceros WHERE id = ?", (previo["cliente_id"],)).fetchone()
         return render_template("expedientes.html", expedientes=filas, q=q, filtro=filtro, filtro_cat=filtro_cat,
                                categorias=cat.lista(con), todas_categorias=cat.lista(con, todas=True),
-                               codigo_sugerido=exp.siguiente_codigo(con))
+                               codigo_sugerido=exp.siguiente_codigo(con),
+                               cliente_previo=cliente_previo[0] if cliente_previo else "")
 
     @app.post("/expedientes/nuevo")
     def expediente_nuevo():
@@ -351,11 +369,13 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         if d["importe"]:
             importe, ok = ejecutar(cont.a_centimos, d["importe"])
             if not ok:
-                return volver()
+                _rellenar_con_lo_escrito()
+                g.campo_error = "importe"
+                return expedientes()
             datos["importe_cent"] = importe
         nuevo = request.form.get("cliente_nuevo") == "1"
-        cliente = form("nuevo_nombre", "nuevo_nif", "nuevo_telefono", "nuevo_email", "nuevo_direccion", "nuevo_cp",
-                       "nuevo_municipio", "nuevo_provincia")
+        cliente = form("nuevo_nombre", "nuevo_nif", "nuevo_tipo_identificador", "nuevo_pais", "nuevo_telefono",
+                       "nuevo_email", "nuevo_direccion", "nuevo_cp", "nuevo_municipio", "nuevo_provincia")
 
         def crear():
             with transaccion(con):
@@ -371,7 +391,12 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                 return id_exp
 
         id_e, ok = ejecutar(crear, ok="Expediente creado" + (" con su cliente nuevo." if nuevo else "."))
-        return volver(url_for("expediente", id_expediente=id_e) if ok else None)
+        if ok:
+            return redirect(url_for("expediente", id_expediente=id_e))
+        _rellenar_con_lo_escrito()
+        if nuevo and g.campo_error:
+            g.campo_error = {"codigo": "codigo"}.get(g.campo_error, "nuevo_" + g.campo_error)
+        return expedientes()
 
     @app.get("/expedientes/<id_expediente>")
     def expediente(id_expediente):

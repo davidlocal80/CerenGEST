@@ -24,6 +24,25 @@ def test_tercero_con_nif_erroneo_se_rechaza(con):
         ter.crear_tercero(con, nombre="X", nif="12345678A")
 
 
+def test_tercero_con_documento_extranjero(con):
+    """Pasaporte o documento de otro país: se guarda tal cual, con su tipo y su país."""
+    id_t = ter.crear_tercero(con, nombre="John Smith", nif="ab 123456", tipo_identificador="pasaporte", pais="us")
+    fila = con.execute("SELECT * FROM terceros WHERE id = ?", (id_t,)).fetchone()
+    assert (fila["nif"], fila["tipo_identificador"], fila["pais"], fila["tipo_persona"]) == (
+        "AB123456", "pasaporte", "US", "fisica")
+    # sin tipo, se deduce del NIF; y al vaciar el identificador se vacía también su tipo
+    id_e = ter.crear_tercero(con, nombre="Lisboa Lda", nif="PT123456789")
+    assert con.execute("SELECT tipo_identificador, pais FROM terceros WHERE id = ?", (id_e,)).fetchone()[:] == (
+        "nif_iva", "PT")
+    ter.modificar_tercero(con, id_e, nif="")
+    assert con.execute("SELECT nif, tipo_identificador FROM terceros WHERE id = ?", (id_e,)).fetchone()[:] == (
+        None, None)
+    # NIF español elegido pero mal escrito: se rechaza señalando la casilla
+    with pytest.raises(DatoInvalido) as exc:
+        ter.crear_tercero(con, nombre="X", nif="AB123456", tipo_identificador="nif")
+    assert exc.value.campo == "nif"
+
+
 def test_cif_marca_persona_juridica(con):
     id_t = ter.crear_tercero(con, nombre="Construcciones Sur S.L.", nif="B12345674")
     assert con.execute("SELECT tipo_persona FROM terceros WHERE id = ?", (id_t,)).fetchone()[0] == "juridica"

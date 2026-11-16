@@ -8,6 +8,7 @@ from .bd import ahora, nuevo_id, transaccion
 _CAMPOS_TERCERO = {
     "codigo", "tipo_persona", "nombre", "nif", "direccion", "cp", "municipio",
     "provincia", "pais", "telefono", "email", "notas", "es_cliente", "es_proveedor", "baja", "exige_pedido",
+    "tipo_identificador",
 }
 _CAMPOS_TECNICO = {
     "tercero_id", "nombre", "nif", "titulacion", "colegio", "num_colegiado", "interno", "activo",
@@ -15,28 +16,45 @@ _CAMPOS_TECNICO = {
 
 
 class DatoInvalido(ValueError):
-    pass
+    """Error de un dato escrito por el usuario. `campo` dice qué casilla hay que corregir, si se sabe."""
+
+    def __init__(self, mensaje: str, campo: str | None = None):
+        super().__init__(mensaje)
+        self.campo = campo
 
 
-def _preparar_nif(datos: dict, pais_actual: str | None = None) -> None:
-    """Normaliza el NIF y el país. Si no es válido, se rechaza: mejor corregirlo al darlo de alta.
+def _preparar_nif(datos: dict, pais_actual: str | None = None, tipo_actual: str | None = None) -> None:
+    """Normaliza el NIF, su tipo y el país. Si no es válido, se rechaza: mejor corregirlo al darlo de alta.
 
-    Un NIF-IVA de otro país de la UE (DE…, FR…) pone ese país si no se ha dicho otro.
+    Un NIF-IVA de otro país de la UE (DE…, FR…) pone ese país si no se ha dicho otro. Con pasaporte,
+    documento del país, certificado de residencia u otro documento no se comprueba el formato.
     """
     if datos.get("pais") is not None:
         datos["pais"] = (datos["pais"] or "ES").strip().upper()[:2] or "ES"
+    if "tipo_identificador" in datos:
+        datos["tipo_identificador"] = datos["tipo_identificador"] or None
+        if datos["tipo_identificador"] and datos["tipo_identificador"] not in nifmod.TIPOS_IDENTIFICADOR:
+            raise DatoInvalido(f"Tipo de identificador desconocido: {datos['tipo_identificador']}.",
+                               "tipo_identificador")
+    if "nif" in datos and not datos["nif"]:
+        datos["nif"] = None
+        datos["tipo_identificador"] = None
     if datos.get("nif"):
+        tipo = datos["tipo_identificador"] if "tipo_identificador" in datos else tipo_actual
         try:
-            nif = nifmod.validar(datos["nif"], datos.get("pais") or pais_actual)
+            nif = nifmod.validar(datos["nif"], datos.get("pais") or pais_actual, tipo)
         except nifmod.NifInvalido as exc:
-            raise DatoInvalido(f"NIF {datos['nif']}: {exc}") from exc
+            raise DatoInvalido(f"Identificador {datos['nif']}: {exc}", "nif") from exc
         datos["nif"] = nif.valor
+        datos["tipo_identificador"] = tipo or nifmod.tipo_identificador(nif)
         if nif.tipo == "ue" and (datos.get("pais") or pais_actual or "ES") == "ES":
             datos["pais"] = nifmod.PAIS_DEL_PREFIJO.get(nif.valor[:2], nif.valor[:2])
-        elif nif.tipo == "extranjero" and nif.valor.startswith("GB") and (datos.get("pais") or pais_actual or "ES") == "ES":
+        elif (nif.tipo == "extranjero" and not tipo and nif.valor.startswith("GB")
+              and (datos.get("pais") or pais_actual or "ES") == "ES"):
             datos["pais"] = "GB"
         if "tipo_persona" not in datos:
-            datos["tipo_persona"] = "juridica" if nif.tipo in ("cif", "ue", "extranjero") else "fisica"
+            juridica = nif.tipo in ("cif", "ue", "extranjero") and datos["tipo_identificador"] != "pasaporte"
+            datos["tipo_persona"] = "juridica" if juridica else "fisica"
 
 
 def _comprobar_campos(datos: dict, permitidos: set[str]) -> None:
@@ -48,7 +66,7 @@ def _comprobar_campos(datos: dict, permitidos: set[str]) -> None:
 def crear_tercero(con, **datos) -> str:
     _comprobar_campos(datos, _CAMPOS_TERCERO)
     if not (datos.get("nombre") or "").strip():
-        raise DatoInvalido("El nombre es obligatorio.")
+        raise DatoInvalido("El nombre es obligatorio.", "nombre")
     _preparar_nif(datos)
     datos.update(id=nuevo_id(), creado=ahora(), modificado=ahora())
     columnas = ", ".join(datos)
@@ -65,9 +83,9 @@ def crear_tercero(con, **datos) -> str:
 def modificar_tercero(con, id_tercero: str, **cambios) -> None:
     _comprobar_campos(cambios, _CAMPOS_TERCERO)
     if "nombre" in cambios and not (cambios["nombre"] or "").strip():
-        raise DatoInvalido("El nombre es obligatorio.")
-    actual = con.execute("SELECT pais FROM terceros WHERE id = ?", (id_tercero,)).fetchone()
-    _preparar_nif(cambios, actual[0] if actual else None)
+        raise DatoInvalido("El nombre es obligatorio.", "nombre")
+    actual = con.execute("SELECT pais, tipo_identificador FROM terceros WHERE id = ?", (id_tercero,)).fetchone()
+    _preparar_nif(cambios, actual[0] if actual else None, actual[1] if actual else None)
     if not cambios:
         return
     cambios["modificado"] = ahora()
@@ -157,5 +175,5 @@ def crear_cliente_si_no_existe(con, **datos) -> str:
         existente = por_nif(con, datos["nif"])
         if existente:
             raise DatoInvalido(f"Ya existe «{existente['nombre']}» con el NIF {datos['nif']}: "
-                               "búscalo en la lista en lugar de crearlo de nuevo.")
+                               "búscalo en la lista en lugar de crearlo de nuevo.", "nif")
     return crear_tercero(con, es_cliente=1, **datos)

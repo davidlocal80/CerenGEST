@@ -1,20 +1,19 @@
 {% extends "base.html" %}
-{% block titulo %}{{ t.nombre }}{% endblock %}
+{% from "_identificador.html" import identificador with context %}
+{% block titulo %}{{ t.nombre_guardado or t.nombre }}{% endblock %}
 {% block contenido %}
 <p class="sub"><a href="{{ url_for('terceros') }}">← Clientes y proveedores</a></p>
-<h1>{{ t.nombre }}</h1>
-<p class="sub">{{ t.nif or "Sin NIF" }} · {{ "Persona jurídica" if t.tipo_persona == "juridica" else "Persona física" }}
+<h1>{{ t.nombre_guardado or t.nombre }}</h1>
+<p class="sub">{% if t.nif %}{{ t.nif }}{% if t.tipo_identificador and t.tipo_identificador != 'nif' %}
+  ({{ TIPOS_IDENTIFICADOR[t.tipo_identificador][0] | lower }}){% endif %}{% else %}Sin identificador{% endif %}
+  · {{ "Persona jurídica" if t.tipo_persona == "juridica" else "Persona física" }}
   {% if t.es_cliente %} · saldo pendiente: {{ saldo_cliente | euros }}{% endif %}</p>
 
 <form class="panel" method="post">
   <input type="hidden" name="_token" value="{{ token }}">
   <div class="campos">
-    <label>Nombre o razón social<input name="nombre" value="{{ t.nombre }}" required></label>
-    <label>NIF / NIE / CIF<input name="nif" value="{{ t.nif or '' }}">
-      <small class="sub">de otro país de la UE, con su prefijo: DE…, FR…, IE…</small></label>
-    <label>País<input name="pais" value="{{ t.pais or 'ES' }}" maxlength="2" size="3" list="paises">
-      <small class="sub">código de dos letras: ES, DE, GB, JP, US…</small></label>
-    <datalist id="paises">{% for p in ['ES', 'DE', 'FR', 'IT', 'PT', 'IE', 'NL', 'BE', 'LU', 'AT', 'GB', 'JP', 'US', 'CH', 'CN'] %}<option>{{ p }}</option>{% endfor %}</datalist>
+    <label class="{{ 'con-error' if campo_error == 'nombre' }}">Nombre o razón social<input name="nombre" value="{{ t.nombre }}" required></label>
+    {{ identificador(t.nif, t.tipo_identificador, t.pais) }}
     <label>Código<input name="codigo" value="{{ t.codigo or '' }}"></label>
     <label>Teléfono<input name="telefono" value="{{ t.telefono or '' }}"></label>
     <label>Email<input name="email" value="{{ t.email or '' }}"></label>

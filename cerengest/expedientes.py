@@ -49,7 +49,7 @@ def crear_expediente(con, codigo: str, titulo: str, **datos) -> str:
     huecos = ", ".join("?" for _ in datos)
     with transaccion(con):
         if con.execute("SELECT 1 FROM expedientes WHERE codigo = ?", (datos["codigo"],)).fetchone():
-            raise DatoInvalido(f"Ya existe el expediente {datos['codigo']}.")
+            raise DatoInvalido(f"Ya existe el expediente {datos['codigo']}.", "codigo")
         con.execute(f"INSERT INTO expedientes ({columnas}) VALUES ({huecos})", list(datos.values()))
     return datos["id"]
 

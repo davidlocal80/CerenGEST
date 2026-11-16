@@ -30,3 +30,28 @@ def test_validos(texto, esperado, tipo):
 def test_invalidos(texto):
     with pytest.raises(NifInvalido):
         validar(texto)
+
+
+@pytest.mark.parametrize(
+    "texto, tipo_elegido, esperado, tipo",
+    [
+        ("AB 123456", "pasaporte", "AB123456", "extranjero"),     # pasaporte: no se comprueba el formato
+        ("pt-123.456.789", "documento_pais", "PT123456789", "extranjero"),  # tal cual, sin quitar el prefijo
+        ("12345678Z", "nif", "12345678Z", "dni"),
+        ("DE123456789", "nif_iva", "DE123456789", "ue"),
+        ("C-123", "certificado_residencia", "C123", "extranjero"),
+    ],
+)
+def test_con_tipo_de_documento(texto, tipo_elegido, esperado, tipo):
+    nif = validar(texto, tipo=tipo_elegido)
+    assert (nif.valor, nif.tipo) == (esperado, tipo)
+
+
+@pytest.mark.parametrize(
+    "texto, tipo_elegido",
+    [("AB123456", "nif"), ("12345678Z", "nif_iva"), ("DE123456789", "nif"), ("AB 12/3*", "pasaporte"),
+     ("X", "inventado")],
+)
+def test_con_tipo_de_documento_invalidos(texto, tipo_elegido):
+    with pytest.raises(NifInvalido):
+        validar(texto, tipo=tipo_elegido)

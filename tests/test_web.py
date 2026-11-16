@@ -429,6 +429,52 @@ def test_expediente_con_cliente_nuevo(cliente):
     assert ter.buscar(con, "laura")[0]["nombre"] == "Laura Gómez Ruiz"
 
 
+def test_alta_con_error_conserva_lo_escrito(cliente):
+    """Si el alta falla, la pantalla vuelve con todo lo escrito y la casilla que falla marcada."""
+    c, con = cliente
+    html = _get(c, "/expedientes")
+    base = {"_token": _token(html), "codigo": "E26_201", "titulo": "Reforma en Oporto", "categoria": "EDIFICACION",
+            "cliente_id": "", "cliente_nuevo": "1", "nuevo_nombre": "Ana Sousa", "nuevo_nif": "C1234567",
+            "nuevo_tipo_identificador": "nif", "nuevo_pais": "PT", "nuevo_telefono": "+351 900 000 000"}
+    r = c.post("/expedientes/nuevo", headers={"Host": "127.0.0.1"}, data=base)
+    assert r.status_code == 200
+    html = r.get_data(as_text=True)
+    assert "no corresponde a un NIF" in html
+    for texto in ("Reforma en Oporto", "Ana Sousa", "C1234567", "+351 900 000 000", 'value="PT"'):
+        assert texto in html
+    assert 'name="cliente_nuevo" value="1"' in html and "con-error" in html
+    assert con.execute("SELECT count(*) FROM expedientes WHERE codigo = 'E26_201'").fetchone()[0] == 0
+    # con pasaporte, se crea
+    r = c.post("/expedientes/nuevo", headers={"Host": "127.0.0.1"},
+               data={**base, "nuevo_tipo_identificador": "pasaporte"})
+    assert r.status_code == 302
+    t = con.execute("SELECT t.* FROM expedientes e JOIN terceros t ON t.id = e.cliente_id"
+                    " WHERE e.codigo = 'E26_201'").fetchone()
+    assert (t["nif"], t["tipo_identificador"], t["pais"]) == ("C1234567", "pasaporte", "PT")
+    # sin identificador también
+    c.post("/expedientes/nuevo", headers={"Host": "127.0.0.1"},
+           data={**base, "codigo": "E26_202", "nuevo_nombre": "Rui Costa", "nuevo_nif": ""})
+    assert con.execute("SELECT t.nif FROM expedientes e JOIN terceros t ON t.id = e.cliente_id"
+                       " WHERE e.codigo = 'E26_202'").fetchone()[0] is None
+    # alta directa de cliente con error: vuelve con lo escrito y el panel abierto
+    html = _get(c, "/terceros")
+    r = c.post("/terceros/nuevo", headers={"Host": "127.0.0.1"},
+               data={"_token": _token(html), "nombre": "Pedro Gil", "nif": "12345678A", "telefono": "699",
+                     "tipo_identificador": "nif", "pais": "ES", "es_cliente": "on"})
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and "Pedro Gil" in html and "12345678A" in html and "<details class=\"panel\" open>" in html
+    # la ficha también conserva lo escrito si falla
+    id_t = t["id"]
+    html = _get(c, f"/terceros/{id_t}")
+    assert "(pasaporte)" in html
+    r = c.post(f"/terceros/{id_t}", headers={"Host": "127.0.0.1"},
+               data={"_token": _token(html), "nombre": "Ana Sousa Lima", "nif": "X", "tipo_identificador": "nif_iva",
+                     "pais": "PT"})
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and "Ana Sousa Lima" in html
+    assert con.execute("SELECT nombre FROM terceros WHERE id = ?", (id_t,)).fetchone()[0] == "Ana Sousa"
+
+
 def test_presupuesto_enviado_guarda_el_documento(tmp_path):
     import io
 

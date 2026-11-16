@@ -28,6 +28,23 @@ PAISES_UE = {"AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "FI", "FR", "
 # Código de país (ISO) del prefijo del NIF-IVA
 PAIS_DEL_PREFIJO = {"EL": "GR", "XI": "GB"}
 
+# Tipo de identificador de un cliente o proveedor: nombre en pantalla y clave de la AEAT (IDType del
+# SII y de VERI*FACTU). Los que no son «nif» ni «nif_iva» no se comprueban: se guardan tal cual.
+TIPOS_IDENTIFICADOR = {
+    "nif": ("NIF / NIE / CIF español", None),
+    "nif_iva": ("NIF-IVA de otro país de la UE", "02"),
+    "pasaporte": ("Pasaporte", "03"),
+    "documento_pais": ("Documento oficial del país", "04"),
+    "certificado_residencia": ("Certificado de residencia", "05"),
+    "otro": ("Otro documento", "06"),
+}
+_TIPO_DE_NIF = {"dni": "nif", "nie": "nif", "cif": "nif", "especial": "nif", "ue": "nif_iva"}
+
+
+def tipo_identificador(nif: "Nif") -> str | None:
+    """Tipo de identificador que corresponde a un NIF ya validado (None si no se sabe)."""
+    return _TIPO_DE_NIF.get(nif.tipo)
+
 
 def prefijo_ue(nif: str | None) -> str | None:
     """«DE123456789» → «DE»; None si no es un NIF-IVA de otro país de la UE."""
@@ -59,19 +76,36 @@ def _control_cif(digitos: str) -> int:
     return (10 - suma % 10) % 10
 
 
-def validar(texto: str, pais: str | None = None) -> Nif:
+def validar(texto: str, pais: str | None = None, tipo: str | None = None) -> Nif:
     """Devuelve el NIF normalizado y su tipo, o lanza NifInvalido con el motivo.
 
     Tipos: 'dni', 'nie', 'cif', 'especial' (K, L, M), 'ue' (NIF-IVA de otro país de la UE, con su
     prefijo) y 'extranjero' (identificador fiscal de fuera de la UE: con `pais` distinto de ES o
     con prefijo GB). Los extranjeros no se comprueban aquí: el NIF-IVA de la UE se comprueba en VIES.
+
+    `tipo` es el tipo de identificador elegido en la ficha (ver TIPOS_IDENTIFICADOR): con pasaporte,
+    documento del país, certificado de residencia u otro documento solo se limpia el texto; con
+    «nif» tiene que ser un NIF español y con «nif_iva», uno de la UE con su prefijo. Sin tipo, se deduce.
     """
-    v = normalizar(texto)
+    if tipo and tipo not in TIPOS_IDENTIFICADOR:
+        raise NifInvalido(f"Tipo de identificador desconocido: {tipo}.")
+    v = normalizar(texto) if tipo in (None, "nif", "nif_iva") else re.sub(r"[\s.\-/]", "", texto or "").upper()
     if not v:
         raise NifInvalido("El NIF está vacío.")
-    if prefijo_ue(v):
+    if tipo and tipo not in ("nif", "nif_iva"):
+        if not v.isalnum():
+            raise NifInvalido("El documento solo puede tener letras y números.")
+        return Nif(v, "extranjero")
+    if tipo == "nif_iva":
+        if not prefijo_ue(v):
+            raise NifInvalido("Un NIF-IVA de la UE empieza por el prefijo de su país (DE…, FR…, PT…). "
+                              "Si es de fuera de la UE, elige otro tipo de documento.")
         return Nif(v, "ue")
-    if re.fullmatch(r"GB(\d{9}|\d{12}|GD\d{3}|HA\d{3})", v) or (pais and pais.upper() != "ES"):
+    if tipo == "nif":
+        pais = None  # se comprueba como español aunque la dirección sea de otro país
+    if prefijo_ue(v) and tipo != "nif":
+        return Nif(v, "ue")
+    if tipo != "nif" and (re.fullmatch(r"GB(\d{9}|\d{12}|GD\d{3}|HA\d{3})", v) or (pais and pais.upper() != "ES")):
         if not v.isalnum():
             raise NifInvalido("El identificador fiscal solo puede tener letras y números.")
         return Nif(v, "extranjero")
@@ -113,8 +147,8 @@ def validar(texto: str, pais: str | None = None) -> Nif:
             raise NifInvalido("El dígito de control del CIF no es correcto.")
         return Nif(v, "cif")
 
-    raise NifInvalido("El formato no corresponde a un NIF, NIE ni CIF español. Si es de otro país, "
-                      "escríbelo con su prefijo (DE…, FR…, GB…) o indica el país en la ficha.")
+    raise NifInvalido("El formato no corresponde a un NIF, NIE ni CIF español. Si es un pasaporte o un "
+                      "documento de otro país, elige ese tipo de documento y su país.")
 
 
 def es_valido(texto: str) -> bool:
