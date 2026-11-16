@@ -2,8 +2,14 @@
 
 ERP propio del estudio CEREN Arquitectura C.B. (contabilidad, gestión de expedientes y fiscalidad española), multientidad.
 
-Documento completo de requisitos: https://claude.ai/artifact/ASGrZWPxf7L8FNn8uieJuC
+Documento completo de requisitos: https://claude.ai/artifact/ASGrZWPxf7L8FNn8uieJuC (copia local: docs/requisitos.md)
 Resumen de decisiones: docs/decisiones.md
+
+## Plan de trabajo (desde el 16/11/2026)
+- Todo el trabajo pendiente está en docs/plan/, por fases P0–P16. Antes de tocar nada, leer docs/plan/README.md
+  (orden, estado y cómo trabajar una fase), docs/plan/convenciones.md y el archivo de la fase que toque.
+- Una fase por sesión de trabajo. No ampliar su alcance ni reabrir lo ya decidido.
+- Al cerrar una fase: anotar lo hecho en docs/decisiones.md y actualizar la tabla de estado de docs/plan/README.md.
 
 ## Decisiones de arquitectura
 - Arquitectura B: base de datos local + scripts Python + interfaz como aplicación web local (navegador, sin servidor externo). Excel solo para informes y exportaciones; la calculadora de honorarios se integra en CerenGEST.
@@ -22,5 +28,10 @@ Resumen de decisiones: docs/decisiones.md
 - Idioma: español en interfaz, documentación y nombres de negocio.
 - Antes de cambios grandes, proponer el plan y esperar confirmación.
 
-## Fases
+## Seguridad y permisos (decidido el 16/11/2026)
+- Permisos por módulo y por expediente: cada usuario entra solo a sus módulos; los de acceso limitado, solo a los
+  expedientes asignados. Los colaboradores trabajan en su equipo sin las claves de lo demás.
+- Toda tabla nueva pertenece a un módulo; toda ruta nueva declara su módulo; un GET nunca escribe.
+
+## Fases (numeración original; la vigente es la de docs/plan/)
 1. Núcleo (modelo de datos, base cifrada, diarios, migración) · 2. Presupuestos, expedientes, horas, carpetas, PDF y hoja de encargo · 3. Archivo (Outlook clásico, fotos, versiones, impresos colegiales) · 4. Seguimiento de obra · 5. Facturas emitidas · 6. Facturas recibidas · 7. Bancos y contabilidad · 8. Clasificación fiscal y modelos · 9. Paneles · 10. Personal y nóminas · 11. Facturae · 12. Resto de entidades.

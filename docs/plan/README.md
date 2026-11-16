@@ -1,0 +1,122 @@
+# Plan de trabajo de CerenGEST (16/11/2026)
+
+Este plan reúne todo lo previsto en `docs/decisiones.md` y en `docs/requisitos.md`, más las mejoras de la
+revisión crítica del 16/11/2026 (seguridad, robustez y ampliaciones). Está escrito para que una sesión de trabajo
+nueva, sin contexto previo, pueda hacer una fase entera sin preguntar lo que ya está decidido.
+
+- **Qué manda:** si este plan y `docs/decisiones.md` se contradicen, manda lo más reciente con fecha. Las decisiones
+  de David nunca se cambian sin preguntarle.
+- **Qué no es:** no es un registro de lo hecho. Lo hecho se anota en `docs/decisiones.md` (como hasta ahora) y en la
+  tabla de estado de abajo.
+
+## Cómo trabajar una fase (léelo siempre antes de empezar)
+
+1. Lee, en este orden: `CLAUDE.md`, este archivo, `docs/plan/convenciones.md` y el archivo de la fase.
+   De `docs/decisiones.md` y de `docs/requisitos.md` (copia local del documento de requisitos) lee solo las
+   secciones que la fase cite.
+2. Comprueba el punto de partida: `git status`, `git log --oneline -5` y las pruebas rápidas (ver convenciones).
+   Si algo del «Estado de partida» de la fase ya no es cierto, dilo antes de seguir.
+3. Una fase = una rama `pNN-nombre` creada desde la rama en la que esté el trabajo vigente. Una tarea numerada de
+   la fase = un commit (o pocos). No se sube ni se fusiona nada sin que David lo pida.
+4. Antes de escribir código, **propón a David el plan de la fase en 10–20 líneas** (qué tareas, en qué orden, qué
+   migración de esquema, qué pantallas cambian) y espera su visto bueno. Es la regla de `CLAUDE.md`. Las tareas
+   marcadas «directa» en la fase no necesitan ese paso: son arreglos acotados.
+5. Haz las tareas en el orden escrito. Cada tarea termina con: pruebas nuevas en verde, pruebas rápidas en verde y,
+   si cambia una pantalla, comprobación en el navegador con la demo de pruebas.
+6. No amplíes el alcance. Lo que se te ocurra y no esté en la fase va a «Ideas para después» al final del archivo
+   de la fase, en una línea.
+7. Si una tarea depende de una respuesta de David o de la asesoría que aún no existe, usa el **valor por defecto**
+   que indica la fase, déjalo configurable y anótalo en «Pendiente de confirmar». No te pares por eso.
+8. Al cerrar la fase: suite completa en verde, sección nueva en `docs/decisiones.md` con lo hecho (fecha, esquema
+   Mnn, decisiones tomadas), tabla de estado de este archivo actualizada y resumen a David con lo que queda sin
+   verificar.
+
+## Orden y estado
+
+Carril funcional (lo que David pidió, en su orden: calculadora → gestión → contabilidad) y carril de base
+(seguridad, claves y sincronización). El orden por defecto es el de la tabla. Hay dos hitos que no se pueden saltar:
+
+- **Hito A · datos reales en un equipo:** exige P0, P1, P2 y P5 hechas.
+- **Hito B · dos equipos de socios:** exige además P6, parte A.
+- **Hito C · un colaborador externo en su propio equipo:** exige además P6, parte B.
+
+| Fase | Archivo | Qué es | Depende de | Estado |
+|---|---|---|---|---|
+| P0 | `P00_higiene.md` | Dependencias, pruebas rápidas, registro de errores, arreglos sueltos | — | pendiente |
+| P1 | `P01_seguridad_web.md` | Sesión de la web local, cabeceras, subidas, lector | P0 | pendiente |
+| P2 | `P02_usuarios_permisos.md` | Usuarios, permisos por módulo y por expediente, historial de cambios | P1 | pendiente |
+| P3 | `P03_calculadora.md` | Calculadora C3–C7: personas del estudio, coste hora, registro, planificación | P0 | pendiente |
+| P4 | `P04_gestion.md` | Ficha por tipo de encargo, procedencia, hitos, bloc de notas, autopromoción, plantillas | P3 | pendiente |
+| P5 | `P05_claves_copias_entidades.md` | Claves separadas, copias y restauración, selector de entidad | P2 | pendiente |
+| P6 | `P06_sincronizacion.md` | Sincronización real (parte A: socios) y claves por módulo y expediente para colaboradores (parte B) | P2, P5 | pendiente |
+| P7 | `P07_contabilidad.md` | Pulido de la contabilidad y tipos de operación que faltan | P0 | pendiente |
+| P8 | `P08_archivo.md` | Carpetas, correos de Outlook, fotos, versiones, impresos colegiales | P4 | pendiente |
+| P9 | `P09_obra.md` | Seguimiento de proyecto y obra: diario de obra, actas, plazos, trámites, RC | P2, P8 | pendiente |
+| P10 | `P10_emitidas_cobros.md` | Importar facturas de la AEAT, vencimientos y reclamación de cobros | P7 | pendiente |
+| P11 | `P11_tesoreria_pagos.md` | Previsión de tesorería e impuestos, remesas de pagos, presupuesto anual | P10 | pendiente |
+| P12 | `P12_paneles_movil.md` | Paneles e informes; captura y consulta desde el móvil | P9, P11 | pendiente |
+| P13 | `P13_personal_rgpd.md` | Personal, nóminas, registro de jornada y protección de datos | P2, P7 | pendiente |
+| P14 | `P14_facturae.md` | Facturae para administraciones | P10 | pendiente (bloqueada: duda legal) |
+| P15 | `P15_entidades.md` | Personas físicas, economía personal e imputaciones entre entidades | P6, P7 | pendiente |
+| P16 | `P16_instalador_mantenimiento.md` | Instalador de Windows, actualizaciones y tareas de cada enero | P5 | pendiente |
+
+P3–P4 y P7 no dependen de P1–P2: si David quiere avanzar en lo funcional antes, se puede. Lo que no se puede es
+meter datos reales, usar dos equipos o dar acceso a un colaborador sin su hito.
+
+Las fases P8 a P15 empiezan con una **ronda de definición**: una lista corta de preguntas a David, cada una con una
+propuesta concreta. Sus archivos traen el alcance por defecto para que la ronda sea rápida, no para saltársela.
+
+## Decisiones de David del 16/11/2026 que cruzan varias fases
+
+- **Permisos por módulo:** cada usuario entra solo a los módulos que tenga (un colaborador, al diario de obras sin
+  ver contabilidad ni configuración). Lista de módulos y perfiles en `P02_usuarios_permisos.md`.
+- **Solo los expedientes asignados** para los usuarios con acceso limitado.
+- **Los colaboradores trabajan en su propio equipo**, con una copia que solo contiene lo suyo y sin las claves de
+  lo demás (`P06_sincronizacion.md`, parte B).
+- Consecuencia para todas las fases: **toda tabla nueva pertenece a un módulo** y, si cuelga de un expediente, lleva
+  `expediente_id` (o un padre que lo lleve); **toda ruta nueva declara su módulo**; y toda consulta que liste
+  expedientes respeta el alcance del usuario.
+
+Correspondencia con las «Fases 1–12» de `CLAUDE.md` (numeración antigua, que sigue en comentarios y nombres del
+código): 1 núcleo → hecha, se completa en P5–P6 · 2 → hecha, se completa en P3–P4 · 3 → P8 · 4 → P9 · 5 → hecha,
+se completa en P10 · 6 → hecha · 7 → hecha, se pule en P7 y P11 · 8 → hecha · 9 → P12 · 10 → P13 · 11 → P14 ·
+12 → P15.
+
+## Qué hay hecho a 16/11/2026 (rama `pulido-contabilidad`, commit 2ec16fd, esquema M30, 384 pruebas)
+
+- **Núcleo:** base cifrada por entidad, claves en el almacén de Windows, clave de recuperación, copias con rotación,
+  exportación con contraseña y a Excel, diarios cifrados con reloj HLC. *La sincronización está escrita y probada
+  como librería, pero la aplicación no la usa todavía.*
+- **Gestión:** clientes y proveedores, técnicos, expedientes con ficha de datos generales, calculadora de honorarios
+  (por PEM y superficies, urbanismo, tareas, precio cerrado, horas a mano; urgencia, visado, impresión, hitos),
+  presupuestos con versiones y documento enviado, PEM con fuentes, costes de obras, horas, documentos Word/PDF,
+  proformas.
+- **Contabilidad:** operaciones guiadas (18 tipos), bolsas, IVA por tipos y libros, bienes y amortizaciones, cierre
+  y reapertura, facturas emitidas apuntadas a mano con la extensión de Chrome, bandeja de recibidos con lector local
+  y lector con Claude, operaciones internacionales y VIES, bancos (Norma 43 y Excel, propuestas, reglas,
+  conciliación), modelos 303, 111, 349, 390, 190, 184, 347, datos del 130 y rectificativas, migración de la
+  contabilidad de 2025 desde el Excel.
+
+## Lo que solo puede decidir David (no bloquea salvo donde se dice)
+
+| Tema | Valor por defecto mientras no conteste | Afecta a |
+|---|---|---|
+| Repositorio remoto privado para el código (hoy solo existe en este disco) | No crear ninguno; avisar en cada cierre de fase | P0 |
+| Horas de las tareas del DERRIBO y fases de LEGALIZACION | Se quedan como están (a 0 / grupo «TRABAJO») | P3 |
+| Puntos dudosos de la calculadora (visado e impresión dentro de la base; la urgencia sube la RC) | No tocar | P3 |
+| Modelos de impresos y plantillas (representación, autorización ITE/CEE, colegios) | Solo se hacen las que estén en `impresos/` o `plantillas/` | P4, P8 |
+| Segundo destino de las copias (disco externo o segunda nube) | Carpeta configurable; aviso si coincide con el disco de los datos | P5 |
+| Lista de entidades y quién accede a cada una | Solo CEREN y la demo | P15 |
+
+## Preguntas para la asesoría (ninguna bloquea: cada fase dice qué valor usar entretanto)
+
+Manutención en una comunidad de bienes; suministros, seguro de salud y RETA de cada socio; vehículos de los socios
+(IVA, IRPF, kilometraje, de quién es el gasto); vivienda afecta; si la extensión de Chrome o imprimir facturas
+convierte a CerenGEST en sistema de facturación; IVA de Dropbox; importaciones de hasta 150 € con IOSS; inversión
+del sujeto pasivo en el libro de emitidas; amortización acelerada; coworking en el 347; prorrata de gastos comunes;
+reparto de retenciones entre comuneros; resultado en la 129 o en las cuentas de los socios; gastos a nombre de un
+socio en el 184; Facturae desde una factura ya emitida.
+
+## Para empezar una sesión
+
+Mensaje tipo: «Haz la fase P1 del plan de `docs/plan/`». Con eso basta: `CLAUDE.md` remite aquí.

@@ -1,0 +1,124 @@
+# Convenciones de CerenGEST
+
+Lo que hay que respetar en cualquier fase. Si una convención estorba, se le dice a David; no se cambia por cuenta
+propia.
+
+## Reglas fijas
+
+- Trabajar solo dentro de `D:\CerenGEST`. `datos_prueba/` son copias: los originales de Dropbox no se tocan.
+- Español en interfaz, documentación, nombres de tablas, columnas, funciones y pruebas. Textos de pantalla en
+  lenguaje llano, sin jerga contable ni informática («bolsa», «entra / sale», «apuntar», «deshacer»).
+- **Ningún nombre de herramienta de terceros de la que salieron las estimaciones de horas**, ni en el programa ni en
+  comentarios, pruebas o documentos: se dice «estimación baja», «estimación alta» y «urbanismo».
+- CerenGEST **no emite facturas**. Nada que numere, firme o envíe una factura. Las proformas sí (sin validez fiscal).
+- Lo automático es siempre una propuesta que valida una persona (lecturas, conciliación, asientos, textos de Claude).
+- Nada sale del ordenador sin que la persona lo pida en ese momento y vea el aviso (lector con Claude, VIES,
+  transcripción de audio).
+- Nada se borra en contabilidad: se anula con el asiento inverso.
+
+## Entorno
+
+- Windows 11, Python 3.14 en `.venv` (`.venv\Scripts\python.exe`). Sin compilación ni frameworks de JavaScript.
+- Pruebas completas: `.venv\Scripts\python.exe -m pytest -q` (unos 5 minutos; P0 las separa en rápidas y lentas).
+- Durante una tarea, ejecutar solo los archivos de prueba del módulo tocado y `tests/test_web.py`.
+- Demo para el navegador: configuración «cerengest-pruebas» de `.claude/launch.json` (puerto 8768). Usa un almacén
+  de claves en memoria y rehace sus datos en cada arranque. **Nunca** crear entidades de prueba que guarden su clave
+  en el almacén de Windows con un id que ya exista («demo», «ceren_prueba»): la clave va por id y se pisaría.
+- Flask guarda las plantillas en caché: tras cambiar una plantilla HTML hay que reiniciar el servidor.
+- `.claude/launch.json` y `.claude/pruebas/` no se suben al historial.
+
+## Estructura del código
+
+| Dónde | Qué va |
+|---|---|
+| `cerengest/*.py` | Lógica de negocio. Funciones que reciben `con` (conexión a la entidad). Sin Flask. |
+| `cerengest/web/__init__.py` | `crear_app`, protección de peticiones, filtros, menú (`AREAS`), rutas básicas. |
+| `cerengest/web/<area>_web.py` | Rutas de un área: `def registrar(app, con, ejecutar, volver, ...)`. |
+| `cerengest/web/templates/` | Jinja con escapado automático. Parciales con `_` delante. Todas heredan de `base.html`. |
+| `cerengest/web/static/` | `estilo.css`, `buscador.js`, `formularios.js`. JavaScript mínimo y sin librerías. |
+| `cerengest/esquema.py` | Migraciones numeradas `_Mnn` y lista `MIGRACIONES`. |
+| `tests/test_<modulo>.py` | Una prueba por comportamiento, con la entidad de `conftest.py` (`con`). |
+| `extension_chrome/` | Extensión que rellena la factura en la aplicación de la AEAT. Solo lee de CerenGEST. |
+
+Módulos de más de ~800 líneas (`operaciones.py`, `modelos.py`, `migracion_contable.py`, `calculadora.py`): no
+crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tarea de P7, no algo que se haga de paso.
+
+## Datos
+
+- Identificadores: texto UUIDv7 con `bd.nuevo_id()`. Nunca autoincrementales.
+- Importes: enteros en céntimos, columnas `*_cent`. Se leen del usuario con `contabilidad.a_centimos`. Los cálculos
+  intermedios, con `Decimal` y redondeo `ROUND_HALF_UP` (como `operaciones._r`). **Nunca `float` ni `round()` para
+  dinero o porcentajes de dinero.**
+- Fechas: texto ISO (`AAAA-MM-DD`); marcas de tiempo con `bd.ahora()` (UTC).
+- Escrituras siempre dentro de `with transaccion(con):`.
+- Errores de datos del usuario: `raise DatoInvalido("mensaje en llano", campo="nombre_del_campo")`. La web los
+  enseña y marca la casilla; el formulario conserva lo escrito (`formularios.js`).
+- Listas de valores cerradas: `CHECK (... IN (...))` en la tabla y diccionario de etiquetas en el módulo.
+
+## Migraciones del esquema
+
+- Una migración publicada no se edita. Lo nuevo va al final: `_Mnn = """..."""`, función `_semillas_mnn(con)` si
+  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M31**.
+- Toda tabla nueva lleva clave primaria de texto y se sincroniza sola (cualquier tabla que no empiece por `sync_`).
+  Lo que sea propio de un equipo va en `metadatos` con una clave que no esté en `METADATOS_SINCRONIZADOS`, o en
+  `%APPDATA%\CerenGEST\equipo.json` (`equipo.guardar_seccion`).
+- **Datos iniciales con identificador fijo.** Las filas que crea una migración o una configuración inicial llevan un
+  id determinista (un código o `uuid5` de un nombre estable), nunca `nuevo_id()`: si no, cada equipo crea las suyas y
+  al sincronizar quedan duplicadas. (Hoy lo incumplen el catálogo de tareas y los costes de la calculadora; se
+  arregla en P6.)
+- Una migración que cambia datos existentes lo hace solo sobre filas que sigan con el valor de partida, como M30.
+- Cada migración nueva lleva su prueba: base en la versión anterior con datos, migrar y comprobar.
+- Tras cambiar tablas no hay que tocar los disparadores de sincronización: `esquema.migrar` los rehace.
+
+## Contabilidad
+
+- Todo movimiento contable pasa por `operaciones.apuntar(con, tipo, datos)`, que llama a
+  `contabilidad.registrar_asiento`. No se insertan asientos ni apuntes por otra vía.
+- Un tipo de operación nuevo = entrada en `operaciones.TIPOS` (nombre, grupo, ayuda, campos `Campo(...)`), método
+  `_Preparar.<tipo>` que devuelve un `Plan` (líneas, detalle «las cuentas hechas», IVA, referencia), y pruebas de:
+  asiento que cuadra, «así queda» por bolsa, deshacer, efecto en IVA/modelos si lo tiene y bloqueo por año cerrado
+  o modelo presentado.
+- Deshacer = `operaciones.deshacer` (asiento inverso). Lo presentado y lo cerrado no se tocan: respetar
+  `contabilidad.modelo_presentado` y `ejercicio_cerrado`.
+- Cada tipo de gasto queda ligado a: cuenta del PGC, tratamiento de IVA (casillas del 303/390, deducible o no, bien
+  de inversión), tratamiento de IRPF (deducible o no, límites) y apartado de gastos del 184.
+- Cuentas: códigos del PGC de pymes; subcuentas por prefijo (`saldo(con, "572")` suma todas las 572x).
+- Criterios fiscales: `docs/gastos_deducibles.md` y las secciones de migración de `docs/decisiones.md`. Lo marcado
+  «a confirmar con la asesoría» se implementa con el valor por defecto escrito y se deja ajustable.
+
+## Web
+
+- Solo escucha en `127.0.0.1`. Toda ruta que cambie algo es `POST` y lleva `<input type="hidden" name="_token"
+  value="{{ token }}">`. **Un `GET` nunca escribe en la base ni mueve archivos.**
+- Rutas y funciones en español (`/expedientes/<id>/ficha`). Acciones con `ejecutar(funcion, ..., ok="Mensaje.")`
+  y después `volver()` o `redirect`. Tras un error, la pantalla se repinta con lo escrito.
+- Nunca `|safe` ni HTML construido a mano con datos. En JavaScript, `textContent`; si hay que montar HTML, escapar.
+- Archivos que entran: lista cerrada de extensiones, tamaño máximo, nombre de destino generado por el programa (no
+  el que trae el archivo) y comprobación de que la ruta final queda dentro de su carpeta (`resolve()` y `parents`).
+- Archivos que salen al navegador: como descarga (`as_attachment=True`) salvo PDF e imágenes.
+- Una opción nueva del menú se añade en `AREAS` con sus prefijos de ruta y, desde P2, con su módulo de permisos.
+- Estilo visual: el de `estilo.css` (paneles, tablas, `class="sub"`, `class="num"`). No rediseñar: David traerá
+  bocetos.
+
+## Pruebas
+
+- Cada tarea añade pruebas del comportamiento nuevo y del error principal. Los importes se comprueban al céntimo.
+- Las pruebas no tocan el almacén de claves de Windows (lo sustituye `conftest.py`), ni la red, ni Word, ni la
+  carpeta real de Dropbox: todo en `tmp_path`.
+- Pantallas: añadir la ruta nueva a `test_todas_las_pantallas` y una prueba del `POST` principal con `_token`.
+- Lo que no se pueda probar sin Word, sin red o sin certificado se dice en el cierre de la fase como «no
+  verificado», con los pasos para probarlo a mano.
+
+## Seguridad (resumen para no romper lo hecho)
+
+- Claves: nunca en archivos, en el historial ni en mensajes de error o del registro. Solo en el almacén de Windows.
+- Lo que va a Dropbox va cifrado y autenticado; los archivos de expediente (planos, fotos, PDF) quedan con el
+  cifrado propio de Dropbox, por decisión del 13/11/2026.
+- Servicios externos permitidos: AEAT (consulta), VIES, Catastro, API de Anthropic. Cualquier otro se consulta
+  antes con David.
+- Datos personales: no se escriben datos reales de clientes en pruebas, ejemplos ni documentos; usar inventados.
+
+## Mensajes de commit
+
+En español, en infinitivo o sustantivo, como los existentes: «Fase 8: rectificar lo presentado», «Alta de clientes:
+conservar lo escrito y admitir documentos extranjeros». Primera línea: fase y qué. Cuerpo: por qué, si no es obvio.

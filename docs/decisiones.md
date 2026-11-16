@@ -374,3 +374,19 @@ Otras ideas acordadas para más adelante:
 - Selector de entidades dentro de la aplicación (las que tienen clave en ese PC), una cada vez y siempre visible cuál está abierta.
 - Las entidades de los socios serán independientes; podrán importar su parte de CEREN (datos del 130 y de la renta) por su NIF.
 - Bolsas a Excel: botón de exportar el resumen y un archivo fijo que se actualiza solo y que el Excel enlaza.
+
+## Revisión crítica y plan por fases (16/11/2026)
+- Revisión de seguridad y robustez de todo el programa. Hallazgos principales: la web local no pide identificación;
+  no se anota quién hace cada cambio; una sola clave hace de todo; la sincronización está escrita pero la aplicación
+  no la usa; un equipo que se une queda con los datos iniciales de la calculadora duplicados (comprobado); los
+  diarios no detectan líneas quitadas o reordenadas; un documento anotado en la base se abre sin comprobar su ruta.
+- Todo lo pendiente (lo previsto aquí y en los requisitos, más lo de la revisión) queda ordenado en `docs/plan/`,
+  fases P0 a P16, con sus convenciones. Ese plan sustituye a los órdenes de trabajo anteriores de este documento,
+  respetando el orden relativo que fijó David (calculadora → gestión → contabilidad).
+- Permisos (David, 16/11/2026):
+  - por módulo: un colaborador puede entrar al diario de obras sin ver contabilidad ni configuración;
+  - los usuarios con acceso limitado ven solo los expedientes que tienen asignados;
+  - los colaboradores trabajan en su propio equipo, con una copia que solo contiene lo suyo: reciben únicamente las
+    claves de sus módulos y expedientes, de modo que no pueden descifrar lo demás aunque abran los archivos con
+    otras herramientas.
+- Copia local del documento de requisitos en `docs/requisitos.md`.

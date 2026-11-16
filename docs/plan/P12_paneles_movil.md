@@ -1,0 +1,62 @@
+# P12 · Paneles, informes y móvil
+
+**Objetivo:** ver de un vistazo cómo va el estudio (dinero, trabajo, rentabilidad) y poder consultar y capturar
+desde el móvil. Es la «fase 9» del plan original, más la parte de Android de los requisitos.
+
+**Depende de:** P9 y P11 (de ahí salen casi todos los datos). **Desbloquea:** nada.
+
+Leer antes: `docs/requisitos.md`, módulo 10, «Android: captura y consulta» y automatizaciones 16, 17 y 19.
+
+## Reglas
+
+- Los paneles solo leen. Cada cifra se puede abrir hasta sus movimientos.
+- Cada panel pertenece a un módulo de permisos; el módulo `paneles` da acceso a la pantalla, y cada bloque exige
+  además el módulo del que salen sus datos.
+- Gráficos sin librerías: SVG generado en el servidor (barras y líneas sencillas), con tabla de datos al lado.
+- El móvil **captura y consulta; no edita la contabilidad** (decisión de los requisitos).
+
+## Ronda de definición con David
+
+1. Qué tres cosas quiere ver primero al abrir el panel.
+2. Partes de horas desde Android: ver opciones de la tarea 5 y elegir.
+3. Qué informes quiere tener siempre a mano en el móvil.
+
+## Tareas (alcance por defecto)
+
+1. **Panel del estudio** («Inicio» para los socios): tesorería (saldo y previsión a 3 meses), IVA del trimestre,
+   pendiente de cobro por antigüedad, resultado del año frente al anterior, beneficio y saldo de cada socio,
+   presupuestos en curso y tasa de aceptación, carga de trabajo de las próximas 8 semanas, obras en marcha y
+   plazos próximos.
+2. **Rentabilidad.** Por expediente terminado o en curso: honorarios facturados − horas apuntadas × coste hora de
+   cada persona ese año − gastos imputados al expediente = margen, en euros y en %; €/h real. Agregado por tipo de
+   encargo, por cliente y por procedencia. Función en `cerengest/rentabilidad.py` con pruebas. Aviso en el
+   expediente cuando las horas apuntadas superan las rentables.
+3. **Estadísticas comerciales.** Aceptación por procedencia y tipo (ya existe), evolución por años, tiempo medio de
+   respuesta, importe medio.
+4. **Informes en archivo.** Carpeta `<exportaciones>/Informes/<entidad>/` con PDF y Excel que se rehacen con un
+   botón y, si se activa en «Este equipo», una vez al día al arrancar: panel del estudio, pendiente de cobro,
+   previsión de tesorería, IVA del trimestre, carga de trabajo, obras para la RC. Si esa carpeta está en Dropbox,
+   se leen desde el móvil. **Aviso al activar:** esos archivos salen sin el cifrado de CerenGEST.
+5. **Partes de horas desde el móvil** (por decidir con David). Opciones a presentar:
+   (a) archivo sencillo por persona en `<recibidos>/Entrada/Horas/` (una línea por parte: fecha; expediente;
+   horas; nota), que se rellena con cualquier editor del móvil y CerenGEST importa validando;
+   (b) página web mínima servida por CerenGEST solo en la red de casa o del estudio (exige abrir el servidor a la
+   red local: cambia la regla de «solo 127.0.0.1» y necesita su propia protección);
+   (c) aplazarlo. Por defecto, (a).
+6. **Captura desde el móvil ya existente.** Documentar en una página de ayuda dentro de la aplicación cómo se
+   usan las carpetas de entrada desde el móvil (facturas, fotos de obra, notas de voz) con la aplicación de Dropbox.
+
+## Criterios de aceptación
+
+- Cada cifra del panel coincide con la pantalla de detalle de la que sale (pruebas que comparan ambas).
+- La rentabilidad de un expediente de la demo se comprueba a mano.
+- Un usuario sin permiso de contabilidad no ve ninguna cifra económica en el panel.
+- Suite completa en verde.
+
+## Fuera de alcance
+
+Aplicación nativa para Android. Edición desde el móvil. Paneles configurables por el usuario.
+
+## Ideas para después
+
+(vacío)
