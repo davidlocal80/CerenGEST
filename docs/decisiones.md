@@ -69,17 +69,17 @@ Documento completo de requisitos: https://claude.ai/artifact/ASGrZWPxf7L8FNn8uie
 1. Núcleo · 2. Presupuestos, expedientes, horas, carpetas, PDF de presupuesto y hoja de encargo · 3. Archivo · 4. Seguimiento de proyecto y obra · 5. Facturas emitidas · 6. Facturas recibidas · 7. Bancos y contabilidad · 8. Clasificación fiscal y modelos · 9. Paneles · 10. Personal y nóminas · 11. Facturae · 12. Resto de entidades.
 Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante el primer trimestre.
 
-## Horas de referencia: CASA y ArquiCOSTES (13/11/2026)
-- David prefiere no usar las fórmulas de horas de sus plantillas: en cada presupuesto quiere ver las horas según CASA y según ArquiCOSTES y elegir una, un valor intermedio o unas horas propias.
-- Dos modos de presupuestar, como en CASA: por tipo de encargo (superficie, uso, tipología, intervención y factores) o por horas (se introducen directamente las horas de documentación y de dirección de obra).
+## Horas de referencia: estimaciones baja y alta (13/11/2026)
+- David prefiere no usar las fórmulas de horas de sus plantillas: en cada presupuesto quiere ver las horas de la estimación baja y de la alta y elegir una, un valor intermedio o unas horas propias.
+- Dos modos de presupuestar: por tipo de encargo (superficie, uso, tipología, intervención y factores) o por horas (se introducen directamente las horas de documentación y de dirección de obra).
 - El importe definitivo del presupuesto lo fija el estudio antes de imprimirlo (las horas y el precio calculado son referencias); de él salen el documento, el IVA y los hitos. Fijado el importe, CerenGEST muestra las horas de dedicación rentables (para cubrir costes y con el beneficio objetivo) y las compara con las apuntadas.
-- Método CASA - Edificación (CACOA/COACYLE) deducido con ~100 simulaciones en la web, sin guardar nada: cerengest/casa.py, verificado con tests/test_casa.py.
+- Estimación baja en cerengest/estimacion_baja.py (pruebas en tests/test_estimacion_baja.py); estimación alta en cerengest/estimacion_alta.py.
 
 ## Estimación del PEM (13/11/2026)
 - El PEM se estima con el método del estudio: partidas de superficie × módulo (distribuida ~1.700 €/m², no distribuida ~1.100, rehabilitación ~1.100, demolición ~100; porches al 50 %). Módulos editables por año.
 - Los costes de referencia de los colegios NO entran en la estimación: se muestran aparte, como comparación (desviación en %). COACYLE (Ávila, Burgos, Segovia, Soria, Valladolid): CRC = MBC del Catastro del municipio × Ct × Ci. COAL (León, Palencia, Salamanca, Zamora): Pu = Pb × a × b (Pb = 820 €/m² desde 2026), sin distribuir al 50 %, reformas × 0,6; visa sin más comprobaciones con ±10 %.
 - Módulos del Catastro: Anexo II de la Resolución de 27/10/2025 (valores de referencia 2026), en cerengest/referencias/catastro_modulos_2026.csv. Hay que actualizarlo cada año.
-- Módulos de PEM consolidados (13/11/2026): cada partida usa por defecto la mediana de varias fuentes normalizadas a PEM €/m² de hoy (Emedos 1T 2025 actualizado con el IPC, módulos por calidades de ArquiCOSTES, ofertas de constructoras pasadas a PEM, guías de costes 2026 y los módulos que usaba el estudio; para garajes y rehabilitación, también las proporciones de COACYLE y COAL). Vivienda unifamiliar aislada: básica ~1.140, media ~1.450, alta ~2.020 €/m²; no distribuida ~740; rehabilitación ~1.100. Fuentes en cerengest/referencias/costes_referencia.json, a revisar cada año (nuevo Emedos, IPC definitivo).
+- Módulos de PEM consolidados (13/11/2026): cada partida usa por defecto la mediana de varias fuentes normalizadas a PEM €/m² de hoy (Emedos 1T 2025 actualizado con el IPC, módulos por calidades de CYPE, ofertas de constructoras pasadas a PEM, guías de costes 2026 y los módulos que usaba el estudio; para garajes y rehabilitación, también las proporciones de COACYLE y COAL). Vivienda unifamiliar aislada: básica ~1.140, media ~1.450, alta ~2.020 €/m²; no distribuida ~740; rehabilitación ~1.100. Fuentes en cerengest/referencias/costes_referencia.json, a revisar cada año (nuevo Emedos, IPC definitivo).
 - Horquilla del PEM (13/11/2026): el estimador da, además del valor central (mediana), una horquilla razonable (primer a tercer cuartil de las fuentes) y los extremos (mínimo y máximo). Las partidas con módulo escrito a mano no se mueven.
 - Costes reales de obras: se pueden apuntar en cualquier momento, también a posteriori (pantalla «Costes de obras» o desde el expediente). Cada obra (oferta, adjudicación o liquidación; PEM, contrata o contrata con IVA) se pasa a PEM €/m², se actualiza con el IPC y cuenta como una fuente más de su tipología y calidad.
 
@@ -109,7 +109,7 @@ Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante 
 - Bienes de inversión (equipos informáticos, programas, mobiliario, instalaciones, útiles): se dan de alta solos al apuntar el gasto. Amortización con la tabla de estimación directa simplificada (26, 26, 10, 10 y 30 % como máximo), por días. Los de hasta 300 € sin IVA se amortizan enteros el primer año (límite 25.000 €/año). Las amortizaciones de cada año se apuntan con un botón (asiento 681 / 281x a 31/12) desde «Bienes y amortizaciones». Una baja deja de amortizar desde su fecha; el resultado de una venta lo apunta el asesor.
 - El asiento manual del asesor admite varias líneas, con un ayudante que desglosa IVA y retención.
 - Clientes y proveedores se eligen con un buscador (nombre, NIF o población, sin importar tildes) en lugar de desplegables. Al crear un expediente se puede dar de alta un cliente nuevo; si su NIF ya existe, se avisa en vez de duplicarlo.
-- La calculadora se abre desde la cabecera del expediente («Calcular honorarios»). Al marcar un presupuesto como enviado se guarda el documento que de verdad se envió: el PDF generado en ese momento, uno ya generado o el archivo retocado a mano. Queda en la carpeta del expediente y enlazado a la versión.
+- La calculadora se abre desde la cabecera del expediente («Nuevo presupuesto»). Al marcar un presupuesto como enviado se guarda el documento que de verdad se envió: el PDF generado en ese momento, uno ya generado o el archivo retocado a mano. Queda en la carpeta del expediente y enlazado a la versión.
 
 ## Años y cierre del ejercicio (14/11/2026)
 - La base de cada entidad es multianual: todos los años conviven en el mismo archivo y no se empieza nada nuevo en enero. Expedientes, clientes, proveedores y técnicos se conservan siempre. Bancos, clientes, Hacienda y socios arrastran su saldo; gastos e ingresos se cuentan por año. Tarifas de la calculadora y módulos del PEM, por año.
@@ -313,9 +313,9 @@ Gestión (clientes, expedientes, presupuestos):
 - Documentos: plantilla de proforma y demás plantillas pendientes; hoja de representación ante el Ayuntamiento y hoja de autorización para ITE y CEE (David dejará los modelos en impresos/).
 - Presupuesto: botón para generar el .docx (editable) desde la calculadora, además del PDF.
 Calculadora y honorarios (tras volver a analizar HONORARIOS_2026_2.xlsx):
-- El tipo de encargo del expediente debe llevar solo a su forma de cálculo: edificación y reformas → calculadoras de PEM y horas por superficie; urbanismo → CASA; resto → horas según «Calculadora y tarifas anuales» (plantillas de tareas del tipo). Hoy categorías del expediente y tipos de la calculadora van por separado.
+- El tipo de encargo del expediente debe llevar solo a su forma de cálculo: edificación y reformas → calculadoras de PEM y horas por superficie; urbanismo → documento de urbanismo; resto → horas según «Calculadora y tarifas anuales» (plantillas de tareas del tipo). Hoy categorías del expediente y tipos de la calculadora van por separado.
 - Encargos a precio fijo (CEE de piso o de unifamiliar...): tipo con precio cerrado, sin horas.
-- CASA y ArquiCOSTES pasan a llamarse «estimación alta» y «estimación baja», con un coeficiente ajustable (0,x / 1,x) para no reproducir sus cifras.
+- Las dos estimaciones de horas se llaman «estimación alta» y «estimación baja», cada una con su coeficiente.
 - Coste hora: costes directos (personas, horas y % facturable) e indirectos (cuotas de autónomos/Seguridad Social, alquiler o coworking, suministros, seguros sin RC, software, asesoría, colegio, financieros, otros) editables cada año en la aplicación; hoy solo se importan del Excel. Se pueden proponer a partir de la contabilidad real del año anterior.
 - Plantillas de tareas: columnas claras de horas fijas, horas por unidad y qué es la unidad.
 - Técnicos y equipo: unirlos en «Personas del estudio» (técnico firmante con colegio y nº; apunta horas con capacidad semanal, coste, disponibilidad y festivos); colaboradores externos como técnicos sin horas. Su coste alimenta el coste directo.
@@ -323,13 +323,41 @@ Calculadora y honorarios (tras volver a analizar HONORARIOS_2026_2.xlsx):
 - Datos del estudio: varios epígrafes del IAE.
 
 Respuestas de David (16/11/2026):
-- Estimación alta = ArquiCOSTES; estimación baja = CASA. Cada una con su coeficiente ajustable (0,x / 1,x).
+- Estimación alta y estimación baja, cada una con su coeficiente (fijados el 16/11/2026, ver más abajo).
 - Precios fijos 2026: CEE de piso 124,71 €; CEE de unifamiliar 141,24 € (editables por año, como las tarifas).
 - Procedencia del encargo: lista de partida propuesta por CerenGEST (cliente anterior, recomendación, web, colegio, otro estudio, administración, concurso, otro…), ampliable y editable en Configuración.
 - Ficha del expediente: una sola, con posibilidad de versiones posteriores (como los presupuestos de honorarios), por ejemplo si cambian PEM o superficies entre el básico y el de ejecución.
 - Bloc de notas: texto, imagen y audio, y el audio también se transcribe (con Claude, a petición y avisando de que sale del ordenador, como el lector de facturas).
 - Datos de la empresa: varios epígrafes del IAE y varios CNAE (para la Seguridad Social y los modelos), con uno marcado como principal.
 - Plantillas y modelos (proforma, presupuesto, representación ante el Ayuntamiento, autorización ITE/CEE): David los irá dejando en impresos/ y plantillas/.
+
+Orden de trabajo (David, 16/11/2026), que sustituye al anterior:
+1. Calculadora y honorarios (bloque «Calculadora y honorarios» de la revisión).
+2. Gestión (resto del bloque «Gestión»; el alta de clientes y los identificadores extranjeros ya están hechos, commit f46e80f).
+3. Contabilidad, en este orden de los puntos del «Pulido de la contabilidad»: 1 (resultado y balance), 3 (gasto simplificado y vehículo), 5 (plan de cuentas), 6 (vivienda), 2 (clientes y proveedores activos) y 4 (tipos de operación que faltan).
+
+Calculadora dividida en pasos: C1 forma de cálculo por tipo · C2 estimación alta/baja con coeficientes · C3 plantillas de tareas más claras · C4 «Personas del estudio» · C5 coste hora editable por año · C6 presupuesto en .docx · C7 registro, calibración y planificación.
+
+C1 hecho (16/11/2026, esquema M27):
+- Cada tipo de la calculadora tiene categoría del expediente y forma de cálculo: superficie (estimaciones baja y alta, con PEM), documento de urbanismo, tareas o precio cerrado. Por defecto: Edificación → superficie; urbanismo → su documento; CEE de piso y de unifamiliar → precio cerrado; resto → tareas. Se cambia en Configuración → Calculadora y tarifas anuales.
+- Desde el expediente («Nuevo presupuesto»), la calculadora solo ofrece los tipos de su categoría (todos si no hay ninguno) y se abre con la forma de cálculo del tipo. Todos los tipos ofrecen además la plantilla de tareas y las horas escritas a mano.
+- Urbanismo (16/11/2026): 22 documentos (instrumentos de ordenación, de ejecución y otros) en cerengest/urbanismo.py. Cada documento: curva por tramos de su magnitud (ha, miles de habitantes, miles de m² o edificios), documentos opcionales que suman una parte fija de las horas base, un dato que suma horas por unidad (propietarios +5 h, núcleos +100 h…), una casilla que multiplica (no residencial ×0,8, topografía ×1,1, edificaciones existentes ×1,15, municipio de nivel 1 ×1,1), fases (10/40/35/5/10 %) e innovación (nueva redacción 100 %, revisión 50 %, modificación 25 %). URB_MODIFICACION se calcula como plan general. Admite «mis horas».
+- Tipos de edificación (David, 16/11/2026, esquema M28): cada tipo guarda las fases de edificación que incluye y la calculadora se abre con ellas; la estimación alta cuenta solo esas fases. Nuevos tipos: proyecto básico (estudio previo, anteproyecto y básico: 40 %), básico y de ejecución (70 %), dirección de obra (dirección y liquidación: 30 %), legalización (básico, ejecución y liquidación: 50 %) y derribo (por tareas, con las horas por poner). Facturación de todos ellos por el grupo «TRABAJO» hasta que se definan los hitos del expediente.
+- Plantillas de tareas sin bloques (David, 16/11/2026): los imprevistos son una tarea más; las plantillas existentes pasan todas sus tareas a técnicas.
+
+Calculadora, cambios de la tarde (David, 16/11/2026):
+- En el programa no aparece ninguna referencia a las herramientas de las que salieron las estimaciones: se habla de «estimación baja», «estimación alta» y «urbanismo».
+- Las tres estimaciones están en el programa (fórmulas y datos fijos, sin depender de archivos externos ni de la base de datos), con un coeficiente fijo que el usuario no ve ni cambia: estimación baja y urbanismo × 0,917266645; estimación alta × 1,02116675.
+- Toda la calculadora vive en el programa: una entidad nueva arranca con la configuración inicial de cerengest/calculadora_inicial.py (tipos, catálogo de tareas, sugerencias, fases de facturación, parámetros, coste hora), que se cambia en Configuración. Ya no hay importación desde el Excel de honorarios.
+- Precios: factor de actualización por año (2025 = 1) que se escribe a mano, sin porcentajes ni IPC automático. Al lado, los importes base (euros de 2025): tarifa horaria, kilometraje y precios cerrados (CEE de piso 124,71 €, de unifamiliar 141,24 €). Se cobra importe × factor; un año sin valores usa los del anterior. En el PEM, el factor multiplica los módulos propios del estudio.
+- Tareas: catálogo único por categoría de encargo (más las comunes); cada tarea con su unidad en texto (m², vivienda, visita…), horas fijas y horas por unidad. En cada presupuesto se marcan las que lleva el encargo y la cantidad de cada una; salen marcadas de partida las que sugiere el tipo (se eligen en la ficha del tipo). Se pueden corregir las horas y añadir líneas libres. El presupuesto guarda una copia de cada tarea: si cambia el catálogo, los presupuestos hechos no cambian.
+- Todos los tipos ofrecen su forma de cálculo, tareas y horas a mano; el precio cerrado admite «otro precio para este encargo».
+- Por horas (David, 16/11/2026): automático con las tareas que sugiere el tipo; la cantidad de cada tarea sale de los datos del encargo (m² → superficie, ha → superficie / 10.000, visitas → visitas, otra unidad → unidades del encargo, fija → 1) y se pueden escribir otras horas totales. Ya no hay horas de documentación y de dirección de obra (los presupuestos antiguos las suman como horas totales). Por tareas, la cantidad sale igual y se puede cambiar en cada una.
+- En el presupuesto, botones «Documento Word / PDF» (genera el .docx editable y el PDF con la plantilla) y «Eliminar borrador» (solo borradores; los documentos generados se quedan en el expediente).
+- «Visitas de obra» solo en edificación y urbanismo; en el resto, «Visitas». El PEM y la estimación alta solo salen en los cálculos por superficie.
+- Esquema: M27 (método, categoría y documento de urbanismo de cada tipo; precios cerrados), M28 (fases de cada tipo) y M29 (catálogo de tareas y sugerencias; borra las tablas que ya no crea ninguna migración y carga la configuración inicial en lo que falte).
+- Estimación baja revisada el 16/11/2026: están todos los usos, tipologías e intervenciones. Los trabajos complementarios (topografía, geotécnico, dirección de ejecución, seguridad y salud, libro del edificio, derribo…) van como externalizado, en euros.
+- Precio cerrado por año, sin IVA: fijo + importe por unidad. Incluye tiempo y seguro; se suman kilometraje y externalizado; no se redondea. Si un año no tiene precio, vale el del último año anterior. 2026: CEE de piso 124,71 €; CEE de unifamiliar 141,24 €.
 
 Otras ideas acordadas para más adelante:
 - Instalador para Windows con acceso directo, y «Registrar presentación anterior» para los modelos presentados fuera de CerenGEST (compensaciones pendientes y periodos cerrados).

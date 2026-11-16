@@ -90,6 +90,18 @@ def nueva_version(con, id_presupuesto: str) -> str:
                  responsable_id=p["responsable_id"], validez_dias=p["validez_dias"], notas=p["notas"])
 
 
+def borrar(con, id_presupuesto: str) -> str:
+    """Elimina un presupuesto en borrador. Los documentos generados se quedan en el expediente, sin
+    enlazar a él. Devuelve el expediente."""
+    p = _obtener(con, id_presupuesto)
+    if p["estado"] != "borrador":
+        raise DatoInvalido("Solo se puede eliminar un borrador: los enviados quedan como historia.")
+    with transaccion(con):
+        con.execute("UPDATE documentos SET presupuesto_id = NULL WHERE presupuesto_id = ?", (id_presupuesto,))
+        con.execute("DELETE FROM presupuestos WHERE id = ?", (id_presupuesto,))
+    return p["expediente_id"]
+
+
 def enviar(con, id_presupuesto: str, fecha: str | None = None) -> None:
     p = _obtener(con, id_presupuesto)
     if p["estado"] != "borrador":

@@ -1,10 +1,17 @@
-{% if plantillas_docx %}
-<form class="fila panel" method="post" action="{{ url_for('documento_generar', id_expediente=e.id) }}">
-  <input type="hidden" name="_token" value="{{ token }}">
-  {% if p %}<input type="hidden" name="presupuesto_id" value="{{ p.id }}">{% endif %}
-  <label>Generar documento<select name="plantilla">{% for n in plantillas_docx %}<option>{{ n }}</option>{% endfor %}</select></label>
-  <label class="check"><input type="checkbox" name="pdf" value="1" checked> también en PDF</label>
-  <button>Generar</button>
-  <span class="sub">Los datos del estudio se editan en <a href="{{ url_for('estudio') }}">Datos del estudio</a>.</span>
-</form>
-{% endif %}
+<div class="panel" id="documento">
+  <h2 style="margin-top:0">Documento Word / PDF</h2>
+  {% if plantillas_docx %}
+  <form class="fila" method="post" action="{{ url_for('documento_generar', id_expediente=e.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    {% if p %}<input type="hidden" name="presupuesto_id" value="{{ p.id }}">{% endif %}
+    <label>Plantilla<select name="plantilla">{% for n in plantillas_docx %}<option {{ 'selected' if p and 'presupuesto' in n.lower() }}>{{ n }}</option>{% endfor %}</select></label>
+    <label class="check"><input type="checkbox" name="pdf" value="1" checked> también en PDF</label>
+    <button class="primario">Generar</button>
+  </form>
+  <p class="sub">Se guarda en la carpeta del expediente: el .docx se puede retocar en Word. Los datos del estudio se editan en
+    <a href="{{ url_for('estudio') }}">Datos del estudio</a>.</p>
+  {% else %}
+  <p class="sub">No hay plantillas Word: ponlas en la carpeta de plantillas (Configuración → Este equipo) o abre la aplicación
+    normal, que crea las de ejemplo (presupuesto, hoja de encargo y proforma).</p>
+  {% endif %}
+</div>

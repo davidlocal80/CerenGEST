@@ -3,7 +3,8 @@ costes de referencia de los colegios.
 
 - La ESTIMACIÓN es la del estudio: partidas de superficie × módulo (€/m²):
   distribuida, no distribuida (garaje, porches ya al 50 %), rehabilitación,
-  demolición u otras. Los módulos por defecto se configuran por año.
+  demolición u otras. Los módulos propios del estudio (los de partida y los configurados) están en
+  euros de 2025 y se multiplican por el factor de actualización del año (el de la calculadora).
 - Los costes de referencia de los colegios NO entran en la estimación: se calculan
   aparte y solo se muestran para comparar (desviación en %).
   · COACYLE (Ávila, Burgos, Segovia, Soria, Valladolid) — CRC 2022:
@@ -207,8 +208,13 @@ def referencia_coal(e: EntradaPEM, fecha: date) -> dict:
 
 
 def calcular(e: EntradaPEM, modulos: dict[str, Decimal] | None = None, fecha: date | None = None,
-             colegios: list[str] | None = None, obras: list[dict] | None = None) -> ResultadoPEM:
-    """PEM del estudio y, aparte, la comparación con los colegios indicados (o el que toque)."""
+             colegios: list[str] | None = None, obras: list[dict] | None = None,
+             factor: Decimal = D(1)) -> ResultadoPEM:
+    """PEM del estudio y, aparte, la comparación con los colegios indicados (o el que toque).
+
+    `factor`: factor de actualización del año, que multiplica los módulos propios del estudio
+    (euros de 2025). Los costes de referencia ya vienen actualizados a la fecha.
+    """
     if e.tipologia not in TIPOLOGIAS:
         raise ValueError(f"Tipología desconocida: {e.tipologia}.")
     if not e.partidas:
@@ -221,7 +227,8 @@ def calcular(e: EntradaPEM, modulos: dict[str, Decimal] | None = None, fecha: da
         c = costes.partida(tipo, e.tipologia, e.calidad, fecha, obras)
         referencias[tipo] = c
     recomendados = {t: c.valor for t, c in referencias.items() if c.valor is not None}
-    modulos = {**MODULOS_DEFECTO, **recomendados, **(modulos or {})}
+    propios = {t: v * factor for t, v in {**MODULOS_DEFECTO, **(modulos or {})}.items()}
+    modulos = {**propios, **recomendados, **{t: v * factor for t, v in (modulos or {}).items()}}
     filas, pem, sup = [], D(0), D(0)
     for p in e.partidas:
         if p.tipo not in TIPOS_PARTIDA:
@@ -313,7 +320,10 @@ def guardar(con, id_expediente: str, e: EntradaPEM, fecha: date | None = None) -
     fecha = fecha or date.today()
     from . import costes
 
-    r = calcular(e, modulos_configurados(con, fecha.year), fecha, obras=costes.obras_como_fuentes(con))
+    from . import calculadora
+
+    r = calcular(e, modulos_configurados(con, fecha.year), fecha, obras=costes.obras_como_fuentes(con),
+                 factor=calculadora.cargar_config(con, fecha.year).factor)
     id_e = nuevo_id()
     with transaccion(con):
         con.execute("INSERT INTO pem_estimaciones (id, expediente_id, fecha, entrada, resultado, pem_cent, creado)"

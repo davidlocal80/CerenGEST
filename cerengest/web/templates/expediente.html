@@ -12,7 +12,7 @@
       {% if e.importe_cent %} · presupuesto {{ e.importe_cent | euros }}{% endif %}</p>
   </div>
   <div class="fila">
-  <a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button class="primario">Calcular honorarios</button></a>
+  <a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button class="primario" title="Abre la calculadora de honorarios">Nuevo presupuesto</button></a>
   <form class="fila" method="post" action="{{ url_for('expediente_categoria', id_expediente=e.id) }}">
     <input type="hidden" name="_token" value="{{ token }}">
     <label>Tipo de encargo<select name="categoria" onchange="this.form.submit()">
@@ -87,10 +87,10 @@
         <input type="hidden" name="_token" value="{{ token }}"><button class="enlace" title="{{ p.doc_archivo }}">{{ p.fecha_envio | fecha }} · abrir</button></form>
       {% elif p.fecha_envio %}{{ p.fecha_envio | fecha }} <a class="sub" href="{{ url_for('presupuesto', id_presupuesto=p.id) }}#envio">sin documento</a>{% endif %}</td></tr>
   {% else %}
-  <tr><td colspan="8" class="sub">Sin presupuestos. Pulsa «Calcular honorarios» para hacer el primero con la calculadora.</td></tr>
+  <tr><td colspan="8" class="sub">Sin presupuestos. Pulsa «Nuevo presupuesto» para hacer el primero con la calculadora de honorarios.</td></tr>
   {% endfor %}
 </table></div>
-<p><a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button>Nuevo presupuesto con la calculadora</button></a></p>
+<p><a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button>Nuevo presupuesto</button></a></p>
 {% if hitos %}
 <h2>Hitos de facturación</h2>
 <div class="tabla"><table>

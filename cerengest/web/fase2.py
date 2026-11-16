@@ -9,15 +9,15 @@ from decimal import Decimal
 from flask import abort, flash, redirect, render_template, request, url_for
 
 from .. import calculadora as calc
+from .. import estimacion_alta as alta
+from .. import estimacion_baja as baja
 from .. import presupuestos as pres
 from ..expedientes import leer_numero
 from ..terceros import DatoInvalido
+from .. import urbanismo
 
 ETIQUETAS_PRESUPUESTO = {"borrador": "Borrador", "enviado": "Enviado", "aceptado": "Aceptado",
                          "rechazado": "Rechazado", "sustituido": "Sustituido"}
-ETIQUETAS_BLOQUE_TAREA = {"TECNICO": "Técnico", "IMPREVISTO": "Imprevisto"}
-ETIQUETAS_UNIDAD = {"FIJO": "Fijo", "UD": "Por unidad", "M2": "Por 100 m²", "HA": "Por hectárea",
-                    "VISITA": "Por visita de obra"}
 
 
 def _num(texto, defecto=None) -> Decimal | None:
@@ -30,30 +30,20 @@ def _num(texto, defecto=None) -> Decimal | None:
         raise DatoInvalido(f"«{texto}» no es un número.") from exc
 
 
-def entrada_desde_formulario(form, cfg: calc.Config) -> calc.Entrada:
-    """Convierte el formulario de la calculadora en una Entrada."""
-    tipo = form.get("tipo", "")
-    niveles = {}
-    for factor in cfg.orden_factores:
-        nivel = form.get(f"factor:{factor}")
-        if nivel:
-            niveles[factor] = nivel
-    ajustes = {}
-    if form.get("_tareas"):
-        for orden in form.get("_tareas").split(","):
-            if not orden:
-                continue
-            incluir = form.get(f"incluir:{orden}") == "1"
-            horas = _num(form.get(f"horas:{orden}"))
-            if not incluir or horas is not None:
-                ajustes[int(orden)] = {"incluir": incluir, "horas": horas}
-    manuales = []
-    for i in range(1, 6):
-        horas = _num(form.get(f"manual_horas:{i}"))
-        if horas:
-            manuales.append({"bloque": form.get(f"manual_bloque:{i}", "TECNICO"),
-                             "tarea": form.get(f"manual_tarea:{i}", "").strip() or "Línea manual", "horas": horas})
-    descuento = _num(form.get("descuento"), Decimal(0))
+def _fases_del_formulario(form, prefijo: str, defecto: dict) -> dict | None:
+    if not any(f"{prefijo}{n}" in form for n in defecto):
+        return None
+    fases = {n: (_num(form.get(f"{prefijo}{n}"), Decimal(0)) / 100) for n in defecto}
+    if sum(fases.values()) > 1:
+        raise DatoInvalido("Las fases no pueden sumar más del 100 %.")
+    return None if fases == dict(defecto) else fases
+
+
+def entrada_desde_formulario(form, cfg: calc.Config, anterior: calc.Entrada | None = None) -> calc.Entrada:
+    """Convierte el formulario de la calculadora en una Entrada.
+
+    `anterior`: la entrada ya guardada; sus tareas conservan las horas que tenían en el catálogo.
+    """
     usos = []
     for i in range(4):
         sup, tip = _num(form.get(f"uso_sup:{i}")), form.get(f"uso_tip:{i}", "")
@@ -63,37 +53,97 @@ def entrada_desde_formulario(form, cfg: calc.Config) -> calc.Entrada:
                          "intervencion": form.get(f"uso_int:{i}", "Nueva planta")})
         elif sup and not tip:
             raise DatoInvalido(f"Fila {i + 1} de usos: elige el uso y la tipología.")
-    from .. import casa
+    factores_baja = {f: form.get(f"fb:{f}") for f in baja.FACTORES_COMPLEJIDAD + baja.FACTORES_RENDIMIENTO
+                     if form.get(f"fb:{f}") not in (None, "", "Medio")}
+    niveles_alta = {f: form.get(f"nivel_alta:{f}") for f, (_, niveles) in alta.FACTORES.items()
+                    if form.get(f"nivel_alta:{f}") and form.get(f"nivel_alta:{f}") != next(iter(niveles))}
 
-    factores_casa = {f: form.get(f"fc:{f}") for f in casa.FACTORES_COMPLEJIDAD + casa.FACTORES_RENDIMIENTO
-                     if form.get(f"fc:{f}") not in (None, "", "Medio")}
-    fases_casa = None
-    if any(f"fase:{n}" in form for n in casa.FASES_DEFECTO):
-        fases_casa = {n: (_num(form.get(f"fase:{n}"), Decimal(0)) / 100) for n in casa.FASES_DEFECTO}
-        if sum(fases_casa.values()) > 1:
-            raise DatoInvalido("Las fases no pueden sumar más del 100 %.")
-        if fases_casa == dict(casa.FASES_DEFECTO):
-            fases_casa = None
+    # Tareas: las marcadas del catálogo (o de la entrada anterior) y las líneas libres
+    previas = {t["id"]: t for t in (anterior.tareas if anterior else []) if t.get("id")}
+    tareas = []
+    for clave in (form.get("_tareas") or "").split(","):
+        if not clave or form.get(f"t_incluir:{clave}") != "1":
+            continue
+        cantidad = _num(form.get(f"t_cantidad:{clave}"))      # vacía = la de los datos del encargo
+        horas = _num(form.get(f"t_horas:{clave}"))
+        if clave in previas:
+            tareas.append({**previas[clave], "cantidad": cantidad, "horas": horas})
+        elif clave in cfg.catalogo:
+            tareas.append(calc.tarea_de_catalogo(cfg.catalogo[clave], cantidad, horas))
+    for i in range(1, 4):
+        nombre, horas = (form.get(f"libre_nombre:{i}") or "").strip(), _num(form.get(f"libre_horas:{i}"))
+        if nombre or horas:
+            if not (nombre and horas):
+                raise DatoInvalido(f"Línea libre {i}: escribe la tarea y sus horas.")
+            tareas.append({"id": None, "nombre": nombre, "unidad": "", "cantidad": None,
+                           "horas_fijas": horas, "horas_unidad": Decimal(0), "horas": None})
+
     return calc.Entrada(
-        modo=form.get("modo", "superficie"), usos=usos, factores_casa=factores_casa, fases_casa=fases_casa,
-        fuente_horas=form.get("fuente_horas") or "casa", horas_propias=_num(form.get("horas_propias")),
-        horas_doc=_num(form.get("horas_doc"), Decimal(0)), horas_do=_num(form.get("horas_do"), Decimal(0)),
-        importe_definitivo=_num(form.get("importe_definitivo")),
-        tipo=tipo, superficie=_num(form.get("superficie"), Decimal(0)), unidades=_num(form.get("unidades"), Decimal(0)),
+        tipo=form.get("tipo", ""), modo=form.get("modo", "tareas"), superficie=_num(form.get("superficie"), Decimal(0)),
         visitas=_num(form.get("visitas"), Decimal(0)), km_ida=_num(form.get("km_ida"), Decimal(0)),
-        viajes=_num(form.get("viajes")), pem=_num(form.get("pem")), suplidos=_num(form.get("suplidos"), Decimal(0)),
-        externalizado=_num(form.get("externalizado"), Decimal(0)), descuento_pct=descuento / 100,
-        plazo_semanas=_num(form.get("plazo_semanas")), niveles=niveles, subuso=form.get("subuso") or None,
-        ajustes=ajustes, manuales=manuales,
+        viajes=_num(form.get("viajes")), suplidos=_num(form.get("suplidos"), Decimal(0)),
+        externalizado=_num(form.get("externalizado"), Decimal(0)),
+        descuento_pct=_num(form.get("descuento"), Decimal(0)) / 100, plazo_semanas=_num(form.get("plazo_semanas")),
+        importe_definitivo=_num(form.get("importe_definitivo")),
+        unidades=_num(form.get("unidades"), Decimal(0)), otro_precio=_num(form.get("otro_precio")),
+        usos=usos, factores_baja=factores_baja, fases=_fases_del_formulario(form, "fase:", baja.FASES_DEFECTO),
+        pem=_num(form.get("pem")), tipologia_alta=form.get("tipologia_alta") or None, niveles_alta=niveles_alta,
+        fuente_horas=form.get("fuente_horas") or "baja", horas_propias=_num(form.get("horas_propias")),
+        horas_totales=_num(form.get("horas_totales")),
+        tareas=tareas,
+        urb_x=_num(form.get("urb_x"), Decimal(0)), urb_unidades=_num(form.get("urb_unidades"), Decimal(0)),
+        urb_factor=form.get("urb_factor") == "1", urb_opcionales=form.getlist("urb_opcional"),
+        urb_fases=_fases_del_formulario(form, "urb_fase:", urbanismo.FASES_DEFECTO),
+        urb_innovacion=_num(form.get("urb_innovacion"), Decimal(100)) / 100,
     )
 
 
-def registrar(app, con, ejecutar, volver):
-    from .. import casa
+def filas_tareas(con, cfg: calc.Config, categoria: str | None, entrada: calc.Entrada, nuevo: bool) -> tuple[list, list]:
+    """Filas de la tabla de tareas del presupuesto y líneas libres.
 
-    app.jinja_env.globals.update(CASA=casa, FUENTES_HORAS=calc.FUENTES_HORAS)
-    app.jinja_env.globals.update(ETIQUETAS_PRESUPUESTO=ETIQUETAS_PRESUPUESTO,
-                                 ETIQUETAS_BLOQUE_TAREA=ETIQUETAS_BLOQUE_TAREA, ETIQUETAS_UNIDAD=ETIQUETAS_UNIDAD)
+    Se ven las tareas del catálogo de la categoría del expediente, las de la del tipo y las comunes,
+    más las que ya tenga el presupuesto. En un presupuesto nuevo salen marcadas las que sugiere el tipo.
+    """
+    from .. import categorias as cat
+
+    nombres = cat.nombres(con)
+    tipo = cfg.tipos.get(entrada.tipo)
+    elegidas = {t["id"]: t for t in entrada.tareas if t.get("id")}
+    sugeridas = set(tipo.sugeridas) if (tipo and nuevo and not entrada.tareas) else set()
+    filas = []
+
+    def fila(clave, nombre, unidad, fijas, por_ud, nota, grupo, elegida):
+        marcada = elegida is not None or clave in sugeridas
+        escrita = elegida["cantidad"] if elegida else None
+        automatica = calc.cantidad_de(unidad, entrada)
+        cantidad = escrita if escrita is not None else automatica
+        return {"clave": clave, "nombre": nombre, "unidad": unidad, "horas_fijas": fijas, "horas_unidad": por_ud,
+                "nota": nota, "grupo": grupo, "marcada": marcada, "cantidad": escrita, "automatica": automatica,
+                "horas": elegida["horas"] if elegida else None, "calculadas": fijas + por_ud * cantidad}
+
+    orden = sorted(cfg.tareas_de(categoria, tipo.categoria if tipo else None),
+                   key=lambda t: (t.categoria is None, t.id not in sugeridas))
+    for t in orden:
+        previa = elegidas.pop(t.id, None)
+        fijas, por_ud = (previa["horas_fijas"], previa["horas_unidad"]) if previa else (t.horas_fijas, t.horas_unidad)
+        grupo = nombres.get(t.categoria, t.categoria) if t.categoria else "Comunes a todos los encargos"
+        filas.append(fila(t.id, t.nombre, t.unidad, fijas, por_ud, t.nota, grupo, previa))
+    for clave, t in elegidas.items():   # tareas del presupuesto que ya no están en el catálogo
+        filas.insert(0, fila(clave, t["nombre"], t.get("unidad") or "", t["horas_fijas"], t["horas_unidad"], None,
+                             "Del presupuesto (ya no están en el catálogo)", t))
+    libres = [t for t in entrada.tareas if not t.get("id")]
+    return filas, libres
+
+
+def tipos_del_expediente(cfg: calc.Config, e) -> dict[str, calc.TipoEncargo]:
+    """Tipos de la calculadora de la categoría del expediente (todos, si no tiene o no hay ninguno)."""
+    propios = {c: t for c, t in cfg.tipos.items() if e["categoria"] and t.categoria == e["categoria"]}
+    return propios or cfg.tipos
+
+
+def registrar(app, con, ejecutar, volver):
+    app.jinja_env.globals.update(BAJA=baja, ALTA=alta, URB=urbanismo, FUENTES_HORAS=calc.FUENTES_HORAS,
+                                 METODOS=calc.METODOS, ETIQUETAS_PRESUPUESTO=ETIQUETAS_PRESUPUESTO)
     app.jinja_env.filters["horas"] = lambda v: "" if v in (None, "") else f"{Decimal(str(v)):.1f}".replace(".", ",")
     app.jinja_env.filters["pct"] = lambda v: "" if v in (None, "") else f"{Decimal(str(v)) * 100:.1f} %".replace(".", ",")
     app.jinja_env.filters["tipo_de_entrada"] = lambda t: json.loads(t).get("tipo", "") if t else ""
@@ -118,6 +168,18 @@ def registrar(app, con, ejecutar, volver):
                                pendientes=pres.pendientes_respuesta(con, 15), estadisticas=pres.estadisticas(con),
                                caducado=pres.caducado)
 
+    def pantalla(e, cfg, entrada, p=None, r=None, **extra):
+        filas, libres = filas_tareas(con, cfg, e["categoria"], entrada, nuevo=p is None and r is None)
+        tipos = tipos_del_expediente(cfg, e)
+        if entrada.tipo in cfg.tipos and entrada.tipo not in tipos:
+            tipos = {entrada.tipo: cfg.tipos[entrada.tipo], **tipos}
+        tipo = cfg.tipos.get(entrada.tipo)
+        automaticas = calc.lineas_de_tareas(
+            [calc.tarea_de_catalogo(cfg.catalogo[i]) for i in (tipo.sugeridas if tipo else []) if i in cfg.catalogo],
+            entrada, cfg.tarifa)
+        return render_template("calculadora.html", e=e, cfg=cfg, entrada=entrada, p=p, r=r, tipos=tipos,
+                               filas_tareas=filas, libres=libres, automaticas=automaticas, **extra)
+
     @app.get("/expedientes/<id_expediente>/presupuesto/nuevo")
     def presupuesto_nuevo(id_expediente):
         e = con.execute("SELECT * FROM expedientes WHERE id = ?", (id_expediente,)).fetchone() or abort(404)
@@ -125,16 +187,17 @@ def registrar(app, con, ejecutar, volver):
         if not cfg.tipos:
             flash("Antes de presupuestar hay que configurar al menos un tipo de encargo en la calculadora.", "error")
             return redirect(url_for("calculadora_config"))
-        from .. import categorias as cat
-
-        de_su_categoria = [t for t in cfg.tipos if e["categoria"] and cat.de_tipo(t) == e["categoria"]]
-        tipo = (request.args.get("tipo") or (e["tipo_encargo"] if e["tipo_encargo"] in cfg.tipos else None)
-                or (de_su_categoria[0] if de_su_categoria else next(iter(cfg.tipos))))
+        tipos = tipos_del_expediente(cfg, e)
+        pedido = request.args.get("tipo")
+        tipo = ((pedido if pedido in cfg.tipos else None)
+                or (e["tipo_encargo"] if e["tipo_encargo"] in tipos else None) or next(iter(tipos)))
         from .. import expedientes as exp
 
         pem_ficha = exp.ficha(con, id_expediente).get("obra.pem")
-        entrada = calc.Entrada(tipo=tipo, modo="superficie", pem=Decimal(pem_ficha) if pem_ficha else None)
-        return render_template("calculadora.html", e=e, cfg=cfg, entrada=entrada, p=None, r=None, editable=True)
+        modo = request.args.get("modo") if request.args.get("modo") in calc.MODOS else cfg.tipos[tipo].modo
+        entrada = calc.Entrada(tipo=tipo, modo=modo, pem=Decimal(pem_ficha) if pem_ficha else None,
+                               fases=cfg.tipos[tipo].fases)
+        return pantalla(e, cfg, entrada, editable=True)
 
     @app.post("/expedientes/<id_expediente>/presupuesto")
     def presupuesto_crear(id_expediente):
@@ -157,16 +220,16 @@ def registrar(app, con, ejecutar, volver):
                             (id_presupuesto,)).fetchall()
         docs_p = con.execute("SELECT * FROM documentos WHERE presupuesto_id = ? ORDER BY generado DESC",
                              (id_presupuesto,)).fetchall()
-        return render_template("calculadora.html", e=e, cfg=cfg, entrada=entrada, p=p, r=json.loads(p["resultado"]),
-                               editable=p["estado"] == "borrador", hitos=hitos, caducado=pres.caducado(p),
-                               docs_presupuesto=docs_p, doc_enviado=pres.documento_enviado(con, p),
-                               hoy_iso=date.today().isoformat())
+        return pantalla(e, cfg, entrada, p=p, r=json.loads(p["resultado"]), editable=p["estado"] == "borrador",
+                        hitos=hitos, caducado=pres.caducado(p), docs_presupuesto=docs_p,
+                        doc_enviado=pres.documento_enviado(con, p), hoy_iso=date.today().isoformat())
 
     @app.post("/presupuestos/<id_presupuesto>/recalcular")
     def presupuesto_recalcular(id_presupuesto):
         p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_presupuesto,)).fetchone() or abort(404)
         try:
-            entrada = entrada_desde_formulario(request.form, calc.cargar_config(con, int(p["fecha"][:4])))
+            entrada = entrada_desde_formulario(request.form, calc.cargar_config(con, int(p["fecha"][:4])),
+                                               calc.Entrada.desde_json(p["entrada"]))
         except DatoInvalido as exc:
             flash(str(exc), "error")
             return volver()
@@ -184,6 +247,10 @@ def registrar(app, con, ejecutar, volver):
         elif accion == "rechazar":
             ejecutar(pres.rechazar, con, id_presupuesto, request.form.get("fecha") or None,
                      request.form.get("motivo") or None, ok="Marcado como rechazado.")
+        elif accion == "borrar":
+            id_e, ok = ejecutar(pres.borrar, con, id_presupuesto, ok="Borrador eliminado.")
+            if ok:
+                return redirect(url_for("expediente", id_expediente=id_e))
         elif accion == "nueva_version":
             id_nuevo, ok = ejecutar(pres.nueva_version, con, id_presupuesto, ok="Nueva versión creada como borrador.")
             if ok:
@@ -198,10 +265,18 @@ def registrar(app, con, ejecutar, volver):
         anio = int(request.args.get("anio") or date.today().year)
         cfg = calc.cargar_config(con, anio)
         tipo_sel = request.args.get("tipo") or (next(iter(cfg.tipos)) if cfg.tipos else None)
-        tareas = con.execute("SELECT * FROM plantillas_tareas WHERE tipo = ? ORDER BY orden", (tipo_sel,)).fetchall()
         grupos = sorted({g for g, in con.execute("SELECT DISTINCT grupo FROM fases_facturacion")} | {"TRABAJO"})
+        from .. import categorias as cat
+
+        categorias = cat.lista(con, todas=True)
+        nombres = {k["codigo"]: k["nombre"] for k in categorias}
+        cat_sel = request.args.get("categoria")
+        if cat_sel is None and tipo_sel in cfg.tipos:
+            cat_sel = cfg.tipos[tipo_sel].categoria or ""
+        catalogo = sorted(cfg.catalogo.values(), key=lambda t: (nombres.get(t.categoria, "~") if t.categoria else "", t.nombre))
         return render_template("calculadora_config.html", cfg=cfg, anio=anio, parametros=calc.PARAMETROS,
-                               tipo_sel=tipo_sel, tareas=tareas, grupos=grupos)
+                               tipo_sel=tipo_sel, grupos=grupos, categorias=categorias, nombres_cat=nombres,
+                               catalogo=catalogo, cat_sel=cat_sel or "")
 
     @app.post("/calculadora/parametros")
     def calculadora_parametros():
@@ -211,29 +286,48 @@ def registrar(app, con, ejecutar, volver):
             if clave in request.form:
                 _, ok = ejecutar(calc.guardar_parametro, con, anio, clave, request.form[clave].strip())
                 errores += not ok
+        for codigo in request.form.getlist("precio_tipo"):
+            _, ok = ejecutar(calc.guardar_precio, con, anio, codigo, request.form.get(f"precio_fijo:{codigo}"),
+                             request.form.get(f"precio_unidad:{codigo}"))
+            errores += not ok
         if not errores:
-            flash(f"Parámetros de {anio} guardados.", "ok")
+            flash(f"Precios y parámetros de {anio} guardados.", "ok")
         return volver()
 
     @app.post("/calculadora/tipo")
     def calculadora_tipo():
         f = request.form
-        ejecutar(calc.guardar_tipo, con, f.get("codigo"), f.get("descripcion"), f.get("viajes_defecto"),
-                 f.get("unidades"), f.get("grupo_fases"), ok="Tipo de encargo guardado.")
-        return redirect(url_for("calculadora_config", tipo=(f.get("codigo") or "").strip().upper()))
+        codigo = (f.get("codigo") or "").strip().upper()
+        fases = None
+        if f.get("metodo") == "superficie":
+            fases = _fases_del_formulario(f, "fase_tipo:", baja.FASES_DEFECTO)
+        _, ok = ejecutar(calc.guardar_tipo, con, codigo, f.get("descripcion"), f.get("viajes_defecto"),
+                         f.get("unidades"), f.get("grupo_fases"), f.get("metodo") or None, f.get("categoria") or None,
+                         f.get("documento_urbanismo") or None, fases,
+                         f.getlist("sugerida") if f.get("_sugeridas") else None)
+        if ok:
+            flash("Tipo de encargo guardado.", "ok")
+        return redirect(url_for("calculadora_config", tipo=codigo, anio=f.get("anio") or None))
+
+    @app.post("/calculadora/inicial")
+    def calculadora_inicial():
+        hechos, ok = ejecutar(calc.cargar_configuracion_inicial, con)
+        if ok:
+            flash(f"Configuración inicial: {hechos['tipos']} tipos y {hechos['tareas']} tareas añadidos."
+                  if hechos["tipos"] + hechos["tareas"] else "Ya estaba todo: no se ha cambiado nada.", "ok")
+        return volver()
 
     @app.post("/calculadora/tarea")
     def calculadora_tarea():
         f = request.form
-        datos = (f.get("bloque"), f.get("tarea"), f.get("horas_fijas"), f.get("horas_unidad"), f.get("unidad"),
-                 f.get("nota") or None, f.get("fase_arq") or None)
-        if f.get("borrar"):
-            ejecutar(calc.borrar_tarea, con, f["id"], ok="Tarea quitada de la plantilla.")
-        elif f.get("id"):
-            ejecutar(calc.modificar_tarea, con, f["id"], *datos, ok="Tarea guardada.")
+        if f.get("quitar"):
+            ejecutar(calc.quitar_tarea, con, f["id"], ok="Tarea quitada del catálogo.")
         else:
-            ejecutar(calc.nueva_tarea, con, f.get("tipo"), *datos, ok="Tarea añadida.")
-        return volver()
+            ejecutar(calc.guardar_tarea, con, f.get("id") or None, f.get("categoria") or None, f.get("nombre"),
+                     f.get("unidad"), f.get("horas_fijas"), f.get("horas_unidad"), f.get("nota") or None,
+                     ok="Tarea guardada." if f.get("id") else "Tarea añadida al catálogo.")
+        return redirect(url_for("calculadora_config", anio=f.get("anio") or None, categoria=f.get("ver") or None)
+                        + "#catalogo")
 
 
 def _euros_decimal(v) -> str:

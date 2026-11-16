@@ -74,3 +74,12 @@ def test_validaciones():
         pem.calcular(EntradaPEM([Partida("distribuida", D(0))]))
     with pytest.raises(ValueError):
         pem.calcular(EntradaPEM([Partida("distribuida", D(10))], tipologia="castillo"))
+
+
+def test_factor_de_actualizacion_en_los_modulos_propios():
+    """Los módulos propios del estudio (euros de 2025) se multiplican por el factor del año."""
+    from decimal import Decimal
+
+    e = EntradaPEM([Partida("demolicion", Decimal(100))], tipologia="unifamiliar_aislada")
+    base = pem.calcular(e, modulos={"demolicion": Decimal(100)}).pem
+    assert pem.calcular(e, modulos={"demolicion": Decimal(100)}, factor=Decimal("1.1")).pem == base * Decimal("1.1")

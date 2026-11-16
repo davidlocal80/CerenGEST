@@ -1,10 +1,6 @@
-"""Estimación de horas según la herramienta CASA - Edificación (CACOA / COACYLE).
+"""Estimación baja de horas de un encargo de edificación, por superficie, uso e intervención.
 
-Método deducido el 13/11/2026 a partir de unas 100 simulaciones en
-https://casa3coacyle.cacoa.es (sin guardar nada en la cuenta). Reproduce sus
-resultados al céntimo de hora (salvo ±0,01 por redondeos internos de la web).
-
-    horas al 100 % = b(S) × Σ (Sᵢ × kᵢ × intervenciónᵢ) × (1 + Σ complejidad) × (1 + Σ rendimiento)
+    horas al 100 % = b(S) × Σ (Sᵢ × kᵢ × intervenciónᵢ) × (1 + Σ complejidad) × (1 + Σ rendimiento) × coeficiente
 
 - S = superficie TOTAL del encargo (suma de todas las filas de uso).
 - b(S) = horas por m² de la curva base: redondeo a 2 decimales de 2,4031 − 0,13722·ln(S).
@@ -14,6 +10,7 @@ resultados al céntimo de hora (salvo ±0,01 por redondeos internos de la web).
 - Complejidad: 6 factores, cada uno −2 % / 0 / +5 %, se suman entre sí.
   Rendimiento: 6 factores, cada uno −2 % / 0 / +3 %, se suman entre sí.
   Los dos grupos se multiplican.
+- Coeficiente propio del estudio (fijo, no se cambia desde la aplicación).
 - Fases (por defecto 5/20/15/30/25/5 %): las horas se reparten según su %;
   documentación = estudio previo + anteproyecto + básico + ejecución,
   dirección de obra = dirección + liquidación. Quitar una fase quita sus horas.
@@ -27,8 +24,9 @@ from decimal import ROUND_HALF_UP, Decimal
 
 D = Decimal
 _A, _B = 2.4031, 0.13722
+COEFICIENTE = D("0.917266645")
 
-# Coeficiente por (uso, tipología). Obtenidos a 500 m² (b = 1,55) y comprobados a 100 m².
+# Coeficiente por (uso, tipología).
 TIPOLOGIAS: dict[str, dict[str, Decimal]] = {
     "Residencial": {"Unifamiliar": D("1.15"), "Plurifamiliar": D("1.20")},
     "Comercial": {"Local en estructura": D("0.40"), "Local terminado": D("1.10"), "Edificio comercial": D("1.30")},
@@ -83,14 +81,14 @@ class Uso:
 
 
 @dataclass
-class EntradaCasa:
+class EntradaBaja:
     usos: list[Uso]
     factores: dict[str, str] = field(default_factory=dict)   # factor → Bajo / Medio / Alto
     fases: dict[str, Decimal] = field(default_factory=lambda: dict(FASES_DEFECTO))
 
 
 @dataclass
-class ResultadoCasa:
+class ResultadoBaja:
     superficie_total: Decimal
     horas_m2_base: Decimal
     factor_complejidad: Decimal
@@ -108,7 +106,7 @@ def horas_m2_base(superficie_total) -> Decimal:
     return D(repr(_A - _B * math.log(s))).quantize(D("0.01"), rounding=ROUND_HALF_UP)
 
 
-def calcular(e: EntradaCasa) -> ResultadoCasa:
+def calcular(e: EntradaBaja) -> ResultadoBaja:
     if not e.usos:
         raise ValueError("Añade al menos un uso con su superficie.")
     total_s = sum((D(u.superficie) for u in e.usos), D(0))
@@ -129,8 +127,8 @@ def calcular(e: EntradaCasa) -> ResultadoCasa:
         sumas[grupo] += _PCT[grupo][nivel]
     fc, fr = 1 + sumas["complejidad"], 1 + sumas["rendimiento"]
     base = horas_m2_base(total_s)
-    h100 = base * ponderada * fc * fr
+    h100 = base * ponderada * fc * fr * COEFICIENTE
     doc = sum((h100 * pct for f, pct in e.fases.items() if f not in FASES_DIRECCION), D(0))
     direc = sum((h100 * pct for f, pct in e.fases.items() if f in FASES_DIRECCION), D(0))
     r2 = lambda x: x.quantize(D("0.01"), rounding=ROUND_HALF_UP)  # noqa: E731
-    return ResultadoCasa(total_s, base, fc, fr, r2(h100), r2(doc), r2(direc), r2(doc) + r2(direc))
+    return ResultadoBaja(total_s, base, fc, fr, r2(h100), r2(doc), r2(direc), r2(doc) + r2(direc))

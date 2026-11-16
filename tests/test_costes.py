@@ -25,7 +25,7 @@ def test_vivienda_aislada_media_mediana_de_ocho_fuentes():
 
 def test_proporciones_y_estudio():
     nd = costes.partida("no_distribuida", "unifamiliar_aislada", "media", HOY)
-    assert {f["id"] for f in nd.fuentes} == {"modulos_arquicostes", "coal_ratio", "coacyle_ratio", "estudio"}
+    assert {f["id"] for f in nd.fuentes} == {"modulos_cype", "coal_ratio", "coacyle_ratio", "estudio"}
     assert nd.valor == 740
     assert costes.partida("demolicion", "unifamiliar_aislada", "alta", HOY).valor == 100
     # el módulo del estudio solo cuenta como fuente en calidad media

@@ -36,14 +36,14 @@
       }
     },
     {
-      "id": "modulos_arquicostes",
+      "id": "modulos_cype",
       "nombre": "CYPE, Generador de precios: módulos de costes de referencia según usos",
       "fecha": "2026-01",
       "tipo": "PEM",
       "factor_pem": 1,
       "actualizar_ipc": false,
       "ambito": "España; ubicación y parámetros de mercado del PDF desconocidos",
-      "nota": "PDF «Arquitectura residencial / no residencial» aportado por el estudio (subusos de ArquiCOSTES, que usa CYPE). Según CYPE incluyen ejecución material y costes indirectos, sin gastos generales, beneficio ni IVA. Calidad básica < percentil 30 del mercado; media entre 30 y 70 (autopromoción unifamiliar); alta > 70.",
+      "nota": "PDF «Arquitectura residencial / no residencial» aportado por el estudio (subusos de CYPE). Según CYPE incluyen ejecución material y costes indirectos, sin gastos generales, beneficio ni IVA. Calidad básica < percentil 30 del mercado; media entre 30 y 70 (autopromoción unifamiliar); alta > 70.",
       "valores": {
         "unifamiliar_aislada": {
           "basica": 1037.39,

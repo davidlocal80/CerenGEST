@@ -117,3 +117,6 @@ a.enlace-cifra:hover { border-color: var(--acento); }
 /* Casilla que hay que corregir tras un error al guardar */
 .con-error input, .con-error select { border-color: var(--error); background: var(--error-fondo); }
 .con-error { color: var(--error); }
+
+/* Botón de una acción que borra */
+button.peligro { color: var(--error); border-color: var(--error); background: var(--error-fondo); }

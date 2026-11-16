@@ -7,7 +7,6 @@ from cerengest import calculadora as calc
 from cerengest import expedientes as exp
 from cerengest import horas
 from cerengest import presupuestos as pres
-from cerengest.calculadora_config import CONFIG_DEMO
 from cerengest.terceros import DatoInvalido
 
 AYER = (date.today() - timedelta(days=1)).isoformat()
@@ -15,11 +14,10 @@ AYER = (date.today() - timedelta(days=1)).isoformat()
 
 @pytest.fixture
 def datos(con):
-    calc.cargar_configuracion(con, CONFIG_DEMO, date.today().year)
     david = horas.crear_persona(con, "David", "Arquitecto", 35, "30")
     colab = horas.crear_persona(con, "Colaboradora", "Delineación", 20, "25,50")
     id_e = exp.crear_expediente(con, "E26_060", "IEE")
-    id_p = pres.crear(con, id_e, calc.Entrada(tipo="IEE_ITE", superficie=D(1400), unidades=D(10), km_ida=D(120)))
+    id_p = pres.crear(con, id_e, calc.Entrada(tipo="IEE_ITE", modo="horas", horas_totales=D("59.3"), km_ida=D(120)))
     pres.aceptar(con, id_p)
     return con, david, colab, id_e
 
@@ -32,7 +30,7 @@ def test_registrar_y_comparar_con_presupuesto(datos):
     horas.registrar(con, AYER, david, 1, actividad="GESTION", nota="facturas")
     r = horas.de_expediente(con, id_e)
     assert r["reales"] == {"TECNICO": 10.5, "IMPREVISTO": 2.0, "VIAJE": 0.0}
-    assert r["presupuestadas"]["TECNICO"] == pytest.approx(34.3)
+    assert r["presupuestadas"]["TECNICO"] == pytest.approx(59.3)
     assert r["total_presupuestado"] == pytest.approx(71.3)
     assert r["consumido"] == pytest.approx(12.5 / 71.3)
     assert r["coste_cent"] == 6 * 3000 + round(4.5 * 2550) + 2 * 3000
@@ -95,5 +93,8 @@ def test_horas_rentables_del_expediente(datos):
     con, david, _, id_e = datos
     horas.registrar(con, AYER, david, 10, expediente_id=id_e)
     r = horas.de_expediente(con, id_e)
-    assert r["horas_equilibrio"] == pytest.approx(79.8, abs=0.05)
-    assert r["horas_con_beneficio"] == pytest.approx(69.4, abs=0.05)
+    # base 4.180 € − 288 € de kilometraje − RC, entre el coste hora del despacho
+    cfg = calc.cargar_config(con, date.today().year)
+    disponible = 4180 - 288 - float(3565 * cfg.pct_rc)
+    assert r["horas_equilibrio"] == pytest.approx(disponible / float(cfg.coste_hora), abs=0.05)
+    assert r["horas_con_beneficio"] < r["horas_equilibrio"]

@@ -127,6 +127,7 @@ def _datos_presupuesto(p) -> dict:
     r = json.loads(p["resultado"])
     entrada = json.loads(p["entrada"])
     incluidas = [l for l in r["lineas"] if Decimal(l["horas_finales"]) > 0]
+    superficie = sum((Decimal(u["superficie"]) for u in entrada.get("usos", [])), Decimal(0))
     tipo_iva = Decimal(r["iva"]) / Decimal(r["base"]) if Decimal(r["base"]) else Decimal(0)
     return {
         "version": p["version"], "fecha": fecha_larga(date.fromisoformat(p["fecha"])),
@@ -143,8 +144,8 @@ def _datos_presupuesto(p) -> dict:
                    "total": euros(Decimal(f["importe"]) + _r2(Decimal(f["importe"]) * tipo_iva))} for f in r["fases"]],
         "notas": p["notas"] or "",
         "plazo_semanas": numero(entrada["plazo_semanas"]) if entrada.get("plazo_semanas") else "",
-        "superficie": numero(entrada["superficie"]) if Decimal(entrada["superficie"]) else "",
-        "unidades": numero(entrada["unidades"]) if Decimal(entrada["unidades"]) else "",
+        "superficie": numero(superficie) if superficie else "",
+        "unidades": numero(entrada["unidades"]) if Decimal(entrada.get("unidades", "0")) else "",
     }
 
 

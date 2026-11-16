@@ -1,18 +1,26 @@
-"""Calculadora de honorarios por horas (reproduce HONORARIOS_2026_2.xlsx).
+"""Calculadora de honorarios.
 
-Cálculo, igual que la hoja CALCULADORA:
-- Cada tarea de la plantilla del tipo: (horas fijas + horas/unidad × cantidad) × factor,
-  donde la cantidad depende de la unidad (M2 = m²/100, HA = m²/10.000, UD = unidades,
-  VISITA = visitas de obra, FIJO = 1) y el factor = (1 + Σ complejidad) × (1 + Σ rendimiento).
-- Cada tarea se puede quitar o ajustar a mano; se pueden añadir líneas manuales.
-- Viajes = los indicados o (viajes por defecto del tipo + visitas de obra).
+Formas de cálculo de un presupuesto:
+- «superficie» (edificación): horas de la estimación baja (por superficie, uso e intervención) y de la
+  estimación alta (por superficie, PEM y tipología); se elige una, la media o unas horas propias.
+- «urbanismo»: horas del documento de urbanismo (plan parcial, estudio de detalle…).
+- «horas» (automático): las tareas que sugiere el tipo, con la cantidad que sale de los datos del encargo
+  (superficie, unidades, visitas); se pueden escribir otras horas totales.
+- «tareas» (manual): se eligen tareas del catálogo una a una; la cantidad sale igual de los datos del
+  encargo y se puede cambiar; las horas se pueden corregir y se pueden añadir líneas libres.
+- «precio»: precio cerrado del tipo (fijo + por unidad), o otro precio para ese encargo.
+En las tareas, horas = horas fijas + horas por unidad × cantidad.
+
+Después, igual en todos:
+- Viajes = los indicados o (viajes por defecto del tipo + visitas).
   Horas de viaje = viajes × km ida × 2 / velocidad. Se cobran a tarifa × % de viaje.
-- Honorarios = (h técnicas + h imprevistos) × tarifa + importe de viajes.
-- + RC (% s/ honorarios) + kilometraje + externalizado × (1 + % gestión) − descuento.
-- Base imponible = redondeo hacia arriba al múltiplo configurado. IVA sobre la base.
-  Los suplidos van aparte, sin IVA.
+- Honorarios = horas × tarifa + importe de viajes; + RC (% s/ honorarios) + kilometraje
+  + externalizado × (1 + % gestión) − descuento. Base imponible redondeada hacia arriba.
+  IVA sobre la base; los suplidos van aparte, sin IVA. El precio cerrado no lleva RC ni redondeo.
+- Los importes de la configuración (tarifa, €/km, precios cerrados) están en euros de 2025 y se
+  multiplican por el factor de actualización del año.
 
-Todo con Decimal para que coincida céntimo a céntimo con Excel.
+Todo con Decimal.
 """
 
 from __future__ import annotations
@@ -21,20 +29,21 @@ import json
 from dataclasses import asdict, dataclass, field
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 
+from . import estimacion_alta, estimacion_baja, urbanismo
 from .bd import nuevo_id, transaccion
 from .terceros import DatoInvalido
 
 D = Decimal
 CERO = D(0)
-UNIDADES = ("FIJO", "UD", "M2", "HA", "VISITA")
-BLOQUES = ("TECNICO", "IMPREVISTO")
 
-# Parámetros anuales y su valor si no se han configurado.
+# Parámetros anuales y su valor si no se han configurado. Un año sin valor usa el del último año
+# anterior que lo tenga.
 PARAMETROS = {
+    "factor_actualizacion": ("1", "Factor de actualización de precios (base 2025 = 1)"),
     "tarifa_modo": ("MANUAL", "MANUAL = tarifa manual; COSTE = tarifa sugerida por el coste hora"),
-    "tarifa_manual": ("50", "Tarifa horaria manual (€/h)"),
+    "tarifa_manual": ("50", "Tarifa horaria (€/h de 2025)"),
+    "eur_km": ("0.30", "Kilometraje (€/km de 2025)"),
     "impuestos": ("0.20", "Impuestos sobre beneficio (tanto por uno)"),
-    "eur_km": ("0.30", "Kilometraje (€/km)"),
     "velocidad": ("80", "Velocidad media para el tiempo de viaje (km/h)"),
     "viaje_pct": ("1", "Parte de la tarifa que se cobra por el tiempo de viaje"),
     "prima_rc": ("2500", "Prima anual del seguro de RC (€)"),
@@ -46,25 +55,77 @@ PARAMETROS = {
     "beneficio_coste": ("0.15", "Beneficio sobre el coste para la tarifa sugerida"),
     "semanas_anio": ("46", "Semanas de trabajo al año"),
     "externalizado_pct": ("0.10", "Recargo de gestión sobre trabajos externalizados"),
-    "arq_a": ("3.64243385", "ArquiCOSTES: constante a (superficie)"),
-    "arq_b": ("4.20245448", "ArquiCOSTES: constante b (PEM en miles)"),
-    "arq_c": ("29.26160007", "ArquiCOSTES: constante c (fija)"),
-    "arq_e": ("0.88", "ArquiCOSTES: exponente"),
 }
 
+# Forma de cálculo de cada tipo de encargo → modo con el que se abre la calculadora.
+# Además, cualquier presupuesto se puede hacer por tareas o «por horas».
+METODOS = {
+    "superficie": ("Por superficie y uso (estimaciones baja y alta, con el PEM)", "superficie"),
+    "urbanismo": ("Por documento de urbanismo (plan general, parcial, estudio de detalle, reparcelación…)",
+                  "urbanismo"),
+    "tareas": ("Por tareas del catálogo", "tareas"),
+    "precio": ("Precio cerrado: fijo + importe por unidad", "precio"),
+}
+MODOS = ("superficie", "urbanismo", "tareas", "precio", "horas")
 
-# --- Configuración ----------------------------------------------------------------
+
+def cantidad_de(unidad: str, e: "Entrada") -> Decimal:
+    """Cantidad de una tarea según su unidad y los datos del encargo.
+
+    m² → superficie; ha → superficie / 10.000; visitas → visitas; fija → 1; cualquier otra unidad
+    (viviendas, propietarios, planos…) → las unidades del encargo.
+    """
+    u = (unidad or "").strip().lower()
+    if not u:
+        return D(1)
+    if u in ("m²", "m2", "metros cuadrados"):
+        return e.superficie
+    if u in ("ha", "hectáreas", "hectareas"):
+        return e.superficie / 10000
+    if u.startswith("visita"):
+        return e.visitas
+    return e.unidades
+FUENTES_HORAS = {"baja": "Estimación baja", "alta": "Estimación alta", "media": "Media de las dos",
+                 "propias": "Mis horas"}
+# Grupos de fases de la estimación alta según las fases de la estimación baja que entran en el encargo
+_GRUPOS_FASES = {"EP_AP": ("Estudio previo", "Anteproyecto"), "BASICO": ("Proyecto básico",),
+                 "EJECUCION": ("Proyecto de ejecución",), "DO": ("Dirección de obra",),
+                 "LIQ": ("Liquidación de obra",)}
+
+
+def categoria_por_defecto(con, codigo: str) -> str | None:
+    """Categoría del expediente a la que pertenece un tipo (deducida de su código)."""
+    from . import categorias
+
+    categoria = categorias.de_tipo(codigo)
+    return categoria if categoria and categorias.existe(con, categoria) else None
+
+
+def metodo_por_defecto(codigo: str, categoria: str | None) -> str:
+    """Edificación → superficie; urbanismo con documento → urbanismo; CEE de piso y de unifamiliar →
+    precio cerrado; resto → tareas."""
+    from . import calculadora_inicial
+
+    if urbanismo.documento_de(codigo):
+        return "urbanismo"
+    if codigo in calculadora_inicial.PRECIOS:
+        return "precio"
+    if categoria == "EDIFICACION":
+        return "superficie"
+    return "tareas"
+
+
+# --- Configuración ----------------------------------------------------------------------------
 
 @dataclass
-class Tarea:
-    orden: int
-    bloque: str
-    tarea: str
+class TareaCatalogo:
+    id: str
+    categoria: str | None        # None = común a todas
+    nombre: str
+    unidad: str                  # «» = tarea fija
     horas_fijas: Decimal
     horas_unidad: Decimal
-    unidad: str
     nota: str | None = None
-    fase_arq: str | None = None
 
 
 @dataclass
@@ -74,8 +135,18 @@ class TipoEncargo:
     viajes_defecto: Decimal
     unidades: str | None
     grupo_fases: str
-    contraste: str | None
-    tareas: list[Tarea] = field(default_factory=list)
+    metodo: str = "tareas"
+    categoria: str | None = None
+    precio_fijo: Decimal = CERO          # precio cerrado (euros de 2025, sin IVA)
+    precio_unidad: Decimal = CERO
+    documento_urbanismo: str | None = None
+    fases: dict[str, Decimal] | None = None        # fases de edificación que incluye (None = todas)
+    sugeridas: list[str] = field(default_factory=list)   # ids de tareas del catálogo
+
+    @property
+    def modo(self) -> str:
+        """Modo con el que se abre la calculadora para este tipo."""
+        return METODOS.get(self.metodo, METODOS["tareas"])[1]
 
 
 @dataclass
@@ -84,16 +155,15 @@ class Config:
     p: dict[str, Decimal | str]
     tipos: dict[str, TipoEncargo]
     fases: dict[str, list[tuple[str, Decimal]]]          # grupo → [(nombre, pct)]
-    factores: dict[str, dict[str, Decimal]]              # factor → {nivel: incremento}
-    grupo_factor: dict[str, str]                         # factor → complejidad/rendimiento
-    orden_factores: list[str]
-    subusos: dict[str, Decimal]
-    arq_fases: list[tuple[str, Decimal, bool, str]]
-    arq_distancias: list[tuple[Decimal, Decimal]]
+    catalogo: dict[str, TareaCatalogo]
     coste_personal: list[dict]
     coste_indirecto: list[dict]
 
-    # Coste hora del despacho (hoja COSTE HORA)
+    @property
+    def factor(self) -> Decimal:
+        return self.p["factor_actualizacion"]
+
+    # Coste hora del despacho
     @property
     def horas_produccion(self) -> Decimal:
         return sum((D(str(c["jornada_h"])) * D(str(c["pct_facturable"])) * D(str(c["personas"]))
@@ -127,54 +197,77 @@ class Config:
 
     @property
     def tarifa(self) -> Decimal:
-        return self.tarifa_sugerida if self.p["tarifa_modo"] == "COSTE" else self.p["tarifa_manual"]
+        """Tarifa del año: la manual (euros de 2025 × factor) o la sugerida por el coste hora."""
+        return self.tarifa_sugerida if self.p["tarifa_modo"] == "COSTE" else self.p["tarifa_manual"] * self.factor
+
+    @property
+    def eur_km(self) -> Decimal:
+        return self.p["eur_km"] * self.factor
 
     @property
     def pct_rc(self) -> Decimal:
         fact = self.p["facturacion_anual"]
         return (self.p["prima_rc"] / fact if fact else CERO) + self.p["franquicia"] + self.p["cese"]
 
+    def precio_cerrado(self, tipo: TipoEncargo, unidades: Decimal) -> Decimal:
+        return (tipo.precio_fijo + tipo.precio_unidad * unidades) * self.factor
+
+    def tareas_de(self, *categorias: str | None) -> list[TareaCatalogo]:
+        """Tareas del catálogo de esas categorías y las comunes."""
+        return [t for t in self.catalogo.values() if t.categoria is None or t.categoria in categorias]
+
+
+def _hasta_el_anio(filas, anio: int, clave) -> dict:
+    """De filas ordenadas por año, la última de cada clave con año ≤ `anio`."""
+    vistos: dict = {}
+    for f in filas:
+        if f["anio"] <= anio:
+            vistos[clave(f)] = f
+    return vistos
+
 
 def cargar_config(con, anio: int) -> Config:
-    filas = dict(con.execute("SELECT clave, valor FROM calc_parametros WHERE anio = ?", (anio,)).fetchall())
+    valores = _hasta_el_anio(con.execute("SELECT * FROM calc_parametros ORDER BY anio").fetchall(), anio,
+                             lambda f: f["clave"])
     p: dict = {}
     for clave, (defecto, _) in PARAMETROS.items():
-        valor = filas.get(clave, defecto)
+        valor = valores[clave]["valor"] if clave in valores else defecto
         p[clave] = valor if clave == "tarifa_modo" else D(valor)
 
     tipos = {
         t["codigo"]: TipoEncargo(t["codigo"], t["descripcion"], D(str(t["viajes_defecto"])), t["unidades"],
-                                 t["grupo_fases"], t["contraste"])
+                                 t["grupo_fases"], metodo=t["metodo"], categoria=t["categoria"],
+                                 documento_urbanismo=t["documento_urbanismo"],
+                                 fases={k: D(v) for k, v in json.loads(t["fases"]).items()} if t["fases"] else None)
         for t in con.execute("SELECT * FROM tipos_encargo WHERE activo = 1 ORDER BY codigo")
     }
-    for f in con.execute("SELECT * FROM plantillas_tareas ORDER BY tipo, orden"):
+    for f in _hasta_el_anio(con.execute("SELECT * FROM calc_precios ORDER BY anio").fetchall(), anio,
+                            lambda f: f["tipo"]).values():
         if f["tipo"] in tipos:
-            tipos[f["tipo"]].tareas.append(Tarea(
-                f["orden"], f["bloque"], f["tarea"], D(str(f["horas_fijas"])), D(str(f["horas_unidad"])),
-                f["unidad"], f["nota"], f["fase_arq"]))
+            tipos[f["tipo"]].precio_fijo = D(str(f["fijo"]))
+            tipos[f["tipo"]].precio_unidad = D(str(f["por_unidad"]))
+    catalogo = {
+        f["id"]: TareaCatalogo(f["id"], f["categoria"], f["nombre"], f["unidad"] or "", D(str(f["horas_fijas"])),
+                               D(str(f["horas_unidad"])), f["nota"])
+        for f in con.execute("SELECT * FROM catalogo_tareas WHERE activo = 1 ORDER BY categoria, orden, nombre")
+    }
+    for f in con.execute("SELECT s.tipo, s.tarea_id FROM tareas_sugeridas s JOIN catalogo_tareas c"
+                         " ON c.id = s.tarea_id WHERE c.activo = 1 ORDER BY s.orden"):
+        if f["tipo"] in tipos:
+            tipos[f["tipo"]].sugeridas.append(f["tarea_id"])
 
     fases: dict = {}
     for f in con.execute("SELECT * FROM fases_facturacion ORDER BY grupo, orden"):
         fases.setdefault(f["grupo"], []).append((f["nombre"], D(str(f["pct"]))))
 
-    factores, grupo_factor, orden_factores = {}, {}, []
-    for f in con.execute("SELECT * FROM calc_factores ORDER BY grupo, orden, incremento"):
-        if f["factor"] not in factores:
-            orden_factores.append(f["factor"])
-        factores.setdefault(f["factor"], {})[f["nivel"]] = D(str(f["incremento"]))
-        grupo_factor[f["factor"]] = f["grupo"]
+    # Coste hora: el del año o, si no se ha puesto, el del último año anterior que lo tenga
+    def coste(tabla):
+        anios = [a for a, in con.execute(f"SELECT DISTINCT anio FROM {tabla} WHERE anio <= ? ORDER BY anio",
+                                         (anio,))]
+        return [dict(f) for f in con.execute(f"SELECT * FROM {tabla} WHERE anio = ?", (anios[-1],))] if anios else []
 
-    return Config(
-        anio=anio, p=p, tipos=tipos, fases=fases, factores=factores, grupo_factor=grupo_factor,
-        orden_factores=orden_factores,
-        subusos={f["subuso"]: D(str(f["k"])) for f in con.execute("SELECT * FROM arq_subusos")},
-        arq_fases=[(f["nombre"], D(str(f["pct"])), bool(f["incluir"]), f["grupo"])
-                   for f in con.execute("SELECT * FROM arq_fases ORDER BY orden")],
-        arq_distancias=[(D(str(f["desde_km"])), D(str(f["incremento"])))
-                        for f in con.execute("SELECT * FROM arq_distancias ORDER BY desde_km")],
-        coste_personal=[dict(f) for f in con.execute("SELECT * FROM calc_coste_personal WHERE anio = ?", (anio,))],
-        coste_indirecto=[dict(f) for f in con.execute("SELECT * FROM calc_coste_indirecto WHERE anio = ?", (anio,))],
-    )
+    return Config(anio=anio, p=p, tipos=tipos, fases=fases, catalogo=catalogo,
+                  coste_personal=coste("calc_coste_personal"), coste_indirecto=coste("calc_coste_indirecto"))
 
 
 # --- Entrada y resultado -------------------------------------------------------------
@@ -182,32 +275,43 @@ def cargar_config(con, anio: int) -> Config:
 @dataclass
 class Entrada:
     tipo: str
-    superficie: Decimal = CERO          # m² construidos o del ámbito
-    unidades: Decimal = CERO
-    visitas: Decimal = CERO             # visitas de obra
+    modo: str = "tareas"
+    superficie: Decimal = CERO          # m² del encargo (cantidades de las tareas por m² o ha)
+    visitas: Decimal = CERO
     km_ida: Decimal = CERO
     viajes: Decimal | None = None       # None = por defecto
-    pem: Decimal | None = None          # para el contraste ArquiCOSTES
     suplidos: Decimal = CERO
     externalizado: Decimal = CERO       # coste de trabajos externalizados
     descuento_pct: Decimal = CERO       # tanto por uno
     plazo_semanas: Decimal | None = None
-    niveles: dict[str, str] = field(default_factory=dict)   # factor → nivel (vacío = el más bajo)
-    subuso: str | None = None
-    ajustes: dict[int, dict] = field(default_factory=dict)  # orden → {"incluir": bool, "horas": Decimal|None}
-    manuales: list[dict] = field(default_factory=list)      # [{"bloque", "tarea", "horas"}]
-    # Modos de presupuesto: «superficie» (horas de referencia CASA / ArquiCOSTES), «horas»
-    # (horas de documentación y dirección de obra escritas a mano) o «plantilla» (tareas, el
-    # método antiguo, que conservan los presupuestos hechos con él).
-    modo: str = "plantilla"
+    importe_definitivo: Decimal | None = None   # base imponible elegida por el estudio
+    # Unidades del encargo (viviendas, propietarios…: tareas por unidad y precio cerrado) y, en el precio
+    # cerrado, otro precio para este encargo (sin IVA)
+    unidades: Decimal = CERO
+    otro_precio: Decimal | None = None
+    # Superficie (edificación): filas de uso para la estimación baja, sus factores y fases;
+    # PEM, tipología y niveles para la estimación alta; horas elegidas.
     usos: list[dict] = field(default_factory=list)          # [{"superficie", "uso", "tipologia", "intervencion"}]
-    factores_casa: dict[str, str] = field(default_factory=dict)
-    fases_casa: dict[str, Decimal] | None = None            # None = las de CASA por defecto
-    fuente_horas: str = "casa"                              # casa / arquicostes / media / propias
+    factores_baja: dict[str, str] = field(default_factory=dict)
+    fases: dict[str, Decimal] | None = None                 # None = todas
+    pem: Decimal | None = None
+    tipologia_alta: str | None = None
+    niveles_alta: dict[str, str] = field(default_factory=dict)
+    fuente_horas: str = "baja"                              # baja / alta / media / propias / urbanismo
     horas_propias: Decimal | None = None
-    horas_doc: Decimal = CERO                               # modo «horas»
-    horas_do: Decimal = CERO
-    importe_definitivo: Decimal | None = None               # base imponible elegida por el estudio
+    # Por horas (automático): horas totales escritas a mano (None = las de las tareas del tipo)
+    horas_totales: Decimal | None = None
+    # Tareas elegidas: [{"id" (del catálogo o None), "nombre", "unidad", "cantidad" (None = la de los
+    # datos del encargo), "horas_fijas", "horas_unidad", "horas" (corregidas a mano o None)}]
+    tareas: list[dict] = field(default_factory=list)
+    # Urbanismo: magnitud principal, unidades del dato que suma horas, casilla que multiplica,
+    # documentos opcionales, fases (None = las de partida) e innovación (1 = nueva redacción).
+    urb_x: Decimal = CERO
+    urb_unidades: Decimal = CERO
+    urb_factor: bool = False
+    urb_opcionales: list[str] = field(default_factory=list)
+    urb_fases: dict[str, Decimal] | None = None
+    urb_innovacion: Decimal = D(1)
 
     def a_json(self) -> str:
         def conv(v):
@@ -224,28 +328,37 @@ class Entrada:
     def desde_json(cls, texto: str) -> "Entrada":
         d = json.loads(texto)
         num = lambda v: None if v is None else D(v)  # noqa: E731
+        dec = lambda clave, defecto="0": D(d.get(clave, defecto))  # noqa: E731
+        horas_totales = num(d.get("horas_totales"))
+        if horas_totales is None and (D(d.get("horas_doc", "0")) or D(d.get("horas_do", "0"))):
+            horas_totales = D(d.get("horas_doc", "0")) + D(d.get("horas_do", "0"))   # presupuestos antiguos
         return cls(
-            tipo=d["tipo"], superficie=D(d["superficie"]), unidades=D(d["unidades"]), visitas=D(d["visitas"]),
-            km_ida=D(d["km_ida"]), viajes=num(d["viajes"]), pem=num(d["pem"]), suplidos=D(d["suplidos"]),
-            externalizado=D(d["externalizado"]), descuento_pct=D(d["descuento_pct"]),
-            plazo_semanas=num(d["plazo_semanas"]), niveles=d["niveles"], subuso=d["subuso"],
-            ajustes={int(k): {"incluir": v.get("incluir", True), "horas": num(v.get("horas"))}
-                     for k, v in d["ajustes"].items()},
-            manuales=[{**m, "horas": D(m["horas"])} for m in d["manuales"]],
-            modo=d.get("modo", "plantilla"),
+            tipo=d["tipo"], modo=d.get("modo", "tareas"), superficie=dec("superficie"), visitas=dec("visitas"),
+            km_ida=dec("km_ida"),
+            viajes=num(d.get("viajes")), suplidos=dec("suplidos"), externalizado=dec("externalizado"),
+            descuento_pct=dec("descuento_pct"), plazo_semanas=num(d.get("plazo_semanas")),
+            importe_definitivo=num(d.get("importe_definitivo")), unidades=dec("unidades"),
+            otro_precio=num(d.get("otro_precio")),
             usos=[{**u, "superficie": D(u["superficie"])} for u in d.get("usos", [])],
-            factores_casa=d.get("factores_casa", {}),
-            fases_casa={k: D(v) for k, v in d["fases_casa"].items()} if d.get("fases_casa") else None,
-            fuente_horas=d.get("fuente_horas", "casa"), horas_propias=num(d.get("horas_propias")),
-            horas_doc=D(d.get("horas_doc", "0")), horas_do=D(d.get("horas_do", "0")),
-            importe_definitivo=num(d.get("importe_definitivo")),
+            factores_baja=d.get("factores_baja", {}),
+            fases={k: D(v) for k, v in d["fases"].items()} if d.get("fases") else None,
+            pem=num(d.get("pem")), tipologia_alta=d.get("tipologia_alta"), niveles_alta=d.get("niveles_alta", {}),
+            fuente_horas=d.get("fuente_horas", "baja"), horas_propias=num(d.get("horas_propias")),
+            horas_totales=horas_totales,
+            tareas=[{**t, "cantidad": num(t.get("cantidad")), "horas_fijas": D(t["horas_fijas"]),
+                     "horas_unidad": D(t["horas_unidad"]), "horas": num(t.get("horas"))}
+                    for t in d.get("tareas", [])],
+            urb_x=dec("urb_x"), urb_unidades=dec("urb_unidades"), urb_factor=bool(d.get("urb_factor")),
+            urb_opcionales=list(d.get("urb_opcionales", [])),
+            urb_fases={k: D(v) for k, v in d["urb_fases"].items()} if d.get("urb_fases") else None,
+            urb_innovacion=dec("urb_innovacion", "1"),
         )
 
 
 @dataclass
 class Linea:
     orden: int | str
-    bloque: str
+    bloque: str                 # siempre «TECNICO» (se conserva para los documentos)
     tarea: str
     unidad: str
     horas_fijas: Decimal
@@ -256,7 +369,6 @@ class Linea:
     horas_ajustadas: Decimal | None
     horas_finales: Decimal
     importe: Decimal
-    fase_arq: str | None = None
     nota: str | None = None
 
 
@@ -265,14 +377,13 @@ class Resultado:
     tipo: str
     descripcion_tipo: str
     tarifa: Decimal
-    factor: Decimal
+    factor: Decimal             # factor de actualización del año
     lineas: list[Linea]
     viajes: Decimal
     horas_tecnicas: Decimal
-    horas_imprevistos: Decimal
+    horas_imprevistos: Decimal  # siempre 0: los imprevistos son una tarea más
     horas_viaje: Decimal
     total_horas: Decimal
-    pct_imprevistos: Decimal
     importe_viajes: Decimal
     honorarios: Decimal
     pct_rc: Decimal
@@ -289,13 +400,14 @@ class Resultado:
     dedicacion_plazo: Decimal | None
     rentabilidad: dict[str, Decimal]
     fases: list[dict]
-    arquicostes: dict | None
-    modo: str = "plantilla"
-    referencias: dict | None = None       # horas según CASA / ArquiCOSTES / media
+    modo: str = "tareas"
+    referencias: dict | None = None       # horas de las estimaciones (baja, alta, media) o de urbanismo
     fuente_horas: str | None = None
-    casa: dict | None = None              # detalle del cálculo CASA
+    baja: dict | None = None              # detalle de la estimación baja
+    alta: dict | None = None              # detalle de la estimación alta
     base_calculada: Decimal | None = None # base antes de fijar el importe definitivo
     ajuste: Decimal = CERO                # importe definitivo − base calculada
+    precio: dict | None = None            # precio cerrado: fijo, por_unidad, unidades, importe, otro
 
     def a_dict(self) -> dict:
         def conv(v):
@@ -311,75 +423,74 @@ class Resultado:
         return conv(asdict(self))
 
 
-def _cantidad(unidad: str, e: Entrada) -> Decimal:
-    return {
-        "M2": e.superficie / 100,
-        "HA": e.superficie / 10000,
-        "UD": e.unidades,
-        "VISITA": e.visitas,
-    }.get(unidad, D(1))
-
-
 def _redondeo_arriba(valor: Decimal, multiplo: Decimal) -> Decimal:
     if multiplo <= 0:
         return valor
     return (valor / multiplo).to_integral_value(rounding=ROUND_CEILING) * multiplo
 
 
-def factor_total(cfg: Config, niveles: dict[str, str]) -> tuple[Decimal, Decimal, Decimal]:
-    """(factor sobre las horas, Σ complejidad, Σ rendimiento)."""
-    sumas = {"complejidad": CERO, "rendimiento": CERO}
-    for factor, opciones in cfg.factores.items():
-        nivel = niveles.get(factor)
-        if nivel is None:
-            continue  # sin elegir = nivel básico (incremento 0)
-        if nivel not in opciones:
-            raise DatoInvalido(f"Nivel «{nivel}» no válido para el factor {factor}.")
-        sumas[cfg.grupo_factor[factor]] += opciones[nivel]
-    return (1 + sumas["complejidad"]) * (1 + sumas["rendimiento"]), sumas["complejidad"], sumas["rendimiento"]
+def tarea_de_catalogo(t: TareaCatalogo, cantidad=None, horas: Decimal | None = None) -> dict:
+    """Tarea del catálogo tal como se guarda en el presupuesto (copia: no cambia si el catálogo cambia).
+
+    `cantidad` None = la que salga de los datos del encargo.
+    """
+    return {"id": t.id, "nombre": t.nombre, "unidad": t.unidad, "cantidad": None if cantidad is None else D(cantidad),
+            "horas_fijas": t.horas_fijas, "horas_unidad": t.horas_unidad, "horas": horas}
 
 
 def calcular(cfg: Config, e: Entrada) -> Resultado:
     if e.tipo not in cfg.tipos:
         raise DatoInvalido(f"Tipo de encargo desconocido: {e.tipo}.")
+    if e.modo not in MODOS:
+        raise DatoInvalido(f"Forma de cálculo desconocida: {e.modo}.")
     tipo = cfg.tipos[e.tipo]
     tarifa = cfg.tarifa
     p = cfg.p
-    factor, f_comp, f_rend = factor_total(cfg, e.niveles)
 
     lineas: list[Linea] = []
-    referencias = casa_det = None
-    if e.modo in ("superficie", "horas"):
-        lineas, referencias, casa_det = _lineas_por_horas(cfg, e, f_comp, f_rend, tarifa)
-    for t in (tipo.tareas if e.modo == "plantilla" else []):
-        cantidad = _cantidad(t.unidad, e)
-        calculadas = (t.horas_fijas + t.horas_unidad * cantidad) * factor
-        ajuste = e.ajustes.get(t.orden, {})
-        incluir = ajuste.get("incluir", True)
-        ajustadas = ajuste.get("horas")
-        finales = CERO if not incluir else (ajustadas if ajustadas is not None else calculadas)
-        lineas.append(Linea(t.orden, t.bloque, t.tarea, t.unidad, t.horas_fijas, t.horas_unidad, cantidad,
-                            calculadas, incluir, ajustadas, finales, finales * tarifa, t.fase_arq, t.nota))
-    for i, m in enumerate(e.manuales, start=1):
-        if m.get("bloque") not in BLOQUES:
-            raise DatoInvalido("Cada línea manual necesita bloque TÉCNICO o IMPREVISTO.")
-        horas = D(m["horas"])
-        lineas.append(Linea(f"M{i}", m["bloque"], m.get("tarea") or "Línea manual", "FIJO", CERO, CERO, D(1),
-                            CERO, True, horas, horas, horas * tarifa, m.get("fase_arq")))
+    referencias = baja = alta = precio = None
+    if e.modo == "superficie":
+        lineas, referencias, baja, alta = _lineas_superficie(e, tarifa)
+    elif e.modo == "horas":
+        lineas, referencias = _lineas_automaticas(cfg, tipo, e, tarifa)
+    elif e.modo == "urbanismo":
+        lineas, referencias = _lineas_urbanismo(tipo, e, tarifa)
+    elif e.modo == "precio":
+        importe = cfg.precio_cerrado(tipo, e.unidades)
+        if e.otro_precio is not None:
+            if e.otro_precio <= 0:
+                raise DatoInvalido("El otro precio debe ser mayor que cero.")
+            precio = {"fijo": tipo.precio_fijo * cfg.factor, "por_unidad": tipo.precio_unidad * cfg.factor,
+                      "unidades": e.unidades, "tarifa": importe, "otro": True, "importe": e.otro_precio}
+        elif importe <= 0:
+            raise DatoInvalido(f"El tipo {tipo.codigo} no tiene precio cerrado: ponlo en Configuración → "
+                               "Calculadora y tarifas anuales, o escribe otro precio para este encargo.")
+        else:
+            precio = {"fijo": tipo.precio_fijo * cfg.factor, "por_unidad": tipo.precio_unidad * cfg.factor,
+                      "unidades": e.unidades, "tarifa": importe, "otro": False, "importe": importe}
+    elif e.modo == "tareas":
+        lineas = lineas_de_tareas(e.tareas, e, tarifa)
 
-    h_tec = sum((l.horas_finales for l in lineas if l.bloque == "TECNICO"), CERO)
-    h_imp = sum((l.horas_finales for l in lineas if l.bloque == "IMPREVISTO"), CERO)
+    h_tec = sum((l.horas_finales for l in lineas), CERO)
     viajes = e.viajes if e.viajes is not None else tipo.viajes_defecto + e.visitas
     h_viaje = viajes * e.km_ida * 2 / p["velocidad"] if p["velocidad"] else CERO
     importe_viajes = h_viaje * tarifa * p["viaje_pct"]
-    total_h = h_tec + h_imp + h_viaje
+    total_h = h_tec + h_viaje
 
-    honorarios = (h_tec + h_imp) * tarifa + importe_viajes
-    rc = honorarios * cfg.pct_rc
-    km = viajes * e.km_ida * 2 * p["eur_km"]
+    km = viajes * e.km_ida * 2 * cfg.eur_km
     ext = e.externalizado * (1 + p["externalizado_pct"])
-    descuento = -(honorarios + rc + km + ext) * e.descuento_pct
-    base_calculada = _redondeo_arriba(honorarios + rc + km + ext + descuento, p["redondeo"])
+    if precio:
+        # Precio cerrado: ya incluye el tiempo y el seguro; solo se suman kilometraje y externalizado,
+        # y no se redondea (124,71 € se queda en 124,71 €).
+        importe_viajes = h_viaje = total_h = CERO
+        honorarios, rc = precio["importe"], CERO
+        descuento = -(honorarios + km + ext) * e.descuento_pct
+        base_calculada = (honorarios + km + ext + descuento).quantize(D("0.01"), ROUND_HALF_UP)
+    else:
+        honorarios = h_tec * tarifa + importe_viajes
+        rc = honorarios * cfg.pct_rc
+        descuento = -(honorarios + rc + km + ext) * e.descuento_pct
+        base_calculada = _redondeo_arriba(honorarios + rc + km + ext + descuento, p["redondeo"])
     base = base_calculada
     if e.importe_definitivo is not None:
         if e.importe_definitivo <= 0:
@@ -388,7 +499,7 @@ def calcular(cfg: Config, e: Entrada) -> Resultado:
     iva = base * p["iva"]
     total = base + iva + e.suplidos
 
-    # Rentabilidad (columnas O-P de la calculadora)
+    # Rentabilidad
     estructura = total_h * cfg.coste_indirecto_hora
     beneficio = base - km - e.externalizado - rc - estructura
     impuestos = max(CERO, beneficio) * p["impuestos"]
@@ -407,116 +518,149 @@ def calcular(cfg: Config, e: Entrada) -> Resultado:
     dedicacion = (total_h / (e.plazo_semanas * hs)) if (e.plazo_semanas and hs) else None
 
     return Resultado(
-        tipo=tipo.codigo, descripcion_tipo=tipo.descripcion, tarifa=tarifa, factor=factor, lineas=lineas,
-        viajes=viajes, horas_tecnicas=h_tec, horas_imprevistos=h_imp, horas_viaje=h_viaje, total_horas=total_h,
-        pct_imprevistos=(h_imp / (h_tec + h_imp)) if (h_tec + h_imp) else CERO,
+        tipo=tipo.codigo, descripcion_tipo=tipo.descripcion, tarifa=tarifa, factor=cfg.factor, lineas=lineas,
+        viajes=viajes, horas_tecnicas=h_tec, horas_imprevistos=CERO, horas_viaje=h_viaje, total_horas=total_h,
         importe_viajes=importe_viajes, honorarios=honorarios, pct_rc=cfg.pct_rc, rc=rc, kilometraje=km,
         externalizado=ext, descuento=descuento, base=base, iva=iva, suplidos=e.suplidos, total=total,
         euros_hora_efectivos=base / total_h if total_h else CERO,
         semanas_dedicacion=semanas, dedicacion_plazo=dedicacion, rentabilidad=rentabilidad, fases=fases,
-        arquicostes=_arquicostes(cfg, e, lineas, f_comp, f_rend, tarifa),
-        modo=e.modo, referencias=referencias, fuente_horas=e.fuente_horas if e.modo == "superficie" else None,
-        casa=casa_det, base_calculada=base_calculada, ajuste=base - base_calculada,
+        modo=e.modo, referencias=referencias,
+        fuente_horas=e.fuente_horas if e.modo in ("superficie", "urbanismo") else (
+            "propias" if e.modo == "horas" and e.horas_totales is not None else None),
+        baja=baja, alta=alta, base_calculada=base_calculada, ajuste=base - base_calculada, precio=precio,
     )
 
 
-FUENTES_HORAS = {"casa": "CASA", "arquicostes": "ArquiCOSTES", "media": "Media de CASA y ArquiCOSTES",
-                 "propias": "Horas propias"}
+def _partes_alta(fases: dict[str, Decimal] | None) -> dict[str, Decimal]:
+    """Parte de cada grupo de fases de la estimación alta que entra según las fases del encargo."""
+    elegidas = fases or estimacion_baja.FASES_DEFECTO
+    partes = {}
+    for grupo, nombres in _GRUPOS_FASES.items():
+        defecto = sum((estimacion_baja.FASES_DEFECTO[n] for n in nombres), CERO)
+        partes[grupo] = sum((elegidas.get(n, CERO) for n in nombres), CERO) / defecto
+    return partes
 
 
-def _superficie_total(e: Entrada) -> Decimal:
-    if e.modo == "superficie" and e.usos:
-        return sum((D(u["superficie"]) for u in e.usos), CERO)
-    return e.superficie
+def estimar_alta(e: Entrada) -> dict | None:
+    """Estimación alta del encargo, si hay superficie, PEM y tipología."""
+    superficie = sum((D(u["superficie"]) for u in e.usos), CERO)
+    if not (superficie and e.pem and e.tipologia_alta):
+        return None
+    try:
+        return estimacion_alta.calcular(superficie, e.pem, e.tipologia_alta, e.niveles_alta, e.km_ida,
+                                        _partes_alta(e.fases))
+    except ValueError as exc:
+        raise DatoInvalido(str(exc)) from exc
 
 
-def _lineas_por_horas(cfg: Config, e: Entrada, f_comp, f_rend, tarifa):
-    """Líneas de documentación y dirección de obra en los modos «superficie» y «horas»."""
-    from . import casa
+def lineas_de_tareas(tareas: list[dict], e: Entrada, tarifa) -> list[Linea]:
+    """Líneas de las tareas: horas fijas + horas por unidad × cantidad (la escrita o la del encargo)."""
+    lineas = []
+    for i, t in enumerate(tareas, start=1):
+        if not (t.get("nombre") or "").strip():
+            raise DatoInvalido(f"La tarea {i} necesita un nombre.")
+        cantidad = t["cantidad"] if t["cantidad"] is not None else cantidad_de(t.get("unidad") or "", e)
+        if cantidad < 0 or (t["horas"] is not None and t["horas"] < 0):
+            raise DatoInvalido(f"«{t['nombre']}»: la cantidad y las horas no pueden ser negativas.")
+        calculadas = t["horas_fijas"] + t["horas_unidad"] * cantidad
+        finales = t["horas"] if t["horas"] is not None else calculadas
+        lineas.append(Linea(i, "TECNICO", t["nombre"], t.get("unidad") or "", t["horas_fijas"], t["horas_unidad"],
+                            cantidad, calculadas, True, t["horas"], finales, finales * tarifa))
+    return lineas
 
-    if e.modo == "horas":
-        if e.horas_doc < 0 or e.horas_do < 0 or not (e.horas_doc + e.horas_do):
-            raise DatoInvalido("Indica las horas de documentación y/o de dirección de obra.")
-        doc, direc, referencias, casa_det = e.horas_doc, e.horas_do, None, None
+
+def _lineas_automaticas(cfg: Config, tipo: TipoEncargo, e: Entrada, tarifa):
+    """Por horas: las tareas que sugiere el tipo con las cantidades del encargo, o las horas totales escritas."""
+    tareas = [tarea_de_catalogo(cfg.catalogo[i]) for i in tipo.sugeridas if i in cfg.catalogo]
+    lineas = lineas_de_tareas(tareas, e, tarifa)
+    calculadas = sum((l.horas_finales for l in lineas), CERO)
+    if e.horas_totales is not None:
+        if e.horas_totales <= 0:
+            raise DatoInvalido("Las horas totales deben ser más de cero.")
+        lineas = [Linea("TOTAL", "TECNICO", "Horas del encargo", "", CERO, CERO, D(1), calculadas, True,
+                        e.horas_totales, e.horas_totales, e.horas_totales * tarifa)]
+    elif not tareas:
+        raise DatoInvalido(f"El tipo {tipo.codigo} no sugiere tareas: escribe las horas totales o elígelas por tareas.")
+    return lineas, {"tareas": calculadas}
+
+
+def _lineas_superficie(e: Entrada, tarifa):
+    """Líneas de documentación y dirección de obra del modo «superficie»."""
+    baja = alta = None
+    if e.usos:
+        try:
+            rb = estimacion_baja.calcular(estimacion_baja.EntradaBaja(
+                [estimacion_baja.Uso(D(u["superficie"]), u["uso"], u["tipologia"],
+                                     u.get("intervencion", "Nueva planta")) for u in e.usos],
+                factores={k: v for k, v in e.factores_baja.items() if v and v != "Medio"},
+                fases=e.fases or dict(estimacion_baja.FASES_DEFECTO)))
+        except ValueError as exc:
+            raise DatoInvalido(str(exc)) from exc
+        baja = {"superficie_total": rb.superficie_total, "horas_m2_base": rb.horas_m2_base,
+                "factor_complejidad": rb.factor_complejidad, "factor_rendimiento": rb.factor_rendimiento,
+                "horas_documentacion": rb.horas_documentacion, "horas_direccion": rb.horas_direccion,
+                "total": rb.horas_total}
+    alta = estimar_alta(e)
+    referencias = {}
+    if baja:
+        referencias["baja"] = baja["total"]
+    if alta:
+        referencias["alta"] = alta["total"]
+    if len(referencias) == 2:
+        referencias["media"] = (referencias["baja"] + referencias["alta"]) / 2
+    if e.fuente_horas == "propias":
+        if not e.horas_propias or e.horas_propias <= 0:
+            raise DatoInvalido("Escribe tus horas o elige una de las estimaciones.")
+        total = e.horas_propias
+    elif e.fuente_horas in referencias:
+        total = referencias[e.fuente_horas]
+    elif referencias:
+        total = referencias.get("baja", next(iter(referencias.values())))
     else:
-        casa_det = None
-        if e.usos:
-            try:
-                rc = casa.calcular(casa.EntradaCasa(
-                    [casa.Uso(D(u["superficie"]), u["uso"], u["tipologia"], u.get("intervencion", "Nueva planta"))
-                     for u in e.usos],
-                    factores={k: v for k, v in e.factores_casa.items() if v and v != "Medio"},
-                    fases=e.fases_casa or dict(casa.FASES_DEFECTO)))
-            except ValueError as exc:
-                raise DatoInvalido(str(exc)) from exc
-            casa_det = {"superficie_total": rc.superficie_total, "horas_m2_base": rc.horas_m2_base,
-                        "factor_complejidad": rc.factor_complejidad, "factor_rendimiento": rc.factor_rendimiento,
-                        "horas_documentacion": rc.horas_documentacion, "horas_direccion": rc.horas_direccion,
-                        "total": rc.horas_total}
-        arq = _arquicostes(cfg, e, [], f_comp, f_rend, tarifa)
-        referencias = {}
-        if casa_det:
-            referencias["casa"] = casa_det["total"]
-        if arq:
-            referencias["arquicostes"] = arq["total"]
-        if len(referencias) == 2:
-            referencias["media"] = (referencias["casa"] + referencias["arquicostes"]) / 2
-        if e.fuente_horas == "propias":
-            if not e.horas_propias or e.horas_propias <= 0:
-                raise DatoInvalido("Escribe tus horas o elige una de las referencias.")
-            total = e.horas_propias
-        elif e.fuente_horas in referencias:
-            total = referencias[e.fuente_horas]
-        elif referencias:
-            total = referencias.get("casa", next(iter(referencias.values())))
-        else:
-            raise DatoInvalido("Añade al menos un uso con superficie (CASA) o el PEM y el subuso (ArquiCOSTES).")
-        # Reparto entre documentación y dirección de obra según las fases.
-        if casa_det and casa_det["total"]:
-            parte_doc = casa_det["horas_documentacion"] / casa_det["total"]
-        elif arq and arq["total"]:
-            g = arq["por_grupo"]
-            parte_doc = 1 - (g["DO"]["arquicostes"] + g["LIQ"]["arquicostes"]) / arq["total"]
-        else:
-            parte_doc = D("0.7")
-        doc, direc = total * parte_doc, total * (1 - parte_doc)
+        raise DatoInvalido("Añade al menos un uso con su superficie (estimación baja) o el PEM y la "
+                           "tipología (estimación alta).")
+    # Reparto entre documentación y dirección de obra según las fases.
+    if baja and baja["total"]:
+        parte_doc = baja["horas_documentacion"] / baja["total"]
+    elif alta and alta["total"]:
+        g = alta["por_grupo"]
+        parte_doc = 1 - (g["DO"] + g["LIQ"]) / alta["total"]
+    else:
+        parte_doc = D("0.7")
+    doc, direc = total * parte_doc, total * (1 - parte_doc)
     lineas = []
     for orden, nombre, horas in (("DOC", "Documentación", doc), ("DO", "Dirección de obra", direc)):
         if horas:
-            lineas.append(Linea(orden, "TECNICO", nombre, "FIJO", CERO, CERO, D(1), horas, True, None, horas,
+            lineas.append(Linea(orden, "TECNICO", nombre, "", CERO, CERO, D(1), horas, True, None, horas,
                                 horas * tarifa))
-    return lineas, referencias, casa_det
+    return lineas, referencias, baja, alta
 
 
-def _arquicostes(cfg: Config, e: Entrada, lineas, f_comp, f_rend, tarifa) -> dict | None:
-    """Contraste con ArquiCOSTES (solo PROYECTO_DO con PEM y subuso)."""
-    if not (e.tipo == "PROYECTO_DO" or e.modo == "superficie"):
-        return None
-    if not e.pem or not e.subuso or e.subuso not in cfg.subusos:
-        return None
-    p = cfg.p
-    k = cfg.subusos[e.subuso]
-    ex = float(p["arq_e"])
-    sup = _superficie_total(e)
-    base = k * (p["arq_a"] * D(float(sup) ** ex) + p["arq_b"] * D(float(e.pem / 1000) ** ex) + p["arq_c"])
-    dist = CERO
-    for desde, inc in cfg.arq_distancias:
-        if e.km_ida >= desde:
-            dist = inc
-    h100 = base * (1 + f_comp) * (1 + f_rend + dist)
-    fases = []
-    for nombre, pct, incluir, grupo in cfg.arq_fases:
-        horas = max(D(4), h100 * pct) if incluir else CERO
-        fases.append({"nombre": nombre, "pct": pct, "incluir": incluir, "grupo": grupo, "horas": horas})
-    total = sum((f["horas"] for f in fases), CERO)
-    por_grupo = {}
-    for g in ("EP_AP", "BASICO", "EJECUCION", "DO", "LIQ", "IMPREVISTOS"):
-        por_grupo[g] = {
-            "plantilla": sum((l.horas_finales for l in lineas if l.fase_arq == g), CERO),
-            "arquicostes": sum((f["horas"] for f in fases if f["grupo"] == g), CERO),
-        }
-    return {"k": k, "horas_base": base, "incremento_distancia": dist, "horas_100": h100,
-            "fases": fases, "total": total, "precio": total * tarifa, "por_grupo": por_grupo}
+def _lineas_urbanismo(tipo: TipoEncargo, e: Entrada, tarifa):
+    documento = tipo.documento_urbanismo or urbanismo.documento_de(tipo.codigo)
+    if not documento:
+        raise DatoInvalido(f"El tipo {tipo.codigo} no tiene documento de urbanismo: elígelo en "
+                           "Configuración → Calculadora y tarifas anuales.")
+    doc = urbanismo.DOCUMENTOS[documento]
+    if e.urb_x <= 0:
+        raise DatoInvalido(f"Indica {doc.magnitud[0].lower() + doc.magnitud[1:]}.")
+    desconocidos = set(e.urb_opcionales) - set(doc.opcionales)
+    if desconocidos:
+        raise DatoInvalido(f"Documentación opcional que no corresponde a {doc.nombre.lower()}: "
+                           f"{', '.join(sorted(desconocidos))}.")
+    if not 0 < e.urb_innovacion <= 1:
+        raise DatoInvalido("El porcentaje de innovación va de 1 a 100 %.")
+    calculadas = urbanismo.horas(documento, e.urb_x, e.urb_unidades, len(e.urb_opcionales), e.urb_factor,
+                                 e.urb_fases, e.urb_innovacion)
+    if e.fuente_horas == "propias":
+        if not e.horas_propias or e.horas_propias <= 0:
+            raise DatoInvalido("Escribe tus horas o usa las de urbanismo.")
+        horas = e.horas_propias
+    else:
+        horas = calculadas
+    linea = Linea("URB", "TECNICO", doc.nombre, "", CERO, CERO, D(1), calculadas, True,
+                  horas if horas != calculadas else None, horas, horas * tarifa)
+    return [linea], {"urbanismo": calculadas}
 
 
 def horas_rentables(cfg: Config, disponible: Decimal) -> dict[str, Decimal | None]:
@@ -540,6 +684,18 @@ def centimos(valor: Decimal) -> int:
 
 # --- Configuración inicial y edición ----------------------------------------------------
 
+def _numero(valor, que: str) -> Decimal:
+    """Número escrito por el usuario (a la española) o ya numérico (del programa)."""
+    from .expedientes import leer_numero
+
+    if isinstance(valor, (int, float, Decimal)):
+        return D(str(valor))
+    try:
+        return leer_numero(str(valor if valor not in (None, "") else 0))
+    except Exception as exc:
+        raise DatoInvalido(f"{que}: «{valor}» no es un número.") from exc
+
+
 def guardar_parametro(con, anio: int, clave: str, valor) -> None:
     if clave not in PARAMETROS:
         raise DatoInvalido(f"Parámetro desconocido: {clave}.")
@@ -548,12 +704,10 @@ def guardar_parametro(con, anio: int, clave: str, valor) -> None:
             raise DatoInvalido("El origen de la tarifa debe ser MANUAL o COSTE.")
         texto = valor
     else:
-        from .expedientes import leer_numero
-
-        try:
-            texto = str(leer_numero(str(valor)))
-        except Exception as exc:
-            raise DatoInvalido(f"{PARAMETROS[clave][1]}: «{valor}» no es un número.") from exc
+        numero = _numero(valor, PARAMETROS[clave][1])
+        if clave == "factor_actualizacion" and numero <= 0:
+            raise DatoInvalido("El factor de actualización tiene que ser mayor que cero (2025 = 1).")
+        texto = str(numero)
     with transaccion(con):
         con.execute(
             "INSERT INTO calc_parametros (anio, clave, valor) VALUES (?, ?, ?)"
@@ -562,139 +716,182 @@ def guardar_parametro(con, anio: int, clave: str, valor) -> None:
         )
 
 
-def cargar_configuracion(con, datos: dict, anio: int) -> None:
-    """Carga una configuración completa (tipos, plantillas, fases, factores...) desde un dict.
+def cargar_configuracion_inicial(con, anio: int = 2025) -> dict[str, int]:
+    """Pone la configuración inicial del programa en lo que falte (no toca lo ya configurado).
 
-    Usado por la demo y por la importación desde el Excel de honorarios.
-    Sustituye lo que hubiera de cada tabla de configuración.
+    Parámetros, precios y coste hora se guardan en `anio` (por defecto 2025, el año base) y valen para
+    los años siguientes hasta que se cambien. Devuelve cuántos tipos y tareas se han añadido.
     """
+    from . import calculadora_inicial as ini
+
+    hechos = {"tipos": 0, "tareas": 0}
     with transaccion(con):
-        for tabla in ("plantillas_tareas", "fases_facturacion", "calc_factores", "arq_subusos",
-                      "arq_fases", "arq_distancias"):
-            con.execute(f"DELETE FROM {tabla}")
-        con.execute("DELETE FROM calc_coste_personal WHERE anio = ?", (anio,))
-        con.execute("DELETE FROM calc_coste_indirecto WHERE anio = ?", (anio,))
-        for clave, valor in datos.get("parametros", {}).items():
-            guardar_parametro(con, anio, clave, valor)
-        for t in datos.get("tipos", []):
-            con.execute(
-                "INSERT INTO tipos_encargo (codigo, descripcion, viajes_defecto, unidades, grupo_fases, contraste)"
-                " VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (codigo) DO UPDATE SET descripcion = excluded.descripcion,"
-                " viajes_defecto = excluded.viajes_defecto, unidades = excluded.unidades,"
-                " grupo_fases = excluded.grupo_fases, contraste = excluded.contraste, activo = 1",
-                (t["codigo"], t["descripcion"], t.get("viajes_defecto", 0), t.get("unidades"),
-                 t.get("grupo_fases", "TRABAJO"), t.get("contraste")),
-            )
-        ordenes: dict[str, int] = {}
-        for pt in datos.get("plantillas", []):
-            if pt["unidad"] not in UNIDADES or pt["bloque"] not in BLOQUES:
-                raise DatoInvalido(f"Plantilla de {pt['tipo']}: unidad o bloque no válidos en «{pt['tarea']}».")
-            ordenes[pt["tipo"]] = ordenes.get(pt["tipo"], 0) + 1
-            con.execute(
-                "INSERT INTO plantillas_tareas (id, tipo, orden, bloque, tarea, horas_fijas, horas_unidad,"
-                " unidad, nota, fase_arq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (nuevo_id(), pt["tipo"], ordenes[pt["tipo"]], pt["bloque"], pt["tarea"], pt.get("horas_fijas", 0),
-                 pt.get("horas_unidad", 0), pt["unidad"], pt.get("nota"), pt.get("fase_arq")),
-            )
-        for grupo, lista in datos.get("fases", {}).items():
-            for i, (nombre, pct) in enumerate(lista, start=1):
-                con.execute("INSERT INTO fases_facturacion VALUES (?, ?, ?, ?)", (grupo, i, nombre, pct))
-        for grupo, factores in datos.get("factores", {}).items():
-            for i, (factor, niveles) in enumerate(factores.items(), start=1):
-                for nivel, inc in niveles.items():
-                    con.execute("INSERT INTO calc_factores VALUES (?, ?, ?, ?, ?)", (factor, nivel, grupo, i, inc))
-        con.executemany("INSERT INTO arq_subusos VALUES (?, ?)", list(datos.get("subusos", {}).items()))
-        for i, (nombre, pct, incluir, grupo) in enumerate(datos.get("arq_fases", []), start=1):
-            con.execute("INSERT INTO arq_fases VALUES (?, ?, ?, ?, ?)", (i, nombre, pct, int(incluir), grupo))
-        con.executemany("INSERT INTO arq_distancias VALUES (?, ?, ?)", datos.get("arq_distancias", []))
-        for c in datos.get("coste_personal", []):
-            con.execute("INSERT INTO calc_coste_personal VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        (nuevo_id(), anio, c["grupo"], c["coste_anual"], c["jornada_h"], c["pct_facturable"],
-                         c.get("personas", 1)))
-        for c in datos.get("coste_indirecto", []):
-            con.execute("INSERT INTO calc_coste_indirecto VALUES (?, ?, ?, ?, ?)",
-                        (nuevo_id(), anio, c["concepto"], c["importe"], c["periodicidad"]))
+        if not con.execute("SELECT 1 FROM calc_parametros").fetchone():
+            for clave, valor in ini.PARAMETROS.items():
+                guardar_parametro(con, anio, clave, valor)
+        if not con.execute("SELECT 1 FROM fases_facturacion").fetchone():
+            for grupo, lista in ini.FASES_FACTURACION.items():
+                for i, (nombre, pct) in enumerate(lista, start=1):
+                    con.execute("INSERT INTO fases_facturacion VALUES (?, ?, ?, ?)", (grupo, i, nombre, pct))
+        if not con.execute("SELECT 1 FROM calc_coste_personal").fetchone():
+            for c in ini.COSTE_PERSONAL:
+                con.execute("INSERT INTO calc_coste_personal VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            (nuevo_id(), anio, c["grupo"], c["coste_anual"], c["jornada_h"], c["pct_facturable"],
+                             c.get("personas", 1)))
+        if not con.execute("SELECT 1 FROM calc_coste_indirecto").fetchone():
+            for c in ini.COSTE_INDIRECTO:
+                con.execute("INSERT INTO calc_coste_indirecto VALUES (?, ?, ?, ?, ?)",
+                            (nuevo_id(), anio, c["concepto"], c["importe"], c["periodicidad"]))
+        # Catálogo de tareas: solo si está vacío
+        ids: dict[int, str] = {}
+        if not con.execute("SELECT 1 FROM catalogo_tareas").fetchone():
+            for i, (categoria, nombre, unidad, fijas, por_ud, nota) in enumerate(ini.TAREAS):
+                ids[i] = guardar_tarea(con, None, categoria if _categoria_existe(con, categoria) else None,
+                                       nombre, unidad, fijas, por_ud, nota, orden=i + 1)
+                hechos["tareas"] += 1
+        # Tipos: los de la configuración, los de urbanismo y los que falten
+        tipos = [(c, d, v, u, g) for c, d, v, u, g in ini.TIPOS]
+        grupos = {g for g, in con.execute("SELECT DISTINCT grupo FROM fases_facturacion")}
+        for codigo, doc in urbanismo.DOCUMENTOS.items():
+            if codigo not in {t[0] for t in tipos}:
+                grupo = "URB_PROY" if doc.grupo == urbanismo.EJECUCION else "URB_PLAN"
+                tipos.append((codigo, doc.nombre, 2, doc.extra[0].lower() if doc.extra else None,
+                              grupo if grupo in grupos else "TRABAJO"))
+        for codigo, descripcion, viajes, unidades, grupo in tipos:
+            if con.execute("SELECT 1 FROM tipos_encargo WHERE codigo = ?", (codigo,)).fetchone():
+                continue
+            categoria = ini.CATEGORIA_TIPO.get(codigo)
+            guardar_tipo(con, codigo, descripcion, viajes, unidades, grupo, ini.METODO_TIPO.get(codigo),
+                         categoria=categoria if _categoria_existe(con, categoria) else None,
+                         fases=ini.FASES_TIPO.get(codigo),
+                         sugeridas=[ids[i] for i in ini.SUGERIDAS.get(codigo, []) if i in ids])
+            if codigo in ini.PRECIOS:
+                guardar_precio(con, anio, codigo, *ini.PRECIOS[codigo])
+            hechos["tipos"] += 1
+    return hechos
 
 
-# Factores de ArquiCOSTES (públicos, de la herramienta de ASEMAS).
-FACTORES_ARQ = {
-    "complejidad": {
-        "Formal": {"Básica": 0, "Media": 0.016202, "Alta": 0.03456},
-        "Funcional": {"Básica": 0, "Media": 0.016202, "Alta": 0.048605},
-        "Topográfica": {"Plana": 0, "Desniveles mínimos": 0.0054, "Desniveles acusados": 0.01404,
-                        "Accidentada": 0.02268, "Muy accidentada": 0.04212},
-        "Constructiva": {"Básica": 0, "Media": 0.02592, "Alta": 0.07776, "Singular": 0.108},
-        "Estructural": {"Básica": 0, "Media": 0.016202, "Alta": 0.06156, "Singular": 0.108},
-        "Instalaciones": {"Básica": 0, "Media": 0.016202, "Alta": 0.07884},
-    },
-    "rendimiento": {
-        "Índice documental": {"Básico": 0, "Exhaustivo": 0.032},
-        "Especificación técnica": {"Básico": 0, "Exhaustivo": 0.052},
-        "Control de obra": {"Según normativa": 0, "Exhaustivo": 0.05},
-    },
-}
+def _categoria_existe(con, categoria: str | None) -> bool:
+    from . import categorias
 
+    return bool(categoria) and categorias.existe(con, categoria)
 
-# --- Edición de tipos y plantillas desde la interfaz -------------------------------------
 
 def guardar_tipo(con, codigo: str, descripcion: str, viajes_defecto=0, unidades: str | None = None,
-                 grupo_fases: str = "TRABAJO") -> None:
+                 grupo_fases: str = "TRABAJO", metodo: str | None = None, categoria: str | None = None,
+                 documento_urbanismo: str | None = None, fases: dict | None = None,
+                 sugeridas: list[str] | None = None) -> None:
+    """Crea o cambia un tipo de encargo. Sin método ni categoría, se proponen a partir del código.
+
+    `sugeridas`: ids de las tareas del catálogo que se proponen marcadas (None = no se tocan).
+    """
     import re
+
+    from . import categorias
 
     codigo = (codigo or "").strip().upper()
     if not re.fullmatch(r"[A-Z0-9_]{2,40}", codigo):
         raise DatoInvalido("El código del tipo va en mayúsculas, sin espacios (p. ej. CEE_PISO).")
     if not (descripcion or "").strip():
         raise DatoInvalido("La descripción del tipo es obligatoria.")
-    from .expedientes import leer_numero
+    categoria = categoria or categoria_por_defecto(con, codigo)
+    if categoria and not categorias.existe(con, categoria):
+        raise DatoInvalido(f"Categoría de encargo desconocida: {categoria}.")
+    metodo = metodo or metodo_por_defecto(codigo, categoria)
+    if metodo not in METODOS:
+        raise DatoInvalido(f"Forma de cálculo desconocida: {metodo}.")
+    documento_urbanismo = documento_urbanismo or urbanismo.documento_de(codigo)
+    if documento_urbanismo and documento_urbanismo not in urbanismo.DOCUMENTOS:
+        raise DatoInvalido(f"Documento de urbanismo desconocido: {documento_urbanismo}.")
+    if metodo == "urbanismo" and not documento_urbanismo:
+        raise DatoInvalido("Elige el documento de urbanismo con el que se calcula este tipo.")
+    if fases:
+        fases = {n: D(str(v)) for n, v in fases.items() if D(str(v))}
+        if set(fases) - set(estimacion_baja.FASES_DEFECTO) or any(v < 0 for v in fases.values()):
+            raise DatoInvalido("Fases de edificación no válidas.")
+        if not fases or sum(fases.values()) > 1:
+            raise DatoInvalido("Las fases del tipo tienen que sumar más de 0 y como mucho el 100 %.")
+        if fases == dict(estimacion_baja.FASES_DEFECTO):
+            fases = None
+    fases_json = json.dumps({n: str(v) for n, v in fases.items()}) if fases else None
+    viajes = float(_numero(viajes_defecto, "Viajes por defecto"))
 
     with transaccion(con):
         con.execute(
-            "INSERT INTO tipos_encargo (codigo, descripcion, viajes_defecto, unidades, grupo_fases)"
-            " VALUES (?, ?, ?, ?, ?) ON CONFLICT (codigo) DO UPDATE SET descripcion = excluded.descripcion,"
-            " viajes_defecto = excluded.viajes_defecto, unidades = excluded.unidades,"
-            " grupo_fases = excluded.grupo_fases",
-            (codigo, descripcion.strip(), float(leer_numero(str(viajes_defecto or 0))), unidades or None,
-             grupo_fases or "TRABAJO"),
+            "INSERT INTO tipos_encargo (codigo, descripcion, viajes_defecto, unidades, grupo_fases, metodo, categoria,"
+            " documento_urbanismo, fases) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (codigo) DO UPDATE SET"
+            " descripcion = excluded.descripcion, viajes_defecto = excluded.viajes_defecto,"
+            " unidades = excluded.unidades, grupo_fases = excluded.grupo_fases, metodo = excluded.metodo,"
+            " categoria = excluded.categoria, documento_urbanismo = excluded.documento_urbanismo,"
+            " fases = excluded.fases, activo = 1",
+            (codigo, descripcion.strip(), viajes, unidades or None, grupo_fases or "TRABAJO", metodo, categoria,
+             documento_urbanismo, fases_json),
+        )
+        if sugeridas is not None:
+            fijar_sugeridas(con, codigo, sugeridas)
+
+
+def guardar_precio(con, anio: int, tipo: str, fijo, por_unidad=0) -> None:
+    """Precio cerrado de un tipo (euros de 2025, sin IVA): importe fijo + importe por unidad."""
+    if not con.execute("SELECT 1 FROM tipos_encargo WHERE codigo = ?", (tipo,)).fetchone():
+        raise DatoInvalido(f"Tipo de encargo desconocido: {tipo}.")
+    fijo_d, unidad_d = _numero(fijo, "Precio fijo"), _numero(por_unidad, "Importe por unidad")
+    if fijo_d < 0 or unidad_d < 0:
+        raise DatoInvalido("El precio no puede ser negativo.")
+    with transaccion(con):
+        con.execute(
+            "INSERT INTO calc_precios (anio, tipo, fijo, por_unidad) VALUES (?, ?, ?, ?)"
+            " ON CONFLICT (anio, tipo) DO UPDATE SET fijo = excluded.fijo, por_unidad = excluded.por_unidad",
+            (anio, tipo, float(fijo_d), float(unidad_d)),
         )
 
 
-def _datos_tarea(bloque, tarea, horas_fijas, horas_unidad, unidad, nota, fase_arq):
-    from .expedientes import leer_numero
+# --- Catálogo de tareas -----------------------------------------------------------------------
 
-    if bloque not in BLOQUES:
-        raise DatoInvalido("El bloque debe ser TÉCNICO o IMPREVISTO.")
-    if unidad not in UNIDADES:
-        raise DatoInvalido(f"La unidad debe ser una de {', '.join(UNIDADES)}.")
-    if not (tarea or "").strip():
-        raise DatoInvalido("La tarea necesita una descripción.")
-    try:
-        fijas, por_ud = float(leer_numero(str(horas_fijas or 0))), float(leer_numero(str(horas_unidad or 0)))
-    except Exception as exc:
-        raise DatoInvalido("Las horas deben ser números.") from exc
-    return (bloque, tarea.strip(), fijas, por_ud, unidad, nota or None, fase_arq or None)
-
-
-def nueva_tarea(con, tipo: str, bloque, tarea, horas_fijas, horas_unidad, unidad, nota=None, fase_arq=None) -> str:
-    datos = _datos_tarea(bloque, tarea, horas_fijas, horas_unidad, unidad, nota, fase_arq)
-    id_t = nuevo_id()
+def guardar_tarea(con, id_tarea: str | None, categoria: str | None, nombre: str, unidad: str | None,
+                  horas_fijas, horas_unidad, nota: str | None = None, orden: int | None = None) -> str:
+    """Crea (sin id) o cambia una tarea del catálogo. Los presupuestos hechos no cambian."""
+    if not (nombre or "").strip():
+        raise DatoInvalido("La tarea necesita un nombre.")
+    if categoria and not _categoria_existe(con, categoria):
+        raise DatoInvalido(f"Categoría de encargo desconocida: {categoria}.")
+    fijas, por_ud = _numero(horas_fijas, "Horas fijas"), _numero(horas_unidad, "Horas por unidad")
+    if fijas < 0 or por_ud < 0:
+        raise DatoInvalido("Las horas no pueden ser negativas.")
+    unidad = (unidad or "").strip()
+    if por_ud and not unidad:
+        raise DatoInvalido(f"«{nombre.strip()}»: con horas por unidad, di qué es la unidad (m², vivienda, visita…).")
     with transaccion(con):
-        orden = con.execute("SELECT COALESCE(MAX(orden), 0) + 1 FROM plantillas_tareas WHERE tipo = ?",
-                            (tipo,)).fetchone()[0]
-        con.execute("INSERT INTO plantillas_tareas (id, tipo, orden, bloque, tarea, horas_fijas, horas_unidad,"
-                    " unidad, nota, fase_arq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (id_t, tipo, orden, *datos))
-    return id_t
+        if id_tarea:
+            cur = con.execute("UPDATE catalogo_tareas SET categoria = ?, nombre = ?, unidad = ?, horas_fijas = ?,"
+                              " horas_unidad = ?, nota = ? WHERE id = ?",
+                              (categoria or None, nombre.strip(), unidad, float(fijas), float(por_ud), nota or None,
+                               id_tarea))
+            if cur.rowcount == 0:
+                raise DatoInvalido("No existe esa tarea.")
+            return id_tarea
+        id_tarea = nuevo_id()
+        if orden is None:
+            orden = con.execute("SELECT COALESCE(MAX(orden), 0) + 1 FROM catalogo_tareas").fetchone()[0]
+        con.execute("INSERT INTO catalogo_tareas (id, categoria, nombre, unidad, horas_fijas, horas_unidad, nota,"
+                    " orden, activo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)",
+                    (id_tarea, categoria or None, nombre.strip(), unidad, float(fijas), float(por_ud), nota or None,
+                     orden))
+    return id_tarea
 
 
-def modificar_tarea(con, id_tarea: str, bloque, tarea, horas_fijas, horas_unidad, unidad, nota=None,
-                    fase_arq=None) -> None:
-    datos = _datos_tarea(bloque, tarea, horas_fijas, horas_unidad, unidad, nota, fase_arq)
+def quitar_tarea(con, id_tarea: str) -> None:
+    """Quita una tarea del catálogo (y de las sugerencias). Los presupuestos hechos la conservan."""
     with transaccion(con):
-        con.execute("UPDATE plantillas_tareas SET bloque = ?, tarea = ?, horas_fijas = ?, horas_unidad = ?,"
-                    " unidad = ?, nota = ?, fase_arq = ? WHERE id = ?", (*datos, id_tarea))
+        con.execute("UPDATE catalogo_tareas SET activo = 0 WHERE id = ?", (id_tarea,))
+        con.execute("DELETE FROM tareas_sugeridas WHERE tarea_id = ?", (id_tarea,))
 
 
-def borrar_tarea(con, id_tarea: str) -> None:
-    """Quita la tarea de la plantilla. Los presupuestos ya hechos no cambian (guardan su cálculo)."""
+def fijar_sugeridas(con, tipo: str, ids: list[str]) -> None:
+    """Tareas del catálogo que un tipo de encargo propone marcadas en sus presupuestos."""
     with transaccion(con):
-        con.execute("DELETE FROM plantillas_tareas WHERE id = ?", (id_tarea,))
+        con.execute("DELETE FROM tareas_sugeridas WHERE tipo = ?", (tipo,))
+        for i, id_tarea in enumerate(dict.fromkeys(ids), start=1):
+            if not con.execute("SELECT 1 FROM catalogo_tareas WHERE id = ? AND activo = 1", (id_tarea,)).fetchone():
+                raise DatoInvalido("Una de las tareas sugeridas no está en el catálogo.")
+            con.execute("INSERT INTO tareas_sugeridas (tipo, tarea_id, orden) VALUES (?, ?, ?)", (tipo, id_tarea, i))

@@ -1,6 +1,9 @@
 """Recorre las pantallas con la entidad de demostración (sin navegador)."""
 
+import json
 import re
+from datetime import date
+from decimal import Decimal as D
 
 import pytest
 
@@ -94,29 +97,45 @@ def test_otro_host_rechazado(cliente):
 
 
 def test_presupuesto_desde_la_pantalla(cliente):
+    """Presupuesto por tareas: salen marcadas las que sugiere el tipo; cada una con su cantidad."""
+    from cerengest import calculadora as calc
+
     c, con = cliente
+    cfg = calc.cargar_config(con, date.today().year)
     id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_003'").fetchone()[0]
-    token = _token(_get(c, f"/expedientes/{id_e}/presupuesto/nuevo"))
-    r = c.post(f"/expedientes/{id_e}/presupuesto", headers={"Host": "127.0.0.1"}, data={
-        "_token": token, "modo": "plantilla", "tipo": "IEE_ITE", "superficie": "1.400", "unidades": "10",
-        "km_ida": "120", "factor:Formal": "Básica"})
+    html = _get(c, f"/expedientes/{id_e}/presupuesto/nuevo?tipo=IEE_ITE&modo=tareas")
+    token = _token(html)
+    claves = re.search(r'name="_tareas" value="([^"]*)"', html).group(1).split(",")
+    marcadas = re.findall(r'name="t_incluir:([^"]+)" value="1" checked', html)
+    assert set(marcadas) == set(cfg.tipos["IEE_ITE"].sugeridas) and set(marcadas) <= set(claves)
+    cantidad = {"viviendas + locales": "10", "m²": "1.400"}
+    datos = {"_token": token, "modo": "tareas", "tipo": "IEE_ITE", "km_ida": "120", "_tareas": ",".join(claves)}
+    for k in marcadas:
+        datos[f"t_incluir:{k}"] = "1"
+        datos[f"t_cantidad:{k}"] = cantidad.get(cfg.catalogo[k].unidad, "")
+    r = c.post(f"/expedientes/{id_e}/presupuesto", headers={"Host": "127.0.0.1"}, data=datos)
     assert r.status_code == 302
     id_p = r.headers["Location"].rsplit("/", 1)[1]
     p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_p,)).fetchone()
-    assert (p["base_cent"], p["version"]) == (418000, 2)
+    esperado = calc.calcular(cfg, calc.Entrada(tipo="IEE_ITE", km_ida=D(120), tareas=[
+        calc.tarea_de_catalogo(cfg.catalogo[k], D(cantidad.get(cfg.catalogo[k].unidad, "0").replace(".", "")))
+        for k in marcadas]))
+    assert p["horas_total"] == pytest.approx(float(esperado.total_horas))
+    assert p["base_cent"] == calc.centimos(esperado.base)
 
-    # Quitar una tarea y añadir una línea manual desde la tabla de tareas
+    # Quitar una tarea, corregir otra a mano y añadir una línea libre
     html = _get(c, f"/presupuestos/{id_p}")
-    tareas = re.search(r'name="_tareas" value="([^"]*)"', html).group(1)
-    datos = {"_token": token, "modo": "plantilla", "tipo": "IEE_ITE", "superficie": "1400", "unidades": "10", "km_ida": "120",
-             "_tareas": tareas, "manual_horas:1": "5", "manual_tarea:1": "Extra", "manual_bloque:1": "TECNICO"}
-    for orden in tareas.split(","):
-        if orden != "4":
-            datos[f"incluir:{orden}"] = "1"
+    quitada, corregida = marcadas[0], marcadas[1]
+    datos.update({"libre_nombre:1": "Planos de patologías", "libre_horas:1": "5", f"t_horas:{corregida}": "7"})
+    del datos[f"t_incluir:{quitada}"]
     c.post(f"/presupuestos/{id_p}/recalcular", headers={"Host": "127.0.0.1"}, data=datos)
     p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_p,)).fetchone()
-    assert p["horas_total"] == pytest.approx(71.3 - 3.8 + 5)
-    _get(c, f"/presupuestos/{id_p}")
+    lineas = {l["tarea"]: float(l["horas_finales"]) for l in json.loads(p["resultado"])["lineas"]}
+    assert cfg.catalogo[quitada].nombre not in lineas and lineas["Planos de patologías"] == 5
+    assert lineas[cfg.catalogo[corregida].nombre] == 7
+    html = _get(c, f"/presupuestos/{id_p}")
+    assert f'name="t_incluir:{quitada}" value="1" checked' not in html
+    assert f'name="t_incluir:{corregida}" value="1" checked' in html
 
     for accion in ("enviar", "aceptar"):
         assert c.post(f"/presupuestos/{id_p}/{accion}", headers={"Host": "127.0.0.1"},
@@ -131,17 +150,32 @@ def test_sin_token_rechazado(cliente):
     assert r.status_code == 403
 
 
-def test_editar_plantilla(cliente):
+def test_editar_catalogo_y_precios(cliente):
     c, con = cliente
-    token = _token(_get(c, "/calculadora?tipo=INFORME"))
+    html = _get(c, "/calculadora?tipo=INFORME")
+    assert 'id="catalogo"' in html and "Factor de actualización" in html
+    token = _token(html)
     c.post("/calculadora/tarea", headers={"Host": "127.0.0.1"}, data={
-        "_token": token, "tipo": "INFORME", "bloque": "TECNICO", "tarea": "Fotografías", "horas_fijas": "1,5",
-        "horas_unidad": "0", "unidad": "FIJO"})
-    fila = con.execute("SELECT * FROM plantillas_tareas WHERE tarea = 'Fotografías'").fetchone()
-    assert fila["horas_fijas"] == 1.5 and fila["orden"] == 4
-    c.post("/calculadora/parametros", headers={"Host": "127.0.0.1"}, data={"_token": token, "anio": "2026",
-                                                                           "tarifa_manual": "55"})
-    assert con.execute("SELECT valor FROM calc_parametros WHERE anio = 2026 AND clave = 'tarifa_manual'").fetchone()[0] == "55"
+        "_token": token, "categoria": "INFORMES", "nombre": "Fotografías", "unidad": "fotos",
+        "horas_fijas": "1,5", "horas_unidad": "0,1"})
+    fila = con.execute("SELECT * FROM catalogo_tareas WHERE nombre = 'Fotografías'").fetchone()
+    assert (fila["horas_fijas"], fila["horas_unidad"], fila["unidad"], fila["categoria"]) == (1.5, 0.1, "fotos", "INFORMES")
+    c.post("/calculadora/tarea", headers={"Host": "127.0.0.1"}, data={"_token": token, "id": fila["id"], "quitar": "1"})
+    assert con.execute("SELECT activo FROM catalogo_tareas WHERE id = ?", (fila["id"],)).fetchone()[0] == 0
+    # precios del año junto al factor
+    c.post("/calculadora/parametros", headers={"Host": "127.0.0.1"}, data={
+        "_token": token, "anio": "2027", "tarifa_manual": "55", "factor_actualizacion": "1,05",
+        "precio_tipo": "CEE_PISO", "precio_fijo:CEE_PISO": "130", "precio_unidad:CEE_PISO": ""})
+    from cerengest import calculadora as calc
+
+    cfg = calc.cargar_config(con, 2027)
+    assert (cfg.p["tarifa_manual"], cfg.factor, cfg.tipos["CEE_PISO"].precio_fijo) == (55, D("1.05"), 130)
+    # sugerencias de un tipo
+    sugerida = next(iter(cfg.catalogo))
+    c.post("/calculadora/tipo", headers={"Host": "127.0.0.1"}, data={
+        "_token": token, "codigo": "INFORME", "descripcion": "Informe técnico", "viajes_defecto": "2",
+        "grupo_fases": "TRABAJO", "metodo": "tareas", "_sugeridas": "1", "sugerida": sugerida})
+    assert calc.cargar_config(con, 2027).tipos["INFORME"].sugeridas == [sugerida]
 
 
 def test_apuntar_horas_desde_la_pantalla(cliente):
@@ -185,16 +219,16 @@ def test_presupuesto_por_superficie_con_importe_definitivo(cliente):
     c, con = cliente
     id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
     html = _get(c, f"/expedientes/{id_e}/presupuesto/nuevo")
-    assert "Por tipo de encargo" in html and "Residencial · Unifamiliar" in html
+    assert "Por superficie y uso" in html and "Residencial · Unifamiliar" in html
     token = _token(html)
     datos = {"_token": token, "modo": "superficie", "tipo": "PROYECTO_DO", "km_ida": "15",
              "uso_sup:0": "186,4", "uso_tip:0": "Residencial|Unifamiliar", "uso_int:0": "Nueva planta",
-             "pem": "245.000", "subuso": "Unifamiliar aislada"}
+             "pem": "245.000", "tipologia_alta": "Unifamiliar aislada", "fuente_horas": "baja"}
     r = c.post(f"/expedientes/{id_e}/presupuesto", headers={"Host": "127.0.0.1"}, data=datos)
     assert r.status_code == 302
     id_p = r.headers["Location"].rsplit("/", 1)[1]
     html = _get(c, f"/presupuestos/{id_p}")
-    assert "Horas de referencia" in html and "ArquiCOSTES" in html
+    assert "Estimación alta" in html and "Estimación baja" in html
     c.post(f"/presupuestos/{id_p}/recalcular", headers={"Host": "127.0.0.1"},
            data={**datos, "fuente_horas": "propias", "horas_propias": "300", "importe_definitivo": "16.500"})
     p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_p,)).fetchone()
@@ -489,7 +523,7 @@ def test_presupuesto_enviado_guarda_el_documento(tmp_path):
         fila = con.execute("SELECT expediente_id FROM presupuestos WHERE estado = 'borrador' LIMIT 1").fetchone()
         id_e = fila[0] if fila else con.execute("SELECT id FROM expedientes LIMIT 1").fetchone()[0]
         codigo = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_e,)).fetchone()[0]
-        assert "Calcular honorarios" in _get(c, f"/expedientes/{id_e}")
+        assert "Nuevo presupuesto" in _get(c, f"/expedientes/{id_e}")
         id_p = con.execute("SELECT id FROM presupuestos WHERE estado = 'borrador' AND expediente_id = ?",
                            (id_e,)).fetchone()
         if id_p is None:
@@ -618,3 +652,76 @@ def test_bandeja_de_recibidos(cliente):
     assert rec.obtener(con, doc["id"])["estado"] == "validado"
     for url in ("/vivienda", "/este-equipo", "/recibidos?estado=validado"):
         _get(c, url)
+
+
+def test_calculadora_segun_tipo_de_encargo(cliente):
+    """Desde un expediente de CEE solo se ofrecen los tipos de CEE, con su forma de cálculo (precio cerrado)."""
+    c, con = cliente
+    id_e = con.execute("SELECT id FROM expedientes WHERE categoria = 'CEE' LIMIT 1").fetchone()[0]
+    html = _get(c, f"/expedientes/{id_e}/presupuesto/nuevo")
+    assert 'value="CEE_PISO" selected' in html and 'value="PROYECTO_DO"' not in html
+    assert 'name="modo" value="precio" checked' in html and 'name="modo" value="horas"' in html
+    assert "Precio cerrado" in html
+    r = c.post(f"/expedientes/{id_e}/presupuesto", headers={"Host": "127.0.0.1"},
+               data={"_token": _token(html), "tipo": "CEE_PISO", "modo": "precio"})
+    assert r.status_code == 302
+    import json
+
+    p = con.execute("SELECT resultado FROM presupuestos WHERE expediente_id = ? ORDER BY fecha DESC, version DESC",
+                    (id_e,)).fetchone()
+    assert json.loads(p[0])["base"] == "124.71"
+    html = _get(c, r.headers["Location"])
+    assert "Precio cerrado (124,71" in html
+    # configuración: el tipo muestra su forma de cálculo y su precio del año
+    html = _get(c, "/calculadora?tipo=CEE_PISO")
+    assert '<option value="precio" selected>' in html and 'value="124,71"' in html
+
+
+def test_calculadora_urbanismo(cliente):
+    """Un expediente de urbanismo calcula por su documento; todos los tipos ofrecen además tareas y horas."""
+    from cerengest import urbanismo
+
+    c, con = cliente
+    html = _get(c, "/expedientes")
+    c.post("/expedientes/nuevo", headers={"Host": "127.0.0.1"}, data={
+        "_token": _token(html), "codigo": "E26_300", "titulo": "Estudio de detalle en Carbajosa", "categoria": "URBANISMO"})
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_300'").fetchone()[0]
+    html = _get(c, f"/expedientes/{id_e}/presupuesto/nuevo?tipo=URB_ESTUDIO_DETALLE")
+    assert 'value="PROYECTO_DO"' not in html and 'value="URB_PLAN_PARCIAL"' in html
+    for modo in ("urbanismo", "tareas", "horas"):
+        assert f'name="modo" value="{modo}"' in html
+    assert "Especial complejidad topográfica" in html and "Memoria económica" in html
+    r = c.post(f"/expedientes/{id_e}/presupuesto", headers={"Host": "127.0.0.1"}, data={
+        "_token": _token(html), "tipo": "URB_ESTUDIO_DETALLE", "modo": "urbanismo", "urb_x": "2", "urb_unidades": "4",
+        "urb_factor": "1", "urb_opcional": ["Memoria económica", "Normativa urbanística"], "urb_innovacion": "100",
+        "fuente_horas": "urbanismo"})
+    assert r.status_code == 302, r.get_data(as_text=True)[:300]
+    p = con.execute("SELECT resultado FROM presupuestos WHERE expediente_id = ?", (id_e,)).fetchone()
+    assert abs(float(json.loads(p[0])["horas_tecnicas"]) - 122.91 * float(urbanismo.COEFICIENTE)) < 0.1
+    html = _get(c, r.headers["Location"])
+    assert "Horas: Estudio de detalle" in html
+    # el CEE de piso, a precio cerrado, también ofrece las tareas y las horas
+    id_cee = con.execute("SELECT id FROM expedientes WHERE categoria = 'CEE' LIMIT 1").fetchone()[0]
+    html = _get(c, f"/expedientes/{id_cee}/presupuesto/nuevo")
+    assert 'name="modo" value="tareas"' in html and 'name="modo" value="horas"' in html
+    assert "Estimación alta" not in html and "PEM (€)" not in html   # sin PEM en un CEE
+    assert 'name="otro_precio"' in html and ">Visitas<" in html
+
+
+def test_presupuesto_por_horas_documento_y_eliminar_borrador(cliente):
+    """Por horas automático con los datos del encargo; botones de documento y de eliminar el borrador."""
+    c, con = cliente
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_003'").fetchone()[0]
+    html = _get(c, f"/expedientes/{id_e}/presupuesto/nuevo?tipo=IEE_ITE&modo=horas")
+    assert 'name="superficie"' in html and 'name="horas_totales"' in html and "Horas de las tareas" in html
+    assert 'name="horas_doc"' not in html
+    r = c.post(f"/expedientes/{id_e}/presupuesto", headers={"Host": "127.0.0.1"}, data={
+        "_token": _token(html), "modo": "horas", "tipo": "IEE_ITE", "superficie": "1.400", "unidades": "10"})
+    assert r.status_code == 302
+    id_p = r.headers["Location"].rsplit("/", 1)[1]
+    assert con.execute("SELECT horas_total FROM presupuestos WHERE id = ?", (id_p,)).fetchone()[0] > 0
+    html = _get(c, f"/presupuestos/{id_p}")
+    assert "Documento Word / PDF" in html and 'id="documento"' in html and "Eliminar borrador" in html
+    r = c.post(f"/presupuestos/{id_p}/borrar", headers={"Host": "127.0.0.1"}, data={"_token": _token(html)})
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/expedientes/{id_e}")
+    assert con.execute("SELECT 1 FROM presupuestos WHERE id = ?", (id_p,)).fetchone() is None

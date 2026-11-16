@@ -13,6 +13,8 @@ Convenciones:
 
 from __future__ import annotations
 
+import re
+
 from .bd import ahora, nuevo_id, transaccion  # noqa: F401  (nuevo_id se reexporta)
 
 _M1 = """
@@ -339,48 +341,6 @@ CREATE TABLE fases_facturacion (
     nombre  TEXT NOT NULL,
     pct     REAL NOT NULL,
     PRIMARY KEY (grupo, orden)
-);
-
-CREATE TABLE plantillas_tareas (
-    id            TEXT PRIMARY KEY,
-    tipo          TEXT NOT NULL REFERENCES tipos_encargo(codigo),
-    orden         INTEGER NOT NULL,
-    bloque        TEXT NOT NULL CHECK (bloque IN ('TECNICO', 'IMPREVISTO')),
-    tarea         TEXT NOT NULL,
-    horas_fijas   REAL NOT NULL DEFAULT 0,
-    horas_unidad  REAL NOT NULL DEFAULT 0,
-    unidad        TEXT NOT NULL DEFAULT 'FIJO' CHECK (unidad IN ('FIJO', 'UD', 'M2', 'HA', 'VISITA')),
-    nota          TEXT,
-    fase_arq      TEXT                          -- EP_AP, BASICO, EJECUCION, DO, LIQ, IMPREVISTOS
-);
-CREATE INDEX plantillas_tipo ON plantillas_tareas(tipo, orden);
-
--- Factores de complejidad y rendimiento (ArquiCOSTES).
-CREATE TABLE calc_factores (
-    factor      TEXT NOT NULL,
-    nivel       TEXT NOT NULL,
-    grupo       TEXT NOT NULL CHECK (grupo IN ('complejidad', 'rendimiento')),
-    orden       INTEGER NOT NULL,
-    incremento  REAL NOT NULL,
-    PRIMARY KEY (factor, nivel)
-);
-
--- Contraste ArquiCOSTES para PROYECTO_DO.
-CREATE TABLE arq_subusos (
-    subuso  TEXT PRIMARY KEY,
-    k       REAL NOT NULL
-);
-CREATE TABLE arq_fases (
-    orden    INTEGER PRIMARY KEY,
-    nombre   TEXT NOT NULL,
-    pct      REAL NOT NULL,
-    incluir  INTEGER NOT NULL DEFAULT 1,
-    grupo    TEXT NOT NULL
-);
-CREATE TABLE arq_distancias (
-    desde_km    REAL PRIMARY KEY,
-    tramo       TEXT NOT NULL,
-    incremento  REAL NOT NULL
 );
 
 -- Presupuestos: cada uno guarda los datos de entrada y el resultado congelado.
@@ -954,6 +914,84 @@ def _semillas_m26(con) -> None:
             con.execute("UPDATE terceros SET tipo_identificador = ? WHERE id = ?", (tipo, id_t))
 
 
+# Cada tipo de encargo de la calculadora lleva a una forma de cálculo y pertenece a una categoría del
+# expediente. Precio cerrado: importe fijo + importe por unidad (CEE de piso, tasaciones…).
+_M27 = """
+ALTER TABLE tipos_encargo ADD COLUMN metodo TEXT NOT NULL DEFAULT 'tareas'
+    CHECK (metodo IN ('superficie', 'urbanismo', 'tareas', 'precio'));
+ALTER TABLE tipos_encargo ADD COLUMN categoria TEXT REFERENCES categorias_encargo(codigo);
+ALTER TABLE tipos_encargo ADD COLUMN documento_urbanismo TEXT;   -- clave de urbanismo.DOCUMENTOS
+CREATE TABLE calc_precios (
+    anio        INTEGER NOT NULL,
+    tipo        TEXT NOT NULL REFERENCES tipos_encargo(codigo),
+    fijo        REAL NOT NULL DEFAULT 0,      -- € de 2025 sin IVA (× factor de actualización)
+    por_unidad  REAL NOT NULL DEFAULT 0,      -- € de 2025 sin IVA por cada unidad del tipo
+    PRIMARY KEY (anio, tipo)
+);
+"""
+
+
+# Fases de edificación que incluye cada tipo (JSON {fase: tanto por uno}); NULL = todas.
+# Así «Dirección de obra» se abre solo con dirección y liquidación.
+_M28 = """
+ALTER TABLE tipos_encargo ADD COLUMN fases TEXT;
+"""
+
+
+# Catálogo de tareas: se eligen en cada presupuesto (con su cantidad); cada tipo de encargo propone
+# unas marcadas. Sustituye a las tareas fijas por tipo.
+_M29 = """
+CREATE TABLE catalogo_tareas (
+    id            TEXT PRIMARY KEY,
+    categoria     TEXT REFERENCES categorias_encargo(codigo),   -- NULL = común a todas
+    nombre        TEXT NOT NULL,
+    unidad        TEXT NOT NULL DEFAULT '',     -- m², vivienda, visita… ('' = tarea fija)
+    horas_fijas   REAL NOT NULL DEFAULT 0,
+    horas_unidad  REAL NOT NULL DEFAULT 0,
+    nota          TEXT,
+    orden         INTEGER NOT NULL DEFAULT 0,
+    activo        INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX catalogo_tareas_categoria ON catalogo_tareas(categoria, orden);
+CREATE TABLE tareas_sugeridas (
+    tipo      TEXT NOT NULL REFERENCES tipos_encargo(codigo),
+    tarea_id  TEXT NOT NULL REFERENCES catalogo_tareas(id),
+    orden     INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (tipo, tarea_id)
+);
+"""
+
+
+def _semillas_m29(con) -> None:
+    """Quita las tablas que ya no crea ninguna migración (configuración antigua de la calculadora,
+    que ahora está en el programa) y los parámetros que ya no existen, y pone la configuración
+    inicial de la calculadora en lo que falte."""
+    from . import calculadora
+
+    creadas = {n for sql, _ in MIGRACIONES for n in re.findall(r"CREATE TABLE (\w+)", sql)}
+    for nombre, in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
+        if nombre not in creadas and nombre != "metadatos" and not nombre.startswith(("sqlite_", "sync_")):
+            con.execute(f"DROP TABLE {nombre}")
+    claves = ", ".join(f"'{c}'" for c in calculadora.PARAMETROS)
+    # (los módulos del PEM, «pem_…», se guardan en la misma tabla y se conservan)
+    con.execute(f"DELETE FROM calc_parametros WHERE clave NOT IN ({claves}) AND substr(clave, 1, 4) <> 'pem_'")
+    calculadora.cargar_configuracion_inicial(con)   # solo lo que falte
+
+
+def _semillas_m27(con) -> None:
+    from . import calculadora, calculadora_inicial, urbanismo
+
+    for codigo, in con.execute("SELECT codigo FROM tipos_encargo").fetchall():
+        categoria = calculadora.categoria_por_defecto(con, codigo)
+        con.execute("UPDATE tipos_encargo SET categoria = ?, metodo = ?, documento_urbanismo = ? WHERE codigo = ?",
+                    (categoria, calculadora.metodo_por_defecto(codigo, categoria), urbanismo.documento_de(codigo),
+                     codigo))
+        if codigo in calculadora_inicial.PRECIOS:
+            fijo, por_unidad = calculadora_inicial.PRECIOS[codigo]
+            con.execute("INSERT OR IGNORE INTO calc_precios (anio, tipo, fijo, por_unidad) VALUES (2025, ?, ?, ?)",
+                        (codigo, float(fijo), float(por_unidad)))
+
+
 def _semillas_m23(con) -> None:
     from . import operaciones
 
@@ -996,6 +1034,9 @@ MIGRACIONES = [
     (_M24, None),
     (_M25, None),
     (_M26, _semillas_m26),
+    (_M27, _semillas_m27),
+    (_M28, None),
+    (_M29, _semillas_m29),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

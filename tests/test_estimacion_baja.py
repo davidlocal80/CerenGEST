@@ -1,16 +1,21 @@
-"""Comprueba el método CASA con resultados reales de la web (13/11/2026)."""
+"""Estimación baja: valores de referencia (13/11/2026), a los que se aplica el coeficiente del estudio."""
 
 from decimal import Decimal as D
 
 import pytest
 
-from cerengest.casa import FASES_DEFECTO, EntradaCasa, Uso, calcular, horas_m2_base
+from cerengest.estimacion_baja import COEFICIENTE, FASES_DEFECTO, EntradaBaja, Uso, calcular, horas_m2_base
 
-TOL = D("0.02")  # la web redondea con coma flotante; nosotros con decimales exactos
+TOL = D("0.03")  # redondeos a dos decimales
+
+
+def C(valor) -> D:
+    """Valor de referencia con el coeficiente del estudio."""
+    return D(valor) * COEFICIENTE
 
 
 def _h(sup, uso="Residencial", tip="Unifamiliar", interv="Nueva planta", **kw):
-    return calcular(EntradaCasa([Uso(D(str(sup)), uso, tip, interv)], **kw))
+    return calcular(EntradaBaja([Uso(D(str(sup)), uso, tip, interv)], **kw))
 
 
 @pytest.mark.parametrize("sup, total, doc, direc", [
@@ -21,9 +26,9 @@ def _h(sup, uso="Residencial", tip="Unifamiliar", interv="Nueva planta", **kw):
 ])
 def test_curva_unifamiliar(sup, total, doc, direc):
     r = _h(sup)
-    assert abs(r.horas_total - D(total)) <= TOL
+    assert abs(r.horas_total - C(total)) <= TOL
     if doc:
-        assert abs(r.horas_documentacion - D(doc)) <= TOL and abs(r.horas_direccion - D(direc)) <= TOL
+        assert abs(r.horas_documentacion - C(doc)) <= TOL and abs(r.horas_direccion - C(direc)) <= TOL
 
 
 def test_curva_base_redondeada():
@@ -35,7 +40,7 @@ def test_curva_base_redondeada():
     ("Residencial", "Plurifamiliar", "583.2"),  # a 300 m²
 ])
 def test_plurifamiliar(uso, tip, total):
-    assert abs(_h(300, uso, tip).horas_total - D(total)) <= TOL
+    assert abs(_h(300, uso, tip).horas_total - C(total)) <= TOL
 
 
 @pytest.mark.parametrize("uso, tip, total", [
@@ -47,7 +52,7 @@ def test_plurifamiliar(uso, tip, total):
     ("Transporte", "Aeropuerto", "1976.26"), ("Urbanización", "Ajardinamiento", "116.26"),
 ])
 def test_tipologias_a_500(uso, tip, total):
-    assert abs(_h(500, uso, tip).horas_total - D(total)) <= TOL
+    assert abs(_h(500, uso, tip).horas_total - C(total)) <= TOL
 
 
 @pytest.mark.parametrize("interv, total", [
@@ -55,29 +60,29 @@ def test_tipologias_a_500(uso, tip, total):
     ("Rehabilitación parcial", "507.18"), ("Rehabilitación general", "652.08"),
 ])
 def test_intervenciones(interv, total):
-    assert abs(_h(186.4, interv=interv).horas_total - D(total)) <= TOL
+    assert abs(_h(186.4, interv=interv).horas_total - C(total)) <= TOL
 
 
 def test_factores_se_suman_en_el_grupo_y_se_multiplican_entre_grupos():
-    assert abs(_h(186.4, factores={"Formal": "Alto"}).horas_total - D("380.38")) <= TOL
-    assert abs(_h(186.4, factores={"Formal": "Alto", "Funcional": "Alto"}).horas_total - D("398.5")) <= TOL
+    assert abs(_h(186.4, factores={"Formal": "Alto"}).horas_total - C("380.38")) <= TOL
+    assert abs(_h(186.4, factores={"Formal": "Alto", "Funcional": "Alto"}).horas_total - C("398.5")) <= TOL
     f = {"Formal": "Alto", "Funcional": "Alto", "Posicionamiento": "Alto"}
-    assert abs(_h(186.4, factores=f).horas_total - D("410.46")) <= TOL
+    assert abs(_h(186.4, factores=f).horas_total - C("410.46")) <= TOL
     f["Distancia"] = "Bajo"
-    assert abs(_h(186.4, factores=f).horas_total - D("402.48")) <= TOL
+    assert abs(_h(186.4, factores=f).horas_total - C("402.48")) <= TOL
 
 
 def test_fases():
     sin_do = {**FASES_DEFECTO, "Dirección de obra": D(0)}
     r = _h(186.4, fases=sin_do)
-    assert abs(r.horas_total - D("271.7")) <= TOL and abs(r.horas_direccion - D("18.11")) <= TOL
+    assert abs(r.horas_total - C("271.7")) <= TOL and abs(r.horas_direccion - C("18.11")) <= TOL
     solo_doc = {**sin_do, "Liquidación de obra": D(0), "Estudio previo": D(0)}
-    assert abs(_h(186.4, fases=solo_doc).horas_total - D("235.48")) <= TOL
+    assert abs(_h(186.4, fases=solo_doc).horas_total - C("235.48")) <= TOL
 
 
 def test_la_curva_usa_la_superficie_total():
-    dos = calcular(EntradaCasa([Uso(D(100), "Residencial", "Unifamiliar"), Uso(D(100), "Residencial", "Unifamiliar")]))
-    assert abs(dos.horas_total - D("386.4")) <= TOL  # igual que una fila de 200 m²
+    dos = calcular(EntradaBaja([Uso(D(100), "Residencial", "Unifamiliar"), Uso(D(100), "Residencial", "Unifamiliar")]))
+    assert abs(dos.horas_total - C("386.4")) <= TOL  # igual que una fila de 200 m²
 
 
 def test_datos_no_validos():

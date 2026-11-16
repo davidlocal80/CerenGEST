@@ -7,15 +7,14 @@ from cerengest import calculadora as calc
 from cerengest import expedientes as exp
 from cerengest import presupuestos as pres
 from cerengest.calculadora import Entrada
-from cerengest.calculadora_config import CONFIG_DEMO
 from cerengest.terceros import DatoInvalido
 
-EJEMPLO = Entrada(tipo="IEE_ITE", superficie=D(1400), unidades=D(10), km_ida=D(120))
+# ITE: 59,3 h de trabajo + 12 h de viaje (4 viajes a 120 km) = 71,3 h → base 4.180 €
+EJEMPLO = Entrada(tipo="IEE_ITE", modo="horas", horas_totales=D("59.3"), km_ida=D(120))
 
 
 @pytest.fixture
 def expediente(con):
-    calc.cargar_configuracion(con, CONFIG_DEMO, 2026)
     return exp.crear_expediente(con, "E26_050", "IEE C/ Barbieri", procedencia="Administrador de fincas")
 
 
@@ -37,7 +36,7 @@ def test_crear_guarda_calculo_congelado(con, expediente):
 
 def test_solo_el_borrador_se_recalcula(con, expediente):
     id_p = pres.crear(con, expediente, EJEMPLO, fecha="2026-11-06")
-    pres.recalcular(con, id_p, Entrada(tipo="IEE_ITE", superficie=D(1400), unidades=D(20), km_ida=D(120)))
+    pres.recalcular(con, id_p, Entrada(tipo="IEE_ITE", modo="horas", horas_totales=D(80), km_ida=D(120)))
     assert _p(con, id_p)["base_cent"] > 418000
     pres.enviar(con, id_p, "2026-11-07")
     with pytest.raises(DatoInvalido, match="nueva versión"):
@@ -84,10 +83,20 @@ def test_estadisticas(con, expediente):
     tercero = exp.crear_expediente(con, "E26_052", "Otro CEE", procedencia="Web")
     for e, aceptar in ((expediente, True), (otro, False), (tercero, True)):
         tipo = "IEE_ITE" if e == expediente else "CEE_PISO"
-        id_p = pres.crear(con, e, Entrada(tipo=tipo, superficie=D(80), unidades=D(10)))
+        id_p = pres.crear(con, e, Entrada(tipo=tipo, modo="horas", horas_totales=D(8)))
         pres.enviar(con, id_p)
         (pres.aceptar if aceptar else pres.rechazar)(con, id_p)
     est = pres.estadisticas(con)
     web = next(f for f in est["procedencia"] if f["clave"] == "Web")
     assert (web["presupuestos"], web["aceptados"], web["pct_aceptacion"]) == (2, 1, 50.0)
     assert {f["clave"] for f in est["tipo"]} == {"IEE_ITE", "CEE_PISO"}
+
+
+def test_eliminar_borrador(con, expediente):
+    id_p = pres.crear(con, expediente, EJEMPLO, fecha="2026-11-06")
+    assert pres.borrar(con, id_p) == expediente
+    assert _p(con, id_p) is None
+    enviado = pres.crear(con, expediente, EJEMPLO, fecha="2026-11-06")
+    pres.enviar(con, enviado)
+    with pytest.raises(DatoInvalido, match="Solo se puede eliminar un borrador"):
+        pres.borrar(con, enviado)

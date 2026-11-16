@@ -86,7 +86,7 @@
     </table>
     <form method="post" action="{{ url_for('pem_usar', id_expediente=e.id) }}" style="margin-top:10px">
       <input type="hidden" name="_token" value="{{ token }}"><button class="primario">Usar este PEM en la ficha</button></form>
-    <p class="sub">Pasará a la ficha (obra.pem), a ArquiCOSTES en los presupuestos nuevos y a los documentos.</p>
+    <p class="sub">Pasará a la ficha (obra.pem), a la estimación alta de los presupuestos nuevos y a los documentos.</p>
   </div>
   <div>
     {% for c in r.comparaciones %}
