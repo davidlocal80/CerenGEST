@@ -256,3 +256,45 @@ Primero la base que elimina las copias en conflicto; después, cada módulo sobr
 - Resto de entidades.
 
 Cada fase se define en detalle, se construye y se prueba con datos reales antes de pasar a la siguiente. El objetivo es tenerlo funcionando antes de que Verifactu sea obligatorio (hoy, julio de 2027; octubre de 2028 si se publica el aplazamiento anunciado).
+
+## Añadidos posteriores al documento original
+
+Lo que sigue no estaba en el documento del 13/11/2026. Se añade aquí para que los requisitos estén completos; el
+detalle de cada punto está en `docs/decisiones.md` y en `docs/plan/`.
+
+### Módulo 15 · Agenda y dietario (16/11/2026)
+
+| # | Módulo | Qué hace | Entra | Sale |
+|---|---|---|---|---|
+| 15 | Agenda y dietario | Reúne en un calendario todas las fechas del estudio y permite apuntar reuniones, llamadas, tareas y recordatorios; el dietario enseña qué había previsto y qué se hizo cada día | Fechas de los demás módulos (entregas, hitos, plazos, trámites, visitas, impuestos, cobros y pagos, vacaciones, festivos) y anotaciones a mano | Vistas de mes, semana, lista y día; avisos en Inicio; hoja para imprimir y archivo de calendario para Outlook y el móvil |
+
+Requisitos:
+- **Una sola fecha para cada cosa.** La agenda no copia las fechas de los demás módulos: las lee de su origen. Desde
+  la agenda se abre el origen y, con permiso, se cambia allí.
+- **Conectada a los expedientes:** fecha de entrega y responsable, fin previsto según la planificación, hitos de
+  facturación (que pasan a tener fecha prevista), presupuestos sin respuesta o que caducan, visitas, y, cuando
+  existan, plazos de licencias y visados, trámites por revisar y visitas de obra.
+- **Conectada a la contabilidad**, solo para quien tenga permiso: impuestos del trimestre y anuales, cobros que
+  vencen, pagos previstos y facturas recurrentes que no han llegado.
+- **Editable:** reuniones, visitas, llamadas, tareas, recordatorios y formación, con hora o de día completo, lugar,
+  participantes del estudio, expediente opcional, repetición sencilla y aviso previo. Cada anotación la ve solo su
+  autor, sus participantes o todo el estudio. Se corrigen y se anulan; no se borran.
+- **Vacaciones y ausencias de las personas del estudio** y festivos, apuntados desde la agenda. Cuentan en la
+  capacidad de la planificación y avisan si retrasan una entrega.
+- **Dietario:** por día, lo previsto, lo que quedó anotado en el programa (horas, notas de expedientes, diario de
+  obra, documentos) y una nota personal del día.
+- **Avisos**, nunca bloqueos: lo de hoy, lo atrasado, reunión en festivo o con un participante ausente, entrega con
+  el responsable ausente, citas que se pisan.
+- **Permisos:** cada fecha hereda el permiso del módulo del que sale y del expediente al que pertenece. Un
+  colaborador ve la entrega, los plazos y las visitas de sus expedientes, y ninguna fecha económica.
+- **Sin enviar nada a terceros:** no convoca reuniones por correo ni lee calendarios externos. Exporta un archivo de
+  calendario, que sale sin el cifrado del programa.
+
+### Permisos por módulo y por expediente (16/11/2026)
+
+- Cada usuario entra solo a los módulos que tenga, con nivel de consulta o de edición. Ejemplo: un colaborador
+  entra al diario de obras sin ver contabilidad ni configuración.
+- Los usuarios con acceso limitado ven solo los expedientes que tienen asignados.
+- Los colaboradores trabajan en su propio equipo, con una copia que solo contiene lo suyo y sin las claves de lo
+  demás. Esto precisa lo dicho en «Altas y bajas de usuarios»: dar acceso ya no es siempre entregar la clave de la
+  entidad; a un usuario limitado se le entregan solo las claves de sus módulos y expedientes.

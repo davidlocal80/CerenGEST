@@ -59,6 +59,10 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P14 | `P14_facturae.md` | Facturae para administraciones | P10 | pendiente (bloqueada: duda legal) |
 | P15 | `P15_entidades.md` | Personas físicas, economía personal e imputaciones entre entidades | P6, P7 | pendiente |
 | P16 | `P16_instalador_mantenimiento.md` | Instalador de Windows, actualizaciones y tareas de cada enero | P5 | pendiente |
+| P17 | `P17_agenda.md` | Agenda y dietario: fechas de expedientes, hitos, plazos, impuestos y vacaciones, más reuniones y recordatorios | P2, P3 | pendiente |
+
+P17 se añadió después del resto y no va al final por orden de trabajo: se puede hacer en cuanto estén P2 y P3, y
+lo natural es después de P4. Las fases P9, P10, P11 y P16 le añaden sus fechas cuando se hagan.
 
 P3–P4 y P7 no dependen de P1–P2: si David quiere avanzar en lo funcional antes, se puede. Lo que no se puede es
 meter datos reales, usar dos equipos o dar acceso a un colaborador sin su hito.

@@ -390,3 +390,33 @@ Otras ideas acordadas para más adelante:
     claves de sus módulos y expedientes, de modo que no pueden descifrar lo demás aunque abran los archivos con
     otras herramientas.
 - Copia local del documento de requisitos en `docs/requisitos.md`.
+
+## Agenda y dietario: diseño (16/11/2026, pendiente de hacer)
+Diseño completo en `docs/plan/P17_agenda.md`. Decidido:
+- La agenda **no copia fechas**: las lee de su tabla de origen cada vez (entrega del expediente, hitos, plazos,
+  vacaciones…). Lo único con tabla propia son las anotaciones a mano (reunión, visita, llamada, tarea,
+  recordatorio, formación, otro). Cada módulo que tenga fechas registra una «fuente»; las fases posteriores añaden
+  las suyas sin tocar la agenda.
+- Vistas: mes, semana, lista y día. El día es el dietario: lo previsto, lo que quedó anotado en el programa ese día
+  y una nota personal del usuario. Bloque «Hoy y próximos 7 días» en Inicio y «Agenda del expediente» en cada ficha.
+- Los hitos de facturación pasan a tener **fecha prevista** (`hitos_facturacion.fecha_prevista`); la usará también
+  la previsión de tesorería. Un hito sin fecha sale en una lista aparte, no en el calendario.
+- Vacaciones y ausencias: se usan las tablas de la planificación (`ausencias`, `festivos`), no otras. Cada persona
+  apunta las suyas y los socios las de todos; a quien no es socio, las ajenas se le enseñan como «Ausente», sin
+  motivo. Apuntarlas recalcula la planificación y avisa si retrasan una entrega.
+- Impuestos: calendario fiscal (día 20 de abril, julio y octubre, 30 de enero y los anuales), pasando al siguiente
+  día hábil; solo los modelos que presenta la entidad; tachados cuando constan presentados.
+- Anotaciones: visibles para su autor, para los participantes o para todo el estudio; con expediente, solo para
+  quien pueda ver el expediente. Repetición semanal, mensual o anual, con excepciones «solo esta vez». Se anulan,
+  no se borran. Al marcar hecha una reunión de un expediente se ofrece pasar su texto al bloc de notas.
+- Permisos: módulo nuevo `agenda` (socio y empleado, edición; colaborador, consulta; asesoría, sin acceso). Las
+  fechas de otros módulos **heredan el permiso de su origen**, y cambiarlas desde la agenda exige el permiso de
+  edición del origen. Un colaborador ve entrega, plazos y visitas de sus expedientes, y nada económico.
+- Sincronización: anotaciones con expediente en el compartimento de ese expediente; las demás, en el del módulo.
+  Consecuencia: un colaborador en su propio equipo solo recibe las ligadas a sus expedientes; para citarle a una
+  reunión hay que ligarla al expediente.
+- Salidas: impresión y archivo de calendario (`.ics`) con lo que el usuario ve, avisando de que sale sin cifrar.
+  Sin librerías ni arrastrar y soltar. No convoca por correo ni lee calendarios externos.
+- Valores por defecto a la espera de David: las vacaciones no necesitan visto bueno; vista de semana de 8 a 20; sin
+  calendario propio en Outlook; nota del día personal; sin recordatorios fuera del programa.
+- Orden: depende de P2 y P3; lo natural es hacerla después de P4.
