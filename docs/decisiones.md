@@ -290,3 +290,49 @@ Objetivo enero 2027: fases 1 y parte de la 2, en paralelo con los Excel durante 
 - Corregir lo presentado (decidido): lo que se pueda apuntar en el periodo abierto (una factura de gasto que llega tarde) va allí. Si hay que corregir el periodo presentado, se abre a propósito «para rectificar» con un motivo, que queda anotado: solo entonces se desbloquean sus cuentas. Se corrige, el borrador sale como rectificativa (303: casilla 70 con lo ya ingresado y 71 con la diferencia; marcas de rectificativa y justificante anterior en la página 3), complementaria (111: casilla 29 y justificante anterior) o sustitutiva (390: marca y justificante; informativas: «S» y número de la declaración anterior). Al registrarla se paga solo la diferencia (operación con referencia «2026-2T-R1»), la anterior queda sustituida en el historial y el periodo se vuelve a cerrar. Se puede cancelar la rectificación si no ha cambiado nada. Esquema M25.
 - Aún no: rectificativas que salen a devolver o a compensar (se avisa y se remite a la asesoría).
 
+## Pulido de la contabilidad: diseño acordado (15/11/2026, pendiente de hacer)
+Orden acordado:
+1. Resultado del año (ingresos − gastos, mensual y acumulado, frente al año anterior; y el resultado fiscal sin lo no deducible) y balance de situación abreviado del PGC de pymes (activo, pasivo y patrimonio, que debe cuadrar), en el resumen de Contabilidad.
+2. Clientes y proveedores: la lista muestra por defecto solo los clientes activos; botones «Todos los clientes» y «Proveedores», con columna activo/inactivo. La ficha sigue siendo común.
+   - Cliente activo (decidido): en los ejercicios que van desde que uno de sus expedientes se acepta (encargo) hasta que se termina.
+   - Proveedor activo (decidido): si hubo alguna operación con él en el ejercicio o en el anterior, o si nos debe o le debemos dinero.
+3. Gasto con factura simplificado: lo básico a la vista (proveedor, número, total, IVA, tipo de gasto, quién paga) y el resto en «Más opciones», que se abren solas cuando hacen falta. Nuevo tipo «Vehículo: combustible, reparaciones, seguro, peajes». Los socios usan sus vehículos propios para la actividad (visitas de obra, solares, clientes, proveedores): por defecto IVA deducible al 50 % (art. 95 LIVA) y no deducible en el IRPF salvo afectación exclusiva; ajustable. Pendiente de confirmar con la asesoría (incluido si es gasto de CEREN o de cada socio, y el kilometraje).
+4. Tipos de operación que faltan: factura rectificativa emitida y recibida (abonos), cuota de préstamo (capital e intereses), intereses y comisiones a favor, venta o baja de un equipo, fianzas, multas y sanciones (no deducibles). Personal y nóminas, en la fase 10.
+5. Plan de cuentas por bloques: bancos y caja; socios (cuenta corriente 551x, resultado y retribución 557x, aportaciones 118x, con NIF, domicilio y participación); y el resto de cuentas en uso por grupos 1-7, con alta de subcuentas que cuelguen de una cuenta del PGC de pymes (lista de 3 cifras del RD 1515/2007), cambio de nombre y desactivación de las que no tengan movimientos. Una comunidad de bienes en estimación directa simplificada no está obligada al PGC; se sigue por decisión propia y porque es lo que espera la asesoría.
+6. Gastos de la vivienda: fuera del menú de CEREN; pasan a la entidad personal de cada socio (fase 12). Los recibos que lleguen a la bandeja se marcan «de un socio».
+- Cada tipo de gasto queda ligado a su cuenta del PGC y a su tratamiento en los impresos de la AEAT: IVA (casillas del 303 y del 390, deducible o no, bien de inversión), IRPF (deducible o no, límites) y apartado de gastos del 184.
+
+### Revisión a fondo de David (15/11/2026): se suma al plan
+Gestión (clientes, expedientes, presupuestos):
+- Error: al dar de alta un cliente sin NIF se pierden los datos escritos y se vuelve a expedientes. El alta debe conservar lo escrito y admitir NIF, NIE, pasaporte o identificador extranjero (con país).
+- Procedencia del encargo: lista desplegable que se amplía, en vez de teclearla.
+- La ficha del expediente depende del tipo de encargo: promotor (si no, solo cliente), datos de la obra y fichas urbanísticas solo en edificación, reformas, licencias y similares. Datos generales sin coordenadas UTM. Ficha única (no por fases): esos datos casi nunca cambian.
+- Hitos de facturación definidos en el expediente (partiendo de las fases de facturación del tipo de encargo) y llevados a la nota de encargo.
+- Bloc de notas del expediente: reuniones y llamadas con el cliente, en texto, audio o imagen.
+- Autopromoción: generar desde el expediente el cuadro de costes de autopromoción (modelos en los Excel de impresos/).
+- Documentos: plantilla de proforma y demás plantillas pendientes; hoja de representación ante el Ayuntamiento y hoja de autorización para ITE y CEE (David dejará los modelos en impresos/).
+- Presupuesto: botón para generar el .docx (editable) desde la calculadora, además del PDF.
+Calculadora y honorarios (tras volver a analizar HONORARIOS_2026_2.xlsx):
+- El tipo de encargo del expediente debe llevar solo a su forma de cálculo: edificación y reformas → calculadoras de PEM y horas por superficie; urbanismo → CASA; resto → horas según «Calculadora y tarifas anuales» (plantillas de tareas del tipo). Hoy categorías del expediente y tipos de la calculadora van por separado.
+- Encargos a precio fijo (CEE de piso o de unifamiliar...): tipo con precio cerrado, sin horas.
+- CASA y ArquiCOSTES pasan a llamarse «estimación alta» y «estimación baja», con un coeficiente ajustable (0,x / 1,x) para no reproducir sus cifras.
+- Coste hora: costes directos (personas, horas y % facturable) e indirectos (cuotas de autónomos/Seguridad Social, alquiler o coworking, suministros, seguros sin RC, software, asesoría, colegio, financieros, otros) editables cada año en la aplicación; hoy solo se importan del Excel. Se pueden proponer a partir de la contabilidad real del año anterior.
+- Plantillas de tareas: columnas claras de horas fijas, horas por unidad y qué es la unidad.
+- Técnicos y equipo: unirlos en «Personas del estudio» (técnico firmante con colegio y nº; apunta horas con capacidad semanal, coste, disponibilidad y festivos); colaboradores externos como técnicos sin horas. Su coste alimenta el coste directo.
+- Del Excel queda por llevar: planificación (Gantt con capacidad, deadline y carga semanal), calibración con las horas reales (previsto frente a real por encargo) y el registro de presupuestos.
+- Datos del estudio: varios epígrafes del IAE.
+
+Respuestas de David (16/11/2026):
+- Estimación alta = ArquiCOSTES; estimación baja = CASA. Cada una con su coeficiente ajustable (0,x / 1,x).
+- Precios fijos 2026: CEE de piso 124,71 €; CEE de unifamiliar 141,24 € (editables por año, como las tarifas).
+- Procedencia del encargo: lista de partida propuesta por CerenGEST (cliente anterior, recomendación, web, colegio, otro estudio, administración, concurso, otro…), ampliable y editable en Configuración.
+- Ficha del expediente: una sola, con posibilidad de versiones posteriores (como los presupuestos de honorarios), por ejemplo si cambian PEM o superficies entre el básico y el de ejecución.
+- Bloc de notas: texto, imagen y audio, y el audio también se transcribe (con Claude, a petición y avisando de que sale del ordenador, como el lector de facturas).
+- Datos de la empresa: varios epígrafes del IAE y varios CNAE (para la Seguridad Social y los modelos), con uno marcado como principal.
+- Plantillas y modelos (proforma, presupuesto, representación ante el Ayuntamiento, autorización ITE/CEE): David los irá dejando en impresos/ y plantillas/.
+
+Otras ideas acordadas para más adelante:
+- Instalador para Windows con acceso directo, y «Registrar presentación anterior» para los modelos presentados fuera de CerenGEST (compensaciones pendientes y periodos cerrados).
+- Selector de entidades dentro de la aplicación (las que tienen clave en ese PC), una cada vez y siempre visible cuál está abierta.
+- Las entidades de los socios serán independientes; podrán importar su parte de CEREN (datos del 130 y de la renta) por su NIF.
+- Bolsas a Excel: botón de exportar el resumen y un archivo fijo que se actualiza solo y que el Excel enlaza.
