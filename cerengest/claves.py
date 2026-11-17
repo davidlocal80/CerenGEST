@@ -21,6 +21,18 @@ class ClaveRecuperacionInvalida(ValueError):
     """La clave de recuperación tiene un formato incorrecto o un error de tecleo."""
 
 
+class ClaveYaExiste(ValueError):
+    """El almacén ya guarda otra clave con ese nombre (casi siempre, otra base con el mismo identificador)."""
+
+    def __init__(self, id_entidad: str):
+        self.id_entidad = id_entidad
+        super().__init__(
+            f"Este equipo ya guarda otra clave para «{id_entidad}»: es de otra base con el mismo identificador. "
+            "No se sustituye, para no dejar esa base sin poder abrirse. Usa otro identificador o, si esa otra base "
+            "ya no existe, quita antes su clave de este equipo."
+        )
+
+
 def generar_clave() -> bytes:
     return secrets.token_bytes(LONGITUD_CLAVE)
 
@@ -65,8 +77,22 @@ def _usuario(id_entidad: str) -> str:
     return f"entidad:{id_entidad}"
 
 
-def guardar_en_almacen(id_entidad: str, clave: bytes) -> None:
+def guardar_en_almacen(id_entidad: str, clave: bytes, sustituir: bool = False) -> None:
+    """Guarda la clave. Si ya hay otra distinta con ese nombre, no la pisa (`ClaveYaExiste`) salvo que se pida
+    `sustituir` a propósito. Guardar la misma clave otra vez no hace nada."""
+    actual = leer_de_almacen(id_entidad)
+    if actual == clave:
+        return
+    if actual is not None and not sustituir:
+        raise ClaveYaExiste(id_entidad)
     keyring.set_password(SERVICIO, _usuario(id_entidad), clave.hex())
+
+
+def comprobar_libre(id_entidad: str, clave: bytes | None = None) -> None:
+    """Antes de crear o traer una base: que no haya otra clave con ese nombre (o que sea la misma)."""
+    actual = leer_de_almacen(id_entidad)
+    if actual is not None and actual != clave:
+        raise ClaveYaExiste(id_entidad)
 
 
 def leer_de_almacen(id_entidad: str) -> bytes | None:

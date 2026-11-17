@@ -74,3 +74,36 @@ def test_no_sobrescribe_entidad_existente(tmp_path):
 def test_id_no_valido(tmp_path):
     with pytest.raises(entidad.ErrorEntidad):
         entidad.crear_entidad(tmp_path, "CEREN Arquitectura", "X", "comunidad_bienes")
+
+
+def test_el_almacen_no_pisa_la_clave_de_otra_base(tmp_path):
+    """15/11/2026: una segunda demo con el mismo id pisó la clave de la primera, que dejó de abrirse."""
+    entidad.crear_entidad(tmp_path / "a", "demo", "Demo A", "comunidad_bienes")[0].close()
+    clave_a = claves.leer_de_almacen("demo")
+    with pytest.raises(claves.ClaveYaExiste, match="otra clave para «demo»"):
+        entidad.crear_entidad(tmp_path / "b", "demo", "Demo B", "comunidad_bienes")
+    assert not entidad.ruta_entidad(tmp_path / "b", "demo").exists()
+    assert claves.leer_de_almacen("demo") == clave_a
+    entidad.abrir_entidad(entidad.ruta_entidad(tmp_path / "a", "demo")).close()
+
+
+def test_guardar_la_misma_clave_otra_vez_no_falla_y_sustituir_es_a_proposito():
+    a, b = claves.generar_clave(), claves.generar_clave()
+    claves.guardar_en_almacen("x1", a)
+    claves.guardar_en_almacen("x1", a)
+    with pytest.raises(claves.ClaveYaExiste):
+        claves.guardar_en_almacen("x1", b)
+    claves.guardar_en_almacen("x1", b, sustituir=True)
+    assert claves.leer_de_almacen("x1") == b
+
+
+def test_recuperacion_no_pisa_otra_clave_sin_confirmar(tmp_path):
+    con, recuperacion = entidad.crear_entidad(tmp_path, "david", "David", "persona_fisica")
+    con.close()
+    claves.guardar_en_almacen("david", claves.generar_clave(), sustituir=True)  # otra base «david» en este equipo
+    ruta = entidad.ruta_entidad(tmp_path, "david")
+    with pytest.raises(claves.ClaveYaExiste):
+        entidad.restaurar_con_recuperacion(ruta, recuperacion)
+    entidad.restaurar_con_recuperacion(ruta, recuperacion, sustituir=True).close()
+    entidad.abrir_entidad(ruta).close()
+

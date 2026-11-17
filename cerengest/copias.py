@@ -204,6 +204,7 @@ def importar_exportacion(origen: Path | str, contrasena: str, carpeta_local: Pat
         ruta = entidad.ruta_entidad(carpeta_local, id_entidad)
         if ruta.exists():
             raise ErrorCopia(f"Ya existe la entidad «{id_entidad}» en este equipo.")
+        claves.comprobar_libre(id_entidad)
         ruta.parent.mkdir(parents=True, exist_ok=True)
         clave = claves.generar_clave()
         src.execute(f"ATTACH DATABASE ? AS nueva KEY {_clave_sql(clave)}", (str(ruta),))

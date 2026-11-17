@@ -78,6 +78,7 @@ def crear_entidad(
     ruta = ruta_entidad(carpeta, id_entidad)
     if ruta.exists():
         raise ErrorEntidad(f"Ya existe la entidad {ruta}.")
+    claves.comprobar_libre(id_entidad)  # otra base con el mismo id en este equipo: no se pisa su clave
     ruta.parent.mkdir(parents=True, exist_ok=True)
 
     clave = claves.generar_clave()
@@ -125,12 +126,21 @@ def abrir_entidad(ruta: Path | str, clave: bytes | None = None) -> sqlcipher3.Co
     return con
 
 
-def restaurar_con_recuperacion(ruta: Path | str, texto_recuperacion: str) -> sqlcipher3.Connection:
-    """Abre la entidad con la clave de recuperación y la guarda en el almacén de este equipo."""
+def restaurar_con_recuperacion(ruta: Path | str, texto_recuperacion: str,
+                               sustituir: bool = False) -> sqlcipher3.Connection:
+    """Abre la entidad con la clave de recuperación y la guarda en el almacén de este equipo.
+
+    Si el almacén ya guarda otra clave con ese id, no se pisa salvo `sustituir` (la persona lo confirma)."""
     ruta = Path(ruta)
     clave = claves.desde_recuperacion(texto_recuperacion)
+    if not sustituir:
+        claves.comprobar_libre(_id_desde_ruta(ruta), clave)
     con = abrir_entidad(ruta, clave)
-    claves.guardar_en_almacen(_id_desde_ruta(ruta), clave)
+    try:
+        claves.guardar_en_almacen(_id_desde_ruta(ruta), clave, sustituir=sustituir)
+    except Exception:
+        con.close()
+        raise
     return con
 
 
@@ -152,6 +162,7 @@ def unirse_a_entidad(
     if ruta.exists():
         raise ErrorEntidad(f"Ya existe {ruta} en este equipo.")
     clave = claves.desde_recuperacion(texto_recuperacion)
+    claves.comprobar_libre(id_entidad, clave)
     ruta.parent.mkdir(parents=True, exist_ok=True)
     con = _conectar(ruta, clave)
     try:
@@ -181,7 +192,7 @@ def cambiar_clave(con: sqlcipher3.Connection, id_entidad: str) -> str:
     """
     nueva = claves.generar_clave()
     con.execute(f"PRAGMA rekey = \"x'{nueva.hex()}'\"")
-    claves.guardar_en_almacen(id_entidad, nueva)
+    claves.guardar_en_almacen(id_entidad, nueva, sustituir=True)
     return claves.a_recuperacion(nueva)
 
 

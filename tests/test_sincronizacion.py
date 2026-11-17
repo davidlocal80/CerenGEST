@@ -193,6 +193,11 @@ def test_diario_recortado_se_detecta(entorno):
 
 
 def test_no_se_puede_crear_dos_veces_la_misma_entidad_en_dropbox(entorno, tmp_path):
+    import keyring
+
+    from conftest import AlmacenMemoria
+
+    keyring.set_keyring(AlmacenMemoria())  # otro equipo, con su propio almacén
     otra, _ = entidad.crear_entidad(tmp_path / "pcX", "ceren", "Otra CEREN", "comunidad_bienes")
     with pytest.raises(sync.ErrorSincronizacion, match="únete"):
         sync.vincular(otra, entorno["dropbox"], "david")
