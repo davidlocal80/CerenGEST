@@ -16,6 +16,7 @@ from .. import recibidos as rec
 from .. import lector_claude
 from .. import recurrentes
 from ..terceros import DatoInvalido
+from . import sesion
 
 
 # Archivos de la bandeja que se enseñan dentro de la página; el resto se descarga.
@@ -52,7 +53,8 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
                                configurado=equipo.configurado(), archivo=equipo.archivo(),
                                lector=lector_claude.config(), formas=lector_claude.FORMAS,
                                hay_clave=lector_claude.hay_clave(), claude_encontrado=lector_claude.ejecutable_claude(),
-                               gasto=lector_claude.gasto_mes(con))
+                               gasto=lector_claude.gasto_mes(con), minutos_inactividad=sesion.minutos_inactividad(),
+                               exige_sesion=app.config.get("EXIGIR_SESION", True))
 
     @app.post("/este-equipo/lector")
     def este_equipo_lector():

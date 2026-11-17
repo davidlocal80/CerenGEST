@@ -37,4 +37,19 @@
   <p><button class="primario">Guardar</button>
     {% if hay_clave %}<button name="accion" value="borrar_clave" class="enlace">Borrar la clave de este equipo</button>{% endif %}</p>
 </form>
+
+<h2>Seguridad de este equipo</h2>
+<div class="panel">
+  <p><strong>Desde dónde se entra:</strong> solo desde este ordenador
+    {% if exige_sesion %}y solo desde el navegador que abrió el acceso directo de CerenGEST. Otro navegador, otra
+    página web u otro usuario de Windows de este mismo equipo ven «Abre CerenGEST desde su acceso directo».
+    {% else %}(esta es la demostración: no pide entrar por el acceso directo).{% endif %}</p>
+  <p><strong>Sesión:</strong>
+    {% if minutos_inactividad %}se cierra tras {{ minutos_inactividad }} minutos sin usarla; para seguir, vuelve a
+    abrir CerenGEST desde su acceso directo.{% else %}no se cierra por inactividad.{% endif %}</p>
+  <p class="sub">Contra qué protege: otras sesiones de Windows de este equipo, páginas web abiertas en el navegador
+    y archivos maliciosos que lleguen a la bandeja o a un expediente. Contra qué <strong>no</strong> protege: un
+    programa malicioso que se ejecute con tu misma cuenta de Windows, porque puede leer el almacén de claves. Mantén
+    Windows actualizado y no instales programas de origen dudoso.</p>
+</div>
 {% endblock %}

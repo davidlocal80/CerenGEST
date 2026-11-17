@@ -134,3 +134,10 @@ def test_archivo_de_instancia_huerfano_se_borra(monkeypatch):
     assert sesion.pedir_codigo_a_instancia_viva("demo") is None
     assert not ruta.exists()
     assert sesion.pedir_codigo_a_instancia_viva("demo") is None
+
+
+def test_este_equipo_explica_la_seguridad(app, entrar):
+    equipo.guardar_seccion("web", {"minutos_inactividad": 45})
+    html = entrar(app).get("/este-equipo").get_data(as_text=True)
+    assert "Seguridad de este equipo" in html and "45 minutos" in html
+    assert "solo desde este ordenador" in html and "no</strong> protege" in html
