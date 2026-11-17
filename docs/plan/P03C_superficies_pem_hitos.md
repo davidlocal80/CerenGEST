@@ -42,7 +42,7 @@ Cada fila de **«Superficies y usos» del expediente** tiene cuatro datos:
 1. **Tipología** (lo que es el edificio o la parte): vivienda unifamiliar aislada · vivienda unifamiliar pareada o
    en hilera · vivienda plurifamiliar (bloque abierto) · vivienda plurifamiliar (manzana cerrada) · residencial
    público (hotel, residencia, albergue) · local comercial · oficinas · nave o almacén · equipamiento (docente,
-   sanitario, deportivo, cultural) · otro. Lista editable en Configuración (nombre y activa), con id fijo.
+   sanitario, deportivo, cultural) · otro. Nave y equipamiento son tipologías distintas (David, 17/11/2026). Lista editable en Configuración (nombre y activa), con id fijo.
 2. **Clase de superficie** (lo que de verdad fija el €/m², como pidió David): distribuida · no distribuida ·
    porches y terrazas cubiertas · garaje · piscina (m² de lámina) · urbanización de la parcela. Fija.
 3. **Intervención**: obra nueva · ampliación · reforma · rehabilitación · demolición. Solo «rehabilitación» pide
@@ -113,8 +113,8 @@ demolición). Grado → COACYLE con sus coeficientes actuales.
    - En presupuestos por tareas y por horas, la superficie se lee de las filas (suma de construida) y se puede
      cambiar solo para ese presupuesto.
 4. **Hitos con plazo.**
-   - Fases de edificación de partida (propuesta; ver «Pendiente de confirmar»): provisión de fondos 10 %, proyecto
-     básico 30 %, proyecto de ejecución 30 %, dirección de obra 25 %, liquidación 5 %. Migración solo donde sigan
+   - Fases de edificación de partida (decidido por David el 17/11/2026): provisión de fondos 15 % (mínimo),
+     proyecto básico 25 %, proyecto de ejecución 25 %, dirección de obra 25 %, liquidación 10 %. Migración solo donde sigan
      los valores de partida (como M30).
    - Cada fase de facturación tiene **«depende del estudio»** (sí: provisión de fondos, básico, ejecución, trabajo;
      no: dirección de obra, liquidación, recepción) y, en el presupuesto, **semanas** (desde la aceptación o desde
@@ -158,10 +158,12 @@ Una migración (la siguiente libre): `tipologias_edificio`, `expediente_superfic
 
 ## Pendiente de confirmar (ronda corta con David antes de programar)
 
-- Lista de tipologías y clases de superficie de arriba.
-- Porcentajes y nombres de las fases de edificación (propuesta 10/30/30/25/5) y si el estudio previo o el
-  anteproyecto se facturan alguna vez aparte.
-- Módulos de partida de garaje, piscina y urbanización, y coeficientes por tipología (tarea 2).
+- Lista de tipologías y clases de superficie: aceptada el 17/11/2026 (nave y equipamiento, separadas).
+- Fases de edificación: decididas el 17/11/2026 (15/25/25/25/10). Queda por saber si el estudio previo o el
+  anteproyecto se facturan alguna vez aparte (por defecto, no: se pueden añadir a mano en el presupuesto).
+- Módulos de partida de garaje, piscina y urbanización: David pidió buscar fuentes (17/11/2026); la propuesta con
+  sus fuentes está en `docs/decisiones.md` («Módulos de PEM: propuesta con fuentes»). Coeficientes por tipología
+  (tarea 2): se enseñan al hacer la fase.
 
 ## Fuera de alcance
 

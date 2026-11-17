@@ -76,7 +76,8 @@ Leer antes: en `docs/decisiones.md`, «P2: usuarios, permisos…», «P3: calcul
 4. **Permisos de empleados y colaboradores.**
    - La planificación pasa del módulo `honorarios` al módulo `horas`, cuyo nombre visible pasa a «Horas y
      planificación» (el código no se renombra: ver «Módulos de permisos» en `convenciones.md`).
-   - Perfiles de partida nuevos (propuesta; ver «Pendiente de confirmar»):
+   - Perfiles de partida nuevos (empleado decidido por David el 17/11/2026: no genera plantillas ni ve los
+     clientes):
      - empleado: expedientes 2, horas 2, obra 2 (y agenda cuando exista, P17); clientes, documentos y honorarios 0.
      - colaborador: expedientes 1, horas 2, obra 2; solo sus expedientes asignados.
    - Con expedientes y sin honorarios ni contabilidad, el expediente enseña el resumen sin importes, «Datos» y
@@ -118,8 +119,6 @@ Una migración (la siguiente libre): `ficha_versiones`, `campos_ficha.activo`, l
 
 ## Pendiente de confirmar
 
-- Perfiles de partida de la tarea 4 (sobre todo si el empleado mantiene «documentos» para generar plantillas y si
-  ve los clientes).
 - Si el colaborador ve los datos generales en consulta (1) o los edita (2).
 
 ## Fuera de alcance

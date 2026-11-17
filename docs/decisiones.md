@@ -659,6 +659,43 @@ reutiliza los cobros esperados de P3C y P17 recoge la decisión de permisos.
 | Costes indirectos editables por año | Ya se podía desde P3, pero un año que hereda se veía de solo lectura hasta copiarlo: P3B, tarea 8 lo hace editable directamente |
 | Cobros esperados en el resumen de contabilidad según hitos y planificación | P3C, tarea 6 (P11 lo reutiliza) |
 
-Propuestas que esperan su visto bueno (están en «Pendiente de confirmar» de cada fase): la lista de tipologías y
-clases de superficie, los porcentajes de las fases de edificación (10/30/30/25/5), los módulos de garaje, piscina y
-urbanización, y los perfiles de partida de empleado y colaborador.
+Respuestas de David (17/11/2026): tipologías y clases aceptadas, con nave y equipamiento como tipologías distintas;
+fases de edificación provisión de fondos 15 % (mínimo), básico 25 %, ejecución 25 %, dirección de obra 25 %,
+liquidación 10 %; el empleado no genera plantillas ni ve los clientes; módulos de garaje, piscina y urbanización:
+buscar fuentes (ver la sección siguiente). Queda abierto si el colaborador edita o solo consulta los datos generales.
+
+## Módulos de PEM: propuesta con fuentes (17/11/2026, para P3C tarea 2)
+
+David pidió buscar fuentes para los módulos de garaje, piscina y urbanización. Los colegios dan módulos en euros
+mucho más bajos que los del estudio (sus cuadros son mínimos para el visado), así que se toma de cada uno la
+**proporción** respecto a la vivienda unifamiliar aislada y se aplica al módulo del estudio de distribuida
+(1.700 €/m², euros de 2025). Donde hay precios de mercado, se comparan.
+
+| Fuente (2026) | Unifamiliar aislada | Garaje | Piscina descubierta | Urbanización / ajardinamiento |
+|---|---|---|---|---|
+| COA Granada, costes de referencia 2026 (Mo = 680 €/m²) | Mo × 1,15 = 782 | dependencias anexas (garajes, trasteros): 0,65 × Mr → **0,65** | Mo × 0,50 = 340 → **0,43** | parques y jardines Mo × 0,20 = 136 → **0,17**; espacios intersticiales Mu × 0,65 ≈ 63 → 0,08 |
+| COA Cádiz, precios 2026 | exenta 991,98 | bajo rasante 508,71 → **0,51**; en planta baja 457,84 → 0,46 | J6 piscinas 457,84 → **0,46** | O10 ajardinamiento sin elementos 76,31 → 0,08; O11 con elementos 101,74 → **0,10**; O12 intersticiales 50,87 |
+| COACM Ciudad Real, normas de valoración (coeficientes Cm; M = 480 €/m² en 2026) | aisladas 1,8 | garaje en unifamiliar: sótano 0,9 → **0,50**; planta baja 0,8 → 0,44 | piscinas al aire libre 1,1 → **0,61** | pistas de hormigón o asfalto 0,1 → 0,06; de césped o drenadas 0,15 → 0,08 |
+| COACYLE CRC 2022 (ya en `costes_referencia.json`) | Ct 1,25 | garajes y porches 0,65 → **0,52** | — | — |
+| COAL, cuadro de estimación (ya en el programa) | Pb × z × a × b | espacios sin distribuir al 50 % → **0,50** | — | — |
+| CYPE, módulos según usos (ya en el programa), calidad media | 1.542,60 | 451,51 → 0,29 | — | — |
+| Precios de mercado 2026 (comparadores y empresas) | — | — | hormigón o gunitado 650–1.000 €/m² de lámina; liner 350–800; poliéster 200–700 | viales y pavimentación 30–60 €/m²; jardinería y alumbrado 5–20 €/m² (sin dato oficial) |
+
+**Propuesta (euros de 2025, × factor de actualización):**
+
+| Clase | Proporción elegida | Módulo propuesto | Por qué |
+|---|---|---|---|
+| Garaje | 0,50 (mediana de los colegios: 0,44–0,65) | **850 €/m²** | Por debajo de «no distribuida» (1.100), como en todos los cuadros |
+| Piscina (m² de lámina) | 0,47 (colegios 0,43–0,61) | **800 €/m²** | Dentro del rango de mercado de piscina de hormigón o gunitado (650–1.000) |
+| Urbanización de la parcela (pavimentación, ajardinamiento, cerramiento interior) | 0,09 (Cádiz con elementos 0,10; Granada jardines 0,17; intersticiales 0,08) | **150 €/m²** | Parcela de vivienda con pavimentos y jardín; los vallados de linde se suman aparte si son importantes |
+
+Notas: porches y terrazas cubiertas, al 50 % (COAL, Cádiz); Granada los cuenta al 100 % si están cerrados por tres
+lados: se deja como opción en la fila («cerrado por tres lados»). Las fuentes nuevas se añaden a
+`costes_referencia.json` en P3C, con su fecha, para que se vean junto a la mediana.
+
+Fuentes: [COA Granada 2026](https://www.coagranada.org/vis_plan/visado/costesdereferencia2026.pdf) ·
+[COA Cádiz 2026](https://www.arquitectosdecadiz.com/wp-content/uploads/2026/01/MASTER-PRECIOS-2026.pdf) ·
+[COACM, normas de valoración](https://www.coacmto.com/documentos/normas-visado/normas-para-valoracion-presupuestos.pdf) ·
+[Detalle constructivo, piscinas 2026](https://www.detalleconstructivo.es/construccion-piscinas) ·
+[preciom2, piscina 2026](https://preciom2.com/guias/hormigon-estructuras/piscina/) ·
+[RealAdvisor, urbanizar un terreno 2026](https://realadvisor.es/es/blog/cuanto-cuesta-urbanizar-un-terreno).
