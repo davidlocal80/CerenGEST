@@ -595,7 +595,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             for f in filas_sup:
                 totales[f.clase] = totales.get(f.clase, 0) + f.m2
             contexto.update(
-                superficies_e=filas_sup, tipologias_sup=sup_mod.tipologias(con), totales_clase=totales,
+                superficies_e=filas_sup, tipologias_sup=sup_mod.tipologias(con, todas=True), totales_clase=totales,
                 construida=sup_mod.superficie_construida(filas_sup),
                 superficies_revisar=con.execute("SELECT 1 FROM expediente_superficies WHERE expediente_id = ?"
                                                 " AND revisar = 1", (id_expediente,)).fetchone() is not None,

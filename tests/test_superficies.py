@@ -191,3 +191,26 @@ def test_bloque_de_superficies_en_el_expediente(tmp_path, copia_demo, entrar):
                                                                      ("porches", 20, True)]
     cee = con.execute("SELECT id FROM expedientes WHERE categoria = 'CEE' LIMIT 1").fetchone()[0]
     assert "Superficies y usos" not in c.get(f"/expedientes/{cee}", headers=h).get_data(as_text=True)
+
+
+def test_modulos_y_tipologias_en_la_calculadora(tmp_path, copia_demo, entrar):
+    from cerengest.web import crear_app
+
+    con, rec = copia_demo(tmp_path)
+    c = entrar(crear_app(con, rec))
+    h = {"Host": "127.0.0.1"}
+    html = c.get("/calculadora?anio=2027", headers=h).get_data(as_text=True)
+    assert "Módulos de PEM de 2027" in html and "Nave o almacén" in html
+    token = re.search(r'name="_token" value="([^"]+)"', html)[1]
+    c.post("/calculadora/modulos", data={"_token": token, "anio": "2027", "modulo:garaje": "875"}, headers=h)
+    assert sup.modulos(con, 2027)["garaje"] == 875 and sup.modulos(con, 2027)["distribuida"] == 1700
+    datos = {"_token": token}
+    for t in sup.tipologias(con, todas=True):
+        datos[f"coef:{t['codigo']}"] = str(t["coeficiente"]).replace(".", ",")
+        datos[f"nombre:{t['codigo']}"] = t["nombre"]
+        datos[f"activa:{t['codigo']}"] = "1"
+    datos["coef:LOCAL"] = "0,82"
+    del datos["activa:OTRO"]
+    c.post("/calculadora/tipologias", data=datos, headers=h)
+    assert next(t for t in sup.tipologias(con, todas=True) if t["codigo"] == "LOCAL")["coeficiente"] == 0.82
+    assert "OTRO" not in [t["codigo"] for t in sup.tipologias(con)]

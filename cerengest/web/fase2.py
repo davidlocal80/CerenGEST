@@ -173,7 +173,7 @@ def tipos_del_expediente(cfg: calc.Config, e) -> dict[str, calc.TipoEncargo]:
 
 def registrar(app, con, ejecutar, volver):
     from .. import visado
-    from . import coste_hora_web
+    from . import coste_hora_web, superficies_web
 
     coste_hora_web.registrar(app, con, ejecutar, volver)
 
@@ -330,7 +330,8 @@ def registrar(app, con, ejecutar, volver):
         return render_template("calculadora_config.html", cfg=cfg, anio=anio, parametros=calc.PARAMETROS,
                                tipo_sel=tipo_sel, grupos=grupos, categorias=categorias, nombres_cat=nombres,
                                catalogo=catalogo, cat_sel=cat_sel or "",
-                               coste=coste_hora_web.contexto(con, anio, bool(request.args.get("propuesta"))))
+                               coste=coste_hora_web.contexto(con, anio, bool(request.args.get("propuesta"))),
+                               pem_mod=superficies_web.contexto_modulos(con, anio, cfg.factor))
 
     @app.post("/calculadora/parametros")
     def calculadora_parametros():

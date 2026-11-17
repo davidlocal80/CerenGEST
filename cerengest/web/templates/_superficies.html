@@ -9,7 +9,7 @@
   <tr>
     <td>{% if f and f.id %}<input type="hidden" name="{{ pre }}id:{{ i }}" value="{{ f.id }}" {% if form_id %}form="{{ form_id }}"{% endif %}>{% endif %}
       <select name="{{ pre }}tipologia:{{ i }}" aria-label="Tipología de la fila {{ i + 1 }}" {% if form_id %}form="{{ form_id }}"{% endif %}>
-      {% for t in tipologias_sup %}<option value="{{ t.codigo }}" {{ 'selected' if (f and f.tipologia == t.codigo) }}>{{ t.nombre }}</option>{% endfor %}</select></td>
+      {% for t in tipologias_sup if t.activa or (f and f.tipologia == t.codigo) %}<option value="{{ t.codigo }}" {{ 'selected' if (f and f.tipologia == t.codigo) }}>{{ t.nombre }}</option>{% endfor %}</select></td>
     <td><select name="{{ pre }}clase:{{ i }}" aria-label="Clase de la fila {{ i + 1 }}" {% if form_id %}form="{{ form_id }}"{% endif %}>
       {% for k, v in SUP.CLASES.items() %}<option value="{{ k }}" {{ 'selected' if f and f.clase == k }}>{{ v }}</option>{% endfor %}</select>
       <label class="check cerrado" data-solo-clase="porches"><input type="checkbox" name="{{ pre }}cerrado:{{ i }}" value="1" {{ 'checked' if f and f.cerrado_tres_lados }} {% if form_id %}form="{{ form_id }}"{% endif %}> cerrado por tres lados (cuenta al 100 %)</label></td>

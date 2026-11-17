@@ -1,0 +1,35 @@
+<h2 id="modulos-pem">Módulos de PEM de {{ anio }}</h2>
+<p class="sub">€/m² de cada clase de superficie en euros de 2025; lo que se aplica es el módulo × el factor de actualización del año
+  ({{ pem_mod.factor | numero }}). {% if pem_mod.anio_origen and pem_mod.anio_origen != anio %}{{ anio }} usa los de {{ pem_mod.anio_origen }}: al guardar se quedan como los de {{ anio }}.
+  {% elif not pem_mod.anio_origen %}Son los de partida: al guardar se quedan como los de {{ anio }}.{% endif %}
+  En la distribuida, la no distribuida y los porches se multiplica además por el coeficiente de la tipología, la calidad y la
+  intervención (reforma × 0,6; rehabilitación según su grado).</p>
+<div class="dos">
+<form method="post" action="{{ url_for('calculadora_modulos') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="anio" value="{{ anio }}">
+  <div class="tabla"><table>
+    <tr><th>Clase</th><th class="num">Módulo (€/m², 2025)</th><th class="num">Se aplica</th><th class="num">Mediana de las fuentes</th></tr>
+    {% for clase, valor in pem_mod.modulos.items() %}
+    <tr><td>{{ SUP.CLASES.get(clase, 'Demolición') }}</td>
+      <td class="num"><input name="modulo:{{ clase }}" value="{{ valor | numero }}" size="7" style="text-align:right" aria-label="Módulo de {{ clase }}"></td>
+      <td class="num">{{ (valor * pem_mod.factor) | eur }}</td>
+      <td class="num">{{ pem_mod.mediana.get(clase) | eur if pem_mod.mediana.get(clase) }}</td></tr>
+    {% endfor %}
+  </table></div>
+  <p class="sub">Fuentes de garaje, piscina y urbanización: <code>docs/decisiones.md</code>, «Módulos de PEM: propuesta con fuentes».</p>
+  <p><button class="primario">Guardar módulos de {{ anio }}</button></p>
+</form>
+<form method="post" action="{{ url_for('calculadora_tipologias') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="tabla"><table>
+    <tr><th>Tipología</th><th class="num">Coeficiente</th><th>Se ofrece</th></tr>
+    {% for t in pem_mod.tipologias %}
+    <tr><td><input name="nombre:{{ t.codigo }}" value="{{ t.nombre }}" size="28" aria-label="Nombre de la tipología"></td>
+      <td class="num"><input name="coef:{{ t.codigo }}" value="{{ t.coeficiente | numero }}" size="5" style="text-align:right" aria-label="Coeficiente de {{ t.nombre }}"></td>
+      <td><input type="checkbox" name="activa:{{ t.codigo }}" value="1" {{ 'checked' if t.activa }} aria-label="{{ t.nombre }} se ofrece"></td></tr>
+    {% endfor %}
+  </table></div>
+  <p class="sub">Coeficiente sobre la vivienda unifamiliar aislada (= 1), sacado de las proporciones entre tipologías de las fuentes.</p>
+  <p><button class="primario">Guardar tipologías</button></p>
+</form>
+</div>

@@ -32,6 +32,21 @@ def filas_del_formulario(form, prefijo: str = "s_") -> list[sup.Fila]:
     return filas
 
 
+def contexto_modulos(con, anio: int, factor) -> dict:
+    """Bloque «Módulos de PEM de {año}» de la calculadora: módulos por clase, coeficientes y mediana de fuentes."""
+    from .. import costes
+
+    mediana = {}
+    for clase, tipo in (("distribuida", "distribuida"), ("no_distribuida", "no_distribuida")):
+        try:
+            mediana[clase] = costes.partida(tipo, "unifamiliar_aislada", "media").valor
+        except Exception:      # sin fuentes: no se enseña
+            mediana[clase] = None
+    origen = sup.anio_modulos(con, anio)
+    return {"modulos": sup.modulos(con, anio), "anio_origen": origen, "factor": factor, "mediana": mediana,
+            "tipologias": sup.tipologias(con, todas=True)}
+
+
 def registrar(app, con, ejecutar, volver):
     app.jinja_env.globals.update(SUP=sup, FILAS_VACIAS_SUPERFICIES=FILAS_VACIAS)
 
