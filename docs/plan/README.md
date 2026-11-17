@@ -46,7 +46,9 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P1 | `P01_seguridad_web.md` | Sesión de la web local, cabeceras, subidas, lector | P0 | hecha (17/11/2026) |
 | P2 | `P02_usuarios_permisos.md` | Usuarios, permisos por módulo y por expediente, historial de cambios | P1 | hecha (17/11/2026) |
 | P3 | `P03_calculadora.md` | Calculadora C3–C7: personas del estudio, coste hora, registro, planificación | P0 | hecha (17/11/2026) |
-| P4 | `P04_gestion.md` | Ficha por tipo de encargo, procedencia, hitos, bloc de notas, autopromoción, plantillas | P3 | pendiente |
+| P3B | `P03B_expediente_navegacion.md` | Expediente en bloques con resumen, no perder la pantalla tras una acción, permisos de empleados, proformas desde Facturación, proveedores en desplegables, enlace a VERI*FACTU | P3 | pendiente |
+| P3C | `P03C_superficies_pem_hitos.md` | Superficies y usos una sola vez (clasificación única), PEM dentro del presupuesto, plazos y horas por hitos, cobros esperados | P3B | pendiente |
+| P4 | `P04_gestion.md` | Procedencia, bloc de notas, datos del cliente, buscador, Catastro, autopromoción, IAE, plantillas | P3C | pendiente |
 | P5 | `P05_claves_copias_entidades.md` | Claves separadas, copias y restauración, selector de entidad | P2 | pendiente |
 | P6 | `P06_sincronizacion.md` | Sincronización real (parte A: socios) y claves por módulo y expediente para colaboradores (parte B) | P2, P5 | pendiente |
 | P7 | `P07_contabilidad.md` | Pulido de la contabilidad y tipos de operación que faltan | P0 | pendiente |
@@ -60,6 +62,9 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P15 | `P15_entidades.md` | Personas físicas, economía personal e imputaciones entre entidades | P6, P7 | pendiente |
 | P16 | `P16_instalador_mantenimiento.md` | Instalador de Windows, actualizaciones y tareas de cada enero | P5 | pendiente |
 | P17 | `P17_agenda.md` | Agenda y dietario: fechas de expedientes, hitos, plazos, impuestos y vacaciones, más reuniones y recordatorios | P2, P3 | pendiente |
+
+P3B y P3C se añadieron el 17/11/2026 tras la revisión de P3 por David (expedientes, calculadora y PEM «algo
+caóticos»): van después de P3 y antes de P4, que se ha aligerado (sus tareas de ficha e hitos pasan a ellas).
 
 P17 se añadió después del resto y no va al final por orden de trabajo: se puede hacer en cuanto estén P2 y P3, y
 lo natural es después de P4. Las fases P9, P10, P11 y P16 le añaden sus fechas cuando se hagan.

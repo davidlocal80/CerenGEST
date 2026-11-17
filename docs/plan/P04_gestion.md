@@ -2,7 +2,9 @@
 
 **Objetivo:** terminar el bloque «Gestión» de la revisión de David del 15–16/11/2026.
 
-**Depende de:** P3 (personas del estudio y responsable del expediente). **Desbloquea:** P8 y P9.
+**Depende de:** P3, P3B y P3C (expediente en bloques, ficha única, superficies y hitos con plazo). **Desbloquea:** P8 y P9.
+
+> 17/11/2026: las tareas 2, 3 y 4 se han llevado a P3B y P3C por la petición de David de ordenar expedientes, calculadora y PEM. Lo que queda aquí se pinta dentro de los bloques del expediente de P3B (notas en «Datos», datos del cliente en su ficha). El cuadro de autopromoción (tarea 9) toma el PEM de «Superficies y usos» (P3C).
 
 Leer antes: `docs/decisiones.md`, secciones «Ficha de datos generales del expediente», «Tipo de encargo y plantillas
 del estudio», «Revisión a fondo de David» (bloque Gestión) y «Respuestas de David (16/11/2026)».
@@ -31,32 +33,9 @@ del estudio», «Revisión a fondo de David» (bloque Gestión) y «Respuestas d
    duplicar por mayúsculas o tildes) y deja `expedientes.procedencia` con el nombre de la lista. En el alta y en la
    cabecera del expediente: desplegable más «Otra…», que añade a la lista. Se edita en «Datos del estudio» (añadir,
    renombrar, dejar de ofrecer), igual que las categorías de encargo. Las estadísticas de presupuestos no cambian.
-2. **Ficha según el tipo de encargo.**
-   - `categorias_encargo` gana tres casillas editables en «Datos del estudio»: `con_promotor`, `con_obra`,
-     `con_urbanismo`. De partida: Edificación y Licencias, las tres; Urbanismo, promotor y urbanismo; el resto,
-     ninguna.
-   - Sin `con_promotor`, el expediente enseña solo «Cliente» (no el bloque de promotores ni representante). Sin
-     `con_obra` o `con_urbanismo`, esos bloques de la ficha no se pintan (los datos que hubiera se conservan).
-   - Coordenadas UTM fuera: `campos_ficha` gana `activo` y los dos campos UTM quedan inactivos (no se borran valores).
-   - Un expediente sin categoría enseña todo, como hoy.
-3. **Ficha única con versiones.**
-   - Desaparece el selector de fase. Los valores vigentes son los de `fase = ''`.
-   - Migración de lo que haya por fase: para cada campo con valores en fases, el vigente pasa a ser el de la fase
-     más avanzada que tenga valor (final de obra > ejecución > básico) si no hay ya uno general.
-   - Versiones, como los presupuestos: tabla `ficha_versiones (id, expediente_id, version, fecha, motivo, datos)`
-     con una foto en JSON de todos los valores. Botón «Guardar versión de la ficha» (pide motivo: «Proyecto básico»,
-     «Proyecto de ejecución»…). La migración crea una versión por cada fase que tuviera datos. En el expediente,
-     lista de versiones con sus diferencias respecto a la vigente.
-   - `expedientes.ficha(con, id, fase="")` conserva la firma; `fase` se ignora. Las plantillas reciben los valores
-     vigentes. Opción en «Documento Word / PDF»: generar con una versión anterior de la ficha.
-4. **Hitos de facturación en el expediente.**
-   - En el bloque «Hitos de facturación» del expediente: cambiar nombre, porcentaje e importe de los hitos
-     pendientes, añadir y quitar. Los facturados no se tocan. Aviso (no bloqueo) si la suma no coincide con la base
-     del presupuesto aceptado.
-   - Un expediente sin presupuesto aceptado puede tener hitos escritos a mano (importe sin porcentaje).
-   - La hoja de encargo los recibe como `hitos` (nombre, %, importe, IVA y total de cada pago). Actualizar
-     `plantillas_ejemplo.py` y documentar en `docs/decisiones.md` el bucle que debe llevar la plantilla propia del
-     estudio.
+2. *(Pasa a P3B, tarea 3: ficha según el tipo de encargo.)*
+3. *(Pasa a P3B, tarea 3: ficha única con versiones.)*
+4. *(Pasa a P3C, tarea 4: hitos de facturación editables en el expediente, ahora con plazo y horas.)*
 5. **Bloc de notas del expediente.**
    - Tablas `notas_expediente (id, expediente_id, fecha, clase, texto, usuario_id, creado, modificado)` con clase en
      (reunión, llamada, visita, correo, nota) y `notas_adjuntos (id, nota_id, archivo, clase, transcripcion)` con
@@ -100,9 +79,7 @@ Una o dos migraciones (las siguientes libres) con todo lo anterior. Los datos in
 
 ## Criterios de aceptación
 
-- Un expediente de categoría «CEE» enseña solo cliente y datos generales; uno de «Edificación», todo.
-- Tras migrar la demo, ningún valor de ficha se ha perdido: está vigente o en una versión.
-- Un hito editado en el expediente sale en la hoja de encargo generada.
+- Un hito editado en el expediente (P3C) sale en la hoja de encargo generada.
 - El buscador general encuentra un expediente por parte de su dirección y no enseña nada de módulos sin permiso.
 - Suite completa en verde; pantallas nuevas en `test_todas_las_pantallas`.
 

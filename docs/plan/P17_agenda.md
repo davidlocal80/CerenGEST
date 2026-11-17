@@ -126,7 +126,8 @@ Son avisos; nada se bloquea.
 ## Permisos y sincronización
 
 - Módulo nuevo **`agenda`** (se añade a la lista de módulos de P2 y al mapa de compartimentos de P6 al hacer esta
-  fase). Perfiles de partida: socio y empleado, edición; colaborador externo, consulta; asesoría, sin acceso.
+  fase). Perfiles de partida: socio y empleado, edición; colaborador externo, consulta; asesoría, sin acceso. (David,
+  17/11/2026: empleados y colaboradores ven del expediente solo datos generales, horas y planificación, y agenda; ver P3B.)
 - **Las fechas leídas de otro sitio heredan el permiso de su origen.** Una fuente solo se consulta si el usuario
   tiene el módulo del origen con nivel de consulta y, si la fecha es de un expediente, si puede ver ese expediente.
   Ejemplo: un colaborador ve la entrega, los plazos y las visitas de obra de su expediente, pero no los hitos de

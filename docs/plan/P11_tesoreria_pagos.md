@@ -20,7 +20,7 @@ Leer antes: `docs/requisitos.md`, automatización 16 y «Controles automáticos�
 1. **Previsión de tesorería.** Módulo `cerengest/tesoreria.py`, función pura `prevision(con, hasta)` que devuelve,
    por semanas (12) y por meses (6): saldo de partida de los bancos y, con su fecha esperada,
    - entradas: facturas por cobrar según su vencimiento (las vencidas, a la semana actual, marcadas como dudosas) e
-     hitos pendientes con fecha prevista (de la planificación de P3 o del plazo de entrega);
+     hitos pendientes con fecha prevista (los «cobros esperados» de P3C, tarea 6: misma función, no se repite);
    - salidas: gastos pendientes de pago según su vencimiento (`dias_pago` del proveedor, por defecto 30),
      facturas recurrentes esperadas (`recurrentes`), retiradas habituales de los socios (media de los últimos 6
      meses, como dato editable) e impuestos (tarea 2).

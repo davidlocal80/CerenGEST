@@ -636,3 +636,29 @@ Rama `p03-calculadora` desde `p02-usuarios-permisos`. Esquema **M32**. Un commit
   sin descuento; la urgencia sube la RC; con todo en «Medio» la estimación alta suma complejidad; tarifas de visado
   del COAL de 2018; hitos que coinciden con los del grupo tratados como «los del tipo». Horas del DERRIBO y fases de
   LEGALIZACION: sin respuesta de David, se quedan como estaban.
+
+## Peticiones de David del 17/11/2026 (expedientes, calculadora y PEM)
+
+Tras revisar P3 en la demo, David pidió ordenar expedientes, calculadora y PEM («algo caótico»). Se han repartido en
+dos fases nuevas, **P3B** y **P3C**, que van antes de P4; P4 se aligera (sus tareas 2, 3 y 4 pasan a ellas), P11
+reutiliza los cobros esperados de P3C y P17 recoge la decisión de permisos.
+
+| Petición | Dónde |
+|---|---|
+| Expediente en tres bloques (Datos · Presupuestos y facturación · Planificación) con un resumen inicial y los botones de plantillas en él | P3B, tarea 2 |
+| Ningún botón de acción saca de la pantalla ni la sube arriba; avisos arriba | P3B, tarea 1 (y regla en `convenciones.md`) |
+| Usos y superficies pedidos en ~20 sitios: una sola vez, en el expediente, con una clasificación que consolide las de todas las calculadoras (tipología + superficie distribuida, no distribuida, porches, garajes, piscinas, urbanización) | P3C, tareas 1 y 2 |
+| La ficha pide los datos de la obra en cada fase | P3B, tarea 3 (ficha única con versiones, antes P4) |
+| El grado aparece en todas las partidas y solo dice «rehabilitación» | P3C, tarea 1 (grado solo en filas de rehabilitación) |
+| Estimación del PEM dentro del presupuesto de edificación, no en otra pantalla que se pierde al volver | P3C, tarea 3 |
+| Plazos por hitos de facturación, solo hasta lo que depende del estudio (en edificación: provisión de fondos, básico, ejecución, dirección de obra, liquidación) | P3C, tareas 4 y 5 |
+| Proformas: crearlas solo desde Facturación | P3B, tarea 5 |
+| Empleados y colaboradores: del expediente, solo datos generales, horas y planificación, y agenda | P3B, tarea 4 (planificación pasa al módulo «Horas y planificación»); P17 |
+| Proveedores: alta desde el desplegable; clientes y proveedores separados | P3B, tarea 6 |
+| Enlace a la aplicación VERI*FACTU desde Facturas | P3B, tarea 7 |
+| Costes indirectos editables por año | Ya se podía desde P3, pero un año que hereda se veía de solo lectura hasta copiarlo: P3B, tarea 8 lo hace editable directamente |
+| Cobros esperados en el resumen de contabilidad según hitos y planificación | P3C, tarea 6 (P11 lo reutiliza) |
+
+Propuestas que esperan su visto bueno (están en «Pendiente de confirmar» de cada fase): la lista de tipologías y
+clases de superficie, los porcentajes de las fases de edificación (10/30/30/25/5), los módulos de garaje, piscina y
+urbanización, y los perfiles de partida de empleado y colaborador.
