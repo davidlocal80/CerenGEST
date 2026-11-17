@@ -28,6 +28,13 @@
     <label>Entrega<input type="date" name="fecha_entrega" value="{{ e.fecha_entrega or '' }}" data-enviar-al-cambiar
       title="{{ 'Plazo comprometido al principio: ' ~ (e.fecha_entrega_inicial | fecha) if e.fecha_entrega_inicial and e.fecha_entrega_inicial != e.fecha_entrega else 'Plazo comprometido con el cliente' }}"></label>
   </form>
+  <form class="fila" method="post" action="{{ url_for('expediente_procedencia', id_expediente=e.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>Procedencia<select name="procedencia" data-enviar-al-cambiar><option value="">—</option>
+      {% for p in PROCEDENCIAS(true) if p.activa or p.nombre == e.procedencia %}<option {{ 'selected' if p.nombre == e.procedencia }}>{{ p.nombre }}</option>{% endfor %}
+    </select></label>
+    <label>u otra<input name="procedencia_otra" size="12" placeholder="nueva…" data-enviar-al-cambiar aria-label="Otra procedencia"></label>
+  </form>
   <form class="fila" method="post" action="{{ url_for('expediente_estado', id_expediente=e.id) }}">
     <input type="hidden" name="_token" value="{{ token }}">
     <label>Estado<select name="estado" data-enviar-al-cambiar>

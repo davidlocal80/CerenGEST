@@ -122,7 +122,7 @@ AREAS = [
         ("Modelos de impuestos", "modelos_pantalla", ("modelo",), ""),
     ]),
     ("Configuración", [
-        ("Datos del estudio", "estudio", ("estudio", "categorias", "copia", "exportar"), ""),
+        ("Datos del estudio", "estudio", ("estudio", "categorias", "procedencias", "copia", "exportar"), ""),
         ("Calculadora y tarifas anuales", "calculadora_config", ("calculadora",), ""),
         ("Bancos y socios", "contabilidad_bolsas", ("contabilidad_bolsas",), ""),
         ("Personas del estudio", "personas_estudio", ("personas", "tecnico", "equipo"), ""),
@@ -504,7 +504,14 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                        "nuevo_email", "nuevo_direccion", "nuevo_cp", "nuevo_municipio", "nuevo_provincia")
 
         def crear():
+            from .. import procedencias as proc
+
             with transaccion(con):
+                procedencia = proc.resolver(con, d["procedencia"], request.form.get("procedencia_otra"))
+                if procedencia:
+                    datos["procedencia"] = procedencia
+                else:
+                    datos.pop("procedencia", None)
                 id_cliente = datos.get("cliente_id")
                 if nuevo:
                     id_cliente = ter.crear_cliente_si_no_existe(
@@ -523,6 +530,10 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         if nuevo and g.campo_error:
             g.campo_error = {"codigo": "codigo"}.get(g.campo_error, "nuevo_" + g.campo_error)
         return expedientes()
+
+    from .. import procedencias as _proc
+
+    app.jinja_env.globals["PROCEDENCIAS"] = lambda todas=False: _proc.lista(con, todas)
 
     BLOQUES_EXPEDIENTE = {"datos": "Datos", "presupuestos": "Presupuestos y facturación",
                           "planificacion": "Planificación"}
@@ -651,6 +662,30 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             errores += not ok
         if not errores:
             flash("Ficha guardada.", "ok")
+        return volver()
+
+    @app.post("/expedientes/<id_expediente>/procedencia")
+    def expediente_procedencia(id_expediente):
+        from .. import procedencias as proc
+
+        ejecutar(proc.cambiar_de_expediente, con, id_expediente, request.form.get("procedencia"),
+                 request.form.get("procedencia_otra"), ok="Procedencia cambiada.")
+        return volver()
+
+    @app.post("/procedencias")
+    def procedencias_guardar():
+        from .. import procedencias as proc
+
+        if nombre := request.form.get("nueva", "").strip():
+            ejecutar(proc.crear, con, nombre, ok=f"Procedencia «{nombre}» añadida.")
+        else:
+            def guardar():
+                for p in proc.lista(con, todas=True):
+                    nuevo = request.form.get(f"proc_nombre:{p['codigo']}")
+                    if nuevo is not None:
+                        proc.cambiar(con, p["codigo"], nombre=nuevo,
+                                     activa=bool(request.form.get(f"proc_activa:{p['codigo']}")))
+            ejecutar(guardar, ok="Procedencias guardadas.")
         return volver()
 
     @app.post("/expedientes/<id_expediente>/ficha/version")

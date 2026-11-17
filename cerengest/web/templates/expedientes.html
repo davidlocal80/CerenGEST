@@ -24,7 +24,9 @@
           texto=cliente_previo or (previo.nuevo_nombre if cliente_nuevo else ''), tipo='clientes', nuevo=True) }}
         <small class="sub" id="aviso-cliente-nuevo" {{ '' if cliente_nuevo else 'hidden' }}>Cliente nuevo: rellena sus datos abajo.
           <a href="#" id="cancelar-cliente-nuevo">Buscar otro</a></small></label>
-      <label>Procedencia<input name="procedencia" placeholder="Web, recomendación…" value="{{ previo.procedencia or '' }}"></label>
+      <label>Procedencia<select name="procedencia"><option value="">—</option>
+        {% for p in PROCEDENCIAS() %}<option {{ 'selected' if previo.procedencia == p.nombre }}>{{ p.nombre }}</option>{% endfor %}</select>
+        <input name="procedencia_otra" placeholder="u otra nueva" value="{{ previo.procedencia_otra or '' }}" aria-label="Otra procedencia"></label>
       <label class="{{ 'con-error' if campo_error == 'importe' }}">Importe presupuestado (IVA incl.)<input name="importe" placeholder="1.500,00"
         value="{{ previo.importe or '' }}" {{ 'autofocus' if campo_error == 'importe' }}></label>
     </div>

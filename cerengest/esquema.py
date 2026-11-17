@@ -1210,6 +1210,62 @@ def _semillas_m36(con) -> None:
             con.execute("INSERT INTO fases_facturacion VALUES ('EDIF', ?, ?, ?)", (i, nombre, pct))
 
 
+# P4: procedencias, bloc de notas, autopromoción y varios epígrafes del IAE y del CNAE.
+_M37 = """
+CREATE TABLE procedencias (
+    codigo  TEXT PRIMARY KEY,
+    nombre  TEXT NOT NULL,
+    activa  INTEGER NOT NULL DEFAULT 1,
+    orden   INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE notas_expediente (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT NOT NULL REFERENCES expedientes(id),
+    fecha          TEXT NOT NULL,
+    clase          TEXT NOT NULL CHECK (clase IN ('reunion', 'llamada', 'visita', 'correo', 'nota')),
+    texto          TEXT NOT NULL DEFAULT '',
+    resumen        TEXT,                  -- «Resumen de lo hablado» (audio), escrito a mano
+    anulada        INTEGER NOT NULL DEFAULT 0,
+    usuario_id     TEXT,
+    creado         TEXT NOT NULL,
+    modificado     TEXT NOT NULL
+);
+CREATE INDEX notas_expediente_fecha ON notas_expediente(expediente_id, fecha);
+CREATE TABLE notas_adjuntos (
+    id             TEXT PRIMARY KEY,
+    nota_id        TEXT NOT NULL REFERENCES notas_expediente(id),
+    archivo        TEXT NOT NULL,         -- nombre del archivo dentro de <carpeta del expediente>/Notas/
+    clase          TEXT NOT NULL CHECK (clase IN ('imagen', 'audio', 'documento')),
+    transcripcion  TEXT,
+    creado         TEXT NOT NULL
+);
+CREATE INDEX notas_adjuntos_nota ON notas_adjuntos(nota_id);
+CREATE TABLE autopromocion (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT NOT NULL REFERENCES expedientes(id),
+    version        INTEGER NOT NULL,
+    fecha          TEXT NOT NULL,
+    datos          TEXT NOT NULL,         -- JSON con las partidas, porcentajes e importes
+    creado         TEXT NOT NULL
+);
+CREATE INDEX autopromocion_expediente ON autopromocion(expediente_id, version);
+CREATE TABLE actividades_estudio (
+    id           TEXT PRIMARY KEY,
+    clase        TEXT NOT NULL CHECK (clase IN ('iae', 'cnae')),
+    codigo       TEXT NOT NULL,
+    descripcion  TEXT,
+    principal    INTEGER NOT NULL DEFAULT 0
+);
+"""
+
+
+def _semillas_m37(con) -> None:
+    from . import actividades_estudio, procedencias
+
+    procedencias.migrar(con)
+    actividades_estudio.migrar(con)
+
+
 def _semillas_m27(con) -> None:
     from . import calculadora, calculadora_inicial, urbanismo
 
@@ -1276,6 +1332,7 @@ MIGRACIONES = [
     ("", _semillas_m34),
     (_M35, _semillas_m35),
     (_M36, _semillas_m36),
+    (_M37, _semillas_m37),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

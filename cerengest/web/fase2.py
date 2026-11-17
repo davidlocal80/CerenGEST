@@ -662,6 +662,9 @@ def registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas=None, ca
         uso = dict(con.execute("SELECT categoria, count(*) FROM expedientes GROUP BY categoria").fetchall())
         return render_template("estudio.html", estudio=docs.datos_estudio(con), carpeta_plantillas=carpeta_plantillas,
                                categorias=cat.lista(con, todas=True), uso_categorias=uso,
+                               uso_procedencias=dict(con.execute(
+                                   "SELECT procedencia, COUNT(*) FROM expedientes WHERE procedencia IS NOT NULL"
+                                   " GROUP BY procedencia").fetchall()),
                                plantillas=docs.plantillas_disponibles(carpeta_plantillas) if carpeta_plantillas else [])
 
 

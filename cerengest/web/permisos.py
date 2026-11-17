@@ -50,6 +50,7 @@ MODULO_DE_PREFIJO = {
     "contabilidad_bolsas": "configuracion",
     "calculadora": "configuracion",
     "categorias": "configuracion",
+    "procedencias": "configuracion",
     "tecnico": "configuracion",
     "equipo": "configuracion",
     "personas": "configuracion",

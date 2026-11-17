@@ -51,6 +51,27 @@
   <button>Añadir</button>
 </form>
 
+<h2 id="procedencias">Procedencia de los encargos</h2>
+<p class="sub">El desplegable del alta y de la cabecera del expediente. Al renombrar una, los expedientes que la tenían pasan al
+  nombre nuevo; una desmarcada deja de ofrecerse, pero los expedientes la conservan.</p>
+<form method="post" action="{{ url_for('procedencias_guardar') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="tabla"><table>
+    <tr><th>Nombre</th><th>Se ofrece</th><th class="num">Expedientes</th></tr>
+    {% for p in PROCEDENCIAS(true) %}
+    <tr><td><input name="proc_nombre:{{ p.codigo }}" value="{{ p.nombre }}" aria-label="Nombre de la procedencia"></td>
+      <td><input type="checkbox" name="proc_activa:{{ p.codigo }}" value="1" {{ 'checked' if p.activa }} aria-label="{{ p.nombre }} se ofrece"></td>
+      <td class="num">{{ uso_procedencias.get(p.nombre, 0) }}</td></tr>
+    {% endfor %}
+  </table></div>
+  <p><button class="primario">Guardar cambios</button></p>
+</form>
+<form method="post" action="{{ url_for('procedencias_guardar') }}" class="fila" style="margin-top:8px">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Nueva procedencia<input name="nueva" placeholder="Feria, redes sociales…"></label>
+  <button>Añadir</button>
+</form>
+
 {% if carpeta_plantillas %}
 <h2>Plantillas Word</h2>
 <p class="sub">Están en <code>{{ carpeta_plantillas }}</code>. Ábrelas con Word y cámbialas a tu gusto (logo, textos, formato),
