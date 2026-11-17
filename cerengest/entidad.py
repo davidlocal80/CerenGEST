@@ -327,6 +327,38 @@ def rotar_clave_local(con: sqlcipher3.Connection, ruta: Path | str) -> None:
     claves.borrar_local_provisional(id_entidad)
 
 
+@dataclass(frozen=True)
+class BaseEnCarpeta:
+    id: str
+    ruta: Path
+    nombre: str | None      # None si este equipo no tiene ninguna clave que la abra
+    tipo: str | None
+
+
+def bases_en(carpeta: Path | str) -> list[BaseEnCarpeta]:
+    """Las bases `.cgdb` de la carpeta de datos, con su nombre si este equipo tiene una clave que las abra (solo
+    lee `metadatos`: no convierte ni migra nada)."""
+    carpeta = Path(carpeta)
+    resultado = []
+    for ruta in sorted(carpeta.glob(f"*{EXTENSION}")) if carpeta.is_dir() else []:
+        id_entidad = ruta.stem
+        if not _ID_VALIDO.match(id_entidad):
+            continue
+        nombre = tipo = None
+        for clave in (claves.leer_local(id_entidad), claves.leer_local_provisional(id_entidad),
+                      claves.leer_de_almacen(id_entidad)):
+            con = _intentar(ruta, clave)
+            if con is not None:
+                try:
+                    datos = dict(con.execute("SELECT clave, valor FROM metadatos").fetchall())
+                finally:
+                    con.close()
+                nombre, tipo = datos.get("nombre") or id_entidad, datos.get("tipo")
+                break
+        resultado.append(BaseEnCarpeta(id_entidad, ruta, nombre, tipo))
+    return resultado
+
+
 def ruta_de(con: sqlcipher3.Connection) -> Path:
     """Archivo de la base abierta."""
     return Path(con.execute("PRAGMA database_list").fetchone()[2])

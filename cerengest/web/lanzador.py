@@ -1,0 +1,199 @@
+"""Lanzador (P5, tarea 7): elegir, crear e importar entidades desde la aplicación.
+
+Es un envoltorio WSGI: atiende `/entidades…` (y todo, mientras no hay entidad abierta) con su propia aplicación
+Flask, y el resto lo pasa a la aplicación de la entidad abierta (`crear_app`, sin cambios en cómo reciben `con` los
+módulos `*_web.py`). **Una entidad cada vez por proceso**: «Cambiar de entidad» cierra la conexión, descarta esa
+aplicación y vuelve aquí. La sesión del navegador (P1) vale para todo el proceso (`sesion.Puerta`); el usuario (P2)
+se elige al abrir cada entidad.
+"""
+
+from __future__ import annotations
+
+import secrets
+from datetime import datetime
+from pathlib import Path
+
+from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
+
+from .. import claves, copias, entidad, equipo
+from ..terceros import DatoInvalido
+from . import seguridad, sesion
+
+
+class Lanzador:
+    def __init__(self, rutas: dict, *, exigir_sesion: bool = True, avisar=print) -> None:
+        self.rutas = rutas
+        self.exigir = exigir_sesion
+        self.avisar = avisar
+        self.puerta = sesion.Puerta()
+        self.actual: dict | None = None     # {"id", "con", "app"}
+        self.app = self._crear_app()
+
+    # --- WSGI ----------------------------------------------------------------------------------------------------
+    def __call__(self, environ, start_response):
+        ruta = environ.get("PATH_INFO", "")
+        if self.actual is None or ruta == "/entidades" or ruta.startswith("/entidades/"):
+            return self.app(environ, start_response)
+        return self.actual["app"](environ, start_response)
+
+    # --- Abrir y cerrar ------------------------------------------------------------------------------------------
+    @property
+    def carpeta_datos(self) -> Path:
+        return Path(self.rutas["datos"])
+
+    def abrir(self, id_entidad: str, con=None, recuperacion: str | None = None) -> None:
+        """Abre la entidad (o usa la conexión ya abierta de una recién creada o importada) y monta su aplicación."""
+        from ..demo import ID_DEMO, completar_demo_fase2, crear_demo
+        from ..plantillas_ejemplo import crear_si_faltan
+        from . import crear_app
+
+        self.cerrar()
+        if con is None:
+            aviso = copias.ejecutar_pendiente(id_entidad, self.carpeta_datos)
+            if aviso:
+                self.avisar(aviso)
+            ruta = entidad.ruta_entidad(self.carpeta_datos, id_entidad)
+            if ruta.exists():
+                con = entidad.abrir_entidad(ruta)
+            elif id_entidad == ID_DEMO:
+                con, recuperacion = crear_demo(self.carpeta_datos)
+            else:
+                raise entidad.ErrorEntidad(f"No existe la entidad «{id_entidad}» en {self.carpeta_datos}.")
+        try:
+            if id_entidad == ID_DEMO and not con.execute("SELECT 1 FROM tipos_encargo").fetchone():
+                completar_demo_fase2(con)  # demo creada antes de la fase 2
+            clave = claves.leer_de_almacen(id_entidad)
+            if clave and self.rutas.get("copias"):
+                copia = copias.copia_si_toca(con, self.rutas["copias"], clave)
+                if copia:
+                    self.avisar(f"Copia de seguridad del día: {copia.ruta}")
+                aviso = copias.duplicar_ultima(self.rutas["copias"], self.rutas.get("copias2"), id_entidad)
+                if aviso:
+                    self.avisar(f"Aviso: {aviso}")
+            if self.rutas.get("plantillas"):
+                crear_si_faltan(self.rutas["plantillas"])
+            app = crear_app(con, recuperacion, clave=clave, carpeta_copias=self.rutas.get("copias"),
+                            carpeta_copias2=self.rutas.get("copias2"),
+                            carpeta_exportaciones=self.rutas.get("exportaciones"),
+                            carpeta_plantillas=self.rutas.get("plantillas"),
+                            carpeta_documentos=self.rutas.get("expedientes"),
+                            carpeta_recibidos=self.rutas.get("recibidos"),
+                            exigir_sesion=self.exigir or id_entidad != ID_DEMO, puerta=self.puerta, con_lanzador=True)
+        except Exception:
+            con.close()
+            raise
+        self.actual = {"id": id_entidad, "con": con, "app": app}
+        equipo.anotar_uso(id_entidad, datetime.now().isoformat(timespec="minutes"))
+
+    def cerrar(self) -> None:
+        if self.actual is not None:
+            try:
+                self.actual["con"].close()
+            finally:
+                self.actual = None
+
+    def codigo_entrada(self) -> str:
+        return self.puerta.nuevo_codigo()
+
+    # --- Pantalla de entidades ------------------------------------------------------------------------------------
+    def _crear_app(self) -> Flask:
+        from ..demo import ID_DEMO
+
+        app = Flask(__name__)
+        self.puerta.configurar(app, self.exigir)
+        sesion.instalar_entrada(app, self.puerta, "entidades")
+        seguridad.instalar_cabeceras(app)
+        seguridad.instalar_limite_de_subida(app)
+        lanzador = self
+
+        @app.before_request
+        def proteger():
+            host = (request.host or "").split(":")[0]
+            if host not in seguridad.NOMBRES_LOCALES:
+                abort(403)
+            if request.path.startswith("/static/") or request.path in ("/entrar", "/entrar/nuevo"):
+                return None
+            if self.exigir and not session.get("dentro"):
+                return sesion._fuera("Abre CerenGEST desde su acceso directo.")
+            if request.method == "POST":
+                if not seguridad.origen_valido() or request.form.get("_token") != self.puerta.token:
+                    abort(403)
+            return None
+
+        def ejecutar(funcion, *args, **kwargs):
+            try:
+                return funcion(*args, **kwargs), True
+            except (DatoInvalido, ValueError) as exc:
+                flash(str(exc), "error")
+                return None, False
+
+        @app.get("/")
+        def raiz():
+            return redirect(url_for("entidades"))
+
+        @app.get("/entidades")
+        def entidades():
+            bases = entidad.bases_en(self.carpeta_datos)
+            usos = equipo.usos_entidades()
+            return render_template(
+                "entidades.html", token=self.puerta.token, abierta=self.actual["id"] if self.actual else None,
+                con_clave=[b for b in bases if b.nombre], sin_clave=[b for b in bases if not b.nombre], usos=usos,
+                tipos=entidad.TIPOS_ENTIDAD, carpeta=self.carpeta_datos, id_demo=ID_DEMO)
+
+        @app.post("/entidades/abrir")
+        def entidades_abrir():
+            _, ok = ejecutar(lanzador.abrir, request.form.get("entidad", ""))
+            return redirect("/" if ok else url_for("entidades"))
+
+        @app.post("/entidades/cerrar")
+        def entidades_cerrar():
+            lanzador.cerrar()
+            return redirect(url_for("entidades"))
+
+        @app.post("/entidades/crear")
+        def entidades_crear():
+            f = request.form
+            lanzador.cerrar()
+            creada, ok = ejecutar(entidad.crear_entidad, self.carpeta_datos, f.get("id", "").strip(),
+                                  f.get("nombre", "").strip(), f.get("tipo", ""))
+            if not ok:
+                return redirect(url_for("entidades"))
+            con, recuperacion = creada
+            lanzador.abrir(entidad.info(con).id, con=con, recuperacion=recuperacion)
+            return redirect("/")      # Inicio avisa de la clave de recuperación sin guardar
+
+        @app.post("/entidades/importar")
+        def entidades_importar():
+            archivo = request.files.get("archivo")
+            if not archivo or not archivo.filename:
+                flash("Elige el archivo de la exportación (.cgexp).", "error")
+                return redirect(url_for("entidades"))
+            lanzador.cerrar()
+            self.carpeta_datos.mkdir(parents=True, exist_ok=True)
+            temporal = self.carpeta_datos / f".importando-{secrets.token_hex(4)}.cgexp"
+            archivo.save(temporal)
+            try:
+                importada, ok = ejecutar(copias.importar_exportacion, temporal, request.form.get("contrasena", ""),
+                                         self.carpeta_datos)
+            finally:
+                temporal.unlink(missing_ok=True)
+            if not ok:
+                return redirect(url_for("entidades"))
+            con, recuperacion = importada
+            lanzador.abrir(entidad.info(con).id, con=con, recuperacion=recuperacion)
+            return redirect("/")
+
+        @app.post("/entidades/recuperar")
+        def entidades_recuperar():
+            id_entidad = request.form.get("entidad", "")
+            if id_entidad not in {b.id for b in entidad.bases_en(self.carpeta_datos)}:
+                abort(404)
+            lanzador.cerrar()
+            con, ok = ejecutar(entidad.restaurar_con_recuperacion, entidad.ruta_entidad(self.carpeta_datos, id_entidad),
+                               request.form.get("recuperacion", ""))
+            if not ok:
+                return redirect(url_for("entidades"))
+            lanzador.abrir(id_entidad, con=con)
+            return redirect("/")
+
+        return app

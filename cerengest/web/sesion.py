@@ -10,6 +10,10 @@
   si este equipo recuerda a un usuario («Recordarme en este equipo»), como ese; si no, pantalla «¿Quién eres?».
   Al caducar por inactividad o al «Salir» se vuelve a esa pantalla. Cinco fallos seguidos → espera de 30 s.
 
+- P5: lo que vale para todo el proceso (clave de las cookies, códigos de entrada, clave de reentrada y testigo de
+  los formularios) va en una `Puerta`, que comparten la pantalla de entidades y la aplicación de la entidad abierta:
+  cambiar de entidad no obliga a volver a entrar. El usuario sí se elige al abrir cada entidad.
+
 Contra qué no protege: un programa que se ejecute con la misma cuenta de Windows puede leer el archivo de
 instancia y el almacén de claves.
 """
@@ -38,6 +42,58 @@ _ENTRADA = ("/entrar", "/entrar/nuevo")
 SIN_USUARIO = ("/quien",)
 FALLOS_MAXIMOS = 5
 SEGUNDOS_DE_ESPERA = 30
+
+
+class Puerta:
+    """Lo que vale para todo el proceso, sea cual sea la entidad abierta."""
+
+    def __init__(self) -> None:
+        self.secret_key = secrets.token_bytes(32)
+        self.cookie = f"cerengest_{secrets.token_hex(4)}"  # las cookies no distinguen puertos
+        self.clave_reentrada = secrets.token_urlsafe(32)
+        self.token = secrets.token_urlsafe(32)              # testigo de los formularios (_token)
+        self.pendientes: set[str] = set()
+
+    def nuevo_codigo(self) -> str:
+        codigo = secrets.token_urlsafe(32)
+        self.pendientes.add(codigo)
+        return codigo
+
+    def configurar(self, app: Flask, exigir: bool) -> None:
+        app.secret_key = self.secret_key
+        app.config.update(
+            SESSION_COOKIE_NAME=self.cookie,
+            SESSION_COOKIE_HTTPONLY=True,
+            SESSION_COOKIE_SAMESITE="Strict",
+            SESSION_COOKIE_SECURE=False,  # http local
+            CLAVE_REENTRADA=self.clave_reentrada,
+            EXIGIR_SESION=exigir,
+            NUEVO_CODIGO=self.nuevo_codigo,
+        )
+        app.config["CODIGO_ENTRADA"] = self.nuevo_codigo()
+
+
+def instalar_entrada(app: Flask, puerta: Puerta, destino: str) -> None:
+    """`/entrar` (código de un solo uso) y `/entrar/nuevo` (reentrada), con la puerta del proceso."""
+
+    @app.get("/entrar")
+    def entrar():
+        recibido = request.args.get("c", "")
+        acertado = next((c for c in list(puerta.pendientes) if hmac.compare_digest(c, recibido)), None)
+        if acertado is None:
+            return _fuera("Este enlace de entrada ya se ha usado o no es válido.")
+        puerta.pendientes.discard(acertado)
+        session.clear()
+        session["dentro"] = True
+        session["ultima"] = time.time()
+        return redirect(url_for(destino))
+
+    @app.post("/entrar/nuevo")
+    def entrar_nuevo():
+        clave = request.headers.get(CABECERA_REENTRADA, "")
+        if not hmac.compare_digest(clave, puerta.clave_reentrada):
+            return _fuera("Clave de reentrada incorrecta.")
+        return jsonify(codigo=puerta.nuevo_codigo())
 
 
 def minutos_inactividad() -> int:
@@ -71,25 +127,15 @@ def usuario_propuesto(con) -> str | None:
     return us.usuario_recordado(con) or (fila[0] if fila else None)
 
 
-def instalar(app: Flask, exigir: bool, con) -> None:
-    """Añade la entrada, la reentrada, «¿Quién eres?» y la comprobación de sesión a la aplicación."""
-    app.config.update(
-        SESSION_COOKIE_NAME=f"cerengest_{secrets.token_hex(4)}",  # las cookies no distinguen puertos
-        SESSION_COOKIE_HTTPONLY=True,
-        SESSION_COOKIE_SAMESITE="Strict",
-        SESSION_COOKIE_SECURE=False,  # http local
-        CLAVE_REENTRADA=secrets.token_urlsafe(32),
-        EXIGIR_SESION=exigir,
-    )
-    pendientes: set[str] = set()
+def instalar(app: Flask, exigir: bool, con, puerta: Puerta | None = None) -> Puerta:
+    """Añade la entrada, la reentrada, «¿Quién eres?» y la comprobación de sesión a la aplicación de la entidad.
+    Sin `puerta`, una propia (una sola entidad en el proceso, como en las pruebas)."""
+    from .. import entidad
 
-    def nuevo_codigo() -> str:
-        codigo = secrets.token_urlsafe(32)
-        pendientes.add(codigo)
-        return codigo
-
-    app.config["CODIGO_ENTRADA"] = nuevo_codigo()
-    app.config["NUEVO_CODIGO"] = nuevo_codigo
+    puerta = puerta or Puerta()
+    puerta.configurar(app, exigir)
+    instalar_entrada(app, puerta, "inicio")
+    id_entidad = entidad.info(con).id
     fallos = {"seguidos": 0, "hasta": 0.0}
 
     def pantalla_quien(estado: int = 200):
@@ -134,25 +180,6 @@ def instalar(app: Flask, exigir: bool, con) -> None:
         session["elegir"] = True        # no volver a entrar solo con el usuario automático
         return redirect(url_for("quien"))
 
-    @app.get("/entrar")
-    def entrar():
-        recibido = request.args.get("c", "")
-        acertado = next((c for c in list(pendientes) if hmac.compare_digest(c, recibido)), None)
-        if acertado is None:
-            return _fuera("Este enlace de entrada ya se ha usado o no es válido.")
-        pendientes.discard(acertado)
-        session.clear()
-        session["dentro"] = True
-        session["ultima"] = time.time()
-        return redirect(url_for("inicio"))
-
-    @app.post("/entrar/nuevo")
-    def entrar_nuevo():
-        clave = request.headers.get(CABECERA_REENTRADA, "")
-        if not hmac.compare_digest(clave, app.config["CLAVE_REENTRADA"]):
-            return _fuera("Clave de reentrada incorrecta.")
-        return jsonify(codigo=nuevo_codigo())
-
     def comprobar():
         """Devuelve una respuesta (403 o ir a «¿Quién eres?») si no puede seguir; None si puede.
 
@@ -173,6 +200,11 @@ def instalar(app: Flask, exigir: bool, con) -> None:
                 flash("Sesión cerrada por inactividad. Vuelve a entrar.", "importante")
                 return redirect(url_for("quien"))
             session["ultima"] = ahora
+        if session.get("entidad") != id_entidad:
+            # Otra entidad (P5, «Cambiar de entidad»): su usuario se elige de nuevo.
+            session.pop("usuario", None)
+            session.pop("elegir", None)
+            session["entidad"] = id_entidad
         usuario = session.get("usuario")
         if usuario:
             fila = us.obtener(con, usuario)
@@ -191,6 +223,7 @@ def instalar(app: Flask, exigir: bool, con) -> None:
         return None
 
     app.config["COMPROBAR_SESION"] = comprobar
+    return puerta
 
 
 # --- Archivo de instancia (para volver a entrar) ------------------------------------

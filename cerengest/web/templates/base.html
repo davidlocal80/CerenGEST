@@ -10,7 +10,9 @@
 <div class="marco">
   <nav class="lateral">
     <div class="marca">CerenGEST</div>
-    <div class="entidad">{{ info.nombre }}</div>
+    <div class="entidad">{{ info.nombre }}
+      {% if con_lanzador %}<form method="post" action="/entidades/cerrar" class="cambiar-entidad">
+        <input type="hidden" name="_token" value="{{ token }}"><button class="enlace">Cambiar de entidad</button></form>{% endif %}</div>
     {% if usuario %}
     <form class="usuario-actual" method="post" action="{{ url_for('salir') }}">
       <input type="hidden" name="_token" value="{{ token }}">
@@ -40,6 +42,7 @@
     </div>
   </nav>
   <main class="principal">
+    {% if es_demo %}<div class="banda-prueba" role="note">DATOS DE PRUEBA · entidad de demostración, datos inventados</div>{% endif %}
     {% set mensajes = get_flashed_messages(with_categories=true) %}
     {% for categoria, mensaje in mensajes if categoria == 'campo' %}<span hidden data-campo-error="{{ mensaje }}"></span>{% endfor %}
     {% if mensajes | rejectattr(0, 'equalto', 'campo') | list %}

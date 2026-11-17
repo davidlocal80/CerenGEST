@@ -118,3 +118,20 @@ def guardar(rutas: dict[str, str]) -> dict[str, Path]:
 def carpeta_entrada() -> Path:
     """Donde se dejan los documentos recibidos (también desde el móvil)."""
     return leer()["recibidos"] / "Entrada"
+
+
+def ultima_entidad() -> str | None:
+    """La última entidad abierta en este equipo (P5)."""
+    return leer_seccion("entidades").get("ultima_entidad")
+
+
+def anotar_uso(id_entidad: str, momento: str) -> None:
+    datos = leer_seccion("entidades")
+    usos = dict(datos.get("usos", {}))
+    usos[id_entidad] = momento
+    guardar_seccion("entidades", {**datos, "ultima_entidad": id_entidad, "usos": usos})
+
+
+def usos_entidades() -> dict[str, str]:
+    return dict(leer_seccion("entidades").get("usos", {}))
+

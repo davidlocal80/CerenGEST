@@ -169,3 +169,11 @@ table.superficies select[data-solo-rehabilitacion][hidden], table.superficies .c
 /* Buscador general en el lateral (P4) */
 .buscador-general { margin: 8px 0 10px; }
 .buscador-general input { width: 100%; box-sizing: border-box; }
+
+/* P5: banda de la demo y «Cambiar de entidad» */
+.banda-prueba { background: #b45309; color: #fff; font-weight: 600; letter-spacing: .04em; text-align: center;
+  padding: 4px 8px; border-radius: 6px; margin-bottom: 12px; font-size: 13px; }
+.cambiar-entidad { margin: 2px 0 0; }
+.cambiar-entidad .enlace { font-size: 12px; padding: 0; }
+.entidades-pantalla { max-width: 900px; margin: 32px auto; padding: 0 16px; }
+

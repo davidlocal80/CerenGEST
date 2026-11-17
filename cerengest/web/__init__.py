@@ -175,7 +175,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
               carpeta_copias: Path | None = None, carpeta_exportaciones: Path | None = None,
               carpeta_plantillas: Path | None = None, carpeta_documentos: Path | None = None,
               carpeta_recibidos: Path | None = None, exigir_sesion: bool = True,
-              carpeta_copias2: Path | None = None) -> Flask:
+              carpeta_copias2: Path | None = None, puerta=None, con_lanzador: bool = False) -> Flask:
     from ..demo import ID_DEMO
     from . import permisos, seguridad, sesion
 
@@ -186,13 +186,13 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
     us.asegurar_primero(con)     # una entidad sin usuarios crea el primero (socio)
     app = Flask(__name__)
-    app.secret_key = secrets.token_bytes(32)
-    sesion.instalar(app, exigir_sesion, con)
+    puerta = sesion.instalar(app, exigir_sesion, con, puerta)
     seguridad.instalar_cabeceras(app)
     seguridad.instalar_limite_de_subida(app)
     app.config["CARPETA_RECIBIDOS"] = carpeta_recibidos
-    token = secrets.token_urlsafe(32)
+    token = puerta.token
     estado = {"recuperacion": recuperacion_nueva}
+    app.config["CON_LANZADOR"] = con_lanzador
 
     app.jinja_env.filters.update(euros=euros, numero=numero, fecha=fecha, opcion=opcion)
     app.jinja_env.globals.update(
@@ -253,6 +253,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         niveles = us.permisos(con, usuario) if usuario else {m: 0 for m in us.MODULOS}
         modulo = permisos.modulo_de(request.endpoint)
         return {"token": token, "info": entidad.info(con), "usuario": us.obtener(con, usuario) if usuario else None,
+                "con_lanzador": app.config["CON_LANZADOR"], "es_demo": entidad.info(con).id == ID_DEMO,
                 "menu": menu_para(niveles), "niveles": niveles, "es_socio": us.es_socio(con, usuario),
                 "puede": lambda m, nivel=2: niveles.get(m, 0) >= nivel,
                 "puede_editar": modulo is None or niveles.get(modulo, 0) >= 2, "seccion": request.endpoint or "", "AREAS": AREAS,

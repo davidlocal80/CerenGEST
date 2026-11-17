@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entidades · CerenGEST</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body>
+<main class="entidades-pantalla">
+  {% for categoria, mensaje in get_flashed_messages(with_categories=true) if categoria != 'campo' %}
+  <div class="aviso {{ categoria }}"><span>{{ mensaje }}</span></div>
+  {% endfor %}
+  <h1>CerenGEST · Entidades</h1>
+  <p class="sub">Cada entidad (el estudio, cada persona…) es una base aparte con su clave. Se abre una cada vez.
+    Las bases están en <code>{{ carpeta }}</code>.</p>
+  {% if abierta %}<p><a href="/">Volver a «{{ abierta }}»</a></p>{% endif %}
+
+  <h2>Abrir</h2>
+  <div class="panel">
+  {% if con_clave %}
+  <div class="tabla"><table>
+    <tr><th>Entidad</th><th>Tipo</th><th>Último uso en este equipo</th><th></th></tr>
+    {% for b in con_clave %}
+    <tr><td><strong>{{ b.nombre }}</strong> <span class="sub">«{{ b.id }}»</span></td>
+      <td>{{ (b.tipo or '') | replace('_', ' ') }}</td>
+      <td>{{ (usos.get(b.id) or '—') | replace('T', ' ') }}</td>
+      <td><form method="post" action="/entidades/abrir"><input type="hidden" name="_token" value="{{ token }}">
+        <input type="hidden" name="entidad" value="{{ b.id }}"><button class="primario">Abrir</button></form></td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
+  <p class="sub">Este equipo aún no tiene ninguna entidad con su clave.</p>
+  {% endif %}
+  {% if not con_clave | selectattr('id', 'equalto', id_demo) | list %}
+  <form method="post" action="/entidades/abrir"><input type="hidden" name="_token" value="{{ token }}">
+    <input type="hidden" name="entidad" value="{{ id_demo }}"><button>Abrir la demo (datos inventados)</button></form>
+  {% endif %}
+  </div>
+
+  <h2>Crear una entidad nueva</h2>
+  <form method="post" action="/entidades/crear" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label>Identificador <input name="id" required pattern="[a-z0-9][a-z0-9_-]{1,39}" placeholder="p. ej. ceren, david"></label>
+      <label>Nombre <input name="nombre" required placeholder="CEREN Arquitectura C.B."></label>
+      <label>Tipo <select name="tipo">{% for t in tipos %}<option value="{{ t }}">{{ t | replace('_', ' ') }}</option>{% endfor %}</select></label>
+    </div>
+    <p><button class="primario">Crear</button>
+      <span class="sub">Al crearla se enseña su clave de recuperación: imprímela y guárdala fuera del ordenador.</span></p>
+  </form>
+
+  <h2>Importar una exportación</h2>
+  <form method="post" action="/entidades/importar" enctype="multipart/form-data" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label>Archivo (.cgexp) <input type="file" name="archivo" accept=".cgexp"></label>
+      <label>Contraseña de la exportación <input type="password" name="contrasena" autocomplete="off"></label>
+    </div>
+    <p><button>Importar</button> <span class="sub">La entidad importada recibe claves nuevas en este equipo y una
+      clave de recuperación nueva.</span></p>
+  </form>
+
+  {% if sin_clave %}
+  <h2>Abrir con la clave de recuperación</h2>
+  <form method="post" action="/entidades/recuperar" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <p class="sub" style="margin-top:0">Bases de la carpeta para las que este equipo no tiene clave.</p>
+    <div class="campos">
+      <label>Base <select name="entidad">{% for b in sin_clave %}<option value="{{ b.id }}">{{ b.id }}</option>{% endfor %}</select></label>
+      <label class="ancho">Clave de recuperación <input name="recuperacion" autocomplete="off" placeholder="XXXX-XXXX-…"></label>
+    </div>
+    <p><button>Abrir</button> <span class="sub">Si la base se cifró en otro equipo, con la clave de recuperación no
+      basta: restaura una copia de seguridad.</span></p>
+  </form>
+  {% endif %}
+</main>
+</body>
+</html>
