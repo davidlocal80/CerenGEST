@@ -49,7 +49,7 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P3B | `P03B_expediente_navegacion.md` | Expediente en bloques con resumen, no perder la pantalla tras una acción, permisos de empleados, proformas desde Facturación, proveedores en desplegables, enlace a VERI*FACTU | P3 | hecha (17/11/2026) |
 | P3C | `P03C_superficies_pem_hitos.md` | Superficies y usos una sola vez (clasificación única), PEM dentro del presupuesto, plazos y horas por hitos, cobros esperados | P3B | hecha (17/11/2026) |
 | P4 | `P04_gestion.md` | Procedencia, bloc de notas, datos del cliente, buscador, Catastro, autopromoción, IAE, plantillas | P3C | hecha (17/11/2026) |
-| P5 | `P05_claves_copias_entidades.md` | Claves separadas, copias y restauración, selector de entidad | P2 | pendiente |
+| P5 | `P05_claves_copias_entidades.md` | Claves separadas, copias y restauración, selector de entidad | P2 | hecha (17/11/2026) |
 | P6 | `P06_sincronizacion.md` | Sincronización real (parte A: socios) y claves por módulo y expediente para colaboradores (parte B) | P2, P5 | pendiente |
 | P7 | `P07_contabilidad.md` | Pulido de la contabilidad y tipos de operación que faltan | P0 | pendiente |
 | P8 | `P08_archivo.md` | Carpetas, correos de Outlook, fotos, versiones, impresos colegiales | P4 | pendiente |

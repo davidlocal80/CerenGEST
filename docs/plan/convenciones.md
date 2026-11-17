@@ -30,6 +30,8 @@ propia.
 - Suite completa: `.venv\Scripts\python.exe -m pytest -q` (unos 3 minutos; la exportación con contraseña sola
   tarda ~1 minuto). Se pasa al cerrar una fase.
 - Durante una tarea, ejecutar solo los archivos de prueba del módulo tocado y `tests/test_web.py`.
+- Dos «equipos» en una prueba (P5: cada equipo tiene su clave local): `conftest.equipo_nuevo()` cambia a un
+  almacén de claves vacío antes de unirse, importar o restaurar en el segundo.
 - En las pruebas, usar la fixture `con` (entidad vacía) o `copia_demo(carpeta)` (demo), que copian una plantilla
   creada una vez por sesión. Crear una entidad de verdad (`crear_entidad`, `crear_demo`) solo en las pruebas que
   prueban precisamente eso. Una prueba que tarde varios segundos lleva `@pytest.mark.lenta`.

@@ -891,3 +891,71 @@ y 4 del archivo de la fase se hicieron en P3B y P3C.
   alternativas sin instalar nada); los porcentajes de partida del cuadro (5,60 / 2,40 / 2,40 / 0,70 % del PEM virtual
   y el 50 % de la no distribuida), sacados de los Excel más recientes.
 - **No verificado:** el documento Word/PDF del cuadro con Word (se ha generado el .docx en las pruebas, no el PDF).
+
+## P5: claves separadas, copias y restauración, selector de entidad (17/11/2026)
+
+Rama `p05-claves-copias` (desde `p04-gestion`), un commit por tarea. Sin migración de esquema (lo nuevo es propio de
+cada equipo: almacén de claves, `metadatos` no sincronizados y `equipo.json`); la siguiente libre sigue siendo M38.
+
+- **El almacén no pisa** (`claves.ClaveYaExiste`): guardar otra clave con un nombre que ya tiene una distinta falla
+  con un texto en llano, salvo `sustituir=True` a propósito. Crear, unirse e importar comprueban antes de escribir
+  nada. Restaurar con la clave de recuperación sobre un id con otra clave pide confirmarlo (`sustituir`).
+- **Dos claves por entidad.** Maestra (`entidad:<id>`, la de recuperación: copias y diarios) y local
+  (`local:<id>`, cifra la base de este equipo). Las bases anteriores se convierten al abrirlas: la local se guarda
+  primero, después `rekey`, se cierra y se reabre con ella. `rotar_clave_local` (sustituye a `cambiar_clave`) usa
+  un nombre provisional (`local-nueva:<id>`); `abrir_entidad` prueba local → provisional (y termina el cambio) →
+  maestra (y convierte). Probado con cortes en cada paso. En la base va una **huella** de la maestra
+  (`metadatos.huella_maestra`, no se sincroniza) para rechazar la clave de recuperación de otra entidad sin
+  descifrar nada con ella. Una base cuya clave local se perdió no se abre con la maestra: se restaura una copia o
+  se rehace desde los diarios (el mensaje lo dice).
+- **Copias con la maestra**: la API de copia de SQLite vuelve a cifrar cada página con la clave del destino, así
+  que no hace falta el paso por un temporal. `copias.restaurar` copia a un temporal, lo pasa a la clave local del
+  equipo (la que hubiera o una nueva), lo renombra y guarda la maestra en el almacén. Probado: copia en el equipo A,
+  restaurada en el B (otro almacén) con solo la clave de recuperación; y las copias de antes de P5 se restauran.
+- **Copia antes de migrar** el esquema en `<datos>/antes-de-migrar/<id>_M<nn>_<fecha>/` (los tres archivos de la
+  base), las 5 últimas por entidad; si la migración falla, el mensaje dice dónde está.
+- **Segunda carpeta de copias** (`copias2` en «Este equipo», opcional y sin crearla si no está): cada copia diaria
+  se duplica allí; si no está disponible se avisa y se sigue. Avisos: mismo disco que los datos sin segunda carpeta
+  («Este equipo» y «Copias y claves»); en Inicio, sin copias o la última de hace más de 7 días, segunda carpeta no
+  disponible, y restauración nunca probada o de hace más de 12 meses (`metadatos.copia_probada`, de este equipo).
+- **Configuración → Copias y claves** (solo socios; sale el bloque de copias de Inicio): lista, «Hacer copia
+  ahora», «Probar» (restaura en una carpeta temporal junto a los datos, `quick_check`, `foreign_key_check`,
+  asientos cuadrados y recuento; anota la fecha), «Restaurar…» (hay que escribir el nombre de la entidad; queda en
+  `pendiente-<id>.json` junto a `equipo.json` y se hace en el siguiente arranque, antes de abrirla; se intenta una
+  vez), exportar con contraseña (`.cgexp`), en abierto a Excel y a SQLite sin cifrar (con aviso), clave de
+  recuperación (pide la contraseña del socio; sin contraseña, primero hay que ponerla) y «Cambiar la clave de este
+  equipo».
+- **Pantalla de entidades** (`web/lanzador.py`, envoltorio WSGI). Atiende `/entidades…` y, sin entidad abierta,
+  todo; lo demás va a la aplicación de la entidad abierta (`crear_app` igual que antes). Abrir, crear (enseña la
+  clave de recuperación como en P1), importar una exportación (subida), abrir con la clave de recuperación (bases sin
+  clave en este equipo) y abrir la demo. Sin `--entidad` se abre la última usada (`equipo.json`, sección
+  «entidades»: `ultima_entidad` y fecha de uso de cada una); si no hay, esta pantalla. Una entidad cada vez;
+  «Cambiar de entidad» en la cabecera; banda «DATOS DE PRUEBA» en la demo.
+- **Sesión del proceso** (`sesion.Puerta`): clave de las cookies, códigos de entrada, clave de reentrada y testigo
+  de formularios valen para todo el proceso: cambiar de entidad no pide volver a entrar. El usuario (P2) se elige
+  en cada entidad (la sesión guarda la entidad y, si cambia, olvida el usuario). El archivo de instancia va por
+  puerto (`instancia-puerto-8765.json`): un segundo arranque en el mismo puerto pide un código a la instancia viva.
+- **waitress** con un hilo de trabajo en lugar del servidor de desarrollo de Flask (en `pyproject.toml` y
+  `requisitos-fijados.txt`). Como la base se abre en el hilo principal y la usa el de waitress, la conexión se crea
+  con `check_same_thread=False` (nunca dos hilos a la vez).
+- **Comprobación de salud** (`salud.py`; `python -m cerengest.mantenimiento comprobar --entidad <id>`):
+  `quick_check`, referencias rotas, asientos descuadrados, operaciones activas sin asiento, documentos de
+  expedientes y recibidos cuyo archivo falta. Sola una vez por semana al abrir la entidad; lo encontrado sale en
+  Inicio (socios). Solo informa.
+- `entidad.ErrorEntidad` pasa a ser `ValueError` para que la web lo enseñe como error de negocio.
+- Pruebas: 626 en la suite completa (577 al empezar). Nuevas: `test_copias_web`, `test_lanzador`, `test_salud` y
+  casos en `test_entidad` y `test_copias`. `conftest.equipo_nuevo()` simula otro equipo (almacén vacío): desde P5
+  dos «equipos» de una prueba no pueden compartir almacén.
+- **Aceptación con datos de hoy** (sobre copias, con el almacén de Windows solo leído): `demo` (M36) y
+  `ceren_prueba` se convierten a clave local, hacen su copia de antes de migrar, se vuelven a abrir, y sus copias
+  antiguas de `D:\CerenGEST\copias` se restauran con los mismos datos (127 expedientes, 594 terceros y 397
+  asientos en `ceren_prueba`). Comprobado en el navegador: «Copias y claves» (copia y prueba) en la demo de
+  pruebas, y la pantalla de entidades (crear, cambiar a la demo, banda) con un lanzador aislado.
+- **Al abrir de verdad la demo y `ceren_prueba`** la primera vez, se convierten a clave local: el almacén de Windows
+  gana `local:demo` y `local:ceren_prueba`. Sus copias antiguas siguen valiendo con la clave de recuperación.
+- **Pendiente de confirmar:** carpeta del segundo destino de copias (disco externo o segunda nube; por defecto,
+  ninguna); la exportación en abierto a SQLite se ha hecho (por defecto, sí).
+- **No verificado:** restaurar desde la pantalla de verdad (en la demo de pruebas `pendiente-demo.json` iría junto
+  al `equipo.json` real, así que solo se ha probado en las pruebas automáticas); la página de la clave de
+  recuperación impresa en papel; arrancar con `python -m cerengest.web` contra el almacén de Windows real (se ha
+  probado el mismo arranque con un almacén en memoria y waitress).
