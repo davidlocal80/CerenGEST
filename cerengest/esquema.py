@@ -1013,6 +1013,48 @@ def _semillas_m30(con) -> None:
                             (tipo, fila[0], orden))
 
 
+# P2: usuarios con perfil, permisos por módulo, expedientes asignados e historial de cambios.
+_M31 = """
+ALTER TABLE usuarios ADD COLUMN perfil TEXT NOT NULL DEFAULT 'socio'
+    CHECK (perfil IN ('socio', 'empleado', 'colaborador', 'asesoria'));
+ALTER TABLE usuarios ADD COLUMN alcance TEXT NOT NULL DEFAULT 'todos' CHECK (alcance IN ('todos', 'asignados'));
+ALTER TABLE usuarios ADD COLUMN activo INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE usuarios ADD COLUMN contrasena TEXT;
+ALTER TABLE usuarios ADD COLUMN email TEXT;
+CREATE TABLE usuario_permisos (
+    usuario_id TEXT NOT NULL REFERENCES usuarios(id),
+    modulo     TEXT NOT NULL,
+    nivel      INTEGER NOT NULL CHECK (nivel IN (0, 1, 2)),
+    PRIMARY KEY (usuario_id, modulo)
+);
+CREATE TABLE usuario_expedientes (
+    usuario_id    TEXT NOT NULL REFERENCES usuarios(id),
+    expediente_id TEXT NOT NULL REFERENCES expedientes(id),
+    desde         TEXT NOT NULL,
+    PRIMARY KEY (usuario_id, expediente_id)
+);
+CREATE INDEX usuario_expedientes_expediente ON usuario_expedientes(expediente_id);
+ALTER TABLE sync_control ADD COLUMN usuario TEXT;
+CREATE TABLE sync_historial (
+    seq         INTEGER PRIMARY KEY AUTOINCREMENT,
+    momento     TEXT NOT NULL,
+    usuario     TEXT,
+    dispositivo TEXT,
+    tabla       TEXT NOT NULL,
+    pk          TEXT NOT NULL,
+    op          TEXT NOT NULL,
+    antes       TEXT,
+    despues     TEXT
+);
+CREATE INDEX sync_historial_fila ON sync_historial(tabla, pk);
+CREATE INDEX sync_historial_momento ON sync_historial(momento);
+CREATE TRIGGER historial_no_se_cambia BEFORE UPDATE ON sync_historial
+BEGIN SELECT RAISE(ABORT, 'El historial de cambios no se puede modificar.'); END;
+CREATE TRIGGER historial_no_se_borra BEFORE DELETE ON sync_historial
+BEGIN SELECT RAISE(ABORT, 'El historial de cambios no se puede borrar.'); END;
+"""
+
+
 def _semillas_m27(con) -> None:
     from . import calculadora, calculadora_inicial, urbanismo
 
@@ -1073,6 +1115,7 @@ MIGRACIONES = [
     (_M28, None),
     (_M29, _semillas_m29),
     ("", _semillas_m30),
+    (_M31, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
