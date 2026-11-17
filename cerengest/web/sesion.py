@@ -6,6 +6,9 @@
   configuración del usuario, con el puerto y una clave de reentrada. Un segundo arranque pide a la instancia viva un
   código nuevo (`POST /entrar/nuevo` con la cabecera `X-CerenGEST-Reentrada`) en lugar de levantar otra.
 - La sesión caduca tras `minutos_inactividad` sin peticiones (sección «web» de `equipo.json`; 0 = nunca).
+- Usuario (P2): con la sesión abierta, si la entidad tiene un solo usuario activo y sin contraseña se entra como él;
+  si este equipo recuerda a un usuario («Recordarme en este equipo»), como ese; si no, pantalla «¿Quién eres?».
+  Al caducar por inactividad o al «Salir» se vuelve a esa pantalla. Cinco fallos seguidos → espera de 30 s.
 
 Contra qué no protege: un programa que se ejecute con la misma cuenta de Windows puede leer el archivo de
 instancia y el almacén de claves.
@@ -21,13 +24,20 @@ import time
 import urllib.request
 from pathlib import Path
 
-from flask import Flask, jsonify, make_response, redirect, render_template, request, session, url_for
+from flask import Flask, flash, jsonify, make_response, redirect, render_template, request, session, url_for
+
+from .. import bd
+from .. import usuarios as us
 
 MINUTOS_POR_DEFECTO = 120
 CABECERA_REENTRADA = "X-CerenGEST-Reentrada"
 # Rutas que no necesitan sesión: los archivos estáticos, la entrada y la API de la extensión (con su propia clave).
 LIBRES = ("/static/", "/api/aeat/")
 _ENTRADA = ("/entrar", "/entrar/nuevo")
+# Rutas a las que se llega con sesión pero aún sin usuario.
+SIN_USUARIO = ("/quien",)
+FALLOS_MAXIMOS = 5
+SEGUNDOS_DE_ESPERA = 30
 
 
 def minutos_inactividad() -> int:
@@ -44,8 +54,25 @@ def _fuera(motivo: str):
     return make_response(render_template("fuera.html", motivo=motivo), 403)
 
 
-def instalar(app: Flask, exigir: bool) -> None:
-    """Añade la entrada, la reentrada y la comprobación de sesión a la aplicación."""
+def usuario_automatico(con) -> str | None:
+    """Usuario con el que se entra sin elegir: el recordado en este equipo o el único activo sin contraseña."""
+    recordado = us.sesion_recordada(con)
+    if recordado:
+        return recordado
+    activos = us.lista(con, activos=True)
+    if len(activos) == 1 and not activos[0]["contrasena"]:
+        return activos[0]["id"]
+    return None
+
+
+def usuario_propuesto(con) -> str | None:
+    """El que aparece elegido en «¿Quién eres?»: el recordado o el de la sincronización de este equipo."""
+    fila = con.execute("SELECT valor FROM metadatos WHERE clave = 'sync_usuario'").fetchone()
+    return us.usuario_recordado(con) or (fila[0] if fila else None)
+
+
+def instalar(app: Flask, exigir: bool, con) -> None:
+    """Añade la entrada, la reentrada, «¿Quién eres?» y la comprobación de sesión a la aplicación."""
     app.config.update(
         SESSION_COOKIE_NAME=f"cerengest_{secrets.token_hex(4)}",  # las cookies no distinguen puertos
         SESSION_COOKIE_HTTPONLY=True,
@@ -63,6 +90,49 @@ def instalar(app: Flask, exigir: bool) -> None:
 
     app.config["CODIGO_ENTRADA"] = nuevo_codigo()
     app.config["NUEVO_CODIGO"] = nuevo_codigo
+    fallos = {"seguidos": 0, "hasta": 0.0}
+
+    def pantalla_quien(estado: int = 200):
+        return make_response(render_template(
+            "quien.html", usuarios=us.lista(con, activos=True),
+            propuesto=request.form.get("usuario") or usuario_propuesto(con),
+            espera=max(0, int(fallos["hasta"] - time.time()))), estado)
+
+    @app.route("/quien", methods=["GET", "POST"])
+    def quien():
+        if request.method == "GET":
+            return pantalla_quien()
+        if time.time() < fallos["hasta"]:
+            flash(f"Demasiados intentos fallidos. Espera {SEGUNDOS_DE_ESPERA} segundos.", "error")
+            return pantalla_quien(429)
+        usuario = request.form.get("usuario", "")
+        fila = us.obtener(con, usuario)
+        if fila is None or not fila["activo"]:
+            acierto = False
+            us.comprobar_contrasena(con, usuario, request.form.get("contrasena", ""))   # mismo tiempo
+        elif fila["contrasena"]:
+            acierto = us.comprobar_contrasena(con, usuario, request.form.get("contrasena", ""))
+        else:
+            acierto = True      # usuario sin contraseña (lo avisa la pantalla de usuarios)
+        if not acierto:
+            fallos["seguidos"] += 1
+            if fallos["seguidos"] >= FALLOS_MAXIMOS:
+                fallos.update(seguidos=0, hasta=time.time() + SEGUNDOS_DE_ESPERA)
+            flash("Usuario o contraseña incorrectos.", "error")
+            return pantalla_quien(403)
+        fallos.update(seguidos=0, hasta=0.0)
+        session["usuario"] = usuario
+        session.pop("elegir", None)
+        session["ultima"] = time.time()
+        if request.form.get("recordar"):
+            us.recordar_sesion(con, usuario)
+        return redirect(url_for("inicio"))
+
+    @app.post("/salir")
+    def salir():
+        session.pop("usuario", None)
+        session["elegir"] = True        # no volver a entrar solo con el usuario automático
+        return redirect(url_for("quien"))
 
     @app.get("/entrar")
     def entrar():
@@ -84,17 +154,40 @@ def instalar(app: Flask, exigir: bool) -> None:
         return jsonify(codigo=nuevo_codigo())
 
     def comprobar():
-        """Devuelve una respuesta 403 si hace falta sesión y no la hay; None si puede seguir."""
-        if not exigir or request.path.startswith(LIBRES) or request.path in _ENTRADA:
+        """Devuelve una respuesta (403 o ir a «¿Quién eres?») si no puede seguir; None si puede.
+
+        Deja fijado el usuario de la petición (`bd.usuario_actual`; en las que cambian algo, también el del
+        historial de cambios)."""
+        bd.usuario_actual.set(None)
+        if request.path.startswith(LIBRES) or request.path in _ENTRADA:
             return None
-        if not session.get("dentro"):
-            return _fuera("Abre CerenGEST desde su acceso directo.")
-        minutos = minutos_inactividad()
-        ahora = time.time()
-        if minutos and ahora - session.get("ultima", 0) > minutos * 60:
-            session.clear()
-            return _fuera("Sesión cerrada por inactividad. Vuelve a abrir CerenGEST desde su acceso directo.")
-        session["ultima"] = ahora
+        if exigir:
+            if not session.get("dentro"):
+                return _fuera("Abre CerenGEST desde su acceso directo.")
+            minutos = minutos_inactividad()
+            ahora = time.time()
+            if minutos and ahora - session.get("ultima", 0) > minutos * 60 and session.get("usuario"):
+                session.pop("usuario", None)
+                session["elegir"] = True
+                session["ultima"] = ahora
+                flash("Sesión cerrada por inactividad. Vuelve a entrar.", "importante")
+                return redirect(url_for("quien"))
+            session["ultima"] = ahora
+        usuario = session.get("usuario")
+        if usuario:
+            fila = us.obtener(con, usuario)
+            if fila is None or not fila["activo"]:
+                session.pop("usuario", None)
+                usuario = None
+        if not usuario and not session.get("elegir"):
+            usuario = usuario_automatico(con)
+            if usuario:
+                session["usuario"] = usuario
+        if not usuario:
+            return None if request.path in SIN_USUARIO else redirect(url_for("quien"))
+        bd.usuario_actual.set(usuario)
+        if request.method not in ("GET", "HEAD"):
+            bd.fijar_usuario(con, usuario)
         return None
 
     app.config["COMPROBAR_SESION"] = comprobar

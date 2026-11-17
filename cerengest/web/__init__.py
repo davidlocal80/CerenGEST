@@ -162,9 +162,13 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
     if not exigir_sesion and entidad.info(con).id != ID_DEMO:
         raise ValueError("Solo la demo se puede abrir sin sesión (exigir_sesion=False).")
+    from .. import bd
+    from .. import usuarios as us
+
+    us.asegurar_primero(con)     # una entidad sin usuarios crea el primero (socio)
     app = Flask(__name__)
     app.secret_key = secrets.token_bytes(32)
-    sesion.instalar(app, exigir_sesion)
+    sesion.instalar(app, exigir_sesion, con)
     seguridad.instalar_cabeceras(app)
     seguridad.instalar_limite_de_subida(app)
     app.config["CARPETA_RECIBIDOS"] = carpeta_recibidos
@@ -207,7 +211,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
     @app.context_processor
     def comunes():
-        return {"token": token, "info": entidad.info(con), "seccion": request.endpoint or "", "AREAS": AREAS,
+        usuario = bd.usuario_actual.get()
+        return {"token": token, "info": entidad.info(con), "usuario": us.obtener(con, usuario) if usuario else None, "seccion": request.endpoint or "", "AREAS": AREAS,
                 "area_activa": area_de(request.endpoint), "opcion_activa": opcion_activa(request.endpoint),
                 "TIPOS_IDENTIFICADOR": nifmod.TIPOS_IDENTIFICADOR,
                 # Lo escrito en un formulario que ha fallado (para no perderlo) y la casilla que hay que corregir

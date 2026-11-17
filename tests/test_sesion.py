@@ -87,13 +87,23 @@ def test_sesion_caduca_por_inactividad(app, entrar, monkeypatch):
     assert c.get("/").status_code == 200
     reloj[0] += 31 * 60
     r = c.get("/")
-    assert r.status_code == 403 and "inactividad" in r.get_data(as_text=True)
-    assert c.get("/").status_code == 403    # la sesión queda cerrada
+    # P2: se vuelve a «¿Quién eres?», no a la pantalla de 403
+    assert r.status_code == 302 and r.headers["Location"].endswith("/quien")
+    assert "inactividad" in c.get("/quien").get_data(as_text=True)
+    assert c.get("/").status_code == 302    # no se vuelve a entrar solo, aunque haya un único usuario
+    assert c.post("/quien", data={"_token": _token(c), "usuario": "david"}).status_code == 302
+    assert c.get("/").status_code == 200
     # 0 = no caduca nunca.
     equipo.guardar_seccion("web", {"minutos_inactividad": 0})
     c = entrar_de_nuevo(app)
     reloj[0] += 10 * 24 * 3600
     assert c.get("/").status_code == 200
+
+
+def _token(cliente, url="/quien"):
+    import re
+
+    return re.search(r'name="_token" value="([^"]+)"', cliente.get(url).get_data(as_text=True)).group(1)
 
 
 def entrar_de_nuevo(app):
@@ -141,3 +151,100 @@ def test_este_equipo_explica_la_seguridad(app, entrar):
     html = entrar(app).get("/este-equipo").get_data(as_text=True)
     assert "Seguridad de este equipo" in html and "45 minutos" in html
     assert "solo desde este ordenador" in html and "no</strong> protege" in html
+
+
+# --- Usuario de la sesión (P2) ------------------------------------------------------------------------
+
+def _con(app):
+    return app.config["CON_PRUEBAS"]
+
+
+@pytest.fixture
+def app_usuarios(tmp_path, copia_demo):
+    """Demo con dos usuarios: David (socio, con contraseña) y Ana (empleada, sin contraseña)."""
+    from cerengest import usuarios as us
+
+    con, _ = copia_demo(tmp_path / "datos")
+    aplicacion = crear_app(con, carpeta_recibidos=tmp_path / "recibidos")   # crea «david»
+    us.fijar_contrasena(con, "david", "contraseña de david")
+    us.crear(con, "ana", "Ana", "empleado")
+    aplicacion.testing = True
+    aplicacion.config["CON_PRUEBAS"] = con
+    yield aplicacion
+    con.close()
+
+
+def test_un_solo_usuario_sin_contrasena_entra_directo(app, entrar):
+    c = entrar(app)
+    html = c.get("/").get_data(as_text=True)
+    assert "usuario-actual" in html and "David" in html and "Salir" in html
+
+
+def test_varios_usuarios_piden_quien_eres(app_usuarios, entrar):
+    c = entrar(app_usuarios)
+    r = c.get("/terceros")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/quien")
+    html = c.get("/quien").get_data(as_text=True)
+    assert "¿Quién eres?" in html and "Ana (sin contraseña)" in html and "María" not in html
+    t = _token(c)
+    assert c.post("/quien", data={"_token": t, "usuario": "david", "contrasena": "mala de verdad"}).status_code == 403
+    assert c.post("/quien", data={"_token": t, "usuario": "nadie", "contrasena": "x"}).status_code == 403
+    assert c.get("/").status_code == 302
+    assert c.post("/quien", data={"_token": t, "usuario": "david", "contrasena": "contraseña de david"}).status_code == 302
+    assert c.get("/").status_code == 200
+    # Salir vuelve a «¿Quién eres?»
+    assert c.post("/salir", data={"_token": t}).status_code == 302
+    assert c.get("/").status_code == 302
+    # sin contraseña puesta se entra eligiendo el nombre
+    assert c.post("/quien", data={"_token": t, "usuario": "ana"}).status_code == 302
+    assert "Ana" in c.get("/").get_data(as_text=True)
+
+
+def test_cinco_fallos_obligan_a_esperar(app_usuarios, entrar, monkeypatch):
+    reloj = [1_000_000.0]
+    monkeypatch.setattr(sesion.time, "time", lambda: reloj[0])
+    c = entrar(app_usuarios)
+    t = _token(c)
+    for _ in range(5):
+        assert c.post("/quien", data={"_token": t, "usuario": "david", "contrasena": "no es"}).status_code == 403
+    buena = {"_token": t, "usuario": "david", "contrasena": "contraseña de david"}
+    assert c.post("/quien", data=buena).status_code == 429
+    reloj[0] += 31
+    assert c.post("/quien", data=buena).status_code == 302
+
+
+def test_recordarme_en_este_equipo(app_usuarios, entrar):
+    from cerengest import usuarios as us
+
+    c = entrar(app_usuarios)
+    c.post("/quien", data={"_token": _token(c), "usuario": "david", "contrasena": "contraseña de david",
+                           "recordar": "1"})
+    # otra vez desde el acceso directo: entra sin preguntar
+    otro = entrar_de_nuevo(app_usuarios)
+    assert otro.get("/").status_code == 200
+    # al cambiar la contraseña se anula
+    us.fijar_contrasena(_con(app_usuarios), "david", "otra contraseña larga")
+    assert entrar_de_nuevo(app_usuarios).get("/").status_code == 302
+
+
+def test_lo_hecho_desde_la_web_lleva_el_usuario(app_usuarios, entrar):
+    con = _con(app_usuarios)
+    c = entrar(app_usuarios)
+    t = _token(c)
+    c.post("/quien", data={"_token": t, "usuario": "david", "contrasena": "contraseña de david"})
+    r = c.post("/contabilidad/asiento", data={"_token": t, "fecha": "2026-03-01", "concepto": "Prueba de autoría",
+                                              "cuenta": ["572", "100"], "debe": ["10", ""], "haber": ["", "10"]})
+    assert r.status_code == 302
+    fila = con.execute("SELECT usuario_id FROM asientos WHERE concepto = 'Prueba de autoría'").fetchone()
+    assert fila[0] == "david"
+    assert con.execute("SELECT usuario FROM sync_control").fetchone()[0] == "david"
+
+
+def test_un_usuario_desactivado_sale(app_usuarios, entrar):
+    from cerengest import usuarios as us
+
+    c = entrar(app_usuarios)
+    c.post("/quien", data={"_token": _token(c), "usuario": "ana"})
+    assert c.get("/").status_code == 200
+    us.desactivar(_con(app_usuarios), "ana")
+    assert c.get("/").status_code == 302

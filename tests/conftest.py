@@ -57,7 +57,9 @@ def _configuracion_en_carpeta_temporal(tmp_path_factory):
 
     carpeta = tmp_path_factory.mktemp("appdata")
     nuevas = {"CERENGEST_REGISTRO": str(carpeta / "registro" / "cerengest.log"),
-              "CERENGEST_EQUIPO": str(carpeta / "equipo.json")}
+              "CERENGEST_EQUIPO": str(carpeta / "equipo.json"),
+              # el primer usuario de una entidad se llama como la sesión de Windows: en las pruebas, «david»
+              "USERNAME": "david"}
     anteriores = {k: os.environ.get(k) for k in nuevas}
     os.environ.update(nuevas)
     yield

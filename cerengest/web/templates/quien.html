@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Quién eres? · CerenGEST</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body>
+<main class="principal entrada">
+  <h1>CerenGEST</h1>
+  <p class="sub">{{ info.nombre }}</p>
+  {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
+    {% if categoria != 'campo' %}<div class="aviso {{ categoria }}">{{ mensaje }}</div>{% endif %}
+  {% endfor %}
+  <div class="panel">
+    <h2>¿Quién eres?</h2>
+    {% if espera %}<div class="aviso error">Demasiados intentos fallidos: espera {{ espera }} segundos.</div>{% endif %}
+    <form method="post" action="{{ url_for('quien') }}">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <div class="campos">
+        <label>Usuario
+          <select name="usuario" required>
+            {% for u in usuarios %}
+            <option value="{{ u.id }}" {{ 'selected' if u.id == propuesto }}>{{ u.nombre }}{% if not u.contrasena %} (sin contraseña){% endif %}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Contraseña
+          <input type="password" name="contrasena" autocomplete="current-password" autofocus>
+        </label>
+      </div>
+      <p><label><input type="checkbox" name="recordar" value="1"> Recordarme en este equipo</label>
+        <br><small class="sub">La próxima vez entrarás sin contraseña desde este ordenador. Úsalo solo en tu propio
+        equipo.</small></p>
+      <button type="submit" class="primario">Entrar</button>
+    </form>
+  </div>
+</main>
+</body>
+</html>

@@ -11,6 +11,13 @@
   <nav class="lateral">
     <div class="marca">CerenGEST</div>
     <div class="entidad">{{ info.nombre }}</div>
+    {% if usuario %}
+    <form class="usuario-actual" method="post" action="{{ url_for('salir') }}">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <span>{{ usuario.nombre }}</span>
+      <button type="submit" class="enlace">Salir</button>
+    </form>
+    {% endif %}
     <div class="areas">
       {% for area, opciones in AREAS %}
       <a href="{{ url_for(opciones[0][1]) }}" class="{{ 'activo' if area == area_activa }}">{{ area }}</a>
