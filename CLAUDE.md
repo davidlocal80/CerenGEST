@@ -23,7 +23,9 @@ Resumen de decisiones: docs/decisiones.md
 - Contabilidad de partida doble desde el inicio (PGC activable en el futuro).
 
 ## Reglas de trabajo en esta carpeta
-- Trabajar solo dentro de D:\CerenGEST. No leer ni escribir fuera.
+- El proyecto está en C:\CerenGEST1 (disco SSD) desde el 17/11/2026. Trabajar solo dentro de C:\CerenGEST1.
+  D:\CerenGEST (disco mecánico) queda solo para copias de seguridad (D:\CerenGEST\copias); no se trabaja allí.
+  No leer ni escribir fuera de esas dos carpetas.
 - datos_prueba/ contiene copias de los Excel originales; nunca tocar los originales en Dropbox.
 - Idioma: español en interfaz, documentación y nombres de negocio.
 - Antes de cambios grandes, proponer el plan y esperar confirmación.

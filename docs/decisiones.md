@@ -450,3 +450,11 @@ Rama `p00-higiene`. Sin cambios de esquema (sigue en M30). 396 pruebas.
   y la copia no protege de un fallo del disco hasta que esa carpeta esté en otro (segundo destino, P5).
 - `.claude/launch.json`: quitada la configuración «cerengest-pruebas-intl» (solo en la copia local). Ese archivo
   está en el historial aunque las convenciones dicen que no se sube; no se ha tocado eso.
+
+## Traslado al SSD (17/11/2026, decisión de David)
+- El proyecto pasa de `D:\CerenGEST` (disco mecánico) a **`C:\CerenGEST1`** (SSD), copiado con todo su historial;
+  el entorno `.venv` se rehízo con `requisitos-fijados.txt`. La suite completa baja de ~110 s a ~30 s.
+- `D:\CerenGEST` queda **solo para copias de seguridad**: la carpeta de copias de este equipo es
+  `D:\CerenGEST\copias` (configurada en «Este equipo»), con las copias de datos y la copia semanal del código. Así
+  las copias ya están en un disco distinto del de los datos.
+- La copia antigua del proyecto sigue en `D:\CerenGEST` hasta que David diga qué hacer con ella; no se trabaja allí.

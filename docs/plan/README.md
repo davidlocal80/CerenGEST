@@ -105,7 +105,7 @@ se completa en P10 · 6 → hecha · 7 → hecha, se pule en P7 y P11 · 8 → h
 
 | Tema | Valor por defecto mientras no conteste | Afecta a |
 |---|---|---|
-| Repositorio remoto privado para el código | Decidido 17/11/2026: paquete de git semanal en la carpeta de copias, sin remoto. Falta que esa carpeta esté en otro disco | P0, P5 |
+| Repositorio remoto privado para el código | Decidido 17/11/2026: paquete de git semanal en la carpeta de copias (D:\CerenGEST\copias, otro disco), sin remoto | P0, P5 |
 | Horas de las tareas del DERRIBO y fases de LEGALIZACION | Se quedan como están (a 0 / grupo «TRABAJO») | P3 |
 | Puntos dudosos de la calculadora (visado e impresión dentro de la base; la urgencia sube la RC) | No tocar | P3 |
 | Modelos de impresos y plantillas (representación, autorización ITE/CEE, colegios) | Solo se hacen las que estén en `impresos/` o `plantillas/` | P4, P8 |

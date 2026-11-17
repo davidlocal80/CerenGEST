@@ -5,7 +5,8 @@ propia.
 
 ## Reglas fijas
 
-- Trabajar solo dentro de `D:\CerenGEST`. `datos_prueba/` son copias: los originales de Dropbox no se tocan.
+- Trabajar solo dentro de `C:\CerenGEST1` (SSD, desde el 17/11/2026). `D:\CerenGEST` (disco mecánico) es solo el
+  destino de las copias de seguridad. `datos_prueba/` son copias: los originales de Dropbox no se tocan.
 - Español en interfaz, documentación, nombres de tablas, columnas, funciones y pruebas. Textos de pantalla en
   lenguaje llano, sin jerga contable ni informática («bolsa», «entra / sale», «apuntar», «deshacer»).
 - **Ningún nombre de herramienta de terceros de la que salieron las estimaciones de horas**, ni en el programa ni en
@@ -32,8 +33,8 @@ propia.
 - En las pruebas, usar la fixture `con` (entidad vacía) o `copia_demo(carpeta)` (demo), que copian una plantilla
   creada una vez por sesión. Crear una entidad de verdad (`crear_entidad`, `crear_demo`) solo en las pruebas que
   prueban precisamente eso. Una prueba que tarde varios segundos lleva `@pytest.mark.lenta`.
-- El proyecto está en un disco mecánico: lo caro es esperar al disco, no calcular. `conftest.py` desactiva esa
-  espera (`synchronous = OFF`) solo en las pruebas.
+- Lo caro en las pruebas es esperar al disco, no calcular (sobre todo en un disco mecánico). `conftest.py` desactiva
+  esa espera (`synchronous = OFF`) solo en las pruebas.
 - Demo para el navegador: configuración «cerengest-pruebas» de `.claude/launch.json` (puerto 8768). Usa un almacén
   de claves en memoria y rehace sus datos en cada arranque. **Nunca** crear entidades de prueba que guarden su clave
   en el almacén de Windows con un id que ya exista («demo», «ceren_prueba»): la clave va por id y se pisaría.
