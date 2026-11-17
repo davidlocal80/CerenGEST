@@ -29,6 +29,16 @@ class Cambio:
     op: str
     campos: list[tuple[str, object, object]] = field(default_factory=list)   # (campo, antes, después)
 
+    @property
+    def hora_local(self) -> str:
+        """«dd/mm/aaaa hh:mm» en la hora de este equipo (se guarda en UTC)."""
+        from datetime import datetime
+
+        try:
+            return datetime.fromisoformat(self.momento).astimezone().strftime("%d/%m/%Y %H:%M")
+        except ValueError:
+            return self.momento
+
 
 def _campos(op: str, antes: dict | None, despues: dict | None) -> list[tuple[str, object, object]]:
     antes, despues = antes or {}, despues or {}

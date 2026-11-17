@@ -21,6 +21,7 @@ def test_cambios_de_un_cliente_con_usuario_y_fecha(con):
     assert ("telefono", "600000001", "600000002") in ultimo.campos
     assert all(c[0] != "nombre" for c in ultimo.campos)     # lo que no cambia no aparece
     assert ("nombre", None, "Ana Pérez") in cambios[1].campos
+    assert len(ultimo.hora_local) == 16 and ultimo.hora_local[2] == "/"
 
 
 def test_el_historial_no_se_puede_borrar_ni_editar(con):
