@@ -108,7 +108,8 @@ def test_colaborador_ve_solo_lo_suyo(colaborador, entrar):
     assert c.get(f"/expedientes/{d['e2']}").status_code == 404
     assert c.get("/expedientes/no-existe").status_code == 404
     t = _token(c, "/expedientes")
-    assert c.post(f"/documentos/{d['doc_ajeno']}/abrir", data={"_token": t}).status_code == 404
+    # sin el módulo de documentos desde P3B: ni siquiera llega a mirar de qué expediente es
+    assert c.post(f"/documentos/{d['doc_ajeno']}/abrir", data={"_token": t}).status_code == 403
     presupuesto_ajeno = con.execute("SELECT id FROM presupuestos WHERE expediente_id = ?", (d["e2"],)).fetchone()[0]
     assert c.get(f"/presupuestos/{presupuesto_ajeno}").status_code == 403      # sin honorarios
     # fuera de su módulo: nada de contabilidad, configuración ni clientes, ni por dirección escrita
@@ -257,8 +258,8 @@ def test_olvidar_la_sesion_recordada(demo, entrar):
 
 ESPERADO = {     # módulo → nivel por perfil
     "socio": {m: 2 for m in us.MODULOS},
-    "empleado": {"expedientes": 2, "clientes": 2, "documentos": 2, "obra": 2, "horas": 2, "honorarios": 1},
-    "colaborador": {"obra": 2, "expedientes": 1, "documentos": 1, "horas": 2},
+    "empleado": {"expedientes": 2, "horas": 2, "obra": 2},
+    "colaborador": {"obra": 2, "expedientes": 1, "horas": 2},
     "asesoria": {"contabilidad": 1, "impuestos": 1},
 }
 

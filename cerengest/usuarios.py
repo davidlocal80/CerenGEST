@@ -24,7 +24,7 @@ MODULOS = {
     "expedientes": "Expedientes",
     "clientes": "Clientes y proveedores",
     "honorarios": "Honorarios y presupuestos",
-    "horas": "Horas",
+    "horas": "Horas y planificación",
     "documentos": "Documentos",
     "obra": "Seguimiento de obra",
     "contabilidad": "Contabilidad",
@@ -48,10 +48,16 @@ PERFILES = {
 # Plantillas de partida: rellenan los permisos al crear el usuario (o al cambiarle el perfil); luego se ajustan.
 PERMISOS_DE_PERFIL = {
     "socio": ({m: 2 for m in MODULOS}, "todos"),
-    "empleado": ({"expedientes": 2, "clientes": 2, "documentos": 2, "obra": 2, "horas": 2, "honorarios": 1},
-                 "todos"),
-    "colaborador": ({"obra": 2, "expedientes": 1, "documentos": 1, "horas": 2}, "asignados"),
+    # David, 17/11/2026: empleados y colaboradores ven del expediente solo los datos generales, las horas y la
+    # planificación (y la agenda, P17); el empleado no genera plantillas ni ve los clientes.
+    "empleado": ({"expedientes": 2, "horas": 2, "obra": 2}, "todos"),
+    "colaborador": ({"expedientes": 1, "horas": 2, "obra": 2}, "asignados"),
     "asesoria": ({"contabilidad": 1, "impuestos": 1}, "todos"),
+}
+# Perfiles de partida hasta P3B: M34 cambia a los nuevos los usuarios que seguían exactamente con estos.
+PERMISOS_DE_PERFIL_ANTES_DE_P3B = {
+    "empleado": {"expedientes": 2, "clientes": 2, "documentos": 2, "obra": 2, "horas": 2, "honorarios": 1},
+    "colaborador": {"obra": 2, "expedientes": 1, "documentos": 1, "horas": 2},
 }
 
 USUARIO_SISTEMA = "sistema"     # migraciones y guiones de línea de órdenes
@@ -451,3 +457,18 @@ def ligar_persona(con, usuario: str, persona_id: str | None, *, quien: str | Non
                     (usuario, persona_id))
         if persona_id:
             con.execute("UPDATE personas_equipo SET usuario_id = ? WHERE id = ?", (usuario, persona_id))
+
+
+def actualizar_perfiles_de_partida(con) -> None:
+    """M34: los empleados y colaboradores con los permisos de partida antiguos pasan a los nuevos (P3B).
+    Los que se ajustaron a mano no se tocan."""
+    for perfil, antes in PERMISOS_DE_PERFIL_ANTES_DE_P3B.items():
+        nuevos = PERMISOS_DE_PERFIL[perfil][0]
+        for usuario, in con.execute("SELECT id FROM usuarios WHERE perfil = ?", (perfil,)).fetchall():
+            tiene = {m: n for m, n in con.execute("SELECT modulo, nivel FROM usuario_permisos WHERE usuario_id = ?",
+                                                   (usuario,)) if n}
+            if tiene != antes:
+                continue
+            con.execute("DELETE FROM usuario_permisos WHERE usuario_id = ?", (usuario,))
+            con.executemany("INSERT INTO usuario_permisos (usuario_id, modulo, nivel) VALUES (?, ?, ?)",
+                            [(usuario, m, n) for m, n in nuevos.items()])

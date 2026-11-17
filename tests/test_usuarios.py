@@ -27,15 +27,36 @@ def test_migracion_m31_deja_como_socios_a_los_usuarios_que_ya_habia(tmp_path, mo
     conexion.close()
 
 
+def test_migracion_m34_pasa_a_los_perfiles_nuevos_solo_a_quien_no_se_ajusto(tmp_path, monkeypatch,
+                                                                             almacen_memoria):
+    from cerengest import entidad
+
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", 33)
+    conexion, _ = entidad.crear_entidad(tmp_path, "m34", "M34", "comunidad_bienes")
+    for u, perfil in [("ana", "empleado"), ("eva", "empleado"), ("colab", "colaborador")]:
+        conexion.execute("INSERT INTO usuarios (id, nombre, perfil, creado) VALUES (?, ?, ?, '2026-01-01')",
+                         (u, u, perfil))
+    for u in ("ana", "eva", "colab"):
+        perfil = "colaborador" if u == "colab" else "empleado"
+        for m, n in us.PERMISOS_DE_PERFIL_ANTES_DE_P3B[perfil].items():
+            conexion.execute("INSERT INTO usuario_permisos VALUES (?, ?, ?)", (u, m, n))
+    conexion.execute("UPDATE usuario_permisos SET nivel = 2 WHERE usuario_id = 'eva' AND modulo = 'honorarios'")
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", len(esquema.MIGRACIONES))
+    esquema.migrar(conexion)
+    assert us.permisos(conexion, "ana")["clientes"] == 0 and us.permisos(conexion, "ana")["horas"] == 2
+    assert us.permisos(conexion, "colab")["documentos"] == 0 and us.permisos(conexion, "colab")["obra"] == 2
+    assert us.permisos(conexion, "eva")["honorarios"] == 2 and us.permisos(conexion, "eva")["clientes"] == 2
+    conexion.close()
+
+
 def test_perfiles_de_partida(con, socio):
     us.crear(con, "ana", "Ana", "empleado", quien=socio)
     us.crear(con, "colab", "Colaborador", "colaborador", quien=socio)
     us.crear(con, "gestoria", "Asesoría", "asesoria", quien=socio)
-    assert us.permiso(con, "ana", "expedientes") == 2 and us.permiso(con, "ana", "honorarios") == 1
-    assert us.permiso(con, "ana", "contabilidad") == 0
+    # P3B (David, 17/11/2026): del expediente, solo datos generales, horas y planificación
+    assert us.permisos(con, "ana") == {**{m: 0 for m in us.MODULOS}, "expedientes": 2, "horas": 2, "obra": 2}
     assert us.obtener(con, "colab")["alcance"] == "asignados"
-    assert us.permiso(con, "colab", "obra") == 2 and us.permiso(con, "colab", "documentos") == 1
-    assert us.permiso(con, "colab", "clientes") == 0
+    assert us.permisos(con, "colab") == {**{m: 0 for m in us.MODULOS}, "expedientes": 1, "horas": 2, "obra": 2}
     assert us.permiso(con, "gestoria", "contabilidad") == 1 and not us.puede(con, "gestoria", "contabilidad", 2)
 
 

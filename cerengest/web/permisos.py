@@ -32,7 +32,7 @@ MODULO_DE_PREFIJO = {
     "proforma": "honorarios",
     "costes_obras": "honorarios",
     "calibracion": "honorarios",
-    "planificacion": "honorarios",
+    "planificacion": "horas",
     # horas
     "horas": "horas",
     # documentos

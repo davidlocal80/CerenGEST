@@ -201,6 +201,11 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         ETIQUETAS_OP_HISTORIAL=historial.ETIQUETAS_OP,
     )
 
+    @app.teardown_request
+    def soltar_usuario(_error=None):
+        # El usuario de una petición no se queda puesto para lo que venga después (otra petición, una prueba).
+        bd.usuario_actual.set(None)
+
     @app.before_request
     def proteger():
         # Solo peticiones dirigidas a este equipo (evita «DNS rebinding»).

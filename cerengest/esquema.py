@@ -1132,6 +1132,13 @@ def _semillas_m33(con) -> None:
     migrar_fases(con)
 
 
+# P3B: perfiles de partida de empleado y colaborador (solo para quien seguía con los antiguos).
+def _semillas_m34(con) -> None:
+    from .usuarios import actualizar_perfiles_de_partida
+
+    actualizar_perfiles_de_partida(con)
+
+
 def _semillas_m27(con) -> None:
     from . import calculadora, calculadora_inicial, urbanismo
 
@@ -1195,6 +1202,7 @@ MIGRACIONES = [
     (_M31, None),
     (_M32, _semillas_m32),
     (_M33, _semillas_m33),
+    ("", _semillas_m34),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
