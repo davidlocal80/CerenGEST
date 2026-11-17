@@ -51,17 +51,36 @@ def _escrituras_sin_esperar_al_disco():
 
 
 @pytest.fixture(scope="session", autouse=True)
-def _registro_en_carpeta_temporal(tmp_path_factory):
-    """El registro de errores de las pruebas no va a %APPDATA%."""
+def _configuracion_en_carpeta_temporal(tmp_path_factory):
+    """El registro de errores y la configuración de este equipo de las pruebas no van a %APPDATA%."""
     import os
 
-    anterior = os.environ.get("CERENGEST_REGISTRO")
-    os.environ["CERENGEST_REGISTRO"] = str(tmp_path_factory.mktemp("registro") / "cerengest.log")
+    carpeta = tmp_path_factory.mktemp("appdata")
+    nuevas = {"CERENGEST_REGISTRO": str(carpeta / "registro" / "cerengest.log"),
+              "CERENGEST_EQUIPO": str(carpeta / "equipo.json")}
+    anteriores = {k: os.environ.get(k) for k in nuevas}
+    os.environ.update(nuevas)
     yield
-    if anterior is None:
-        os.environ.pop("CERENGEST_REGISTRO", None)
-    else:
-        os.environ["CERENGEST_REGISTRO"] = anterior
+    for k, v in anteriores.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+
+
+@pytest.fixture
+def entrar():
+    """entrar(app) → cliente de pruebas con la sesión abierta por /entrar, como el navegador al arrancar."""
+
+    def _entrar(app):
+        app.testing = True
+        app.config["SERVER_NAME"] = "127.0.0.1"   # mismo host en todas las peticiones (la cookie va por host)
+        cliente = app.test_client()
+        r = cliente.get(f"/entrar?c={app.config['CODIGO_ENTRADA']}")
+        assert r.status_code == 302, r.status_code
+        return cliente
+
+    return _entrar
 
 
 @pytest.fixture(scope="session")

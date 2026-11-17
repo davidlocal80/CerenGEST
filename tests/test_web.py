@@ -11,12 +11,10 @@ from cerengest.web import crear_app
 
 
 @pytest.fixture
-def cliente(tmp_path, copia_demo):
+def cliente(tmp_path, copia_demo, entrar):
     con, recuperacion = copia_demo(tmp_path)
     app = crear_app(con, recuperacion, carpeta_recibidos=tmp_path / "recibidos")
-    app.testing = True
-    c = app.test_client()
-    c.environ_base["HTTP_HOST"] = "127.0.0.1"
+    c = entrar(app)
     yield c, con
     con.close()
 
@@ -195,13 +193,13 @@ def test_apuntar_horas_desde_la_pantalla(cliente):
     assert "Calibración" in _get(c, "/horas")
 
 
-def test_generar_documento_desde_el_expediente(tmp_path, copia_demo):
+def test_generar_documento_desde_el_expediente(tmp_path, copia_demo, entrar):
     from cerengest.plantillas_ejemplo import crear_si_faltan
 
     con, _ = copia_demo(tmp_path / "datos")
     crear_si_faltan(tmp_path / "plantillas")
     app = crear_app(con, carpeta_plantillas=tmp_path / "plantillas", carpeta_documentos=tmp_path / "docs")
-    c = app.test_client()
+    c = entrar(app)
     id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_002'").fetchone()[0]
     html = _get(c, f"/expedientes/{id_e}")
     assert "hoja_encargo.docx" in html
@@ -508,16 +506,14 @@ def test_alta_con_error_conserva_lo_escrito(cliente):
     assert con.execute("SELECT nombre FROM terceros WHERE id = ?", (id_t,)).fetchone()[0] == "Ana Sousa"
 
 
-def test_presupuesto_enviado_guarda_el_documento(tmp_path, copia_demo):
+def test_presupuesto_enviado_guarda_el_documento(tmp_path, copia_demo, entrar):
     import io
 
     from cerengest import presupuestos as pres
 
     con, recuperacion = copia_demo(tmp_path / "datos")
     app = crear_app(con, recuperacion, carpeta_plantillas=tmp_path / "plantillas", carpeta_documentos=tmp_path / "docs")
-    app.testing = True
-    c = app.test_client()
-    c.environ_base["HTTP_HOST"] = "127.0.0.1"
+    c = entrar(app)
     try:
         fila = con.execute("SELECT expediente_id FROM presupuestos WHERE estado = 'borrador' LIMIT 1").fetchone()
         id_e = fila[0] if fila else con.execute("SELECT id FROM expedientes LIMIT 1").fetchone()[0]
@@ -753,7 +749,7 @@ def test_presupuesto_con_hitos_urgencia_y_visado(cliente):
     assert [(h[0], h[1]) for h in hitos] == [("Firma del encargo", 0.4), ("Entrega", 0.6)]
 
 
-def test_error_inesperado_se_anota_sin_datos(tmp_path, copia_demo, monkeypatch):
+def test_error_inesperado_se_anota_sin_datos(tmp_path, copia_demo, monkeypatch, entrar):
     from cerengest import registro
 
     monkeypatch.setenv("CERENGEST_REGISTRO", str(tmp_path / "registro" / "cerengest.log"))
@@ -767,8 +763,9 @@ def test_error_inesperado_se_anota_sin_datos(tmp_path, copia_demo, monkeypatch):
     def prueba_de_error():
         raise RuntimeError(datos_de_la_base)
 
+    c = entrar(app)
     try:
-        r = app.test_client().get("/prueba-de-error?q=12345678Z", headers={"Host": "127.0.0.1"})
+        r = c.get("/prueba-de-error?q=12345678Z", headers={"Host": "127.0.0.1"})
         html = r.get_data(as_text=True)
         assert r.status_code == 500
         assert "Algo ha fallado" in html and "12345678Z" not in html and "Traceback" not in html
@@ -776,7 +773,7 @@ def test_error_inesperado_se_anota_sin_datos(tmp_path, copia_demo, monkeypatch):
         assert "GET /prueba-de-error" in texto and "RuntimeError" in texto and "prueba_de_error" in texto
         assert "12345678Z" not in texto and "1.234,56" not in texto
         # Un 404 sigue siendo un 404 y no se anota.
-        assert app.test_client().get("/no-existe", headers={"Host": "127.0.0.1"}).status_code == 404
+        assert c.get("/no-existe", headers={"Host": "127.0.0.1"}).status_code == 404
         assert texto == registro.ruta_archivo().read_text(encoding="utf-8")
     finally:
         for m in list(registro.registro().handlers):

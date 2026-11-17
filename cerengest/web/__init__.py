@@ -156,9 +156,15 @@ def opcion_activa(endpoint: str | None) -> str | None:
 def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None = None,
               carpeta_copias: Path | None = None, carpeta_exportaciones: Path | None = None,
               carpeta_plantillas: Path | None = None, carpeta_documentos: Path | None = None,
-              carpeta_recibidos: Path | None = None) -> Flask:
+              carpeta_recibidos: Path | None = None, exigir_sesion: bool = True) -> Flask:
+    from ..demo import ID_DEMO
+    from . import sesion
+
+    if not exigir_sesion and entidad.info(con).id != ID_DEMO:
+        raise ValueError("Solo la demo se puede abrir sin sesión (exigir_sesion=False).")
     app = Flask(__name__)
     app.secret_key = secrets.token_bytes(32)
+    sesion.instalar(app, exigir_sesion)
     app.config["CARPETA_RECIBIDOS"] = carpeta_recibidos
     token = secrets.token_urlsafe(32)
     estado = {"recuperacion": recuperacion_nueva}
@@ -176,7 +182,11 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         host = (request.host or "").split(":")[0]
         if host not in ("127.0.0.1", "localhost"):
             abort(403)
-        if request.method == "POST" and request.form.get("_token") != token:
+        fuera = app.config["COMPROBAR_SESION"]()
+        if fuera is not None:
+            return fuera
+        # La reentrada lleva su propia clave en una cabecera; la API de la extensión no tiene POST.
+        if request.method == "POST" and request.path != "/entrar/nuevo" and request.form.get("_token") != token:
             abort(403)
 
     @app.errorhandler(Exception)

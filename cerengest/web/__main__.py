@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .. import claves, copias, entidad, equipo
 from ..demo import ID_DEMO, completar_demo_fase2, crear_demo
-from . import crear_app
+from . import crear_app, sesion
 
 # Rutas de este equipo (Configuración → Este equipo); sin configurar, las de siempre.
 RUTAS = equipo.leer()
@@ -30,6 +30,18 @@ def main() -> None:
     p.add_argument("--sin-navegador", action="store_true")
     p.add_argument("--entidad", default=ID_DEMO, help="identificador de la entidad (por defecto, la demo)")
     args = p.parse_args()
+
+    # ¿Ya está abierta esta entidad? Entonces no se levanta otra: se pide a la que hay un código de entrada.
+    viva = sesion.pedir_codigo_a_instancia_viva(args.entidad)
+    if viva:
+        puerto, codigo = viva
+        url = f"http://127.0.0.1:{puerto}/entrar?c={codigo}"
+        print(f"CerenGEST ya estaba abierto en el puerto {puerto}.")
+        if args.sin_navegador:
+            print(f"Entrada: {url}")
+        else:
+            webbrowser.open(url)
+        return
 
     ruta = entidad.ruta_entidad(CARPETA_DATOS, args.entidad)
     recuperacion = None
@@ -65,12 +77,18 @@ def main() -> None:
     app = crear_app(con, recuperacion, clave=clave, carpeta_copias=CARPETA_COPIAS,
                     carpeta_exportaciones=CARPETA_EXPORTACIONES, carpeta_plantillas=CARPETA_PLANTILLAS,
                     carpeta_documentos=CARPETA_DOCUMENTOS, carpeta_recibidos=CARPETA_RECIBIDOS)
-    url = f"http://127.0.0.1:{args.puerto}/"
-    if not args.sin_navegador:
+    url = f"http://127.0.0.1:{args.puerto}/entrar?c={app.config['CODIGO_ENTRADA']}"
+    if args.sin_navegador:
+        print(f"Entrada (un solo uso): {url}")
+    else:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
-    print(f"CerenGEST en {url}  (Ctrl+C para cerrar)")
-    # Un solo hilo: la conexión a la base no se comparte entre hilos.
-    app.run(host="127.0.0.1", port=args.puerto, threaded=False, debug=False)
+    print(f"CerenGEST en http://127.0.0.1:{args.puerto}/  (Ctrl+C para cerrar)")
+    sesion.escribir_instancia(args.entidad, args.puerto, app.config["CLAVE_REENTRADA"])
+    try:
+        # Un solo hilo: la conexión a la base no se comparte entre hilos.
+        app.run(host="127.0.0.1", port=args.puerto, threaded=False, debug=False)
+    finally:
+        sesion.borrar_instancia(args.entidad)
 
 
 if __name__ == "__main__":
