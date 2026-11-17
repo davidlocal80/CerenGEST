@@ -9,7 +9,9 @@ introduce con la clave de recuperación.
 from __future__ import annotations
 
 import re
+import shutil
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 import sqlcipher3
@@ -113,6 +115,43 @@ def _id_desde_ruta(ruta: Path) -> str:
 
 
 HUELLA = "huella_maestra"  # en `metadatos`, propia de cada equipo (no se sincroniza)
+ANTES_DE_MIGRAR = "antes-de-migrar"
+CONSERVAR_ANTES_DE_MIGRAR = 5
+
+
+def copiar_antes_de_migrar(con: sqlcipher3.Connection, ruta: Path, version: int) -> Path:
+    """Copia tal cual los archivos de la base (`.cgdb`, `-wal`, `-shm`) a
+    `<datos>/antes-de-migrar/<id>_M<nn>_<fecha>/`. Se conservan las 5 últimas de cada entidad."""
+    id_entidad = _id_desde_ruta(ruta)
+    raiz = ruta.parent / ANTES_DE_MIGRAR
+    destino = raiz / f"{id_entidad}_M{version:02d}_{datetime.now():%Y-%m-%d_%H%M%S}"
+    destino.mkdir(parents=True, exist_ok=True)
+    con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    for sufijo in ("", "-wal", "-shm"):
+        origen = Path(str(ruta) + sufijo)
+        if origen.exists():
+            shutil.copy2(origen, destino / origen.name)
+    anteriores = sorted((c for c in raiz.iterdir() if c.is_dir() and c.name.startswith(f"{id_entidad}_M")),
+                        key=lambda c: c.name[len(id_entidad) + 5:])  # por fecha, sin contar el número de versión
+    for vieja in anteriores[:-CONSERVAR_ANTES_DE_MIGRAR]:
+        shutil.rmtree(vieja, ignore_errors=True)
+    return destino
+
+
+def _migrar(con: sqlcipher3.Connection, ruta: Path) -> None:
+    """Migra el esquema si hace falta, con una copia de la base antes de tocar nada."""
+    actual = esquema.version(con)
+    if actual >= esquema.VERSION_ACTUAL:
+        esquema.migrar(con)  # da el aviso si la base es de un programa más nuevo
+        return
+    copia = copiar_antes_de_migrar(con, ruta, actual)
+    try:
+        esquema.migrar(con)
+    except Exception as exc:
+        raise ErrorEntidad(
+            f"No se ha podido poner al día la base de «{_id_desde_ruta(ruta)}» ({exc}). No se ha cambiado nada; "
+            f"hay una copia de la base de antes en {copia}."
+        ) from exc
 
 
 def _rekey(con: sqlcipher3.Connection, clave: bytes) -> None:
@@ -160,7 +199,7 @@ def abrir_entidad(ruta: Path | str, clave: bytes | None = None) -> sqlcipher3.Co
         raise ErrorEntidad(f"No existe {ruta}.")
     if clave is not None:
         con = _conectar(ruta, clave)
-        esquema.migrar(con)
+        _migrar(con, ruta)
         return con
     id_entidad = _id_desde_ruta(ruta)
     local, provisional = claves.leer_local(id_entidad), claves.leer_local_provisional(id_entidad)
@@ -183,7 +222,7 @@ def abrir_entidad(ruta: Path | str, clave: bytes | None = None) -> sqlcipher3.Co
             f"No se puede abrir {ruta.name} con las claves de este equipo: restaura una copia de seguridad "
             "(con la clave de recuperación) o rehaz la base desde los diarios de sincronización."
         )
-    esquema.migrar(con)
+    _migrar(con, ruta)
     return con
 
 
@@ -221,7 +260,7 @@ def restaurar_con_recuperacion(ruta: Path | str, texto_recuperacion: str,
     try:
         claves.guardar_en_almacen(id_entidad, maestra, sustituir=sustituir)
         _fijar_huella(con, maestra)
-        esquema.migrar(con)
+        _migrar(con, ruta)
     except Exception:
         con.close()
         raise

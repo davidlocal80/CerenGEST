@@ -238,3 +238,64 @@ def test_recuperacion_de_otra_entidad_se_rechaza_por_la_huella(tmp_path):
         entidad.restaurar_con_recuperacion(entidad.ruta_entidad(tmp_path / "a", "ceren"), otra)
     assert claves.leer_de_almacen("ceren") is None
 
+
+# --- P5: copia antes de migrar el esquema ----------------------------------------------------------------------------
+
+def _bajar_version(ruta, n):
+    """Simula una base de un programa anterior: solo se toca el número de versión (las migraciones no se repiten
+    en la prueba porque se sustituye la lista)."""
+    con = entidad.abrir_entidad(ruta)
+    con.execute("UPDATE metadatos SET valor = ? WHERE clave = 'version_esquema'", (str(n),))
+    con.close()
+
+
+def test_copia_antes_de_migrar(tmp_path, monkeypatch):
+    con, _ = entidad.crear_entidad(tmp_path, "ceren", "CEREN", "comunidad_bienes")
+    con.close()
+    ruta = entidad.ruta_entidad(tmp_path, "ceren")
+    actual = entidad.esquema.VERSION_ACTUAL
+    _bajar_version(ruta, actual - 1)
+    aplicadas = []
+    monkeypatch.setattr(entidad.esquema, "MIGRACIONES",
+                        entidad.esquema.MIGRACIONES[:-1] + [("SELECT 1;", lambda c: aplicadas.append(1))])
+    entidad.abrir_entidad(ruta).close()
+    assert aplicadas == [1]
+    copias_ = list((tmp_path / "antes-de-migrar").iterdir())
+    assert len(copias_) == 1 and copias_[0].name.startswith(f"ceren_M{actual - 1:02d}_")
+    assert (copias_[0] / "ceren.cgdb").exists()
+    # La copia es la base de antes de migrar
+    v = entidad._conectar(copias_[0] / "ceren.cgdb", claves.leer_local("ceren"))
+    assert v.execute("SELECT valor FROM metadatos WHERE clave = 'version_esquema'").fetchone()[0] == str(actual - 1)
+    v.close()
+    entidad.abrir_entidad(ruta).close()  # ya al día: no hace otra
+    assert len(list((tmp_path / "antes-de-migrar").iterdir())) == 1
+
+
+def test_si_la_migracion_falla_dice_donde_esta_la_copia(tmp_path, monkeypatch):
+    con, _ = entidad.crear_entidad(tmp_path, "ceren", "CEREN", "comunidad_bienes")
+    con.close()
+    ruta = entidad.ruta_entidad(tmp_path, "ceren")
+    _bajar_version(ruta, entidad.esquema.VERSION_ACTUAL - 1)
+
+    def falla(c):
+        raise RuntimeError("migración rota")
+
+    monkeypatch.setattr(entidad.esquema, "MIGRACIONES", entidad.esquema.MIGRACIONES[:-1] + [("SELECT 1;", falla)])
+    with pytest.raises(entidad.ErrorEntidad, match="antes-de-migrar"):
+        entidad.abrir_entidad(ruta)
+
+
+def test_se_conservan_las_cinco_ultimas_copias_de_antes_de_migrar(tmp_path):
+    con, _ = entidad.crear_entidad(tmp_path, "ceren", "CEREN", "comunidad_bienes")
+    ruta = entidad.ruta_entidad(tmp_path, "ceren")
+    raiz = tmp_path / "antes-de-migrar"
+    for i in range(6):
+        (raiz / f"ceren_M{30 + i:02d}_2026-01-0{i + 1}_090000").mkdir(parents=True)
+    (raiz / "otra_M30_2026-01-01_090000").mkdir()
+    nueva = entidad.copiar_antes_de_migrar(con, ruta, 37)
+    con.close()
+    quedan = sorted(c.name for c in raiz.iterdir())
+    assert len([q for q in quedan if q.startswith("ceren_")]) == 5
+    assert nueva.name in quedan and "otra_M30_2026-01-01_090000" in quedan
+    assert "ceren_M30_2026-01-01_090000" not in quedan and "ceren_M31_2026-01-02_090000" not in quedan
+
