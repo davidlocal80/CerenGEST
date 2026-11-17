@@ -233,7 +233,8 @@ def a_pdf(docx: Path | str, pdf: Path | str | None = None) -> Path:
 
 def generar(con, plantilla: Path | str, id_expediente: str, carpeta_salida: Path | str, *,
             id_presupuesto: str | None = None, id_proforma: str | None = None, pdf: bool = True,
-            hoy: date | None = None, version_ficha: str | None = None) -> list[Path]:
+            hoy: date | None = None, version_ficha: str | None = None,
+            id_autopromocion: str | None = None) -> list[Path]:
     """Rellena la plantilla, guarda el .docx (y el PDF) y lo anota en el expediente."""
     plantilla = Path(plantilla)
     e = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_expediente,)).fetchone()
@@ -251,6 +252,14 @@ def generar(con, plantilla: Path | str, id_expediente: str, carpeta_salida: Path
             raise DatoInvalido("Esa proforma no es de este expediente.")
         contexto["proforma"] = proformas.datos_plantilla(pf)
         base = f"{e['codigo']}_{pf['numero']}_proforma"
+    if id_autopromocion:
+        from . import autopromocion
+
+        fila = autopromocion.obtener(con, id_autopromocion)
+        if fila["expediente_id"] != id_expediente:
+            raise DatoInvalido("Ese cuadro no es de este expediente.")
+        contexto["autopromocion"] = autopromocion.datos_plantilla(fila)
+        base = f"{e['codigo']}_autopromocion_v{fila['version']}_{hoy:%Y-%m-%d}"
     docx = rellenar(plantilla, contexto, Path(carpeta_salida) / f"{base}.docx")
     archivos = [docx]
     if pdf:
@@ -265,6 +274,7 @@ def generar(con, plantilla: Path | str, id_expediente: str, carpeta_salida: Path
 
 
 PLANTILLA_PROFORMA = "proforma.docx"
+PLANTILLA_AUTOPROMOCION = "autopromocion.docx"
 
 
 def plantillas_disponibles(carpeta: Path | str) -> list[Path]:
@@ -272,7 +282,8 @@ def plantillas_disponibles(carpeta: Path | str) -> list[Path]:
     carpeta = Path(carpeta)
     if not carpeta.exists():
         return []
-    return sorted(p for p in carpeta.glob("*.docx") if not p.name.startswith("~$") and p.name != PLANTILLA_PROFORMA)
+    return sorted(p for p in carpeta.glob("*.docx") if not p.name.startswith("~$")
+                  and p.name not in (PLANTILLA_PROFORMA, PLANTILLA_AUTOPROMOCION))
 
 
 EXTENSIONES_ADJUNTO = {".pdf", ".docx", ".doc", ".odt"}

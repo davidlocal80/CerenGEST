@@ -33,6 +33,7 @@ MODULO_DE_PREFIJO = {
     "proforma": "honorarios",
     "costes_obras": "honorarios",
     "calibracion": "honorarios",
+    "autopromocion": "honorarios",
     "planificacion": "horas",
     # horas
     "horas": "horas",
@@ -138,6 +139,7 @@ _EXPEDIENTE_DE = {
     "id_documento": "SELECT expediente_id FROM documentos WHERE id = ?",
     "id_parte": "SELECT expediente_id FROM partes_horas WHERE id = ?",
     "id_nota": "SELECT expediente_id FROM notas_expediente WHERE id = ?",
+    "id_cuadro": "SELECT expediente_id FROM autopromocion WHERE id = ?",
     "id_adjunto": "SELECT n.expediente_id FROM notas_adjuntos a JOIN notas_expediente n ON n.id = a.nota_id"
                   " WHERE a.id = ?",
 }

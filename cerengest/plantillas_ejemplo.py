@@ -306,8 +306,37 @@ def crear_proforma(destino: Path, logo: Path | None = None) -> None:
     doc.save(destino)
 
 
+def crear_autopromocion(destino: Path, logo: Path | None = None) -> None:
+    """Análisis de costes de autopromoción (P4), como los Excel del estudio (E25_009, E25_075…)."""
+    from docx.shared import Pt
+
+    doc = _documento(logo)
+    p = _p(doc, "ANÁLISIS DE COSTES DE AUTOPROMOCIÓN", negrita=True, justificado=False, antes=8)
+    p.runs[0].font.size = Pt(13)
+    _p(doc, "{{ expediente.codigo }} · {{ expediente.titulo }}", justificado=False)
+    _p(doc, "{{ emplazamiento.direccion }} {{ emplazamiento.municipio }}", justificado=False)
+    _p(doc, "Cliente: {{ promotor.nombre }} · versión {{ autopromocion.version }} · {{ fecha }}", justificado=False)
+    _p(doc, "{%p for b in autopromocion.bloques %}")
+    _apartado(doc, "{{ b.nombre | upper }}")
+    _p(doc, "{%p for l in b.lineas %}")
+    _p(doc, "{{ l.concepto }}{% if l.nota %} {{ l.nota }}{% endif %}: {{ l.importe }}{% if not l.entra %} (no se suma){% endif %}",
+       justificado=False)
+    _p(doc, "{%p endfor %}")
+    _p(doc, "Total {{ b.nombre | lower }}: {{ b.subtotal }}", negrita=True, justificado=False)
+    _p(doc, "{%p endfor %}")
+    _p(doc, antes=6)
+    _p(doc, "TOTAL: {{ autopromocion.total }}", negrita=True, justificado=False)
+    _p(doc, "PEM: {{ autopromocion.pem }} · PEM «virtual» (base de la licencia y de los honorarios): "
+       "{{ autopromocion.pem_virtual }}", justificado=False)
+    _p(doc, "{%p for n in autopromocion.notas %}")
+    _p(doc, "{{ n }}", justificado=False)
+    _p(doc, "{%p endfor %}")
+    _p(doc, "En {{ estudio.municipio }} a {{ fecha }}", justificado=False, antes=14)
+    doc.save(destino)
+
+
 PLANTILLAS = (("presupuesto.docx", crear_presupuesto), ("hoja_encargo.docx", crear_hoja_encargo),
-              ("proforma.docx", crear_proforma))
+              ("proforma.docx", crear_proforma), ("autopromocion.docx", crear_autopromocion))
 
 
 def crear_si_faltan(carpeta: Path | str) -> list[Path]:
