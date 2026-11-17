@@ -170,3 +170,84 @@ def test_quien_puede_verlo_desde_la_ficha(colaborador, entrar):
     ana = como(app, entrar, "ana")
     assert ana.post(f"/expedientes/{d['e2']}/acceso",
                     data={"_token": _token(ana, "/expedientes"), "usuario": "colab"}).status_code == 403
+
+
+# --- Pantalla de usuarios -----------------------------------------------------------------------------
+
+def test_pantalla_de_usuarios_solo_socios(demo, entrar):
+    app, con = demo
+    us.crear(con, "ana", "Ana", "empleado")
+    ana = como(app, entrar, "ana")
+    for url in ["/usuarios", "/usuarios/david", "/actividad"]:
+        assert ana.get(url).status_code == 403, url
+    assert ana.post("/usuarios/nuevo", data={"_token": _token(ana, "/expedientes"), "usuario": "x",
+                                             "nombre": "X"}).status_code == 403
+    assert "Usuarios y permisos" not in ana.get("/expedientes").get_data(as_text=True)
+
+
+def test_alta_permisos_y_asignaciones_desde_la_pantalla(demo, entrar):
+    app, con = demo
+    c = como(app, entrar, "david")
+    t = _token(c, "/usuarios")
+    r = c.post("/usuarios/nuevo", data={"_token": t, "usuario": "colab", "nombre": "Colaborador",
+                                        "perfil": "colaborador", "contrasena": "contraseña de colab"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/usuarios/colab")
+    assert us.comprobar_contrasena(con, "colab", "contraseña de colab")
+    # error en llano y se conserva lo escrito
+    r = c.post("/usuarios/nuevo", data={"_token": t, "usuario": "Mal Nombre", "nombre": "Pepe", "perfil": "empleado"})
+    assert r.status_code == 200 and "minúsculas" in r.get_data(as_text=True) and 'value="Pepe"' in r.get_data(as_text=True)
+    # ajustar niveles sin cambiar el perfil
+    niveles = {f"nivel:{m}": "0" for m in us.MODULOS} | {"nivel:obra": "2", "nivel:expedientes": "1",
+                                                          "nivel:documentos": "2"}
+    c.post("/usuarios/colab", data={"_token": t, "nombre": "Colaborador", "perfil": "colaborador",
+                                    "alcance": "asignados", **niveles})
+    assert us.permiso(con, "colab", "documentos") == 2 and us.permiso(con, "colab", "horas") == 0
+    # un módulo sin expediente con alcance «asignados» no se admite
+    r = c.post("/usuarios/colab", data={"_token": t, "nombre": "Colaborador", "perfil": "colaborador",
+                                        "alcance": "asignados", **niveles, "nivel:contabilidad": "1"})
+    assert us.permiso(con, "colab", "contabilidad") == 0
+    # expedientes asignados
+    e1 = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_003'").fetchone()[0]
+    c.post("/usuarios/colab/expediente", data={"_token": t, "expediente_asignar": e1})
+    assert us.expedientes_visibles(con, "colab") == {e1}
+    assert "E26_003" in c.get("/usuarios/colab").get_data(as_text=True)
+    c.post("/usuarios/colab/expediente", data={"_token": t, "expediente_asignar": e1, "quitar": "1"})
+    assert us.expedientes_visibles(con, "colab") == set()
+    # cambiar el perfil pone los permisos del perfil nuevo
+    c.post("/usuarios/colab", data={"_token": t, "nombre": "Colaborador", "perfil": "asesoria"})
+    assert us.permiso(con, "colab", "contabilidad") == 1 and us.permiso(con, "colab", "obra") == 0
+    # desactivar y activar
+    c.post("/usuarios/colab/activo", data={"_token": t})
+    assert not us.obtener(con, "colab")["activo"]
+    c.post("/usuarios/colab/activo", data={"_token": t, "activar": "1"})
+    assert us.obtener(con, "colab")["activo"]
+    # contraseña que no coincide
+    c.post("/usuarios/colab/contrasena", data={"_token": t, "contrasena": "otra contraseña", "repetida": "distinta"})
+    assert us.comprobar_contrasena(con, "colab", "contraseña de colab")
+    c.post("/usuarios/colab/contrasena", data={"_token": t, "quitar": "1"})
+    assert us.obtener(con, "colab")["contrasena"] is None
+    # la lista avisa de quien no tiene contraseña
+    assert "Sin contraseña" in c.get("/usuarios").get_data(as_text=True)
+
+
+def test_mi_contrasena(demo, entrar):
+    app, con = demo
+    us.fijar_contrasena(con, "david", "contraseña vieja")
+    c = entrar(app)
+    t = _token(c)
+    c.post("/quien", data={"_token": t, "usuario": "david", "contrasena": "contraseña vieja"})
+    r = c.post("/mi-contrasena", data={"_token": t, "actual": "no es", "contrasena": "contraseña nueva",
+                                       "repetida": "contraseña nueva"})
+    assert r.status_code == 200 and "no es correcta" in r.get_data(as_text=True)
+    r = c.post("/mi-contrasena", data={"_token": t, "actual": "contraseña vieja", "contrasena": "contraseña nueva",
+                                       "repetida": "contraseña nueva"})
+    assert r.status_code == 302 and us.comprobar_contrasena(con, "david", "contraseña nueva")
+
+
+def test_olvidar_la_sesion_recordada(demo, entrar):
+    app, con = demo
+    us.recordar_sesion(con, "david")
+    c = como(app, entrar, "david")
+    assert "recuerda la sesión" in c.get("/usuarios").get_data(as_text=True)
+    c.post("/usuarios/sesion-recordada", data={"_token": _token(c, "/usuarios")})
+    assert us.sesion_recordada(con) is None

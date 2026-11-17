@@ -74,9 +74,34 @@ def _clave_primaria(con, tabla: str) -> list[str]:
     return [c for _, c in pk]
 
 
-def _json_fila(con, tabla: str, alias: str) -> str:
-    pares = ", ".join(f"'{c}', {alias}.{c}" for c in _columnas(con, tabla))
+def _json_fila(con, tabla: str, alias: str, *, sin: tuple[str, ...] = ()) -> str:
+    pares = ", ".join(f"'{c}', {alias}.{c}" for c in _columnas(con, tabla) if c not in sin)
     return f"json_object({pares})"
+
+
+# Campos que nunca se copian al historial de cambios (se sincronizan, pero no se guardan sus valores pasados).
+CAMPOS_FUERA_DEL_HISTORIAL = ("contrasena",)
+_MOMENTO_SQL = "strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now')"
+
+
+def _json_pk(con, tabla: str, alias: str) -> str:
+    """Clave de la fila como texto JSON con las columnas en orden alfabético (como `_pk_texto`)."""
+    pares = ", ".join(f"'{c}', {alias}.{c}" for c in sorted(_clave_primaria(con, tabla)))
+    return f"json_object({pares})"
+
+
+def _insertar_historial(con, tabla: str, op: str) -> str:
+    """Sentencia del disparador que anota el cambio en `sync_historial` (local; no se puede tocar después)."""
+    nuevo = _json_fila(con, tabla, "NEW", sin=CAMPOS_FUERA_DEL_HISTORIAL)
+    viejo = _json_fila(con, tabla, "OLD", sin=CAMPOS_FUERA_DEL_HISTORIAL)
+    pk = _json_pk(con, tabla, "OLD" if op == "baja" else "NEW")
+    antes = viejo if op != "alta" else "NULL"
+    despues = nuevo if op != "baja" else "NULL"
+    condicion = f" WHERE {viejo} IS NOT {nuevo}" if op == "cambio" else ""
+    return (f"INSERT INTO sync_historial (momento, usuario, dispositivo, tabla, pk, op, antes, despues)"
+            f" SELECT {_MOMENTO_SQL}, (SELECT usuario FROM sync_control WHERE id = 1),"
+            f" (SELECT valor FROM metadatos WHERE clave = 'sync_dispositivo'), '{tabla}', {pk}, '{op}',"
+            f" {antes}, {despues}{condicion};")
 
 
 def regenerar_disparadores(con) -> None:
@@ -87,6 +112,9 @@ def regenerar_disparadores(con) -> None:
         ).fetchall():
             con.execute(f"DROP TRIGGER {nombre}")
         claves_meta = ", ".join(f"'{c}'" for c in METADATOS_SINCRONIZADOS)
+        # (una base anterior a M31 no tiene historial)
+        con_historial = con.execute("SELECT 1 FROM sqlite_master WHERE name = 'sync_historial'").fetchone()
+        historial = (lambda tabla, op: _insertar_historial(con, tabla, op)) if con_historial else (lambda *_: "")
         for tabla in tablas_sincronizadas(con):
             activo = "(SELECT aplicando FROM sync_control WHERE id = 1) = 0"
             filtro_new = filtro_old = ""
@@ -97,18 +125,21 @@ def regenerar_disparadores(con) -> None:
             con.execute(
                 f"""CREATE TRIGGER sync_{tabla}_alta AFTER INSERT ON {tabla}
                     WHEN {activo}{filtro_new}
-                    BEGIN INSERT INTO sync_cambios (tabla, op, despues) VALUES ('{tabla}', 'alta', {nuevo}); END"""
+                    BEGIN INSERT INTO sync_cambios (tabla, op, despues) VALUES ('{tabla}', 'alta', {nuevo});
+                          {historial(tabla, "alta")} END"""
             )
             con.execute(
                 f"""CREATE TRIGGER sync_{tabla}_cambio AFTER UPDATE ON {tabla}
                     WHEN {activo}{filtro_new}
                     BEGIN INSERT INTO sync_cambios (tabla, op, antes, despues)
-                          VALUES ('{tabla}', 'cambio', {viejo}, {nuevo}); END"""
+                          VALUES ('{tabla}', 'cambio', {viejo}, {nuevo});
+                          {historial(tabla, "cambio")} END"""
             )
             con.execute(
                 f"""CREATE TRIGGER sync_{tabla}_baja AFTER DELETE ON {tabla}
                     WHEN {activo}{filtro_old}
-                    BEGIN INSERT INTO sync_cambios (tabla, op, antes) VALUES ('{tabla}', 'baja', {viejo}); END"""
+                    BEGIN INSERT INTO sync_cambios (tabla, op, antes) VALUES ('{tabla}', 'baja', {viejo});
+                          {historial(tabla, "baja")} END"""
             )
 
 
@@ -328,6 +359,28 @@ def _leer_nuevas(con, rel: str, ruta: Path) -> tuple[list[str], int]:
     return lineas, posicion + corte
 
 
+def _fila_json(con, tabla: str, columnas: list[str], pk_cols: list[str], pk: dict) -> str | None:
+    """La fila como JSON (sin los campos que no van al historial), o None si no existe."""
+    pares = ", ".join(f"'{c}', {c}" for c in columnas if c not in CAMPOS_FUERA_DEL_HISTORIAL)
+    where = " AND ".join(f"{c} = ?" for c in pk_cols)
+    fila = con.execute(f"SELECT json_object({pares}) FROM {tabla} WHERE {where}", [pk[c] for c in pk_cols]).fetchone()
+    return fila[0] if fila else None
+
+
+def _anotar_recibido(con, ev: dict, tabla: str, pk: dict, antes: str | None, despues: str | None) -> None:
+    """El historial de un cambio que viene de otro equipo: con su usuario, su equipo y su hora."""
+    if antes == despues:
+        return
+    from datetime import datetime, timezone
+
+    ms, _ = _partir_hlc(ev["hlc"])
+    momento = datetime.fromtimestamp(ms / 1000, timezone.utc).isoformat(timespec="seconds")
+    op = "alta" if antes is None else ("baja" if despues is None else "cambio")
+    con.execute("INSERT INTO sync_historial (momento, usuario, dispositivo, tabla, pk, op, antes, despues)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (momento, ev.get("usr"), ev.get("disp"), tabla, _pk_texto(pk), op, antes, despues))
+
+
 def _aplicar(con, ev: dict, columnas_por_tabla: dict, pks: dict) -> bool:
     tabla = ev["tabla"]
     if tabla not in columnas_por_tabla:
@@ -347,8 +400,11 @@ def _aplicar(con, ev: dict, columnas_por_tabla: dict, pks: dict) -> bool:
         where = " AND ".join(f"{c} = ?" for c in pk_cols)
         if tabla in TABLAS_SOLO_ANADIR:
             raise ErrorSincronizacion(f"El diario intenta borrar en {tabla}, que es de solo añadir.")
+        antes = _fila_json(con, tabla, columnas_por_tabla[tabla], pk_cols, pk)
         con.execute(f"DELETE FROM {tabla} WHERE {where}", [pk[c] for c in pk_cols])
         _guardar_version(con, tabla, pk_txt, ["*"], hlc)
+        if antes is not None:
+            _anotar_recibido(con, ev, tabla, pk, antes, None)
         return True
 
     valores = ev["valores"]
@@ -363,6 +419,7 @@ def _aplicar(con, ev: dict, columnas_por_tabla: dict, pks: dict) -> bool:
     if not ganan:
         return False
 
+    antes = _fila_json(con, tabla, columnas_por_tabla[tabla], pk_cols, pk)
     if tabla in TABLAS_SOLO_ANADIR:
         cols = list(valores)
         con.execute(
@@ -392,6 +449,7 @@ def _aplicar(con, ev: dict, columnas_por_tabla: dict, pks: dict) -> bool:
                 f"No se pudo aplicar un cambio de {tabla} ({pk_txt}) de {ev.get('usr')}: {exc}"
             ) from exc
     _guardar_version(con, tabla, pk_txt, ganan.keys(), hlc)
+    _anotar_recibido(con, ev, tabla, pk, antes, _fila_json(con, tabla, columnas_por_tabla[tabla], pk_cols, pk))
     return True
 
 

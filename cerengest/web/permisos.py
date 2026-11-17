@@ -24,7 +24,6 @@ SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "activid
 MODULO_DE_PREFIJO = {
     # expedientes
     "expediente": "expedientes",
-    "historial": "expedientes",        # el historial de cada ficha comprueba además el módulo de lo que enseña
     # clientes
     "tercero": "clientes",
     # honorarios

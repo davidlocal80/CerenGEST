@@ -54,7 +54,8 @@ def test_todas_las_pantallas(cliente):
                 "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/equipo", "/estudio", "/costes-obras", "/contabilidad/diario",
                 "/contabilidad/internacional", "/contabilidad/bancos", "/contabilidad/bancos?estado=",
                 "/contabilidad/iva?libro=recibidas", "/contabilidad/modelos", "/contabilidad/modelos/303/2026/2T",
-                "/contabilidad/modelos/111/2026/2T", "/contabilidad/modelos/349/2026/2T", "/contabilidad/modelos/390/2026/0A", "/contabilidad/modelos/190/2026/0A", "/contabilidad/modelos/184/2026/0A", "/contabilidad/modelos/347/2026/0A", "/contabilidad/bolsas"]:
+                "/contabilidad/modelos/111/2026/2T", "/contabilidad/modelos/349/2026/2T", "/contabilidad/modelos/390/2026/0A", "/contabilidad/modelos/190/2026/0A", "/contabilidad/modelos/184/2026/0A", "/contabilidad/modelos/347/2026/0A", "/contabilidad/bolsas",
+                "/usuarios", "/usuarios/david", "/actividad", "/actividad?usuario=david&tabla=terceros", "/mi-contrasena"]:
         _get(c, url)
     for (id_e,) in con.execute("SELECT id FROM expedientes"):
         _get(c, f"/expedientes/{id_e}")
@@ -819,3 +820,17 @@ def test_registro_rota_en_cinco_archivos(tmp_path, monkeypatch):
             "cerengest.log", "cerengest.log.1", "cerengest.log.2", "cerengest.log.3", "cerengest.log.4"]
     finally:
         m.close()
+
+
+def test_historial_en_fichas_y_operaciones(cliente):
+    from cerengest import operaciones as op
+
+    c, con = cliente
+    id_t = con.execute("SELECT id FROM terceros LIMIT 1").fetchone()[0]
+    assert "Historial de cambios" in _get(c, f"/terceros/{id_t}")
+    id_op = con.execute("SELECT id FROM operaciones LIMIT 1").fetchone()
+    if id_op is None:
+        banco = op.nuevo_banco(con, "Banco de prueba")
+        id_op = [op.apuntar(con, "socio_aporta", {"fecha": "2026-01-02", "socio": op.nuevo_socio(con, "S", 100),
+                                                  "importe": "10", "banco": banco})]
+    assert "Historial de la operación" in _get(c, f"/contabilidad/operaciones/{id_op[0]}/historial")

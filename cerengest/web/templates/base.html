@@ -14,7 +14,7 @@
     {% if usuario %}
     <form class="usuario-actual" method="post" action="{{ url_for('salir') }}">
       <input type="hidden" name="_token" value="{{ token }}">
-      <span>{{ usuario.nombre }}</span>
+      <a href="{{ url_for('mi_contrasena') }}" title="Cambiar mi contraseña">{{ usuario.nombre }}</a>
       <button type="submit" class="enlace">Salir</button>
     </form>
     {% endif %}

@@ -41,4 +41,5 @@
   <tr><td colspan="3" class="sub">Sin expedientes.</td></tr>
   {% endfor %}
 </table></div>
+{% from "_historial.html" import bloque_historial %}{{ bloque_historial(cambios) }}
 {% endblock %}

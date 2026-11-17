@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_historial.html" import tabla_historial %}
+{% block titulo %}Actividad{% endblock %}
+{% block contenido %}
+<h1>Actividad</h1>
+<p class="sub">Todos los cambios guardados en esta entidad, hechos en este equipo o recibidos de otros. El historial no se
+  puede borrar ni modificar. No guarda contraseñas.</p>
+<form class="fila panel" method="get">
+  <label>Usuario<select name="usuario" data-enviar-al-cambiar><option value="">Todos</option>
+    {% for u in usuarios %}<option value="{{ u.id }}" {{ 'selected' if filtro.usuario == u.id }}>{{ u.nombre }}</option>{% endfor %}</select></label>
+  <label>Desde<input type="date" name="desde" value="{{ filtro.desde or '' }}"></label>
+  <label>Hasta<input type="date" name="hasta" value="{{ filtro.hasta or '' }}"></label>
+  <label>Tabla<select name="tabla" data-enviar-al-cambiar><option value="">Todas</option>
+    {% for t in tablas %}<option value="{{ t }}" {{ 'selected' if filtro.tabla == t }}>{{ t }}</option>{% endfor %}</select></label>
+  <button>Ver</button>
+</form>
+<p class="sub">{{ cambios | length }} cambio(s){% if cambios | length >= 500 %}: se enseñan los 500 más recientes; filtra para ver otros{% endif %}.</p>
+{{ tabla_historial(cambios, con_tabla=True) }}
+{% endblock %}

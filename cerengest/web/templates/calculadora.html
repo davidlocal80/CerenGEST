@@ -419,5 +419,6 @@
 </div>
 {% endif %}
 <span hidden data-modo-inicial="{{ entrada.modo }}"></span>
+{% if cambios is defined %}{% from "_historial.html" import bloque_historial %}{{ bloque_historial(cambios) }}{% endif %}
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='calculadora.js') }}"></script>{% endblock %}

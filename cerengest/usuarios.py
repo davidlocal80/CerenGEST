@@ -426,3 +426,28 @@ def olvidar_sesiones(con, usuario: str | None = None) -> None:
         keyring.delete_password(SERVICIO_ALMACEN, f"sesion:{_id_entidad(con)}")
     except Exception:
         pass
+
+
+# --- Persona del estudio -------------------------------------------------------------------------------
+
+def persona_de(con, usuario: str):
+    return con.execute("SELECT * FROM personas_equipo WHERE usuario_id = ? ORDER BY activo DESC LIMIT 1",
+                       (usuario,)).fetchone()
+
+
+def ligar_persona(con, usuario: str, persona_id: str | None, *, quien: str | None = None) -> None:
+    """Liga el usuario con su persona del estudio (sus partes de horas). None la desliga."""
+    if not obtener(con, usuario):
+        raise DatoInvalido("Ese usuario no existe.")
+    _exigir_socio(con, quien)
+    if persona_id:
+        fila = con.execute("SELECT usuario_id FROM personas_equipo WHERE id = ?", (persona_id,)).fetchone()
+        if fila is None:
+            raise DatoInvalido("Esa persona del estudio no existe.", campo="persona_id")
+        if fila[0] and fila[0] != usuario:
+            raise DatoInvalido("Esa persona del estudio ya es de otro usuario.", campo="persona_id")
+    with transaccion(con):
+        con.execute("UPDATE personas_equipo SET usuario_id = NULL WHERE usuario_id = ? AND id IS NOT ?",
+                    (usuario, persona_id))
+        if persona_id:
+            con.execute("UPDATE personas_equipo SET usuario_id = ? WHERE id = ?", (usuario, persona_id))

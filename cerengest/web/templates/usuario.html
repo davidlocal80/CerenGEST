@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block titulo %}{{ u.nombre }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('usuarios_pantalla') }}">← Usuarios y permisos</a></p>
+<h1>{{ u.nombre }} <span class="sub">({{ u.id }})</span></h1>
+<p class="sub">{{ PERFILES[u.perfil] }} · {{ "activo" if u.activo else "desactivado" }}
+  · {{ "con contraseña" if u.contrasena else "sin contraseña" }}{% if recordado %} · recordado en este equipo{% endif %}</p>
+
+<form class="panel" method="post" action="{{ url_for('usuario_guardar', id_usuario=u.id) }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="campos">
+    <label>Nombre<input name="nombre" value="{{ u.nombre }}" required></label>
+    <label>Correo<input name="email" type="email" value="{{ u.email or '' }}"></label>
+    <label>Perfil<select name="perfil">
+      {% for k, v in PERFILES.items() %}<option value="{{ k }}" {{ 'selected' if u.perfil == k }}>{{ v }}</option>{% endfor %}
+    </select></label>
+    <label>Persona del estudio (sus horas)<select name="persona_id"><option value="">—</option>
+      {% for p in personas if not p.usuario_id or p.usuario_id == u.id %}
+      <option value="{{ p.id }}" {{ 'selected' if persona and persona.id == p.id }}>{{ p.nombre }}</option>{% endfor %}
+    </select></label>
+  </div>
+  <p class="sub">Si cambias el perfil, se ponen los permisos de partida del perfil nuevo (los de abajo no se tienen en
+    cuenta). Para ajustar permisos, guarda sin cambiar el perfil.</p>
+
+  {% if u.perfil == 'socio' %}
+  <p>Un socio tiene todo en edición, ve todos los expedientes y es el único que administra usuarios, copias,
+    exportaciones y claves.</p>
+  {% else %}
+  <h2>Qué expedientes ve</h2>
+  {% for k, v in ALCANCES.items() %}
+  <label><input type="radio" name="alcance" value="{{ k }}" {{ 'checked' if u.alcance == k }}> {{ v }}</label><br>
+  {% endfor %}
+  <p class="sub">Quien solo ve sus expedientes asignados no puede entrar en: {% for m in sin_expediente %}{{ MODULOS[m] }}{{ ", " if not loop.last }}{% endfor %}.</p>
+
+  <h2>Permisos por módulo</h2>
+  <div class="tabla"><table>
+    <tr><th>Módulo</th>{% for n, et in NIVELES.items() %}<th>{{ et }}</th>{% endfor %}</tr>
+    {% for m, nombre in MODULOS.items() %}
+    <tr><td>{{ nombre }}</td>
+      {% for n in NIVELES %}<td><input type="radio" name="nivel:{{ m }}" value="{{ n }}" {{ 'checked' if niveles[m] == n }}
+        aria-label="{{ nombre }}: {{ NIVELES[n] }}"></td>{% endfor %}</tr>
+    {% endfor %}
+  </table></div>
+  {% endif %}
+  <p><button class="primario">Guardar</button></p>
+</form>
+
+{% if u.alcance == 'asignados' %}
+<h2>Expedientes asignados</h2>
+<div class="tabla"><table>
+  <tr><th>Expediente</th><th>Desde</th><th></th></tr>
+  {% for e in asignados %}
+  <tr><td><a href="{{ url_for('expediente', id_expediente=e.id) }}">{{ e.codigo }}</a> {{ e.titulo }}</td><td>{{ e.desde | fecha }}</td>
+    <td><form method="post" action="{{ url_for('usuario_expediente', id_usuario=u.id) }}">
+      <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="expediente_asignar" value="{{ e.id }}">
+      <button class="enlace" name="quitar" value="1" title="Quitar">×</button></form></td></tr>
+  {% else %}
+  <tr><td colspan="3" class="sub">Ninguno: no ve ningún expediente.</td></tr>
+  {% endfor %}
+</table></div>
+<form class="fila" method="post" action="{{ url_for('usuario_expediente', id_usuario=u.id) }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <select name="expediente_asignar" required><option value="">Asignar un expediente…</option>
+    {% for e in sin_asignar %}<option value="{{ e.id }}">{{ e.codigo }} · {{ e.titulo }}</option>{% endfor %}</select>
+  <button>Asignar</button>
+</form>
+{% endif %}
+
+<h2>Contraseña</h2>
+<form class="panel" method="post" action="{{ url_for('usuario_contrasena', id_usuario=u.id) }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="campos">
+    <label>Contraseña nueva (al menos 10 caracteres)<input name="contrasena" type="password" autocomplete="new-password"></label>
+    <label>Repítela<input name="repetida" type="password" autocomplete="new-password"></label>
+  </div>
+  <p><button>Cambiar la contraseña</button>
+    {% if u.contrasena %}<button class="enlace" name="quitar" value="1" data-confirmar="¿Quitar la contraseña de {{ u.nombre }}?">Quitar la contraseña</button>{% endif %}</p>
+  <p class="sub">Cambiarla anula la sesión recordada de este usuario en este equipo.</p>
+</form>
+
+<form method="post" action="{{ url_for('usuario_activo', id_usuario=u.id) }}"
+      data-confirmar="{{ '¿Activar a ' ~ u.nombre ~ '?' if not u.activo else '¿Desactivar a ' ~ u.nombre ~ '? Ya no podrá entrar.' }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  {% if u.activo %}<button class="peligro">Desactivar</button>{% else %}<button name="activar" value="1">Activar</button>{% endif %}
+</form>
+{% endblock %}

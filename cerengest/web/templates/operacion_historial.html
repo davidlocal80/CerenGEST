@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_historial.html" import tabla_historial %}
+{% block titulo %}Historial de una operación{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('contabilidad_movimientos') }}">← Movimientos</a></p>
+<h1>Historial de la operación</h1>
+<p class="sub">{{ op.fecha | fecha }} · {{ op.concepto }} · {{ op.importe_cent | euros }}
+  · {{ 'deshecha' if op.estado == 'deshecha' else 'activa' }}{% if op.usuario_id %} · apuntada por {{ op.usuario_id }}{% endif %}</p>
+{{ tabla_historial(cambios) }}
+{% endblock %}

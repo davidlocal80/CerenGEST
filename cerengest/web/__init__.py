@@ -16,7 +16,7 @@ from werkzeug.exceptions import HTTPException
 
 from .. import categorias as cat
 from .. import contabilidad as cont
-from .. import copias, entidad, registro
+from .. import copias, entidad, historial, registro
 from .. import horas as horas_mod
 from .. import presupuestos as presupuestos_mod
 from .. import proformas as proformas_mod
@@ -126,6 +126,8 @@ AREAS = [
         ("Equipo y coste hora", "equipo_pantalla", ("equipo",), ""),
         ("Costes de obras", "costes_obras", ("costes_obras",), ""),
         ("Este equipo (carpetas)", "este_equipo", ("este_equipo",), ""),
+        ("Usuarios y permisos", "usuarios_pantalla", ("usuario",), ""),
+        ("Actividad (historial)", "actividad", ("actividad",), ""),
         ("Personal y nóminas", None, (), "fase 10"),
     ]),
 ]
@@ -194,6 +196,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         CATEGORIAS=lambda todas=False: cat.lista(con, todas=todas),
         ETIQUETAS_FASE=ETIQUETAS_FASE, ETIQUETAS_BLOQUE=ETIQUETAS_BLOQUE,
         PERFILES=us.PERFILES, MODULOS=us.MODULOS, NIVELES=us.NIVELES, ALCANCES=us.ALCANCES,
+        ETIQUETAS_OP_HISTORIAL=historial.ETIQUETAS_OP,
     )
 
     @app.before_request
@@ -431,7 +434,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             "SELECT COALESCE(SUM(debe_cent - haber_cent), 0) FROM apuntes WHERE cuenta = '430' AND tercero_id = ?",
             (id_tercero,),
         ).fetchone()[0]
-        return render_template("tercero.html", t=fila, expedientes=expedientes_t, saldo_cliente=saldo_cliente)
+        return render_template("tercero.html", t=fila, expedientes=expedientes_t, saldo_cliente=saldo_cliente,
+                               cambios=historial.de_fila(con, "terceros", id_tercero))
 
     # --- Técnicos ---
     @app.get("/tecnicos")
@@ -557,6 +561,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             documentos=con.execute("SELECT * FROM documentos WHERE expediente_id = ? ORDER BY generado DESC LIMIT 30",
                                    (id_expediente,)).fetchall(),
             partes_exp=partes_e, equipo=equipo_e, hoy=date.today().isoformat(),
+            cambios=historial.de_expediente(con, id_expediente),
             quien_ve=us.con_acceso_a(con, id_expediente) if socio else [],
             para_asignar=[u for u in us.lista(con, activos=True) if u["alcance"] == "asignados"
                           and not con.execute("SELECT 1 FROM usuario_expedientes WHERE usuario_id = ?"
@@ -623,6 +628,142 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             ejecutar(exp.asignar_tecnico, con, id_expediente, request.form.get("tecnico_id", ""),
                      request.form.get("papel", ""), ok="Técnico asignado.")
         return volver()
+
+    @app.get("/contabilidad/operaciones/<id_op>/historial")
+    def contabilidad_operacion_historial(id_op):
+        op = con.execute("SELECT * FROM operaciones WHERE id = ?", (id_op,)).fetchone() or abort(404)
+        return render_template("operacion_historial.html", op=op, cambios=historial.de_fila(con, "operaciones", id_op))
+
+    @app.get("/actividad")
+    def actividad():
+        """Configuración → Actividad: todos los cambios, con filtros (solo socios)."""
+        f = {k: request.args.get(k, "").strip() or None for k in ("usuario", "desde", "hasta", "tabla")}
+        return render_template("actividad.html", filtro=f, cambios=historial.actividad(con, **f),
+                               usuarios=us.lista(con), tablas=historial.tablas_con_cambios(con))
+
+    # --- Usuarios y permisos (solo socios) ---
+    @app.get("/usuarios")
+    def usuarios_pantalla():
+        activos = us.lista(con, activos=True)
+        sin_contrasena = [u for u in activos if not u["contrasena"]] if len(activos) > 1 else []
+        return render_template("usuarios.html", usuarios=us.lista(con), sin_contrasena=sin_contrasena,
+                               recordado=us.usuario_recordado(con),
+                               personas=horas_mod.equipo(con, solo_activos=False))
+
+    @app.post("/usuarios/nuevo")
+    def usuario_nuevo():
+        f = form("usuario", "nombre", "perfil", "email", "persona_id", "contrasena")
+
+        def crear():
+            with transaccion(con):
+                nuevo = us.crear(con, f["usuario"] or "", f["nombre"] or "", f["perfil"] or "empleado",
+                                 email=f["email"], quien=bd.usuario_actual.get())
+                if f["persona_id"]:
+                    us.ligar_persona(con, nuevo, f["persona_id"], quien=bd.usuario_actual.get())
+                if f["contrasena"]:
+                    us.fijar_contrasena(con, nuevo, f["contrasena"])
+                return nuevo
+
+        nuevo, ok = ejecutar(crear, ok="Usuario dado de alta. Revisa sus permisos.")
+        if ok:
+            return redirect(url_for("usuario_ficha", id_usuario=nuevo))
+        _rellenar_con_lo_escrito()
+        return usuarios_pantalla()
+
+    @app.get("/usuarios/<id_usuario>")
+    def usuario_ficha(id_usuario):
+        u = us.obtener(con, id_usuario) or abort(404)
+        guardados = dict(con.execute("SELECT modulo, nivel FROM usuario_permisos WHERE usuario_id = ?",
+                                     (id_usuario,)).fetchall())
+        niveles = ({m: 2 for m in us.MODULOS} if u["perfil"] == "socio"
+                   else {m: int(guardados.get(m, 0)) for m in us.MODULOS})
+        sql_ya = "SELECT expediente_id FROM usuario_expedientes WHERE usuario_id = ?"
+        return render_template(
+            "usuario.html", u=u, niveles=niveles, asignados=us.asignados(con, id_usuario),
+            sin_asignar=con.execute(f"SELECT id, codigo, titulo FROM expedientes WHERE id NOT IN ({sql_ya})"
+                                    " AND estado <> 'archivado' ORDER BY codigo DESC", (id_usuario,)).fetchall(),
+            persona=us.persona_de(con, id_usuario), personas=horas_mod.equipo(con, solo_activos=False),
+            sin_expediente=us.MODULOS_SIN_EXPEDIENTE, recordado=us.usuario_recordado(con) == id_usuario)
+
+    @app.post("/usuarios/<id_usuario>")
+    def usuario_guardar(id_usuario):
+        u = us.obtener(con, id_usuario) or abort(404)
+        f = form("nombre", "email", "perfil", "alcance", "persona_id", vacio_none=False)
+        quien = bd.usuario_actual.get()
+
+        def guardar():
+            with transaccion(con):
+                if f["perfil"] and f["perfil"] != u["perfil"]:
+                    us.cambiar(con, id_usuario, quien=quien, nombre=f["nombre"], email=f["email"],
+                               perfil=f["perfil"])
+                    flash(f"Perfil cambiado: se le han puesto los permisos de «{us.PERFILES[f['perfil']]}».", "ok")
+                else:
+                    niveles = {}
+                    for m in us.MODULOS:
+                        try:
+                            niveles[m] = int(request.form.get(f"nivel:{m}", 0))
+                        except ValueError:
+                            raise DatoInvalido("Nivel no válido.") from None
+                    us.cambiar(con, id_usuario, quien=quien, nombre=f["nombre"], email=f["email"],
+                               alcance=f["alcance"] or None, niveles=niveles)
+                us.ligar_persona(con, id_usuario, f["persona_id"] or None, quien=quien)
+
+        ejecutar(guardar, ok="Cambios guardados.")
+        return volver()
+
+    @app.post("/usuarios/<id_usuario>/contrasena")
+    def usuario_contrasena(id_usuario):
+        us.obtener(con, id_usuario) or abort(404)
+        nueva = request.form.get("contrasena", "")
+        if request.form.get("quitar"):
+            ejecutar(us.fijar_contrasena, con, id_usuario, None, ok="Contraseña quitada.")
+        elif nueva != request.form.get("repetida", ""):
+            flash("Las dos contraseñas no coinciden.", "error")
+        else:
+            ejecutar(us.fijar_contrasena, con, id_usuario, nueva, ok="Contraseña cambiada.")
+        return volver()
+
+    @app.post("/usuarios/<id_usuario>/activo")
+    def usuario_activo(id_usuario):
+        us.obtener(con, id_usuario) or abort(404)
+        if request.form.get("activar"):
+            ejecutar(us.activar, con, id_usuario, quien=bd.usuario_actual.get(), ok="Usuario activado.")
+        else:
+            ejecutar(us.desactivar, con, id_usuario, quien=bd.usuario_actual.get(),
+                     ok="Usuario desactivado: ya no puede entrar, y lo que hizo conserva su nombre.")
+        return volver()
+
+    @app.post("/usuarios/<id_usuario>/expediente")
+    def usuario_expediente(id_usuario):
+        id_e, quien = request.form.get("expediente_asignar", ""), bd.usuario_actual.get()
+        if request.form.get("quitar"):
+            ejecutar(us.quitar_expediente, con, id_usuario, id_e, quien=quien, ok="Expediente quitado.")
+        else:
+            ejecutar(us.asignar_expediente, con, id_usuario, id_e, quien=quien, ok="Expediente asignado.")
+        return volver()
+
+    @app.post("/usuarios/sesion-recordada")
+    def usuario_olvidar_sesion():
+        ejecutar(us.olvidar_sesiones, con, ok="Este equipo ya no recuerda a nadie: se pedirá quién eres.")
+        return volver()
+
+    @app.route("/mi-contrasena", methods=["GET", "POST"])
+    def mi_contrasena():
+        """Cada usuario cambia su propia contraseña (pide la actual si tiene)."""
+        yo = us.obtener(con, bd.usuario_actual.get() or "") or abort(403)
+        if request.method == "POST":
+            nueva = request.form.get("contrasena", "")
+            if yo["contrasena"] and not us.comprobar_contrasena(con, yo["id"], request.form.get("actual", "")):
+                flash("La contraseña actual no es correcta.", "error")
+                g.campo_error = "actual"
+            elif nueva != request.form.get("repetida", ""):
+                flash("Las dos contraseñas no coinciden.", "error")
+                g.campo_error = "repetida"
+            else:
+                _, ok = ejecutar(us.fijar_contrasena, con, yo["id"], nueva, ok="Contraseña cambiada.")
+                if ok:
+                    return redirect(url_for("inicio"))
+        return render_template("mi_contrasena.html", yo=us.obtener(con, yo["id"]))
 
     @app.post("/expedientes/<id_expediente>/acceso")
     def expediente_acceso(id_expediente):

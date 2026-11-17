@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}Mi contraseña{% endblock %}
+{% block contenido %}
+<h1>Mi contraseña</h1>
+<p class="sub">{{ yo.nombre }} · {{ "tienes contraseña" if yo.contrasena else "todavía no tienes contraseña" }}</p>
+<form class="panel" method="post" action="{{ url_for('mi_contrasena') }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="campos">
+    {% if yo.contrasena %}<label>Contraseña actual<input name="actual" type="password" autocomplete="current-password" required></label>{% endif %}
+    <label>Contraseña nueva (al menos 10 caracteres)<input name="contrasena" type="password" autocomplete="new-password" required></label>
+    <label>Repítela<input name="repetida" type="password" autocomplete="new-password" required></label>
+  </div>
+  <p class="sub">Al cambiarla, este equipo deja de recordar tu sesión.</p>
+  <p><button class="primario">Cambiar mi contraseña</button></p>
+</form>
+{% endblock %}

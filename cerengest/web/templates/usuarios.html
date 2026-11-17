@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block titulo %}Usuarios y permisos{% endblock %}
+{% block contenido %}
+<h1>Usuarios y permisos</h1>
+<p class="sub">Cada persona entra con su usuario y ve solo los módulos que tenga. Quien solo ve sus expedientes
+  asignados no ve los demás en ninguna lista. Nadie se borra: se desactiva, y lo que hizo conserva su nombre.</p>
+
+<div class="aviso importante">
+  <strong>Qué protege esto y qué no.</strong> En este equipo los permisos impiden el uso normal de lo que no
+  corresponde, pero la base de datos de este equipo lo contiene todo: no protegen frente a alguien que tenga la clave
+  de la entidad. Hasta que esté hecha la sincronización con claves por módulo, un usuario con acceso limitado
+  <strong>no debe trabajar con la entidad completa en su propio equipo</strong>.
+</div>
+
+{% if sin_contrasena %}
+<div class="aviso error">Sin contraseña: {% for u in sin_contrasena %}{{ u.nombre }}{{ ", " if not loop.last }}{% endfor %}.
+  Con más de un usuario, cualquiera que abra CerenGEST en este equipo puede entrar como ellos. Ponles contraseña.</div>
+{% endif %}
+
+<div class="tabla"><table>
+  <tr><th>Usuario</th><th>Nombre</th><th>Perfil</th><th>Expedientes</th><th>Contraseña</th><th>Estado</th></tr>
+  {% for u in usuarios %}
+  <tr class="{{ 'anulado' if not u.activo }}">
+    <td><a href="{{ url_for('usuario_ficha', id_usuario=u.id) }}">{{ u.id }}</a></td><td>{{ u.nombre }}</td>
+    <td><span class="etiqueta">{{ PERFILES[u.perfil] }}</span></td><td>{{ ALCANCES[u.alcance] }}</td>
+    <td>{{ "sí" if u.contrasena else "no" }}{% if recordado == u.id %} · recordado en este equipo{% endif %}</td>
+    <td>{{ "activo" if u.activo else "desactivado" }}</td></tr>
+  {% endfor %}
+</table></div>
+
+{% if recordado %}
+<form method="post" action="{{ url_for('usuario_olvidar_sesion') }}" data-confirmar="¿Olvidar la sesión recordada en este equipo?">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <p class="sub">Este equipo recuerda la sesión de «{{ recordado }}» y entra sin pedir contraseña.
+    <button>Olvidar la sesión recordada</button></p>
+</form>
+{% endif %}
+
+<h2>Dar de alta un usuario</h2>
+<form class="panel" method="post" action="{{ url_for('usuario_nuevo') }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="campos">
+    <label>Usuario (minúsculas, sin espacios)<input name="usuario" value="{{ previo.usuario or '' }}" placeholder="miguel" required></label>
+    <label>Nombre<input name="nombre" value="{{ previo.nombre or '' }}" required></label>
+    <label>Perfil<select name="perfil">
+      {% for k, v in PERFILES.items() %}<option value="{{ k }}" {{ 'selected' if (previo.perfil or 'empleado') == k }}>{{ v }}</option>{% endfor %}
+    </select></label>
+    <label>Correo (opcional)<input name="email" type="email" value="{{ previo.email or '' }}"></label>
+    <label>Persona del estudio (sus horas)<select name="persona_id"><option value="">—</option>
+      {% for p in personas if not p.usuario_id %}<option value="{{ p.id }}" {{ 'selected' if previo.persona_id == p.id }}>{{ p.nombre }}</option>{% endfor %}
+    </select></label>
+    <label>Contraseña (al menos 10 caracteres)<input name="contrasena" type="password" autocomplete="new-password"></label>
+  </div>
+  <p class="sub">El perfil pone unos permisos de partida (socio: todo; empleado: gestión de expedientes, clientes,
+    documentos, obra y horas, y consulta de honorarios; colaborador externo: obra y horas en sus expedientes asignados;
+    asesoría: consulta de contabilidad e impuestos). Después se ajustan uno a uno.</p>
+  <p><button class="primario">Dar de alta</button></p>
+</form>
+{% endblock %}

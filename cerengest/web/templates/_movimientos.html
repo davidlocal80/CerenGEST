@@ -16,7 +16,8 @@
           <input type="hidden" name="_token" value="{{ token }}">
           <input name="motivo" placeholder="motivo (opcional)"><button>Deshacer</button>
         </form>
-      </details>{% elif m.deshecha %}<span class="etiqueta">deshecha</span>{% endif %}</td>
+      </details>{% elif m.deshecha %}<span class="etiqueta">deshecha</span>{% endif %}
+      {% if m.op_id %}<a class="sub" href="{{ url_for('contabilidad_operacion_historial', id_op=m.op_id) }}">historial</a>{% endif %}</td>
   </tr>
   {% else %}
   <tr><td colspan="7" class="sub">Sin movimientos.</td></tr>

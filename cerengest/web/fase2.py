@@ -14,7 +14,7 @@ from .. import estimacion_baja as baja
 from .. import presupuestos as pres
 from ..expedientes import leer_numero
 from ..terceros import DatoInvalido
-from .. import bd, rutas, urbanismo
+from .. import bd, historial, rutas, urbanismo
 from .. import usuarios as us
 
 # Lo que se puede abrir en este equipo desde la lista de documentos de un expediente.
@@ -285,7 +285,8 @@ def registrar(app, con, ejecutar, volver):
                              (id_presupuesto,)).fetchall()
         return pantalla(e, cfg, entrada, p=p, r=json.loads(p["resultado"]), editable=p["estado"] == "borrador",
                         hitos=hitos, caducado=pres.caducado(p), docs_presupuesto=docs_p,
-                        doc_enviado=pres.documento_enviado(con, p), hoy_iso=date.today().isoformat())
+                        doc_enviado=pres.documento_enviado(con, p), hoy_iso=date.today().isoformat(),
+                        cambios=historial.de_fila(con, "presupuestos", id_presupuesto))
 
     @app.post("/presupuestos/<id_presupuesto>/recalcular")
     def presupuesto_recalcular(id_presupuesto):

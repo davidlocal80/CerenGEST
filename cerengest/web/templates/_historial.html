@@ -1,0 +1,31 @@
+{# Historial de cambios: lista de historial.Cambio. `con_tabla` enseña en qué tabla fue cada cambio. #}
+{% macro tabla_historial(cambios, con_tabla=False) %}
+<div class="tabla"><table class="historial">
+  <tr><th>Cuándo</th><th>Quién</th>{% if con_tabla %}<th>Dónde</th>{% endif %}<th>Qué</th><th>Campo</th><th>Antes</th><th>Después</th></tr>
+  {% for c in cambios %}
+    {% set filas = c.campos or [("", none, none)] %}
+    {% for campo, antes, despues in filas %}
+    <tr>
+      {% if loop.first %}
+      <td rowspan="{{ filas | length }}">{{ c.momento | fecha }} {{ c.momento[11:16] }}</td>
+      <td rowspan="{{ filas | length }}">{{ c.nombre_usuario or c.usuario or "—" }}</td>
+      {% if con_tabla %}<td rowspan="{{ filas | length }}"><code>{{ c.tabla }}</code></td>{% endif %}
+      <td rowspan="{{ filas | length }}">{{ ETIQUETAS_OP_HISTORIAL[c.op] }}</td>
+      {% endif %}
+      <td><code>{{ campo }}</code></td>
+      <td>{{ antes if antes is not none else "" }}</td>
+      <td>{{ despues if despues is not none else "" }}</td>
+    </tr>
+    {% endfor %}
+  {% else %}
+  <tr><td colspan="{{ 7 if con_tabla else 6 }}" class="sub">Sin cambios anotados.</td></tr>
+  {% endfor %}
+</table></div>
+{% endmacro %}
+
+{% macro bloque_historial(cambios) %}
+<details class="panel">
+  <summary>Historial de cambios ({{ cambios | length }})</summary>
+  {{ tabla_historial(cambios) }}
+</details>
+{% endmacro %}
