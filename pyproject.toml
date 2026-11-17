@@ -21,6 +21,8 @@ dependencies = [
     "pywin32>=311; sys_platform == 'win32'",
     # Lectura segura de XML que llega de fuera
     "defusedxml>=0.7",
+    # Servidor de la web local (P5): un solo hilo, en lugar del de desarrollo de Flask
+    "waitress>=3.0",
 ]
 
 [project.optional-dependencies]

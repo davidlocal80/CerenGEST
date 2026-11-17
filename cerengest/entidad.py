@@ -50,7 +50,9 @@ def ruta_entidad(carpeta: Path | str, id_entidad: str) -> Path:
 
 
 def _conectar(ruta: Path, clave: bytes) -> sqlcipher3.Connection:
-    con = sqlcipher3.connect(str(ruta), isolation_level=None)
+    # check_same_thread=False: la base se abre al arrancar y las peticiones las atiende el único hilo de trabajo de
+    # waitress (P5). Nunca hay dos hilos usándola a la vez (`threads=1`).
+    con = sqlcipher3.connect(str(ruta), isolation_level=None, check_same_thread=False)
     # Clave en bruto (32 bytes): sin derivación PBKDF2, porque ya es aleatoria.
     con.execute(f"PRAGMA key = \"x'{clave.hex()}'\"")
     try:

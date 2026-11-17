@@ -75,10 +75,10 @@ def main() -> None:
 
 
 def servir(aplicacion, puerto: int) -> None:
-    """Un solo hilo: la conexión a la base no se comparte entre hilos."""
-    from werkzeug.serving import run_simple
+    """Servidor waitress con un solo hilo: la conexión a la base no se comparte entre hilos."""
+    from waitress import serve
 
-    run_simple("127.0.0.1", puerto, aplicacion, threaded=False, use_reloader=False, use_debugger=False)
+    serve(aplicacion, host="127.0.0.1", port=puerto, threads=1, ident="CerenGEST")
 
 
 if __name__ == "__main__":
