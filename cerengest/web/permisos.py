@@ -79,8 +79,12 @@ def solo_socios(endpoint: str | None) -> bool:
     return (endpoint or "").startswith(SOLO_SOCIOS)
 
 
-def nivel_exigido(metodo: str) -> int:
-    return 1 if metodo in ("GET", "HEAD") else 2
+# `POST` que solo leen: abrir un documento en este equipo con su programa (no cambia nada en la base).
+LECTURA_POR_POST = ("documento_abrir",)
+
+
+def nivel_exigido(metodo: str, endpoint: str | None = None) -> int:
+    return 1 if metodo in ("GET", "HEAD") or endpoint in LECTURA_POR_POST else 2
 
 
 def permitido(con, usuario: str | None, endpoint: str | None, metodo: str) -> bool:
@@ -91,7 +95,7 @@ def permitido(con, usuario: str | None, endpoint: str | None, metodo: str) -> bo
         return False
     if solo_socios(endpoint) and not us.es_socio(con, usuario):
         return False
-    return us.permiso(con, usuario, modulo) >= nivel_exigido(metodo)
+    return us.permiso(con, usuario, modulo) >= nivel_exigido(metodo, endpoint)
 
 
 # --- Formularios que no se pueden enviar -------------------------------------------------------------
@@ -118,3 +122,59 @@ def desactivar_formularios(cuerpo: str, ruta_actual: str, resolver, puede_enviar
         return f'{apertura}<fieldset disabled class="consulta">{contenido}</fieldset>{cierre}'
 
     return _FORM.sub(sustituir, cuerpo)
+
+
+# --- Alcance por expediente -------------------------------------------------------------------------
+# Para quien solo ve sus expedientes asignados: toda ruta que cite un expediente (en la dirección, o un objeto que
+# cuelga de uno, o en un campo del formulario) comprueba que es visible; si no, 404 (no se confirma que exista).
+
+_EXPEDIENTE_DE = {
+    "id_presupuesto": "SELECT expediente_id FROM presupuestos WHERE id = ?",
+    "id_proforma": "SELECT expediente_id FROM proformas WHERE id = ?",
+    "id_documento": "SELECT expediente_id FROM documentos WHERE id = ?",
+    "id_parte": "SELECT expediente_id FROM partes_horas WHERE id = ?",
+}
+_CAMPOS_EXPEDIENTE = ("expediente", "expediente_id")
+
+
+def expedientes_citados(con, peticion) -> list[str | None]:
+    """Expedientes a los que se refiere la petición. None = un objeto que no existe o no cuelga de ninguno."""
+    citados: list[str | None] = []
+    for arg, valor in (peticion.view_args or {}).items():
+        if arg == "id_expediente":
+            citados.append(valor)
+        elif arg in _EXPEDIENTE_DE:
+            fila = con.execute(_EXPEDIENTE_DE[arg], (valor,)).fetchone()
+            if fila is None:
+                citados.append(None)
+            elif fila[0] is not None or arg != "id_parte":   # un parte de horas puede no ser de un expediente
+                citados.append(fila[0])
+    for origen in (peticion.args, peticion.form):
+        for campo in _CAMPOS_EXPEDIENTE:
+            if origen.get(campo):
+                citados.append(origen[campo])
+        destino = origen.get("destino") or ""
+        if destino.startswith("e:") and destino[2:]:       # horas: «e:<id del expediente>»
+            citados.append(destino[2:])
+    return citados
+
+
+def persona_propia(con, usuario: str | None) -> str | None:
+    """La persona del estudio (`personas_equipo`) que es este usuario, si la hay."""
+    fila = con.execute("SELECT id FROM personas_equipo WHERE usuario_id = ? ORDER BY activo DESC LIMIT 1",
+                       (usuario or "",)).fetchone()
+    return fila[0] if fila else None
+
+
+def horas_ajenas(con, usuario: str | None, peticion) -> bool:
+    """Quien solo ve lo asignado, en horas, solo ve y toca sus propios partes."""
+    propia = persona_propia(con, usuario)
+    if peticion.form.get("persona_id") and peticion.form["persona_id"] != propia:
+        return True
+    if peticion.args.get("persona") and peticion.args["persona"] != propia:
+        return True
+    id_parte = (peticion.view_args or {}).get("id_parte")
+    if id_parte:
+        fila = con.execute("SELECT persona_id FROM partes_horas WHERE id = ?", (id_parte,)).fetchone()
+        return fila is None or fila[0] != propia
+    return False

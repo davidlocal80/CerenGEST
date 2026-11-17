@@ -9,10 +9,10 @@
     <p class="sub">{{ e.categoria_nombre or "Sin tipo de encargo" }}{% if e.tipo_encargo %} ({{ e.tipo_encargo }}){% endif %}
       · alta {{ e.fecha_alta | fecha }}
       {% if e.cliente %} · cliente {{ e.cliente }}{% endif %}
-      {% if e.importe_cent %} · presupuesto {{ e.importe_cent | euros }}{% endif %}</p>
+      {% if e.importe_cent and puede('honorarios', 1) %} · presupuesto {{ e.importe_cent | euros }}{% endif %}</p>
   </div>
   <div class="fila">
-  <a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button class="primario" title="Abre la calculadora de honorarios">Nuevo presupuesto</button></a>
+  {% if puede('honorarios') %}<a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button class="primario" title="Abre la calculadora de honorarios">Nuevo presupuesto</button></a>{% endif %}
   <form class="fila" method="post" action="{{ url_for('expediente_categoria', id_expediente=e.id) }}">
     <input type="hidden" name="_token" value="{{ token }}">
     <label>Tipo de encargo<select name="categoria" data-enviar-al-cambiar>
@@ -37,17 +37,19 @@
     <form method="post" action="{{ url_for('expediente_persona', id_expediente=e.id) }}" style="margin:0 0 6px">
       <input type="hidden" name="_token" value="{{ token }}">
       <input type="hidden" name="tercero_id" value="{{ p.id }}"><input type="hidden" name="papel" value="{{ p.papel }}">
-      <a href="{{ url_for('tercero', id_tercero=p.id) }}">{{ p.nombre }}</a>
+      {% if puede('clientes', 1) %}<a href="{{ url_for('tercero', id_tercero=p.id) }}">{{ p.nombre }}</a>{% else %}{{ p.nombre }}{% endif %}
       <span class="etiqueta">{{ ETIQUETAS_PAPEL[p.papel] }}</span> <span class="sub">{{ p.nif or "" }}</span>
       <button class="enlace" name="quitar" value="1" title="Quitar">×</button>
     </form>
     {% else %}<p class="sub">Ninguno todavía.</p>{% endfor %}
+    {% if puede('expedientes') and puede('clientes', 1) %}
     <form class="fila" method="post" action="{{ url_for('expediente_persona', id_expediente=e.id) }}">
       <input type="hidden" name="_token" value="{{ token }}">
       <span style="flex:1; min-width:220px">{{ buscador_tercero('tercero_id', requerido=True, placeholder='Añadir: nombre, NIF o población…') }}</span>
       <select name="papel"><option value="promotor">Promotor</option><option value="representante">Representante</option></select>
       <button>Añadir</button>
     </form>
+    {% endif %}
   </div>
 
   <div class="panel">
@@ -72,6 +74,32 @@
   </div>
 </div>
 
+{% if quien_ve %}
+<div class="panel">
+  <h2 style="margin-top:0">Quién puede verlo</h2>
+  <p class="sub" style="margin-top:0">Los socios y quien ve todos los expedientes, más quien lo tenga asignado.</p>
+  <ul>
+    {% for u in quien_ve %}
+    <li>{{ u.nombre }} <span class="etiqueta">{{ PERFILES[u.perfil] }}</span>
+      {% if u.alcance == 'asignados' %}<span class="sub">asignado desde {{ u.asignado_desde | fecha }}</span>
+      <form class="fila" style="display:inline" method="post" action="{{ url_for('expediente_acceso', id_expediente=e.id) }}">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="usuario" value="{{ u.id }}">
+        <button class="enlace" name="quitar" value="1" title="Quitar el acceso">×</button></form>
+      {% else %}<span class="sub">ve todos</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if para_asignar %}
+  <form class="fila" method="post" action="{{ url_for('expediente_acceso', id_expediente=e.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <select name="usuario" required><option value="">Dar acceso a…</option>
+      {% for u in para_asignar %}<option value="{{ u.id }}">{{ u.nombre }} ({{ PERFILES[u.perfil] }})</option>{% endfor %}</select>
+    <button>Dar acceso</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if puede('honorarios', 1) %}
 <h2>Presupuestos</h2>
 <p class="sub">PEM de la ficha: <strong>{{ (datos_plantilla.get('obra.pem') | numero ~ ' €') if datos_plantilla.get('obra.pem') else 'sin estimar' }}</strong>
   · <a href="{{ url_for('pem_pantalla', id_expediente=e.id) }}">Estimar el PEM y compararlo con el colegio</a>
@@ -90,7 +118,7 @@
   <tr><td colspan="8" class="sub">Sin presupuestos. Pulsa «Nuevo presupuesto» para hacer el primero con la calculadora de honorarios.</td></tr>
   {% endfor %}
 </table></div>
-<p><a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button>Nuevo presupuesto</button></a></p>
+{% if puede('honorarios') %}<p><a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button>Nuevo presupuesto</button></a></p>{% endif %}
 {% if hitos %}
 <h2>Hitos de facturación</h2>
 <div class="tabla"><table>
@@ -116,14 +144,16 @@
       <form class="fila" method="post" action="{{ url_for('proforma_accion', id_proforma=pf.id) }}" style="margin:0">
         <input type="hidden" name="_token" value="{{ token }}">
         {% if hay_plantilla_proforma %}<button name="accion" value="documento">PDF</button>{% endif %}
-        <a href="{{ url_for('contabilidad_operacion', tipo='cobro_proforma', proforma=pf.id) }}">Cobro</a>
-        <a href="{{ url_for('contabilidad_operacion', tipo='factura_emitida', proforma=pf.id) }}">Apuntar su factura</a>
+        {% if puede('contabilidad') %}<a href="{{ url_for('contabilidad_operacion', tipo='cobro_proforma', proforma=pf.id) }}">Cobro</a>
+        <a href="{{ url_for('contabilidad_operacion', tipo='factura_emitida', proforma=pf.id) }}">Apuntar su factura</a>{% endif %}
         {% if not pf.cobrado %}<button name="accion" value="anular" class="enlace">Anular</button>{% endif %}
       </form>{% endif %}</td></tr>
   {% endfor %}
 </table></div>
 {% endif %}
+{% endif %}
 
+{% if puede('documentos', 1) %}
 <h2>Documentos</h2>
 {% set p = none %}{% include '_generar_documento.html' %}
 {% if documentos %}
@@ -137,7 +167,9 @@
 </table></div>
 {% elif not plantillas_docx %}<p class="sub">Sin documentos.</p>
 {% endif %}
+{% endif %}
 
+{% if puede('horas', 1) %}
 <h2>Horas</h2>
 <div class="dos">
   <div class="tabla"><table>
@@ -151,6 +183,7 @@
       <th class="num">{{ horas_exp.total_real | horas }}</th></tr>
     {% if horas_exp.consumido is not none %}<tr><td colspan="2">Consumido del presupuesto</td>
       <td class="num {{ 'aviso error' if horas_exp.consumido > 1 }}">{{ horas_exp.consumido | pct }}</td></tr>{% endif %}
+    {% if puede('honorarios', 1) %}
     {% if horas_exp.coste_cent %}<tr><td colspan="2">Coste del personal</td><td class="num">{{ horas_exp.coste_cent | euros }}</td></tr>{% endif %}
     {% if horas_exp.horas_con_beneficio is not none %}
     <tr><td colspan="2">Horas rentables con beneficio</td>
@@ -159,6 +192,7 @@
       <td class="num {{ 'aviso error' if horas_exp.total_real > horas_exp.horas_equilibrio }}">{{ horas_exp.horas_equilibrio | horas }}</td></tr>
     <tr><td colspan="3" class="sub">Quedan {{ [horas_exp.horas_con_beneficio - horas_exp.total_real, 0] | max | horas }} h antes de perder el beneficio
       y {{ [horas_exp.horas_equilibrio - horas_exp.total_real, 0] | max | horas }} h antes de perder dinero.</td></tr>
+    {% endif %}
     {% endif %}
   </table></div>
   {% if equipo %}
@@ -181,6 +215,7 @@
   <table>{% for p in partes_exp %}<tr><td>{{ p.fecha | fecha }}</td><td>{{ p.persona }}</td><td>{{ ETIQUETAS_TIPO_HORA[p.tipo] }}</td>
     <td class="num">{{ p.horas | horas }}</td><td>{{ p.nota or '' }}</td></tr>{% endfor %}</table>
 </details>
+{% endif %}
 {% endif %}
 
 <h2>Ficha de datos generales</h2>
@@ -239,6 +274,7 @@
   </table></div>
 </details>
 
+{% if puede('contabilidad', 1) %}
 <h2>Movimientos contables del expediente</h2>
 <div class="tabla"><table>
   <tr><th>Fecha</th><th>Concepto</th><th>Cuenta</th><th class="num">Debe</th><th class="num">Haber</th></tr>
@@ -249,4 +285,5 @@
   <tr><td colspan="5" class="sub">Sin movimientos.</td></tr>
   {% endfor %}
 </table></div>
+{% endif %}
 {% endblock %}

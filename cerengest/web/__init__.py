@@ -193,6 +193,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         ETIQUETAS_ESTADO=ETIQUETAS_ESTADO, ETIQUETAS_PAPEL=ETIQUETAS_PAPEL,
         CATEGORIAS=lambda todas=False: cat.lista(con, todas=todas),
         ETIQUETAS_FASE=ETIQUETAS_FASE, ETIQUETAS_BLOQUE=ETIQUETAS_BLOQUE,
+        PERFILES=us.PERFILES, MODULOS=us.MODULOS, NIVELES=us.NIVELES, ALCANCES=us.ALCANCES,
     )
 
     @app.before_request
@@ -205,9 +206,17 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         if fuera is not None:
             return fuera
         # Permisos por módulo (cerrado por defecto). Una ruta que no existe sigue su camino (404).
-        if request.endpoint and not permisos.permitido(con, bd.usuario_actual.get(), request.endpoint,
-                                                      request.method):
+        usuario = bd.usuario_actual.get()
+        if request.endpoint and not permisos.permitido(con, usuario, request.endpoint, request.method):
             abort(403)
+        # Alcance por expediente: lo no asignado no existe para quien solo ve lo suyo.
+        if usuario and request.endpoint and not permisos.libre(request.endpoint):
+            visibles = us.expedientes_visibles(con, usuario)
+            if visibles is not None:
+                if any(e not in visibles for e in permisos.expedientes_citados(con, request)):
+                    abort(404)
+                if permisos.modulo_de(request.endpoint) == "horas" and permisos.horas_ajenas(con, usuario, request):
+                    abort(404)
         if request.method == "POST":
             # Un formulario de otra página (aunque sea del mismo equipo) no puede enviar aquí.
             if not seguridad.origen_valido():
@@ -446,7 +455,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         sql = """SELECT e.*, t.nombre AS cliente, k.nombre AS categoria_nombre FROM expedientes e
                  LEFT JOIN terceros t ON t.id = e.cliente_id
                  LEFT JOIN categorias_encargo k ON k.codigo = e.categoria WHERE 1 = 1"""
-        params: list = []
+        sql_alcance, params = us.filtro_expedientes(con, bd.usuario_actual.get())
+        sql += sql_alcance
         if q:
             sql += " AND (e.codigo LIKE ? OR e.titulo LIKE ? OR t.nombre LIKE ?)"
             params += [f"%{q}%"] * 3
@@ -523,6 +533,14 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         tecnicos_e = con.execute(
             """SELECT et.papel, t.* FROM expediente_tecnicos et JOIN tecnicos t ON t.id = et.tecnico_id
                WHERE et.expediente_id = ? ORDER BY et.papel""", (id_expediente,)).fetchall()
+        usuario = bd.usuario_actual.get()
+        socio = us.es_socio(con, usuario)
+        # Quien solo ve lo asignado, en horas, solo se ve a sí mismo.
+        solo_suyo = us.expedientes_visibles(con, usuario) is not None
+        propia = permisos.persona_propia(con, usuario) if solo_suyo else None
+        equipo_e = [p for p in horas_mod.equipo(con) if not solo_suyo or p["id"] == propia]
+        partes_e = [p for p in horas_mod.partes(con, expediente_id=id_expediente, limite=20)
+                    if not solo_suyo or p["persona_id"] == propia]
         apuntes = con.execute(
             """SELECT a.fecha, a.concepto, ap.cuenta, c.nombre AS nombre_cuenta, ap.debe_cent, ap.haber_cent
                FROM apuntes ap JOIN asientos a ON a.id = ap.asiento_id JOIN cuentas c ON c.codigo = ap.cuenta
@@ -538,8 +556,12 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             horas_exp=horas_mod.de_expediente(con, id_expediente),
             documentos=con.execute("SELECT * FROM documentos WHERE expediente_id = ? ORDER BY generado DESC LIMIT 30",
                                    (id_expediente,)).fetchall(),
-            partes_exp=horas_mod.partes(con, expediente_id=id_expediente, limite=20),
-            equipo=horas_mod.equipo(con), hoy=date.today().isoformat(),
+            partes_exp=partes_e, equipo=equipo_e, hoy=date.today().isoformat(),
+            quien_ve=us.con_acceso_a(con, id_expediente) if socio else [],
+            para_asignar=[u for u in us.lista(con, activos=True) if u["alcance"] == "asignados"
+                          and not con.execute("SELECT 1 FROM usuario_expedientes WHERE usuario_id = ?"
+                                              " AND expediente_id = ?", (u["id"], id_expediente)).fetchone()]
+            if socio else [],
             proformas=proformas_mod.de_expediente(con, id_expediente),
             hitos=con.execute(
                 "SELECT * FROM hitos_facturacion WHERE expediente_id = ? AND estado <> 'anulado' ORDER BY orden",
@@ -600,6 +622,16 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         else:
             ejecutar(exp.asignar_tecnico, con, id_expediente, request.form.get("tecnico_id", ""),
                      request.form.get("papel", ""), ok="Técnico asignado.")
+        return volver()
+
+    @app.post("/expedientes/<id_expediente>/acceso")
+    def expediente_acceso(id_expediente):
+        """Dar o quitar el acceso a este expediente a quien solo ve sus asignados (solo socios)."""
+        otro, quien = request.form.get("usuario", ""), bd.usuario_actual.get()
+        if request.form.get("quitar"):
+            ejecutar(us.quitar_expediente, con, otro, id_expediente, quien=quien, ok="Acceso quitado.")
+        else:
+            ejecutar(us.asignar_expediente, con, otro, id_expediente, quien=quien, ok="Acceso dado.")
         return volver()
 
     # --- Contabilidad ---

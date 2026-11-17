@@ -30,7 +30,7 @@
 
 <form class="fila" method="get" style="margin-bottom:12px">
   <label>Mes<input type="month" name="mes" value="{{ mes }}"></label>
-  <label>Persona<select name="persona"><option value="">Todas</option>
+  <label>Persona<select name="persona">{% if resumen is not none %}<option value="">Todas</option>{% endif %}
     {% for p in equipo %}<option value="{{ p.id }}" {{ 'selected' if p.id == persona }}>{{ p.nombre }}</option>{% endfor %}</select></label>
   <button>Ver</button>
 </form>
@@ -49,6 +49,7 @@
   {% if partes %}<tr><th colspan="4">Total</th><th class="num">{{ partes | sum(attribute='horas') | horas }}</th><th colspan="2"></th></tr>{% endif %}
 </table></div>
 
+{% if resumen is not none %}
 <h2>Resumen de {{ anio }} por persona</h2>
 <div class="tabla"><table>
   <tr><th>Persona</th><th></th>{% for m in ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'] %}<th class="num">{{ m }}</th>{% endfor %}<th class="num">Total</th><th class="num">% producción</th></tr>
@@ -73,4 +74,5 @@
   <tr><td colspan="6" class="sub">Aparecerá cuando haya expedientes terminados con horas apuntadas.</td></tr>
   {% endfor %}
 </table></div>
+{% endif %}
 {% endblock %}

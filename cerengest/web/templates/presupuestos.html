@@ -34,6 +34,7 @@
   {% endfor %}
 </table></div>
 
+{% if estadisticas %}
 <div class="dos" style="margin-top:14px">
   {% for titulo, clave in (("Por procedencia", "procedencia"), ("Por tipo de encargo", "tipo")) %}
   <div>
@@ -49,4 +50,5 @@
   </div>
   {% endfor %}
 </div>
+{% endif %}
 {% endblock %}

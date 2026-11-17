@@ -14,7 +14,8 @@ from .. import estimacion_baja as baja
 from .. import presupuestos as pres
 from ..expedientes import leer_numero
 from ..terceros import DatoInvalido
-from .. import rutas, urbanismo
+from .. import bd, rutas, urbanismo
+from .. import usuarios as us
 
 # Lo que se puede abrir en este equipo desde la lista de documentos de un expediente.
 EXTENSIONES_QUE_SE_ABREN = frozenset({".docx", ".doc", ".odt", ".pdf", ".xlsx"})
@@ -188,16 +189,20 @@ def registrar(app, con, ejecutar, volver):
     @app.get("/presupuestos")
     def presupuestos():
         filtro = request.args.get("estado", "")
+        usuario = bd.usuario_actual.get()
         sql = """SELECT p.*, e.codigo, e.titulo, e.id AS expediente_id, t.nombre AS cliente
                  FROM presupuestos p JOIN expedientes e ON e.id = p.expediente_id
-                 LEFT JOIN terceros t ON t.id = e.cliente_id"""
-        params = []
+                 LEFT JOIN terceros t ON t.id = e.cliente_id WHERE 1 = 1"""
+        sql_alcance, params = us.filtro_expedientes(con, usuario)
+        sql += sql_alcance
         if filtro:
-            sql += " WHERE p.estado = ?"
+            sql += " AND p.estado = ?"
             params.append(filtro)
         filas = con.execute(sql + " ORDER BY p.fecha DESC, e.codigo DESC, p.version DESC LIMIT 300", params).fetchall()
-        return render_template("presupuestos.html", presupuestos=filas, filtro=filtro,
-                               pendientes=pres.pendientes_respuesta(con, 15), estadisticas=pres.estadisticas(con),
+        visibles = us.expedientes_visibles(con, usuario)
+        pendientes = [p for p in pres.pendientes_respuesta(con, 15) if visibles is None or p["expediente_id"] in visibles]
+        return render_template("presupuestos.html", presupuestos=filas, filtro=filtro, pendientes=pendientes,
+                               estadisticas=pres.estadisticas(con) if visibles is None else None,
                                caducado=pres.caducado)
 
     def pantalla(e, cfg, entrada, p=None, r=None, **extra):
@@ -405,21 +410,30 @@ def registrar_horas(app, con, ejecutar, volver):
     app.jinja_env.globals.update(ETIQUETAS_TIPO_HORA=horas.ETIQUETAS_TIPO)
 
     def _expedientes_abiertos():
-        return con.execute("SELECT id, codigo, titulo FROM expedientes WHERE estado IN ('presupuesto', 'encargo')"
-                           " ORDER BY codigo DESC").fetchall()
+        sql_alcance, params = us.filtro_expedientes(con, bd.usuario_actual.get())
+        return con.execute("SELECT e.id, e.codigo, e.titulo FROM expedientes e WHERE e.estado IN ('presupuesto',"
+                           " 'encargo')" + sql_alcance + " ORDER BY e.codigo DESC", params).fetchall()
 
     @app.get("/horas")
     def horas_pantalla():
+        from . import permisos
+
         hoy = date.today()
         mes = request.args.get("mes") or hoy.strftime("%Y-%m")
         persona = request.args.get("persona") or ""
+        usuario = bd.usuario_actual.get()
+        solo_suyo = us.expedientes_visibles(con, usuario) is not None
+        equipo = horas.equipo(con)
+        if solo_suyo:       # solo ve y apunta sus propios partes, sin resúmenes del estudio
+            persona = permisos.persona_propia(con, usuario) or "-"
+            equipo = [p for p in equipo if p["id"] == persona]
         return render_template(
-            "horas.html", hoy=hoy.isoformat(), mes=mes, persona=persona, equipo=horas.equipo(con),
+            "horas.html", hoy=hoy.isoformat(), mes=mes, persona=persona, equipo=equipo,
             expedientes=_expedientes_abiertos(),
             actividades=con.execute("SELECT * FROM actividades WHERE activo = 1 ORDER BY codigo").fetchall(),
             partes=horas.partes(con, persona_id=persona or None, mes=mes),
-            resumen=horas.resumen_mensual(con, int(mes[:4])), calibracion=horas.calibracion(con),
-            anio=int(mes[:4]))
+            resumen=None if solo_suyo else horas.resumen_mensual(con, int(mes[:4])),
+            calibracion=None if solo_suyo else horas.calibracion(con), anio=int(mes[:4]))
 
     @app.post("/horas")
     def horas_registrar():
@@ -649,7 +663,9 @@ def registrar_costes_obras(app, con, ejecutar, volver):
                                           Decimal(str(o["iva_pct"]))) / Decimal(str(o["superficie"]))
             muni = pem.municipios().get(o["codigo_ine"]) if o["codigo_ine"] else None
             filas.append({**dict(o), "pem_m2": pem_m2, "municipio": muni["municipio"].title() if muni else ""})
-        expedientes = con.execute("SELECT id, codigo, titulo FROM expedientes ORDER BY codigo DESC").fetchall()
+        sql_alcance, params = us.filtro_expedientes(con, bd.usuario_actual.get())
+        expedientes = con.execute("SELECT e.id, e.codigo, e.titulo FROM expedientes e WHERE 1 = 1" + sql_alcance
+                                  + " ORDER BY e.codigo DESC", params).fetchall()
         return render_template("costes_obras.html", obras=filas, expedientes=expedientes, exp_sel=exp_sel,
                                hoy=date.today().strftime("%Y-%m"), COSTES=costes, PEM=pem)
 
