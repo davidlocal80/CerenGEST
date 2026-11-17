@@ -122,8 +122,7 @@ AREAS = [
         ("Datos del estudio", "estudio", ("estudio", "categorias", "copia", "exportar"), ""),
         ("Calculadora y tarifas anuales", "calculadora_config", ("calculadora",), ""),
         ("Bancos y socios", "contabilidad_bolsas", ("contabilidad_bolsas",), ""),
-        ("Técnicos", "tecnicos", ("tecnico",), ""),
-        ("Equipo y coste hora", "equipo_pantalla", ("equipo",), ""),
+        ("Personas del estudio", "personas_estudio", ("personas", "tecnico", "equipo"), ""),
         ("Costes de obras", "costes_obras", ("costes_obras",), ""),
         ("Este equipo (carpetas)", "este_equipo", ("este_equipo",), ""),
         ("Usuarios y permisos", "usuarios_pantalla", ("usuario",), ""),
@@ -438,11 +437,6 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                                cambios=historial.de_fila(con, "terceros", id_tercero))
 
     # --- Técnicos ---
-    @app.get("/tecnicos")
-    def tecnicos():
-        filas = con.execute("SELECT * FROM tecnicos ORDER BY interno DESC, nombre COLLATE NOCASE").fetchall()
-        return render_template("tecnicos.html", tecnicos=filas)
-
     @app.post("/tecnicos/nuevo")
     def tecnico_nuevo():
         datos = {k: v for k, v in form("nombre", "nif", "titulacion", "colegio", "num_colegiado").items() if v}
@@ -837,6 +831,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     fase2.registrar_costes_obras(app, con, ejecutar, volver)
     fase2.registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
     fase2.registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
+    from . import personas_web
+
+    personas_web.registrar(app, con, ejecutar, volver)
     from . import contabilidad_web
 
     contabilidad_web.registrar(app, con, ejecutar, volver)

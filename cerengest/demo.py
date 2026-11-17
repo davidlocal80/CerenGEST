@@ -8,6 +8,7 @@ from . import contabilidad as cont
 from . import entidad
 from . import expedientes as exp
 from . import terceros as ter
+from .bd import transaccion
 from .contabilidad import Linea
 
 ID_DEMO = "demo"
@@ -90,6 +91,10 @@ def completar_demo_fase2(con, id_vivienda: str | None = None, id_cee: str | None
     calc.cargar_configuracion_inicial(con)
     yo = horas.crear_persona(con, "Arquitecto del estudio", "Arquitecto titular", 30, "31,50")
     colab = horas.crear_persona(con, "Delineante (ejemplo)", "Delineación", 20, "25")
+    # P3: el arquitecto del estudio también firma (su ficha de técnico, enlazada)
+    with transaccion(con):
+        con.execute("UPDATE tecnicos SET persona_id = ? WHERE interno = 1 AND nombre = 'Arquitecto del estudio'",
+                    (yo,))
     dia = lambda n: (date.today() - timedelta(days=n)).isoformat()  # noqa: E731
     horas.registrar(con, dia(2), yo, "1,5", actividad="GESTION", nota="Facturas y correo")
     horas.registrar(con, dia(3), yo, 2, actividad="COMERCIAL", nota="Visita a cliente")

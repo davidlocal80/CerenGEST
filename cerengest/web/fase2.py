@@ -451,21 +451,6 @@ def registrar_horas(app, con, ejecutar, volver):
         ejecutar(horas.borrar, con, id_parte, ok="Parte borrado.")
         return volver()
 
-    @app.get("/equipo")
-    def equipo_pantalla():
-        return render_template("equipo.html", equipo=horas.equipo(con, solo_activos=False))
-
-    @app.post("/equipo")
-    def equipo_guardar():
-        f = request.form
-        if f.get("id"):
-            ejecutar(horas.modificar_persona, con, f["id"], rol=f.get("rol", ""), horas_semana=f.get("horas_semana"),
-                     coste_hora=f.get("coste_hora", ""), activo=bool(f.get("activo")), ok="Guardado.")
-        else:
-            ejecutar(horas.crear_persona, con, f.get("nombre", ""), f.get("rol"), f.get("horas_semana") or 40,
-                     f.get("coste_hora") or None, ok="Persona añadida al equipo.")
-        return volver()
-
 
 def registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas=None, carpeta_documentos=None):
     """Datos del estudio y generación de documentos desde plantillas Word."""

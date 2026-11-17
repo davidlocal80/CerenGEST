@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block titulo %}Personas del estudio{% endblock %}
+{% block contenido %}
+<h1>Personas del estudio</h1>
+<p class="sub">Quién trabaja en el estudio (apunta horas), quién firma y con qué colaboradores externos se cuenta.
+  El coste de cada persona por año está en <a href="{{ url_for('calculadora_config') }}#coste-hora">Calculadora y tarifas anuales</a>;
+  el usuario de cada una, en <a href="{{ url_for('usuarios_pantalla') }}">Usuarios y permisos</a>.</p>
+
+<h2>Personas del estudio</h2>
+<p class="sub">Apuntan horas. Las horas semanales son su jornada; la planificación les aplica la parte facturable de su coste anual.
+  Si además firman, marca «Firma» y escribe sus datos de colegiación.</p>
+{% for p in equipo %}
+<details class="panel">
+  <summary><strong>{{ p.nombre }}</strong>{% if p.rol %} · {{ p.rol }}{% endif %} · {{ p.horas_semana | numero }} h/semana
+    {% if p.tecnico_id %}· <span class="etiqueta encargo">Firma</span> {{ p.titulacion or '' }}{% if p.colegio %}, {{ p.colegio }}{% endif %}{% if p.num_colegiado %} nº {{ p.num_colegiado }}{% endif %}{% endif %}
+    {% if p.usuario_nombre %}· usuario {{ p.usuario_nombre }}{% endif %}
+    {% if not p.activo %}· <span class="etiqueta">Ya no está</span>{% endif %}</summary>
+  <form method="post" action="{{ url_for('personas_guardar', id_persona=p.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label>Rol<input name="rol" value="{{ p.rol or '' }}" placeholder="Arquitecto, delineación…"></label>
+      <label>Horas semanales<input name="horas_semana" value="{{ p.horas_semana | numero }}"></label>
+      <label class="check"><input type="checkbox" name="activo" value="1" {{ 'checked' if p.activo }}> Sigue en el estudio</label>
+      <label class="check"><input type="checkbox" name="firma" value="1" {{ 'checked' if p.tecnico_id }}> Firma</label>
+      <label>Titulación<input name="titulacion" value="{{ p.titulacion or '' }}" placeholder="Arquitecto"></label>
+      <label>Colegio<input name="colegio" value="{{ p.colegio or '' }}" placeholder="COA Granada"></label>
+      <label>Nº de colegiado<input name="num_colegiado" value="{{ p.num_colegiado or '' }}"></label>
+      <label>NIF<input name="nif" value="{{ p.nif or '' }}"></label>
+    </div>
+    <p><button class="primario">Guardar</button></p>
+  </form>
+</details>
+{% else %}
+<p class="sub">Todavía no hay nadie.</p>
+{% endfor %}
+
+<details class="panel" {{ 'open' if not equipo }}>
+  <summary>Añadir persona del estudio</summary>
+  <form method="post" action="{{ url_for('personas_nueva') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label>Nombre<input name="nombre" required></label>
+      <label>Rol<input name="rol" placeholder="Arquitecto, delineación…"></label>
+      <label>Horas semanales<input name="horas_semana" value="40"></label>
+      <label class="check"><input type="checkbox" name="firma" value="1"> Firma</label>
+      <label>Titulación<input name="titulacion"></label>
+      <label>Colegio<input name="colegio"></label>
+      <label>Nº de colegiado<input name="num_colegiado"></label>
+      <label>NIF<input name="nif"></label>
+    </div>
+    <p><button class="primario">Añadir</button></p>
+  </form>
+</details>
+
+{% if sin_enlazar %}
+<h2>Técnicos del estudio sin enlazar</h2>
+<div class="aviso importante">Estos técnicos firman como «del estudio» pero no se sabe qué persona son (el nombre no coincide
+  o coincide con más de una). Elige a quién corresponden.</div>
+<div class="tabla"><table>
+  <tr><th>Técnico</th><th>Titulación</th><th>Es la persona</th></tr>
+  {% for t in sin_enlazar %}
+  <tr><td>{{ t.nombre }}</td><td>{{ t.titulacion or '' }}</td>
+    <td><form method="post" action="{{ url_for('personas_enlazar', id_tecnico=t.id) }}" class="fila">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <select name="persona_id" aria-label="Persona de {{ t.nombre }}"><option value="">—</option>
+        {% for p in equipo if not p.tecnico_id %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}</select>
+      <button>Enlazar</button></form></td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+
+<h2 id="externos">Colaboradores externos</h2>
+<p class="sub">Técnicos que firman con el estudio sin ser del estudio: no apuntan horas. En cada expediente se eligen de aquí.</p>
+<div class="tabla"><table>
+  <tr><th>Nombre</th><th>Titulación</th><th>Colegio</th><th>Nº colegiado</th><th></th></tr>
+  {% for t in externos %}
+  <tr class="{{ '' if t.activo else 'anulado' }}"><td>{{ t.nombre }}</td><td>{{ t.titulacion or '' }}</td><td>{{ t.colegio or '' }}</td>
+    <td>{{ t.num_colegiado or '' }}</td>
+    <td><form method="post" action="{{ url_for('personas_tecnico_activo', id_tecnico=t.id) }}">
+      <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="activo" value="{{ 0 if t.activo else 1 }}">
+      <button class="enlace">{{ 'Dar de baja' if t.activo else 'Volver a dar de alta' }}</button></form></td></tr>
+  {% else %}
+  <tr><td colspan="5" class="sub">Ninguno.</td></tr>
+  {% endfor %}
+</table></div>
+<details class="panel">
+  <summary>Añadir colaborador externo</summary>
+  <form method="post" action="{{ url_for('personas_colaborador') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label>Nombre<input name="nombre" required></label>
+      <label>Titulación<input name="titulacion" placeholder="Arquitecto técnico"></label>
+      <label>Colegio<input name="colegio" placeholder="COAAT Granada"></label>
+      <label>Nº de colegiado<input name="num_colegiado"></label>
+      <label>NIF<input name="nif"></label>
+    </div>
+    <p><button class="primario">Añadir</button></p>
+  </form>
+</details>
+
+<h2 id="festivos">Festivos de {{ anio }}</h2>
+<form method="get" action="{{ url_for('personas_estudio') }}#festivos" class="fila">
+  <label>Año <input name="anio" value="{{ anio }}" size="5" data-enviar-al-cambiar></label></form>
+<p class="sub">Días que no se trabaja en el estudio. Se escriben a mano o se copian del año anterior.</p>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Festivo</th><th></th></tr>
+  {% for f in festivos %}
+  <tr><td>{{ f.fecha | fecha }}</td><td>{{ f.nombre }}</td>
+    <td><form method="post" action="{{ url_for('personas_festivo_quitar') }}">
+      <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="fecha" value="{{ f.fecha }}">
+      <button class="enlace" title="Quitar">×</button></form></td></tr>
+  {% else %}
+  <tr><td colspan="3" class="sub">No hay festivos en {{ anio }}.
+    <form method="post" action="{{ url_for('personas_festivos_copiar') }}" style="display:inline">
+      <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="anio" value="{{ anio }}">
+      <button>Copiar los de {{ anio - 1 }}</button></form></td></tr>
+  {% endfor %}
+</table></div>
+<form method="post" action="{{ url_for('personas_festivo') }}" class="fila" style="margin-top:8px">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Fecha <input type="date" name="fecha" required></label>
+  <label>Nombre <input name="nombre" placeholder="Fiesta local" required></label>
+  <button class="primario">Añadir festivo</button>
+</form>
+
+<h2 id="ausencias">Ausencias</h2>
+<p class="sub">Vacaciones, bajas y formación de cada persona. La planificación no le asigna trabajo esos días.</p>
+<div class="tabla"><table>
+  <tr><th>Persona</th><th>Desde</th><th>Hasta</th><th>Motivo</th><th>Nota</th><th></th></tr>
+  {% for a in ausencias %}
+  <tr><td>{{ a.persona }}</td><td>{{ a.desde | fecha }}</td><td>{{ a.hasta | fecha }}</td>
+    <td>{{ MOTIVOS_AUSENCIA[a.motivo] }}</td><td>{{ a.nota or '' }}</td>
+    <td><form method="post" action="{{ url_for('personas_ausencia_quitar', id_ausencia=a.id) }}">
+      <input type="hidden" name="_token" value="{{ token }}"><button class="enlace" title="Quitar">×</button></form></td></tr>
+  {% else %}
+  <tr><td colspan="6" class="sub">Ninguna desde hace un mes.</td></tr>
+  {% endfor %}
+</table></div>
+{% if equipo %}
+<form method="post" action="{{ url_for('personas_ausencia') }}" class="fila" style="margin-top:8px">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Persona <select name="persona_id" required><option value="">—</option>
+    {% for p in equipo if p.activo %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}</select></label>
+  <label>Desde <input type="date" name="desde" required></label>
+  <label>Hasta <input type="date" name="hasta"></label>
+  <label>Motivo <select name="motivo">{% for k, v in MOTIVOS_AUSENCIA.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+  <label>Nota <input name="nota"></label>
+  <button class="primario">Apuntar</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -50,6 +50,7 @@ MODULO_DE_PREFIJO = {
     "categorias": "configuracion",
     "tecnico": "configuracion",
     "equipo": "configuracion",
+    "personas": "configuracion",
     "este_equipo": "configuracion",
     "estudio": "configuracion",
     "usuario": "configuracion",

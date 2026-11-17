@@ -112,3 +112,28 @@ def test_coste_hora_de_una_persona(con):
     with pytest.raises(DatoInvalido) as e:
         personas.guardar_coste(con, id_p, 2027, "1000", "1760", "120")
     assert e.value.campo == "pct_facturable"
+
+
+def test_pantalla_de_personas_y_sus_formularios(tmp_path, copia_demo, entrar):
+    from cerengest.web import crear_app
+
+    con, rec = copia_demo(tmp_path)
+    app = crear_app(con, rec)
+    c = entrar(app)
+    html = c.get("/personas", headers={"Host": "127.0.0.1"}).get_data(as_text=True)
+    assert "Personas del estudio" in html and "Aparejadora colaboradora" in html
+    assert "Técnicos del estudio sin enlazar" not in html           # la demo ya viene enlazada
+    import re
+    token = re.search(r'name="_token" value="([^"]+)"', html).group(1)
+    post = lambda url, **d: c.post(url, data={"_token": token, **d}, headers={"Host": "127.0.0.1"})  # noqa: E731
+    assert post("/personas/nueva", nombre="Lucía", horas_semana="20", firma="1", titulacion="Arquitecta"
+                ).status_code == 302
+    id_p = con.execute("SELECT id FROM personas_equipo WHERE nombre = 'Lucía'").fetchone()[0]
+    assert con.execute("SELECT titulacion FROM tecnicos WHERE persona_id = ?", (id_p,)).fetchone()[0] == "Arquitecta"
+    post("/personas/festivos", fecha="2027-05-01", nombre="Trabajo")
+    post("/personas/ausencias", persona_id=id_p, desde="2027-05-03", hasta="2027-05-07", motivo="vacaciones")
+    post("/personas/colaborador", nombre="Ingeniero externo")
+    assert personas.festivos(con, 2027)[0]["nombre"] == "Trabajo"
+    assert len(personas.ausencias(con, id_p)) == 1
+    assert "Ingeniero externo" in [t["nombre"] for t in personas.colaboradores_externos(con)]
+    assert c.get("/tecnicos", headers={"Host": "127.0.0.1"}).status_code == 302

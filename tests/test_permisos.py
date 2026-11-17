@@ -112,8 +112,8 @@ def test_colaborador_ve_solo_lo_suyo(colaborador, entrar):
     presupuesto_ajeno = con.execute("SELECT id FROM presupuestos WHERE expediente_id = ?", (d["e2"],)).fetchone()[0]
     assert c.get(f"/presupuestos/{presupuesto_ajeno}").status_code == 403      # sin honorarios
     # fuera de su módulo: nada de contabilidad, configuración ni clientes, ni por dirección escrita
-    for url in ["/contabilidad", "/terceros", "/terceros/buscar?q=a", "/estudio", "/equipo", "/presupuestos",
-                "/contabilidad/modelos", "/recibidos", "/este-equipo", "/tecnicos"]:
+    for url in ["/contabilidad", "/terceros", "/terceros/buscar?q=a", "/estudio", "/personas", "/presupuestos",
+                "/contabilidad/modelos", "/recibidos", "/este-equipo"]:
         assert c.get(url).status_code == 403, url
     inicio = c.get("/").get_data(as_text=True)
     assert "E26_001" in inicio and "E26_002" not in inicio and "Saldo en bancos" not in inicio

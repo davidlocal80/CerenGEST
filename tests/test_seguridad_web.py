@@ -19,7 +19,7 @@ def web(tmp_path, copia_demo, entrar):
     con.close()
 
 
-def _token(c, url="/tecnicos"):
+def _token(c, url="/personas"):
     return re.search(r'name="_token" value="([^"]+)"', c.get(url, headers=HOST).get_data(as_text=True)).group(1)
 
 
@@ -42,9 +42,9 @@ def test_post_desde_otro_origen_se_rechaza(web):
 def test_volver_solo_a_paginas_propias(web):
     _, c, _ = web
     token = _token(c)
-    r = c.post("/tecnicos/nuevo", headers={**HOST, "Referer": "http://127.0.0.1/tecnicos?x=1"},
+    r = c.post("/tecnicos/nuevo", headers={**HOST, "Referer": "http://127.0.0.1/personas?x=1"},
                data={"_token": token, "nombre": "Uno"})
-    assert r.headers["Location"].endswith("/tecnicos?x=1")
+    assert r.headers["Location"].endswith("/personas?x=1")
     r = c.post("/tecnicos/nuevo", headers={**HOST, "Referer": "http://malo.example.com/robar"},
                data={"_token": token, "nombre": "Dos"})
     assert "malo" not in r.headers["Location"] and r.headers["Location"].endswith("/")

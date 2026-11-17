@@ -27,7 +27,7 @@ def _cliente(app):
 
 def test_sin_sesion_no_se_ve_nada(app):
     c = _cliente(app)
-    for url in ["/", "/terceros", "/contabilidad", "/equipo"]:
+    for url in ["/", "/terceros", "/contabilidad", "/personas"]:
         r = c.get(url)
         assert r.status_code == 403 and "acceso directo" in r.get_data(as_text=True)
         assert "María" not in r.get_data(as_text=True)

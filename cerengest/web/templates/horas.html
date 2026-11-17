@@ -5,7 +5,7 @@
 <p class="sub">Una línea por persona, día y expediente (o actividad de gestión).</p>
 
 {% if not equipo %}
-<div class="aviso importante">Primero añade a las personas que apuntan horas en <a href="{{ url_for('equipo_pantalla') }}">Equipo</a>.</div>
+<div class="aviso importante">Primero añade a las personas que apuntan horas en <a href="{{ url_for('personas_estudio') }}">Personas del estudio</a>.</div>
 {% else %}
 <form class="panel" method="post" action="{{ url_for('horas_registrar') }}">
   <input type="hidden" name="_token" value="{{ token }}">
