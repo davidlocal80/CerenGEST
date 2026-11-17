@@ -10,7 +10,7 @@
 <form method="post" action="{{ url_for('calculadora_coste_copiar') }}" class="fila">
   <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="anio" value="{{ anio }}">
   {% if heredado_dir or heredado_ind %}<span class="sub">{{ anio }} usa los costes de
-    {{ coste.origen[1] if heredado_dir else coste.anio_indirectos }}. Para cambiarlos en {{ anio }}, cópialos primero.</span>{% endif %}
+    {{ coste.origen[1] if heredado_dir else coste.anio_indirectos }}. Al guardar un cambio, se copian todos a {{ anio }}.</span>{% endif %}
   <button>Copiar del año anterior</button>
 </form>
 {% endif %}
@@ -28,17 +28,9 @@
     {% endfor %}
   </table></div>
   {% endif %}
-  {% if coste.heredados %}
-  <p class="sub">Costes de {{ coste.origen[1] }} (valen para {{ anio }} mientras no los copies):</p>
-  <div class="tabla"><table>
-    <tr><th>Persona</th><th class="num">Coste anual</th><th class="num">Jornada (h/año)</th><th class="num">Facturable</th><th class="num">Coste hora</th></tr>
-    {% for c in coste.heredados %}
-    <tr><td>{{ c.nombre }}</td><td class="num">{{ c.coste_anual_cent | euros }}</td><td class="num">{{ c.jornada_h | numero }}</td>
-      <td class="num">{{ c.pct_facturable | pct }}</td><td class="num">{{ c.coste_hora | eur }}</td></tr>
-    {% endfor %}
-  </table></div>
-  {% else %}
-  {% for c in coste.directos_propios %}<form id="cp-{{ c.persona_id }}" method="post" action="{{ url_for('calculadora_coste_persona') }}">
+  {% set directos = coste.directos_propios or coste.heredados %}
+  {% if coste.heredados %}<p class="sub">Costes de {{ coste.origen[1] }}: al guardar un cambio se copian a {{ anio }}.</p>{% endif %}
+  {% for c in directos %}<form id="cp-{{ c.persona_id }}" method="post" action="{{ url_for('calculadora_coste_persona') }}">
     <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="anio" value="{{ anio }}">
     <input type="hidden" name="persona_id" value="{{ c.persona_id }}"></form>{% endfor %}
   {% for p in coste.sin_coste %}<form id="cp-{{ p.id }}" method="post" action="{{ url_for('calculadora_coste_persona') }}">
@@ -46,7 +38,7 @@
     <input type="hidden" name="persona_id" value="{{ p.id }}"></form>{% endfor %}
   <div class="tabla"><table>
     <tr><th>Persona</th><th class="num">Coste anual (€)</th><th class="num">Jornada (h/año)</th><th class="num">Facturable (%)</th><th class="num">Coste hora</th><th></th></tr>
-    {% for c in coste.directos_propios %}{% set f = 'cp-' ~ c.persona_id %}
+    {% for c in directos %}{% set f = 'cp-' ~ c.persona_id %}
     <tr><td>{{ c.nombre }}</td>
       <td class="num"><input form="{{ f }}" name="coste_anual" value="{{ (c.coste_anual_cent / 100) | numero }}" size="9" aria-label="Coste anual de {{ c.nombre }}"></td>
       <td class="num"><input form="{{ f }}" name="jornada_h" value="{{ c.jornada_h | numero }}" size="6" aria-label="Jornada de {{ c.nombre }}"></td>
@@ -63,7 +55,6 @@
       <td></td><td><button form="{{ f }}">Poner</button></td></tr>
     {% endfor %}
   </table></div>
-  {% endif %}
   <p class="sub">Coste hora de una persona = coste anual ÷ (jornada × parte facturable). Las personas se dan de alta en
     <a href="{{ url_for('personas_estudio') }}">Personas del estudio</a>.</p>
 </div>
@@ -78,28 +69,21 @@
   <div class="tabla"><table>
     <tr><th>Concepto</th><th class="num">Importe (€)</th><th>Cada</th><th class="num">Al año</th><th></th></tr>
     {% for c in coste.indirectos %}{% set f = 'ci-' ~ c.id %}
-    <tr>{% if heredado_ind %}
-      <td>{{ c.concepto }}</td><td class="num">{{ c.importe | eur }}</td><td>{{ c.periodicidad }}</td><td class="num">{{ c.anual | eur }}</td><td></td>
-      {% else %}
+    <tr>
       <td><input form="{{ f }}" name="concepto" value="{{ c.concepto }}" size="30" aria-label="Concepto"></td>
       <td class="num"><input form="{{ f }}" name="importe" value="{{ c.importe | numero }}" size="7" aria-label="Importe de {{ c.concepto }}"></td>
       <td><select form="{{ f }}" name="periodicidad" aria-label="Periodicidad de {{ c.concepto }}">{% for p in coste.periodicidades %}<option {{ 'selected' if p == c.periodicidad }}>{{ p }}</option>{% endfor %}</select></td>
       <td class="num">{{ c.anual | eur }}</td>
       <td style="white-space:nowrap"><button form="{{ f }}">Guardar</button>
-        <button form="{{ f }}" class="enlace" name="quitar" value="1" title="Quitar">×</button></td>
-      {% endif %}</tr>
+        <button form="{{ f }}" class="enlace" name="quitar" value="1" title="Quitar">×</button></td></tr>
     {% endfor %}
-    {% if not heredado_ind %}
     <tr><td><input form="ci-nuevo" name="concepto" size="30" placeholder="Nuevo concepto" aria-label="Nuevo concepto"></td>
       <td class="num"><input form="ci-nuevo" name="importe" size="7" aria-label="Importe del nuevo concepto"></td>
       <td><select form="ci-nuevo" name="periodicidad" aria-label="Periodicidad del nuevo concepto">{% for p in coste.periodicidades %}<option>{{ p }}</option>{% endfor %}</select></td>
       <td></td><td><button form="ci-nuevo" class="primario">Añadir</button></td></tr>
-    {% endif %}
   </table></div>
-  {% if not heredado_ind %}
   <p>{% if coste.propuesta is none %}<a href="{{ url_for('calculadora_config', anio=anio, propuesta=1) }}#coste-hora">Proponer desde la contabilidad de {{ anio - 1 }}</a>
     {% else %}<a href="{{ url_for('calculadora_config', anio=anio) }}#coste-hora">Cerrar la propuesta</a>{% endif %}</p>
-  {% endif %}
 </div>
 
 {% if coste.propuesta is not none %}
@@ -107,12 +91,11 @@
   <h3 style="margin-top:0">Propuesta desde la contabilidad de {{ anio - 1 }}</h3>
   <p class="sub">Lo gastado en {{ anio - 1 }} por tipo de gasto, al lado de lo que hay ahora (importes al año). Nada cambia hasta que
     aceptes una línea; al aceptarla queda como importe anual.</p>
-  {% if heredado_ind %}<div class="aviso importante">Para aceptar líneas, copia antes los costes a {{ anio }}.</div>{% endif %}
   <div class="tabla"><table>
     <tr><th>Concepto</th><th class="num">Ahora</th><th class="num">Gastado en {{ anio - 1 }}</th><th></th></tr>
     {% for l in coste.propuesta %}
     <tr><td>{{ l.concepto }}</td><td class="num">{{ l.actual_cent | euros }}</td><td class="num">{{ l.propuesto_cent | euros }}</td>
-      <td>{% if l.propuesto_cent and l.propuesto_cent != l.actual_cent and l.clave != 'asesoria' and not heredado_ind %}
+      <td>{% if l.propuesto_cent and l.propuesto_cent != l.actual_cent and l.clave != 'asesoria' %}
         <form method="post" action="{{ url_for('calculadora_coste_aceptar') }}" data-confirmar="¿Poner {{ l.propuesto_cent | euros }} al año en «{{ l.concepto }}»?">
           <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="anio" value="{{ anio }}">
           <input type="hidden" name="clave" value="{{ l.clave }}"><input type="hidden" name="importe_cent" value="{{ l.propuesto_cent }}">
@@ -136,7 +119,7 @@
         <td class="sub">{{ 'apuntado a expedientes' if p.en_encargos else '' }}</td></tr>
       {% endfor %}
     </table></div>
-    {% if not heredado_ind %}<p><button>Poner lo marcado como asesoría</button></p>{% endif %}
+    <p><button>Poner lo marcado como asesoría</button></p>
   </form>
   {% endif %}
 </div>

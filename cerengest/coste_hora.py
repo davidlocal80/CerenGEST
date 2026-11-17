@@ -3,8 +3,9 @@
 - **Costes directos:** los de cada persona del estudio (`personas_coste`). Si ningún año hasta el pedido tiene
   costes por persona, se usan las filas de partida de la calculadora (`calc_coste_personal`), como antes de P3.
 - **Costes indirectos:** `calc_coste_indirecto` (concepto, importe, periodicidad).
-- Un año sin datos usa los del último año anterior que los tenga (igual que los precios). Para cambiarlos en un año
-  nuevo, primero se copian del anterior: así nunca queda un año con solo una parte de las filas.
+- Un año sin datos usa los del último año anterior que los tenga (igual que los precios). Se editan igual: al
+  guardar el primer cambio de un año que hereda, se copian antes todas las filas del año de origen (P3B), así nunca
+  queda un año con solo una parte de las filas.
 - «Proponer desde la contabilidad»: suma lo gastado en el año por tipo de cuenta y lo enseña junto a lo actual.
   Solo se cambia lo que se acepta, línea a línea.
 """
@@ -127,18 +128,33 @@ def copiar_del_anterior(con, anio: int) -> dict[str, int]:
     return hechos
 
 
-def _exigir_anio_propio(con, tabla: str, anio: int) -> None:
-    """No se crea un año con solo una parte de las filas: si hereda de otro, que se copie antes."""
-    if (not con.execute(f"SELECT 1 FROM {tabla} WHERE anio = ?", (anio,)).fetchone()
-            and con.execute(f"SELECT 1 FROM {tabla} WHERE anio < ?", (anio,)).fetchone()):
-        raise DatoInvalido(f"{anio} usa los costes de un año anterior: cópialos primero con «Copiar del año anterior».")
+def hereda(con, tabla: str, anio: int) -> bool:
+    return (not con.execute(f"SELECT 1 FROM {tabla} WHERE anio = ?", (anio,)).fetchone()
+            and con.execute(f"SELECT 1 FROM {tabla} WHERE anio < ?", (anio,)).fetchone() is not None)
+
+
+def _exigir_anio_propio(con, tabla: str, anio: int) -> bool:
+    """Un año que hereda de otro se copia entero antes de cambiar nada (P3B). Devuelve si ha copiado."""
+    if hereda(con, tabla, anio):
+        copiar_del_anterior(con, anio)
+        return True
+    return False
 
 
 def guardar_coste_persona(con, persona_id: str, anio: int, coste_anual, jornada_h, pct_facturable) -> None:
     from . import personas
 
-    _exigir_anio_propio(con, "personas_coste", anio)
-    personas.guardar_coste(con, persona_id, anio, coste_anual, jornada_h, pct_facturable)
+    with transaccion(con):
+        _exigir_anio_propio(con, "personas_coste", anio)
+        personas.guardar_coste(con, persona_id, anio, coste_anual, jornada_h, pct_facturable)
+
+
+def quitar_coste_persona(con, persona_id: str, anio: int) -> None:
+    from . import personas
+
+    with transaccion(con):
+        _exigir_anio_propio(con, "personas_coste", anio)
+        personas.quitar_coste(con, persona_id, anio)
 
 
 def guardar_indirecto(con, id_fila: str | None, anio: int, concepto: str, importe, periodicidad: str) -> str:
@@ -158,9 +174,14 @@ def guardar_indirecto(con, id_fila: str | None, anio: int, concepto: str, import
     valor = valor.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     with transaccion(con):
         if id_fila:
-            fila = con.execute("SELECT anio FROM calc_coste_indirecto WHERE id = ?", (id_fila,)).fetchone()
-            if fila is None or fila[0] != anio:
-                raise DatoInvalido("Ese concepto no es de este año.")
+            fila = con.execute("SELECT * FROM calc_coste_indirecto WHERE id = ?", (id_fila,)).fetchone()
+            if fila is None:
+                raise DatoInvalido("Ese concepto ya no existe.")
+            if fila["anio"] != anio:
+                # Fila heredada: se copia el año entero y se cambia su copia.
+                if fila["anio"] != anio_indirectos(con, anio) or not _exigir_anio_propio(con, "calc_coste_indirecto", anio):
+                    raise DatoInvalido("Ese concepto no es de este año.")
+                id_fila = _copia_de(con, fila, anio)
             con.execute("UPDATE calc_coste_indirecto SET concepto = ?, importe = ?, periodicidad = ? WHERE id = ?",
                         (concepto, float(valor), periodicidad, id_fila))
             return id_fila
@@ -171,8 +192,26 @@ def guardar_indirecto(con, id_fila: str | None, anio: int, concepto: str, import
         return id_fila
 
 
-def quitar_indirecto(con, id_fila: str) -> None:
+def _copia_de(con, fila, anio: int) -> str:
+    """La fila de `anio` que se copió de `fila` (mismo concepto, importe y periodicidad)."""
+    copia = con.execute("SELECT id FROM calc_coste_indirecto WHERE anio = ? AND concepto = ? AND importe = ?"
+                        " AND periodicidad = ? ORDER BY rowid LIMIT 1",
+                        (anio, fila["concepto"], fila["importe"], fila["periodicidad"])).fetchone()
+    if copia is None:
+        raise DatoInvalido("No se ha encontrado la copia de ese concepto.")
+    return copia[0]
+
+
+def quitar_indirecto(con, id_fila: str, anio: int | None = None) -> None:
+    """Quita un concepto. Si es de un año anterior que `anio` hereda, se copia el año y se quita de la copia."""
     with transaccion(con):
+        fila = con.execute("SELECT * FROM calc_coste_indirecto WHERE id = ?", (id_fila,)).fetchone()
+        if fila is None:
+            return
+        if anio is not None and fila["anio"] != anio:
+            if fila["anio"] != anio_indirectos(con, anio) or not _exigir_anio_propio(con, "calc_coste_indirecto", anio):
+                raise DatoInvalido("Ese concepto no es de este año.")
+            id_fila = _copia_de(con, fila, anio)
         con.execute("DELETE FROM calc_coste_indirecto WHERE id = ?", (id_fila,))
 
 

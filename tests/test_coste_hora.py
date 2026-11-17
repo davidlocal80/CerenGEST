@@ -45,10 +45,7 @@ def test_anio_sin_datos_usa_el_anterior_y_hay_que_copiar_para_cambiar(con, dos_p
     _indirectos_2027(con)
     antes = calc.cargar_config(con, 2028).coste_hora
     assert antes == calc.cargar_config(con, 2027).coste_hora
-    with pytest.raises(DatoInvalido):
-        coste_hora.guardar_coste_persona(con, a, 2028, "40.000", "1.760", "75")
-    with pytest.raises(DatoInvalido):
-        coste_hora.guardar_indirecto(con, None, 2028, "Software", "100", "anual")
+    # P3B: un año que hereda se edita directamente; el primer cambio copia antes todo el año de origen.
     hechos = coste_hora.copiar_del_anterior(con, 2028)
     assert hechos == {"personas": 1, "calculadora": 0, "indirectos": 3}
     coste_hora.guardar_coste_persona(con, a, 2028, "40.000", "1.760", "75")
@@ -56,6 +53,29 @@ def test_anio_sin_datos_usa_el_anterior_y_hay_que_copiar_para_cambiar(con, dos_p
     assert calc.cargar_config(con, 2027).coste_hora == antes
     with pytest.raises(DatoInvalido):
         coste_hora.copiar_del_anterior(con, 2028)
+
+
+def test_editar_un_anio_que_hereda_copia_antes_todo(con, dos_personas):
+    a, b = dos_personas
+    coste_hora.guardar_coste_persona(con, a, 2027, "36.000", "1.760", "75")
+    coste_hora.guardar_coste_persona(con, b, 2027, "18.000", "880", "50")
+    _indirectos_2027(con)
+    alquiler = next(f for f in coste_hora.indirectos(con, 2029) if f["concepto"] == "Alquiler")
+    assert alquiler["anio"] == 2027                                     # 2029 hereda de 2027
+    coste_hora.guardar_indirecto(con, alquiler["id"], 2029, "Alquiler", "550", "mensual")
+    filas = {f["concepto"]: f for f in coste_hora.indirectos(con, 2029)}
+    assert {f["anio"] for f in filas.values()} == {2029} and len(filas) == 3
+    assert filas["Alquiler"]["importe"] == 550
+    assert next(f for f in coste_hora.indirectos(con, 2027) if f["concepto"] == "Alquiler")["importe"] == 500
+    assert len(coste_hora.coste_personal(con, 2029)) == 2               # las dos personas, copiadas también
+    # quitar un concepto de un año que hereda
+    seguros = next(f for f in coste_hora.indirectos(con, 2031) if f["concepto"] == "Seguros")
+    coste_hora.quitar_indirecto(con, seguros["id"], 2031)
+    assert [f["concepto"] for f in coste_hora.indirectos(con, 2031)] == ["Alquiler", "Colegio"]
+    assert len(coste_hora.indirectos(con, 2029)) == 3
+    # y una persona
+    coste_hora.guardar_coste_persona(con, b, 2032, "20.000", "880", "50")
+    assert len(coste_hora.coste_personal(con, 2032)) == 2
 
 
 def test_sin_costes_por_persona_se_usan_los_de_partida(con, dos_personas):

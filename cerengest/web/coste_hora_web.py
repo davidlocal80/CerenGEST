@@ -13,10 +13,13 @@ def contexto(con, anio: int, con_propuesta: bool) -> dict:
     origen = coste_hora.origen_directos(con, anio)
     propios = personas.costes(con, anio)
     hay_persona = {f["persona_id"] for f in propios}
+    if not propios and origen and origen[0] == "personas":
+        hay_persona = {f["persona_id"] for f in personas.costes(con, origen[1])}
     anio_ind = coste_hora.anio_indirectos(con, anio)
     return {
         "origen": origen,
         "directos_propios": [{**dict(f), "coste_hora": personas.coste_hora_persona(f)} for f in propios],
+        # Los de un año anterior se enseñan editables: al guardar, se copian a este año (P3B).
         "heredados": ([{**dict(f), "coste_hora": personas.coste_hora_persona(f)}
                        for f in personas.costes(con, origen[1])]
                       if origen and origen[0] == "personas" and origen[1] != anio else []),
@@ -52,24 +55,39 @@ def registrar(app, con, ejecutar, volver):
                   f"{hechos['indirectos']} indirectos.", "ok")
         return _a_coste(anio)
 
+    def _avisar_copia(anio_origen, anio, ok):
+        """Tras el primer cambio en un año que heredaba, dice de dónde se han copiado sus costes (P3B)."""
+        if ok and anio_origen:
+            flash(f"Copiados a {anio} los costes de {anio_origen} para poder cambiarlos.", "ok")
+
+    def _origen_si_hereda(tabla, anio):
+        if not coste_hora.hereda(con, tabla, anio):
+            return None
+        return con.execute(f"SELECT MAX(anio) FROM {tabla} WHERE anio < ?", (anio,)).fetchone()[0]
+
     @app.post("/calculadora/coste/persona")
     def calculadora_coste_persona():
         f, anio = request.form, _anio()
+        origen = _origen_si_hereda("personas_coste", anio)
         if f.get("quitar"):
-            ejecutar(personas.quitar_coste, con, f.get("persona_id", ""), anio, ok="Quitado.")
+            ejecutar(coste_hora.quitar_coste_persona, con, f.get("persona_id", ""), anio, ok="Quitado.")
         else:
-            ejecutar(coste_hora.guardar_coste_persona, con, f.get("persona_id", ""), anio, f.get("coste_anual", ""),
-                     f.get("jornada_h", ""), f.get("pct_facturable", ""), ok="Coste guardado.")
+            _, ok = ejecutar(coste_hora.guardar_coste_persona, con, f.get("persona_id", ""), anio,
+                             f.get("coste_anual", ""), f.get("jornada_h", ""), f.get("pct_facturable", ""),
+                             ok="Coste guardado.")
+            _avisar_copia(origen, anio, ok)
         return _a_coste(anio)
 
     @app.post("/calculadora/coste/indirecto")
     def calculadora_coste_indirecto():
         f, anio = request.form, _anio()
+        origen = _origen_si_hereda("calc_coste_indirecto", anio)
         if f.get("quitar"):
-            ejecutar(coste_hora.quitar_indirecto, con, f.get("id", ""), ok="Concepto quitado.")
+            _, ok = ejecutar(coste_hora.quitar_indirecto, con, f.get("id", ""), anio, ok="Concepto quitado.")
         else:
-            ejecutar(coste_hora.guardar_indirecto, con, f.get("id") or None, anio, f.get("concepto", ""),
-                     f.get("importe", ""), f.get("periodicidad", ""), ok="Guardado.")
+            _, ok = ejecutar(coste_hora.guardar_indirecto, con, f.get("id") or None, anio, f.get("concepto", ""),
+                             f.get("importe", ""), f.get("periodicidad", ""), ok="Guardado.")
+        _avisar_copia(origen, anio, ok)
         return _a_coste(anio)
 
     @app.post("/calculadora/coste/aceptar")
