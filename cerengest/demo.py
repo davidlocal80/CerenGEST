@@ -63,6 +63,7 @@ def crear_demo(carpeta: Path | str):
 
     completar_demo_fase2(con, e1, e2, e3)
     ampliar_demo(con, c1, c2, c3, t1, t2)
+    completar_demo_planificacion(con)
 
     # Contabilidad con operaciones guiadas (como la haría alguien sin formación contable)
     from . import operaciones as op
@@ -224,3 +225,28 @@ def ampliar_demo(con, c1: str, c2: str, c3: str, t1: str, t2: str) -> None:
     presupuesto(e, calc.Entrada(tipo="LICENCIA_DR", modo="tareas", superficie=D(320), km_ida=D(10),
                                 descuento_pct=D("0.10"),
                                 tareas=[calc.tarea_de_catalogo(cfg.catalogo[t]) for t in cfg_t]), "enviado", 6)
+
+
+def completar_demo_planificacion(con) -> None:
+    """P3: festivos, una semana de vacaciones, responsables y plazos para ver la planificación."""
+    from datetime import date, timedelta
+
+    from . import personas
+
+    hoy = date.today()
+    lunes = hoy - timedelta(days=hoy.weekday())
+    for anio in (hoy.year, hoy.year + 1):
+        for mes, dia, nombre in ((1, 1, "Año Nuevo"), (1, 6, "Reyes"), (5, 1, "Fiesta del Trabajo"),
+                                 (8, 15, "Asunción"), (10, 12, "Fiesta Nacional"), (11, 1, "Todos los Santos"),
+                                 (12, 6, "Constitución"), (12, 8, "Inmaculada"), (12, 25, "Navidad")):
+            personas.anadir_festivo(con, date(anio, mes, dia).isoformat(), nombre)
+    yo = con.execute("SELECT id FROM personas_equipo WHERE nombre = 'Arquitecto del estudio'").fetchone()[0]
+    with transaccion(con):
+        con.execute("UPDATE personas_equipo SET horas_semana = 40 WHERE id = ?", (yo,))
+    personas.anadir_ausencia(con, yo, (lunes + timedelta(weeks=2)).isoformat(),
+                             (lunes + timedelta(weeks=2, days=4)).isoformat(), "vacaciones")
+    for codigo, semanas in (("E26_010", 3), ("E26_004", 14)):
+        fila = con.execute("SELECT id FROM expedientes WHERE codigo = ?", (codigo,)).fetchone()
+        if fila:
+            exp.cambiar_planificacion(con, fila[0], responsable_id=yo,
+                                      fecha_entrega=(lunes + timedelta(weeks=semanas, days=4)).isoformat())

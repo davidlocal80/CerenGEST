@@ -128,6 +128,9 @@ def aceptar(con, id_presupuesto: str, fecha: str | None = None) -> None:
         con.execute(
             "UPDATE expedientes SET estado = 'encargo', importe_cent = ?, modificado = ? WHERE id = ?",
             (p["total_cent"], ahora(), p["expediente_id"]))
+        from .carga_trabajo import proponer_al_aceptar
+
+        proponer_al_aceptar(con, id_presupuesto)      # responsable y fecha de entrega, si no los tiene (P3)
         # Hitos: los anteriores pendientes se anulan; el último hito absorbe el redondeo.
         con.execute("UPDATE hitos_facturacion SET estado = 'anulado' WHERE expediente_id = ? AND estado = 'pendiente'",
                     (p["expediente_id"],))

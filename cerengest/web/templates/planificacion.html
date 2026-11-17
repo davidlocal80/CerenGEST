@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block titulo %}Planificación{% endblock %}
+{% block contenido %}
+<h1>Planificación</h1>
+<p class="sub">Reparto de las horas pendientes de cada encargo en la capacidad de su responsable (jornada × parte facturable,
+  sin festivos ni ausencias). Cada cola va por el orden que pongas con ↑ ↓; si no, por fecha de entrega. Los encargos
+  «en paralelo» avanzan cada semana a su ritmo sin hacer esperar a los demás. Pulsa un expediente para cambiar su plazo,
+  sus horas o sus opciones; el plan se recalcula al guardar.</p>
+
+<form method="get" class="fila" style="margin-bottom:12px">
+  <label>Vista<select name="escala" data-enviar-al-cambiar>
+    {% for k, v in escalas.items() %}<option value="{{ k }}" {{ 'selected' if escala == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Persona<select name="persona" data-enviar-al-cambiar><option value="">Todas</option>
+    {% for g in gente if g.activo %}<option value="{{ g.id }}" {{ 'selected' if persona == g.id }}>{{ g.nombre }}</option>{% endfor %}</select></label>
+  <label class="check"><input type="checkbox" name="provisionales" value="1" {{ 'checked' if provisionales }} data-enviar-al-cambiar>
+    Ver los presupuestos enviados (si me los aceptan)</label>
+</form>
+
+{% macro fila(e, g) %}
+{% set d = datos.get(e.id) %}
+<tr id="fila-{{ e.id }}" class="{{ 'gantt-prov' if e.provisional }}">
+  <td class="gantt-orden">{% if g and e.id in g.secuenciales and not e.provisional %}
+    <form method="post" action="{{ url_for('planificacion_mover', id_expediente=e.id) }}">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <button class="enlace" name="direccion" value="subir" title="Antes en la cola" aria-label="Subir {{ e.codigo }}">↑</button><button class="enlace" name="direccion" value="bajar" title="Después en la cola" aria-label="Bajar {{ e.codigo }}">↓</button>
+    </form>{% elif e.paralelo %}<span class="sub" title="En paralelo">∥</span>{% endif %}</td>
+  <td class="gantt-nombre"><a href="{{ url_for('planificacion_pantalla', escala=escala, persona=persona or None, provisionales=1 if provisionales else None, editar=e.id) }}#fila-{{ e.id }}">{{ e.codigo }}</a>
+    <span class="sub">{{ e.titulo }}{% if e.provisional %} · presupuesto enviado{% endif %}</span></td>
+  <td class="num">{{ e.horas_pendientes | horas }}</td>
+  <td>{{ e.fecha_entrega.isoformat() | fecha if e.fecha_entrega }}{% if d and d.fecha_entrega_inicial and e.fecha_entrega and d.fecha_entrega_inicial != e.fecha_entrega.isoformat() %}
+    <br><span class="sub" title="Plazo comprometido al principio">antes {{ d.fecha_entrega_inicial | fecha }}</span>{% endif %}</td>
+  <td>{{ e.fin.isoformat() | fecha if e.fin }}</td>
+  <td>{% if e.aviso %}<span class="etiqueta {{ 'rechazado' if e.aviso in ('retraso', 'sin_fin') else ('encargo' if e.aviso == 'ajustado' else 'terminado') }}">{{ avisos[e.aviso] }}{% if e.holgura is not none and e.holgura < 0 %} {{ -e.holgura }} d{% endif %}</span>{% endif %}</td>
+  {% for c in columnas %}{% set h = horas_en(e, c) %}
+  <td class="gantt-celda{{ ' gantt-barra' if h }}{{ ' gantt-tarde' if h and e.aviso == 'retraso' }}" title="{{ c.etiqueta }}{% if h %}: {{ h | horas }} h{% endif %}">{% if c.contiene(e.fecha_entrega) %}<span class="gantt-entrega" title="Entrega {{ e.fecha_entrega.isoformat() | fecha }}">◆</span>{% endif %}</td>
+  {% endfor %}
+</tr>
+{% if editar == e.id %}
+<tr class="gantt-editar"><td colspan="{{ 6 + columnas | length }}">
+  <form method="post" action="{{ url_for('planificacion_guardar', id_expediente=e.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label>Responsable<select name="responsable_id"><option value="">—</option>
+        {% for g2 in gente if g2.activo or g2.id == e.persona_id %}<option value="{{ g2.id }}" {{ 'selected' if g2.id == e.persona_id }}>{{ g2.nombre }}</option>{% endfor %}</select></label>
+      <label>Fecha de entrega<input type="date" name="fecha_entrega" value="{{ e.fecha_entrega.isoformat() if e.fecha_entrega }}"></label>
+      <label>Horas que faltan<input name="horas_faltan" value="{{ d.horas_faltan | numero if d and d.horas_faltan is not none }}" placeholder="{{ e.horas_pendientes | horas }} (calculadas)">
+        <small class="sub">{% if d and d.horas_faltan is not none %}corregidas el {{ d.horas_faltan_fecha | fecha }}; vacío = las del presupuesto menos lo apuntado{% else %}vacío = las del presupuesto menos lo apuntado{% endif %}</small></label>
+      <label>No empezar antes de<input type="date" name="plan_no_antes" value="{{ e.no_antes.isoformat() if e.no_antes }}"></label>
+      <label>Horas por semana<input name="plan_horas_semana" value="{{ e.horas_semana | numero if e.horas_semana }}" placeholder="toda la que quede libre"></label>
+      <label class="check"><input type="checkbox" name="plan_paralelo" value="1" {{ 'checked' if e.paralelo }}> En paralelo (avanza a su ritmo sin hacer esperar a los demás)</label>
+    </div>
+    <p><button class="primario">Guardar y recalcular</button>
+      <a href="{{ url_for('planificacion_pantalla', escala=escala, persona=persona or None, provisionales=1 if provisionales else None) }}">Cerrar</a></p>
+  </form>
+</td></tr>
+{% endif %}
+{% endmacro %}
+
+{% set cabecera %}
+  <tr><th></th><th>Expediente</th><th class="num">Faltan (h)</th><th>Entrega</th><th>Fin previsto</th><th></th>
+    {% for c in columnas %}<th class="gantt-col">{{ c.etiqueta }}</th>{% endfor %}</tr>
+{% endset %}
+
+<div class="tabla"><table class="gantt">
+  {% for g in grupos %}
+  <tr class="gantt-persona"><th colspan="{{ 6 + columnas | length }}">{{ g.persona.nombre }}
+    <span class="sub">· {{ (g.persona.horas_semana * g.persona.pct_facturable) | horas }} h/semana disponibles</span>
+    {% if g.encargos | selectattr('orden') | list %}
+    <form method="post" action="{{ url_for('planificacion_orden_automatico') }}" style="display:inline">
+      <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="persona_id" value="{{ g.persona.id }}">
+      <button class="enlace" data-confirmar="¿Volver a ordenar por fecha de entrega?">volver al orden por fecha</button></form>{% endif %}</th></tr>
+  {{ cabecera }}
+  {% for e in g.encargos %}{{ fila(e, g) }}{% else %}
+  <tr><td colspan="{{ 6 + columnas | length }}" class="sub">Sin encargos.</td></tr>{% endfor %}
+  {% endfor %}
+  {% if sin_responsable %}
+  <tr class="gantt-persona"><th colspan="{{ 6 + columnas | length }}">Sin responsable <span class="sub">· no se planifican hasta que tengan uno</span></th></tr>
+  {{ cabecera }}
+  {% for e in sin_responsable %}{{ fila(e, none) }}{% endfor %}
+  {% endif %}
+  {% if not grupos and not sin_responsable %}
+  <tr><td class="sub">No hay encargos en curso{{ ' de esta persona' if persona }}.</td></tr>
+  {% endif %}
+</table></div>
+
+<h2>Carga de cada persona</h2>
+<p class="sub">Horas planificadas en % de su capacidad. Más de 100 % no ocurre: lo que no cabe pasa a la semana siguiente.</p>
+<div class="tabla"><table class="gantt">
+  <tr><th>Persona</th>{% for c in columnas %}<th class="gantt-col">{{ c.etiqueta }}</th>{% endfor %}</tr>
+  {% for g in grupos %}
+  <tr><td>{{ g.persona.nombre }}</td>
+    {% for pct in g.carga %}<td class="num gantt-carga{{ ' gantt-llena' if pct is not none and pct >= 90 }}{{ ' gantt-libre' if pct is none }}">{{ (pct ~ ' %') if pct is not none else '—' }}</td>{% endfor %}</tr>
+  {% else %}
+  <tr><td class="sub">Da de alta a las personas en Personas del estudio.</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

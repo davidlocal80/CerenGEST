@@ -130,10 +130,10 @@ def test_pantalla_de_personas_y_sus_formularios(tmp_path, copia_demo, entrar):
                 ).status_code == 302
     id_p = con.execute("SELECT id FROM personas_equipo WHERE nombre = 'Lucía'").fetchone()[0]
     assert con.execute("SELECT titulacion FROM tecnicos WHERE persona_id = ?", (id_p,)).fetchone()[0] == "Arquitecta"
-    post("/personas/festivos", fecha="2027-05-01", nombre="Trabajo")
+    post("/personas/festivos", fecha="2029-05-02", nombre="Fiesta local")
     post("/personas/ausencias", persona_id=id_p, desde="2027-05-03", hasta="2027-05-07", motivo="vacaciones")
     post("/personas/colaborador", nombre="Ingeniero externo")
-    assert personas.festivos(con, 2027)[0]["nombre"] == "Trabajo"
+    assert personas.festivos(con, 2029)[0]["nombre"] == "Fiesta local"
     assert len(personas.ausencias(con, id_p)) == 1
     assert "Ingeniero externo" in [t["nombre"] for t in personas.colaboradores_externos(con)]
     assert c.get("/tecnicos", headers={"Host": "127.0.0.1"}).status_code == 302

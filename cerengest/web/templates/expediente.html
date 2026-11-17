@@ -21,6 +21,14 @@
       <option value="{{ k.codigo }}" {{ 'selected' if e.categoria == k.codigo }}>{{ k.nombre }}</option>{% endfor %}
     </select></label>
   </form>
+  <form class="fila" method="post" action="{{ url_for('expediente_plazo', id_expediente=e.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>Responsable<select name="responsable_id" data-enviar-al-cambiar><option value="">—</option>
+      {% for g in PERSONAS_ESTUDIO() if g.activo or g.id == e.responsable_id %}<option value="{{ g.id }}" {{ 'selected' if g.id == e.responsable_id }}>{{ g.nombre }}</option>{% endfor %}
+    </select></label>
+    <label>Entrega<input type="date" name="fecha_entrega" value="{{ e.fecha_entrega or '' }}" data-enviar-al-cambiar
+      title="{{ 'Plazo comprometido al principio: ' ~ (e.fecha_entrega_inicial | fecha) if e.fecha_entrega_inicial and e.fecha_entrega_inicial != e.fecha_entrega else 'Plazo comprometido con el cliente' }}"></label>
+  </form>
   <form class="fila" method="post" action="{{ url_for('expediente_estado', id_expediente=e.id) }}">
     <input type="hidden" name="_token" value="{{ token }}">
     <label>Estado<select name="estado" data-enviar-al-cambiar>

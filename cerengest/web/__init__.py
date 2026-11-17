@@ -103,6 +103,7 @@ AREAS = [
         ("Clientes y proveedores", "terceros", ("tercero",), ""),
         ("Horas", "horas_pantalla", ("horas",), ""),
         ("Calibración", "calibracion_pantalla", ("calibracion",), ""),
+        ("Planificación", "planificacion_pantalla", ("planificacion",), ""),
         ("Control de obra", None, (), "fase 4"),
     ]),
     ("Contabilidad", [
