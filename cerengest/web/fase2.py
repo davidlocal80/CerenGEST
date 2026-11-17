@@ -173,6 +173,9 @@ def tipos_del_expediente(cfg: calc.Config, e) -> dict[str, calc.TipoEncargo]:
 
 def registrar(app, con, ejecutar, volver):
     from .. import visado
+    from . import coste_hora_web
+
+    coste_hora_web.registrar(app, con, ejecutar, volver)
 
     app.jinja_env.globals.update(PROVINCIAS_VISADO=visado.PROVINCIAS)
     app.jinja_env.globals.update(BAJA=baja, ALTA=alta, URB=urbanismo, FUENTES_HORAS=calc.FUENTES_HORAS,
@@ -345,7 +348,8 @@ def registrar(app, con, ejecutar, volver):
         catalogo = sorted(cfg.catalogo.values(), key=lambda t: (nombres.get(t.categoria, "~") if t.categoria else "", t.nombre))
         return render_template("calculadora_config.html", cfg=cfg, anio=anio, parametros=calc.PARAMETROS,
                                tipo_sel=tipo_sel, grupos=grupos, categorias=categorias, nombres_cat=nombres,
-                               catalogo=catalogo, cat_sel=cat_sel or "")
+                               catalogo=catalogo, cat_sel=cat_sel or "",
+                               coste=coste_hora_web.contexto(con, anio, bool(request.args.get("propuesta"))))
 
     @app.post("/calculadora/parametros")
     def calculadora_parametros():

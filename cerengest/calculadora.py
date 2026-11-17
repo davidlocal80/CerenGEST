@@ -271,14 +271,12 @@ def cargar_config(con, anio: int) -> Config:
     for f in con.execute("SELECT * FROM fases_facturacion ORDER BY grupo, orden"):
         fases.setdefault(f["grupo"], []).append((f["nombre"], D(str(f["pct"]))))
 
-    # Coste hora: el del año o, si no se ha puesto, el del último año anterior que lo tenga
-    def coste(tabla):
-        anios = [a for a, in con.execute(f"SELECT DISTINCT anio FROM {tabla} WHERE anio <= ? ORDER BY anio",
-                                         (anio,))]
-        return [dict(f) for f in con.execute(f"SELECT * FROM {tabla} WHERE anio = ?", (anios[-1],))] if anios else []
+    # Coste hora: el del año o, si no se ha puesto, el del último año anterior que lo tenga (ver coste_hora.py)
+    from . import coste_hora
 
     return Config(anio=anio, p=p, tipos=tipos, fases=fases, catalogo=catalogo,
-                  coste_personal=coste("calc_coste_personal"), coste_indirecto=coste("calc_coste_indirecto"))
+                  coste_personal=coste_hora.coste_personal(con, anio),
+                  coste_indirecto=[dict(f) for f in coste_hora.indirectos(con, anio)])
 
 
 # --- Entrada y resultado -------------------------------------------------------------
