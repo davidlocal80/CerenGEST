@@ -705,7 +705,11 @@ def registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas=None, car
         cliente = con.execute("SELECT tipo_persona FROM terceros WHERE id = ?", (e["cliente_id"],)).fetchone() \
             if e["cliente_id"] else None
         ret_defecto = 15 if cliente and cliente["tipo_persona"] == "juridica" else 0
+        hitos_pendientes = con.execute(
+            "SELECT * FROM hitos_facturacion WHERE expediente_id = ? AND estado = 'pendiente' ORDER BY orden",
+            (id_expediente,)).fetchall()
         return render_template("proforma.html", e=e, id_hito=id_hito, propuesta=propuesta, base_txt=base_txt,
+                               hitos_pendientes=hitos_pendientes,
                                numero=pf.siguiente_numero(con), hoy=date.today().isoformat(), ret_defecto=ret_defecto,
                                exige_pedido=pf.exige_pedido(con, id_expediente))
 
@@ -740,7 +744,8 @@ def registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas=None, car
                                           pdf=bool(f.get("pdf")))
             if generado:
                 flash("Generado: " + ", ".join(a.name for a in archivos), "ok")
-        return redirect(url_for("expediente", id_expediente=id_expediente) + "#proformas")
+        # P3B: las proformas se hacen desde Facturación y se vuelve allí.
+        return redirect(url_for("contabilidad_facturas"))
 
     @app.post("/proformas/<id_proforma>")
     def proforma_accion(id_proforma):

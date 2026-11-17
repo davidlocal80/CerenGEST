@@ -42,7 +42,7 @@
     <select name="expediente" required><option value="">— elige —</option>
       {% for e in expedientes %}<option value="{{ e.id }}">{{ e.codigo }} · {{ e.titulo }}</option>{% endfor %}</select></label>
   <button>Nueva proforma</button>
-  <span class="sub">También desde el expediente: en cada hito de facturación pendiente o en «Facturas proforma».</span>
+  <span class="sub">Después se elige el hito de facturación, si lo hay.</span>
 </form>
 <div class="tabla"><table>
   <tr><th>Proforma</th><th>Fecha</th><th>Expediente</th><th>Cliente</th><th class="num">Total</th><th class="num">Cobrado</th><th></th></tr>

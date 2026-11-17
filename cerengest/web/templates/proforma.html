@@ -1,11 +1,17 @@
 {% extends "base.html" %}
 {% block titulo %}Proforma {{ e.codigo }}{% endblock %}
 {% block contenido %}
-<p class="sub"><a href="{{ url_for('expediente', id_expediente=e.id) }}#proformas">← {{ e.codigo }} · {{ e.titulo }}</a></p>
+<p class="sub"><a href="{{ url_for('contabilidad_facturas') }}">← Facturación</a> · {{ e.codigo }} · {{ e.titulo }}</p>
 <h1>Nueva factura proforma</h1>
 <p class="sub">Una proforma no es una factura: no lleva QR ni va a Verifactu y no tiene validez fiscal. Sirve para pedir
   el pago; al cobrarlo, emite la factura en la aplicación de la AEAT y apúntala desde la proforma («Apuntar su factura»).</p>
 
+{% if hitos_pendientes %}
+<form method="get" action="{{ url_for('proforma_nueva', id_expediente=e.id) }}" class="fila" style="margin-bottom:8px">
+  <label>Hito de facturación<select name="hito" data-enviar-al-cambiar><option value="">Sin hito (otro pago)</option>
+    {% for h in hitos_pendientes %}<option value="{{ h.id }}" {{ 'selected' if h.id == id_hito }}>{{ h.nombre }} · {{ h.importe_cent | euros }}</option>{% endfor %}</select></label>
+</form>
+{% endif %}
 <form method="post" action="{{ url_for('proforma_crear', id_expediente=e.id) }}" class="panel">
   <input type="hidden" name="_token" value="{{ token }}">
   {% if id_hito %}<input type="hidden" name="hito_id" value="{{ id_hito }}">{% endif %}
