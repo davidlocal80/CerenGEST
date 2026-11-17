@@ -189,25 +189,6 @@ def registrar(app, con, ejecutar, volver):
         return calc.cargar_config(con, date.today().year)
 
     # --- Presupuestos -----------------------------------------------------------------
-    @app.get("/presupuestos")
-    def presupuestos():
-        filtro = request.args.get("estado", "")
-        usuario = bd.usuario_actual.get()
-        sql = """SELECT p.*, e.codigo, e.titulo, e.id AS expediente_id, t.nombre AS cliente
-                 FROM presupuestos p JOIN expedientes e ON e.id = p.expediente_id
-                 LEFT JOIN terceros t ON t.id = e.cliente_id WHERE 1 = 1"""
-        sql_alcance, params = us.filtro_expedientes(con, usuario)
-        sql += sql_alcance
-        if filtro:
-            sql += " AND p.estado = ?"
-            params.append(filtro)
-        filas = con.execute(sql + " ORDER BY p.fecha DESC, e.codigo DESC, p.version DESC LIMIT 300", params).fetchall()
-        visibles = us.expedientes_visibles(con, usuario)
-        pendientes = [p for p in pres.pendientes_respuesta(con, 15) if visibles is None or p["expediente_id"] in visibles]
-        return render_template("presupuestos.html", presupuestos=filas, filtro=filtro, pendientes=pendientes,
-                               estadisticas=pres.estadisticas(con) if visibles is None else None,
-                               caducado=pres.caducado)
-
     def pantalla(e, cfg, entrada, p=None, r=None, **extra):
         filas, libres = filas_tareas(con, cfg, e["categoria"], entrada, nuevo=p is None and r is None)
         tipos = tipos_del_expediente(cfg, e)

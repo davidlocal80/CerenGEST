@@ -831,6 +831,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     fase2.registrar_costes_obras(app, con, ejecutar, volver)
     fase2.registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
     fase2.registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
+    from . import presupuestos_web
+
+    presupuestos_web.registrar(app, con, ejecutar, volver, carpeta_exportaciones)
     from . import personas_web
 
     personas_web.registrar(app, con, ejecutar, volver)

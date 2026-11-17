@@ -13,26 +13,49 @@
 {% endif %}
 
 <form class="fila" method="get" style="margin-bottom:12px">
-  <label>Estado<select name="estado" data-enviar-al-cambiar>
-    <option value="">Todos</option>
-    {% for k, v in ETIQUETAS_PRESUPUESTO.items() %}<option value="{{ k }}" {{ 'selected' if filtro == k }}>{{ v }}</option>{% endfor %}
-  </select></label>
+  <label>Año<select name="anio" data-enviar-al-cambiar><option value="">Todos</option>
+    {% for a in opciones.anios %}<option {{ 'selected' if filtros.anio == a }}>{{ a }}</option>{% endfor %}</select></label>
+  <label>Estado<select name="estado" data-enviar-al-cambiar><option value="">Todos</option>
+    {% for k, v in ETIQUETAS_PRESUPUESTO.items() %}<option value="{{ k }}" {{ 'selected' if filtros.estado == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Categoría<select name="categoria" data-enviar-al-cambiar><option value="">Todas</option>
+    {% for k in categorias %}<option value="{{ k.codigo }}" {{ 'selected' if filtros.categoria == k.codigo }}>{{ k.nombre }}</option>{% endfor %}</select></label>
+  <label>Responsable<select name="responsable" data-enviar-al-cambiar><option value="">Todos</option>
+    {% for r in opciones.responsables %}<option value="{{ r.id }}" {{ 'selected' if filtros.responsable == r.id }}>{{ r.nombre }}</option>{% endfor %}</select></label>
+  <label>Procedencia<select name="procedencia" data-enviar-al-cambiar><option value="">Todas</option>
+    <option value="-" {{ 'selected' if filtros.procedencia == '-' }}>Sin indicar</option>
+    {% for p in opciones.procedencias %}<option {{ 'selected' if filtros.procedencia == p }}>{{ p }}</option>{% endfor %}</select></label>
 </form>
 
 <div class="tabla"><table>
-  <tr><th>Expediente</th><th>Cliente</th><th>Fecha</th><th class="num">Horas</th><th class="num">Base</th><th class="num">Total</th><th>Estado</th></tr>
+  <tr><th>Expediente</th><th>Cliente</th><th>Responsable</th><th>Fecha</th><th>Envío</th><th>Respuesta</th>
+    <th class="num">Días sin respuesta</th><th class="num">Horas</th><th class="num">Base</th><th class="num">€/h</th><th>Estado</th></tr>
   {% for p in presupuestos %}
   <tr>
-    <td><a href="{{ url_for('presupuesto', id_presupuesto=p.id) }}">{{ p.codigo }} v{{ p.version }}</a><br><span class="sub">{{ p.titulo }}</span></td>
-    <td>{{ p.cliente or '' }}</td><td>{{ p.fecha | fecha }}</td>
-    <td class="num">{{ p.horas_total | horas }}</td><td class="num">{{ p.base_cent | euros }}</td><td class="num">{{ p.total_cent | euros }}</td>
+    <td><a href="{{ url_for('presupuesto', id_presupuesto=p.id) }}">{{ p.codigo }} v{{ p.version }}</a><br><span class="sub">{{ p.titulo }}{% if p.categoria %} · {{ p.categoria }}{% endif %}{% if p.procedencia %} · {{ p.procedencia }}{% endif %}</span></td>
+    <td>{{ p.cliente or '' }}</td><td>{{ p.responsable or '' }}</td><td>{{ p.fecha | fecha }}</td>
+    <td>{{ p.fecha_envio | fecha if p.fecha_envio }}</td><td>{{ p.fecha_respuesta | fecha if p.fecha_respuesta }}</td>
+    <td class="num">{{ p.dias_sin_respuesta if p.dias_sin_respuesta is not none }}</td>
+    <td class="num">{{ p.horas_total | horas }}</td><td class="num">{{ p.base_cent | euros }}</td>
+    <td class="num">{{ p.eur_h | numero if p.eur_h is not none }}</td>
     <td><span class="etiqueta {{ 'encargo' if p.estado == 'enviado' else ('terminado' if p.estado == 'aceptado' else ('rechazado' if p.estado == 'rechazado' else '')) }}">{{ ETIQUETAS_PRESUPUESTO[p.estado] }}</span>
       {% if caducado(p) %}<span class="etiqueta rechazado">caducado</span>{% endif %}</td>
   </tr>
   {% else %}
-  <tr><td colspan="7" class="sub">Todavía no hay presupuestos.</td></tr>
+  <tr><td colspan="11" class="sub">No hay presupuestos con estos filtros.</td></tr>
   {% endfor %}
+  {% if presupuestos %}
+  <tr><th colspan="7">Total: {{ totales.presupuestos }} presupuesto{{ 's' if totales.presupuestos != 1 }}, {{ totales.aceptados }} aceptado{{ 's' if totales.aceptados != 1 }}{% if hay_mas %} (se ven los 300 primeros){% endif %}</th>
+    <th class="num">{{ totales.horas | horas }}</th><th class="num">{{ totales.base_cent | euros }}</th>
+    <th class="num">{{ totales.eur_h | numero if totales.eur_h is not none }}</th><th></th></tr>
+  {% endif %}
 </table></div>
+{% if puede_exportar %}
+<form method="post" action="{{ url_for('presupuestos_exportar') }}" style="margin-top:8px">
+  <input type="hidden" name="_token" value="{{ token }}">
+  {% for k, v in filtros.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <button>Exportar a Excel</button> <span class="sub">con los filtros de arriba, a la carpeta de exportaciones</span>
+</form>
+{% endif %}
 
 {% if estadisticas %}
 <div class="dos" style="margin-top:14px">
