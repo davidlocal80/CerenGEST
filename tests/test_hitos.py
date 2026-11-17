@@ -184,3 +184,30 @@ def test_planificacion_por_hitos(edificacion):
     exp.cambiar_planificacion(con, e, plan_paralelo="1", plan_horas_semana="4")
     etiquetas = [x.etiqueta for x in ct.encargos(con) if x.exp_id == e]
     assert "Dirección de obra" in etiquetas and "Liquidación de obra" in etiquetas
+
+
+def test_cobros_esperados(edificacion):
+    con, e, p = edificacion
+    pres.aceptar(con, p, "2027-03-01")
+    r = hitos.cobros_esperados(con, date(2027, 3, 10))
+    meses = {m["mes"]: m for m in r["meses"]}
+    assert list(meses) == ["2027-03", "2027-04", "2027-05", "2027-06", "2027-07", "2027-08"]
+    assert [l["hito"] for l in meses["2027-03"]["lineas"]] == ["Provisión de fondos"]
+    assert meses["2027-03"]["lineas"][0]["atrasado"]                  # era el 1 de marzo
+    assert [l["hito"] for l in meses["2027-04"]["lineas"]] == ["Proyecto básico"]
+    assert [l["hito"] for l in meses["2027-06"]["lineas"]] == ["Proyecto de ejecución"]
+    assert [l["hito"] for l in r["sin_fecha"]["lineas"]] == ["Dirección de obra", "Liquidación de obra"]
+    base, iva = con.execute("SELECT base_cent, iva_cent FROM presupuestos WHERE id = ?", (p,)).fetchone()
+    l = meses["2027-04"]["lineas"][0]
+    assert l["iva_cent"] == round(l["base_cent"] * iva / base) and l["total_cent"] == l["base_cent"] + l["iva_cent"]
+    todos = [x for m in r["meses"] for x in m["lineas"]] + r["sin_fecha"]["lineas"]
+    assert sum(x["base_cent"] for x in todos) == base
+
+
+def test_cobros_esperados_en_el_resumen_de_contabilidad(tmp_path, copia_demo, entrar):
+    from cerengest.web import crear_app
+
+    con, rec = copia_demo(tmp_path)
+    c = entrar(crear_app(con, rec))
+    html = c.get("/contabilidad", headers={"Host": "127.0.0.1"}).get_data(as_text=True)
+    assert "Cobros esperados" in html and "E26_004" in html

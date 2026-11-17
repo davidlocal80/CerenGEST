@@ -156,3 +156,52 @@ def proxima_entrega(con, id_expediente: str) -> str | None:
         if lleva_trabajo(h["nombre"]) or (h["horas"] or 0) > 0:
             return h["fecha_prevista"]
     return None
+
+
+# --- Cobros esperados (P3C, tarea 6) -------------------------------------------------------------
+
+def cobros_esperados(con, hoy: date | None = None, meses: int = 6) -> dict:
+    """Hitos pendientes de cobrar agrupados por mes de su fecha prevista (la escrita o, si no, el fin previsto de la
+    planificación). Los atrasados cuentan en el mes actual. Los que no tienen fecha (los de la obra) van aparte.
+
+    Es una estimación: importes del hito (base) con el IVA del presupuesto aceptado."""
+    from . import carga_trabajo
+
+    hoy = hoy or date.today()
+    fines = {x.id: x.fin for x in carga_trabajo.plan(con, hoy).encargos if x.expediente_id}
+    primero = date(hoy.year, hoy.month, 1)
+    claves = []
+    for i in range(meses):
+        m = (primero.month - 1 + i) % 12 + 1
+        claves.append(f"{primero.year + (primero.month - 1 + i) // 12}-{m:02d}")
+    por_mes = {k: {"mes": k, "lineas": [], "base_cent": 0, "iva_cent": 0, "total_cent": 0} for k in claves}
+    sin_fecha = {"lineas": [], "base_cent": 0, "iva_cent": 0, "total_cent": 0}
+    filas = con.execute(
+        """SELECT h.*, e.codigo, e.titulo, t.nombre AS cliente, p.base_cent AS p_base, p.iva_cent AS p_iva
+           FROM hitos_facturacion h JOIN expedientes e ON e.id = h.expediente_id
+           LEFT JOIN terceros t ON t.id = e.cliente_id
+           LEFT JOIN presupuestos p ON p.id = h.presupuesto_id
+           WHERE h.estado = 'pendiente' AND e.estado = 'encargo' ORDER BY h.fecha_prevista, e.codigo, h.orden""")
+    for h in filas:
+        tipo_iva = D(h["p_iva"]) / D(h["p_base"]) if h["p_base"] else D("0.21")
+        iva = int((D(h["importe_cent"]) * tipo_iva).quantize(D(1), rounding=ROUND_HALF_UP))
+        fecha = h["fecha_prevista"] or (fines[h["id"]].isoformat() if fines.get(h["id"]) else None)
+        linea = {"id": h["id"], "expediente_id": h["expediente_id"], "codigo": h["codigo"], "titulo": h["titulo"],
+                 "cliente": h["cliente"], "hito": h["nombre"], "fecha": fecha, "base_cent": h["importe_cent"],
+                 "iva_cent": iva, "total_cent": h["importe_cent"] + iva,
+                 "estimada": not h["fecha_prevista"] and fecha is not None,
+                 "atrasado": fecha is not None and fecha < hoy.isoformat()}
+        if fecha is None:
+            destino = sin_fecha
+        else:
+            clave = max(fecha[:7], claves[0])
+            if clave not in por_mes:
+                continue                      # más allá del horizonte
+            destino = por_mes[clave]
+        destino["lineas"].append(linea)
+        for k in ("base_cent", "iva_cent", "total_cent"):
+            destino[k] += linea[k]
+    for m in por_mes.values():
+        m["lineas"].sort(key=lambda x: (x["fecha"], x["codigo"]))
+    return {"meses": list(por_mes.values()), "sin_fecha": sin_fecha}
+

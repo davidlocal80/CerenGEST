@@ -52,7 +52,13 @@ def registrar(app, con, ejecutar, volver):
             "contabilidad.html", saldos=op.saldos(con, anio), anio=anio, anios=range(hoy.year, hoy.year - 6, -1),
             grupos=grupos_de_tipos(),
             iva=[op.iva_trimestre(con, t) for t in trimestres], recientes=op.movimientos(con, limite=12),
-            por_cobrar=op.pendientes(con, "factura_emitida"), por_pagar=op.pendientes(con, "gasto_factura"))
+            por_cobrar=op.pendientes(con, "factura_emitida"), por_pagar=op.pendientes(con, "gasto_factura"),
+            cobros_esperados=_cobros_esperados(hoy))
+
+    def _cobros_esperados(hoy):
+        from .. import hitos
+
+        return hitos.cobros_esperados(con, hoy)
 
     def opciones_formulario(tipo):
         return {

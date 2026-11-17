@@ -65,6 +65,32 @@
   </div>
 </div>
 
+<h2 id="cobros-esperados">Cobros esperados</h2>
+<p class="sub" style="margin-top:-6px">Hitos de facturación pendientes de los encargos, por el mes en que se espera facturarlos: su fecha
+  prevista o, si no la tienen, el fin que da la planificación (en cursiva). Los atrasados cuentan en el mes actual.
+  Es una estimación: importes con el IVA del presupuesto aceptado, sin retenciones.</p>
+<div class="tabla"><table>
+  <tr><th>Mes</th><th>Expediente · hito</th><th>Fecha</th><th class="num">Base</th><th class="num">IVA</th><th class="num">Total</th></tr>
+  {% for m in cobros_esperados.meses %}
+  {% for l in m.lineas %}
+  <tr><td>{% if loop.first %}{{ m.mes[5:] }}/{{ m.mes[:4] }}{% endif %}</td>
+    <td><a href="{{ url_for('expediente', id_expediente=l.expediente_id, bloque='presupuestos') }}#hitos">{{ l.codigo }}</a> · {{ l.hito }}
+      {% if l.cliente %}<span class="sub">· {{ l.cliente }}</span>{% endif %}</td>
+    <td>{% if l.estimada %}<em>{{ l.fecha | fecha }}</em>{% else %}{{ l.fecha | fecha }}{% endif %}{% if l.atrasado %} <span class="etiqueta rechazado">atrasado</span>{% endif %}</td>
+    <td class="num">{{ l.base_cent | euros }}</td><td class="num">{{ l.iva_cent | euros }}</td><td class="num">{{ l.total_cent | euros }}</td></tr>
+  {% endfor %}
+  <tr><th>{% if not m.lineas %}{{ m.mes[5:] }}/{{ m.mes[:4] }}{% endif %}</th><th class="sub">{{ 'Total del mes' if m.lineas else 'Nada previsto' }}</th><th></th>
+    <th class="num">{{ m.base_cent | euros }}</th><th class="num">{{ m.iva_cent | euros }}</th><th class="num">{{ m.total_cent | euros }}</th></tr>
+  {% endfor %}
+  {% if cobros_esperados.sin_fecha.lineas %}
+  {% for l in cobros_esperados.sin_fecha.lineas %}
+  <tr><td>{% if loop.first %}Cuando avance la obra{% endif %}</td>
+    <td><a href="{{ url_for('expediente', id_expediente=l.expediente_id, bloque='presupuestos') }}#hitos">{{ l.codigo }}</a> · {{ l.hito }}</td><td></td>
+    <td class="num">{{ l.base_cent | euros }}</td><td class="num">{{ l.iva_cent | euros }}</td><td class="num">{{ l.total_cent | euros }}</td></tr>
+  {% endfor %}
+  {% endif %}
+</table></div>
+
 <h2>Últimos movimientos <a class="sub" href="{{ url_for('contabilidad_movimientos') }}">ver todos</a></h2>
 {% set filas = recientes %}{% set bolsa = none %}
 {% include "_movimientos.html" %}
