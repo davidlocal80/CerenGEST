@@ -1055,6 +1055,57 @@ BEGIN SELECT RAISE(ABORT, 'El historial de cambios no se puede borrar.'); END;
 """
 
 
+# P3: personas del estudio, disponibilidad, coste por persona y año, y planificación de expedientes.
+_M32 = """
+ALTER TABLE tecnicos ADD COLUMN persona_id TEXT REFERENCES personas_equipo(id);
+CREATE TABLE festivos (
+    fecha   TEXT PRIMARY KEY,
+    nombre  TEXT NOT NULL
+);
+CREATE TABLE ausencias (
+    id          TEXT PRIMARY KEY,
+    persona_id  TEXT NOT NULL REFERENCES personas_equipo(id),
+    desde       TEXT NOT NULL,
+    hasta       TEXT NOT NULL,
+    motivo      TEXT NOT NULL CHECK (motivo IN ('vacaciones', 'baja', 'formacion', 'otro')),
+    nota        TEXT,
+    CHECK (hasta >= desde)
+);
+CREATE INDEX ausencias_persona ON ausencias(persona_id, desde);
+CREATE TABLE personas_coste (
+    persona_id        TEXT NOT NULL REFERENCES personas_equipo(id),
+    anio              INTEGER NOT NULL,
+    coste_anual_cent  INTEGER NOT NULL CHECK (coste_anual_cent >= 0),
+    jornada_h         REAL NOT NULL CHECK (jornada_h > 0),
+    pct_facturable    REAL NOT NULL CHECK (pct_facturable > 0 AND pct_facturable <= 1),
+    PRIMARY KEY (persona_id, anio)
+);
+ALTER TABLE expedientes ADD COLUMN responsable_id TEXT REFERENCES personas_equipo(id);
+ALTER TABLE expedientes ADD COLUMN fecha_entrega TEXT;
+ALTER TABLE expedientes ADD COLUMN fecha_entrega_inicial TEXT;
+ALTER TABLE expedientes ADD COLUMN horas_faltan REAL;
+ALTER TABLE expedientes ADD COLUMN horas_faltan_fecha TEXT;
+ALTER TABLE expedientes ADD COLUMN plan_orden INTEGER;
+ALTER TABLE expedientes ADD COLUMN plan_no_antes TEXT;
+ALTER TABLE expedientes ADD COLUMN plan_horas_semana REAL;
+ALTER TABLE expedientes ADD COLUMN plan_paralelo INTEGER NOT NULL DEFAULT 0;
+"""
+
+
+def _semillas_m32(con) -> None:
+    """Enlaza cada técnico del estudio con la persona del equipo del mismo nombre, si solo hay una."""
+    from .personas import normalizar_nombre
+
+    personas: dict[str, list[str]] = {}
+    for id_persona, nombre in con.execute("SELECT id, nombre FROM personas_equipo").fetchall():
+        personas.setdefault(normalizar_nombre(nombre), []).append(id_persona)
+    for id_tecnico, nombre in con.execute(
+            "SELECT id, nombre FROM tecnicos WHERE interno = 1 AND persona_id IS NULL").fetchall():
+        candidatas = personas.get(normalizar_nombre(nombre), [])
+        if len(candidatas) == 1:
+            con.execute("UPDATE tecnicos SET persona_id = ? WHERE id = ?", (candidatas[0], id_tecnico))
+
+
 def _semillas_m27(con) -> None:
     from . import calculadora, calculadora_inicial, urbanismo
 
@@ -1116,6 +1167,7 @@ MIGRACIONES = [
     (_M29, _semillas_m29),
     ("", _semillas_m30),
     (_M31, None),
+    (_M32, _semillas_m32),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

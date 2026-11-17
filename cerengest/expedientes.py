@@ -24,7 +24,7 @@ FASES = ("", "basico", "ejecucion", "final_obra")
 
 _CAMPOS_EXPEDIENTE = {
     "codigo", "titulo", "tipo_encargo", "categoria", "estado", "cliente_id", "procedencia",
-    "fecha_alta", "fecha_visita", "importe_cent", "notas",
+    "fecha_alta", "fecha_visita", "importe_cent", "notas", "responsable_id", "fecha_entrega",
 }
 
 
@@ -73,6 +73,75 @@ def cambiar_estado(con, id_expediente: str, estado: str) -> None:
             "UPDATE expedientes SET estado = ?, modificado = ? WHERE id = ?",
             (estado, ahora(), id_expediente),
         )
+
+
+
+def cambiar_planificacion(con, id_expediente: str, **datos) -> None:
+    """Responsable, plazo y opciones de planificación del expediente (P3). Solo cambia lo que se pasa.
+
+    - `fecha_entrega`: la primera que se pone queda también como plazo inicial (para ver cuánto se amplía).
+    - `horas_faltan`: corrección a mano de las horas pendientes, con la fecha de hoy; vacío la quita.
+    - `plan_paralelo` exige `plan_horas_semana`.
+    """
+    fila = con.execute("SELECT * FROM expedientes WHERE id = ?", (id_expediente,)).fetchone()
+    if fila is None:
+        raise DatoInvalido("Ese expediente no existe.")
+    cambios: dict = {}
+
+    def fecha(campo):
+        valor = (datos[campo] or "").strip()
+        if not valor:
+            return None
+        try:
+            return date.fromisoformat(valor).isoformat()
+        except ValueError as exc:
+            raise DatoInvalido("Escribe una fecha válida.", campo=campo) from exc
+
+    def numero(campo, nombre):
+        valor = str(datos[campo] or "").strip()
+        if not valor:
+            return None
+        try:
+            n = leer_numero(valor)
+        except Exception as exc:
+            raise DatoInvalido(f"{nombre}: «{valor}» no es un número.", campo=campo) from exc
+        if n < 0:
+            raise DatoInvalido(f"{nombre}: no puede ser negativo.", campo=campo)
+        return float(n)
+
+    if "responsable_id" in datos:
+        r = datos["responsable_id"] or None
+        if r and not con.execute("SELECT 1 FROM personas_equipo WHERE id = ?", (r,)).fetchone():
+            raise DatoInvalido("Esa persona del estudio no existe.", campo="responsable_id")
+        cambios["responsable_id"] = r
+    if "fecha_entrega" in datos:
+        cambios["fecha_entrega"] = fecha("fecha_entrega")
+        if cambios["fecha_entrega"] and not fila["fecha_entrega_inicial"]:
+            cambios["fecha_entrega_inicial"] = cambios["fecha_entrega"]
+    if "plan_no_antes" in datos:
+        cambios["plan_no_antes"] = fecha("plan_no_antes")
+    if "horas_faltan" in datos:
+        h = numero("horas_faltan", "Horas que faltan")
+        if h != fila["horas_faltan"]:
+            cambios["horas_faltan"] = h
+            cambios["horas_faltan_fecha"] = date.today().isoformat() if h is not None else None
+    if "plan_horas_semana" in datos:
+        h = numero("plan_horas_semana", "Horas por semana")
+        if h == 0:
+            raise DatoInvalido("Horas por semana: déjalo vacío o pon más de 0.", campo="plan_horas_semana")
+        cambios["plan_horas_semana"] = h
+    if "plan_paralelo" in datos:
+        cambios["plan_paralelo"] = 1 if datos["plan_paralelo"] else 0
+    horas_semana = cambios.get("plan_horas_semana", fila["plan_horas_semana"])
+    if cambios.get("plan_paralelo", fila["plan_paralelo"]) and not horas_semana:
+        raise DatoInvalido("Para llevarlo en paralelo, di cuántas horas por semana se le dedican.",
+                           campo="plan_horas_semana")
+    if not cambios:
+        return
+    cambios["modificado"] = ahora()
+    with transaccion(con):
+        con.execute(f"UPDATE expedientes SET {', '.join(f'{c} = ?' for c in cambios)} WHERE id = ?",
+                    [*cambios.values(), id_expediente])
 
 
 def asignar_persona(con, id_expediente: str, id_tercero: str, papel: str = "promotor", orden: int = 1):
