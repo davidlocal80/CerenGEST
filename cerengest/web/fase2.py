@@ -419,7 +419,7 @@ def registrar_horas(app, con, ejecutar, volver):
             actividades=con.execute("SELECT * FROM actividades WHERE activo = 1 ORDER BY codigo").fetchall(),
             partes=horas.partes(con, persona_id=persona or None, mes=mes),
             resumen=None if solo_suyo else horas.resumen_mensual(con, int(mes[:4])),
-            calibracion=None if solo_suyo else horas.calibracion(con), anio=int(mes[:4]))
+            anio=int(mes[:4]))
 
     @app.post("/horas")
     def horas_registrar():

@@ -62,12 +62,23 @@ def test_calibracion(datos):
     horas.registrar(con, AYER, david, 20, expediente_id=id_e)
     for i in range(2, 6):
         horas.registrar(con, (date.today() - timedelta(days=i)).isoformat(), david, 15, expediente_id=id_e)
-    assert horas.calibracion(con) == []  # aún en curso
+    from decimal import Decimal
+
+    from cerengest import calibracion as cal
+
+    assert cal.por_expediente(con) == []  # aún en curso
     exp.cambiar_estado(con, id_e, "terminado")
-    (c,) = horas.calibracion(con)
-    assert c["tipo"] == "IEE_ITE" and c["reales"] == 80
-    assert c["factor"] == pytest.approx(80 / 71.3)
-    assert "sube las horas" in c["consejo"]
+    (f,) = cal.por_expediente(con)
+    assert f["reales"] == 80 and f["presupuestadas"] == Decimal("71.3")
+    assert f["desviacion"] == (Decimal(80) - Decimal("71.3")) / Decimal("71.3")
+    assert f["eur_h_real"] == (Decimal(f["base_cent"]) / 100 / 80).quantize(Decimal("0.01"))
+    assert f["rentables"] is not None
+    (c,) = cal.agregado(cal.por_expediente(con), "tipo")
+    assert c["clave"] == "IEE_ITE" and c["reales"] == 80
+    assert c["factor"] == Decimal(80) / Decimal("71.3")
+    assert c["consejo"] == "Se tarda un 12 % más de lo presupuestado: sube las horas de la plantilla."
+    (k,) = cal.agregado(cal.por_expediente(con), "categoria")
+    assert k["expedientes"] == 1
 
 
 def test_resumen_mensual(datos):
@@ -98,3 +109,15 @@ def test_horas_rentables_del_expediente(datos):
     disponible = 4180 - 288 - float(3565 * cfg.pct_rc)
     assert r["horas_equilibrio"] == pytest.approx(disponible / float(cfg.coste_hora), abs=0.05)
     assert r["horas_con_beneficio"] < r["horas_equilibrio"]
+
+
+def test_pantalla_de_calibracion(tmp_path, copia_demo, entrar):
+    from cerengest.web import crear_app
+
+    con, rec = copia_demo(tmp_path)
+    id_e, codigo = con.execute("SELECT e.id, e.codigo FROM expedientes e JOIN presupuestos p ON p.expediente_id = e.id"
+                               " AND p.estado = 'aceptado' LIMIT 1").fetchone()
+    exp.cambiar_estado(con, id_e, "terminado")
+    c = entrar(crear_app(con, rec))
+    html = c.get("/calibracion", headers={"Host": "127.0.0.1"}).get_data(as_text=True)
+    assert codigo in html and "Por categoría" in html

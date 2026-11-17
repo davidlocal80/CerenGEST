@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Calibración{% endblock %}
+{% block contenido %}
+<h1>Calibración</h1>
+<p class="sub">Expedientes terminados con presupuesto aceptado: horas presupuestadas, horas rentables (las que se pueden dedicar
+  dejando el beneficio previsto, con el coste hora del año del presupuesto) y horas apuntadas. Solo informa: el catálogo de
+  tareas se cambia a mano en <a href="{{ url_for('calculadora_config') }}#catalogo">la calculadora</a>.</p>
+
+{% for titulo, grupos in (("Por tipo de encargo", por_tipo), ("Por categoría", por_categoria)) %}
+<h2>{{ titulo }}</h2>
+<div class="tabla"><table>
+  <tr><th></th><th class="num">Expedientes</th><th class="num">Presupuestadas</th><th class="num">Apuntadas</th>
+    <th class="num">Real / presup.</th><th class="num">€/h real</th><th>Qué hacer</th></tr>
+  {% for g in grupos %}
+  <tr><td>{% if titulo == "Por tipo de encargo" %}<a href="{{ url_for('calculadora_config', tipo=g.clave) }}">{{ g.clave }}</a>{% else %}{{ g.clave }}{% endif %}</td>
+    <td class="num">{{ g.expedientes }}</td><td class="num">{{ g.presupuestadas | horas }}</td><td class="num">{{ g.reales | horas }}</td>
+    <td class="num">{{ g.factor | pct if g.factor is not none }}</td><td class="num">{{ g.eur_h_real | numero if g.eur_h_real is not none }}</td>
+    <td>{{ g.consejo }}</td></tr>
+  {% else %}
+  <tr><td colspan="7" class="sub">Aparecerá cuando haya expedientes terminados con presupuesto aceptado.</td></tr>
+  {% endfor %}
+</table></div>
+{% endfor %}
+
+<h2>Por expediente</h2>
+<div class="tabla"><table>
+  <tr><th>Expediente</th><th>Tipo</th><th class="num">Presupuestadas</th><th class="num">Rentables</th><th class="num">Apuntadas</th>
+    <th class="num">Desviación</th><th class="num">€/h real</th></tr>
+  {% for f in filas %}
+  <tr><td><a href="{{ url_for('expediente', id_expediente=f.id) }}">{{ f.codigo }}</a><br><span class="sub">{{ f.titulo }}</span></td>
+    <td>{{ f.tipo }}<br><span class="sub">{{ f.categoria }}</span></td>
+    <td class="num">{{ f.presupuestadas | horas }}</td><td class="num">{{ f.rentables | horas if f.rentables is not none }}</td>
+    <td class="num">{{ f.reales | horas }}</td>
+    <td class="num">{% if f.desviacion is not none %}{{ '+' if f.desviacion > 0 }}{{ f.desviacion | pct }}{% endif %}</td>
+    <td class="num">{{ f.eur_h_real | numero if f.eur_h_real is not none }}</td></tr>
+  {% else %}
+  <tr><td colspan="7" class="sub">Ningún expediente terminado con presupuesto aceptado.</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

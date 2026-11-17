@@ -4,8 +4,7 @@
   tipo de trabajo y horas. En un expediente el tipo es TÉCNICO, IMPREVISTO o VIAJE;
   en una actividad es siempre GESTIÓN.
 - Por expediente: horas reales frente a las del presupuesto aceptado.
-- Calibración: en los expedientes terminados, cuánto se desvían de media las horas
-  reales de las presupuestadas en cada tipo de encargo, para afinar las plantillas.
+- La calibración (horas reales frente a presupuestadas) está en `calibracion.py`.
 """
 
 from __future__ import annotations
@@ -192,35 +191,6 @@ def de_expediente(con, id_expediente: str) -> dict:
         "consumido": (total_real / total_presup) if total_presup else None, "coste_cent": coste_cent,
         **_rentables(con, id_expediente),
     }
-
-
-def calibracion(con) -> list[dict]:
-    """Por tipo de encargo, en expedientes terminados o archivados con presupuesto aceptado."""
-    por_tipo: dict[str, dict] = {}
-    filas = con.execute(
-        """SELECT e.id, json_extract(p.entrada, '$.tipo') AS tipo, p.horas_total
-           FROM expedientes e JOIN presupuestos p ON p.expediente_id = e.id AND p.estado = 'aceptado'
-           WHERE e.estado IN ('terminado', 'archivado')""").fetchall()
-    for f in filas:
-        real = con.execute("SELECT COALESCE(SUM(horas), 0) FROM partes_horas WHERE expediente_id = ?",
-                           (f["id"],)).fetchone()[0]
-        d = por_tipo.setdefault(f["tipo"], {"tipo": f["tipo"], "expedientes": 0, "presupuestadas": 0.0, "reales": 0.0})
-        d["expedientes"] += 1
-        d["presupuestadas"] += f["horas_total"]
-        d["reales"] += real
-    resultado = []
-    for d in sorted(por_tipo.values(), key=lambda x: x["tipo"]):
-        factor = d["reales"] / d["presupuestadas"] if d["presupuestadas"] else None
-        if factor is None or d["reales"] == 0:
-            consejo = "Faltan partes de horas en estos expedientes."
-        elif factor > 1.1:
-            consejo = f"Se tarda un {round((factor - 1) * 100)} % más de lo presupuestado: sube las horas de la plantilla."
-        elif factor < 0.9:
-            consejo = f"Se tarda un {round((1 - factor) * 100)} % menos: la plantilla está holgada."
-        else:
-            consejo = "La plantilla está bien ajustada."
-        resultado.append({**d, "factor": factor, "consejo": consejo})
-    return resultado
 
 
 def resumen_mensual(con, anio: int) -> list[dict]:

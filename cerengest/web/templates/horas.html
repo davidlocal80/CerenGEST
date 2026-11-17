@@ -62,17 +62,6 @@
   {% endfor %}
 </table></div>
 
-<h2>Calibración de las plantillas</h2>
-<p class="sub">Expedientes terminados con presupuesto aceptado: horas reales frente a presupuestadas por tipo de encargo.</p>
-<div class="tabla"><table>
-  <tr><th>Tipo</th><th class="num">Expedientes</th><th class="num">Presupuestadas</th><th class="num">Reales</th><th class="num">Real / presup.</th><th>Qué hacer</th></tr>
-  {% for c in calibracion %}
-  <tr><td><a href="{{ url_for('calculadora_config', tipo=c.tipo) }}">{{ c.tipo }}</a></td><td class="num">{{ c.expedientes }}</td>
-    <td class="num">{{ c.presupuestadas | horas }}</td><td class="num">{{ c.reales | horas }}</td>
-    <td class="num">{{ (c.factor | round(2)) | numero if c.factor is not none }}</td><td>{{ c.consejo }}</td></tr>
-  {% else %}
-  <tr><td colspan="6" class="sub">Aparecerá cuando haya expedientes terminados con horas apuntadas.</td></tr>
-  {% endfor %}
-</table></div>
+{% if puede('honorarios', 1) %}<p class="sub">Horas reales frente a presupuestadas de los expedientes terminados: <a href="{{ url_for('calibracion_pantalla') }}">Calibración</a>.</p>{% endif %}
 {% endif %}
 {% endblock %}

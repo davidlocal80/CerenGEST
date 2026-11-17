@@ -51,7 +51,7 @@ def test_todas_las_pantallas(cliente):
     c, con = cliente
     _get = _get_seguro
     for url in ["/", "/terceros", "/personas", "/personas?anio=2027", "/expedientes", "/contabilidad", "/presupuestos",
-                "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/estudio", "/costes-obras", "/contabilidad/diario",
+                "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/calibracion", "/estudio", "/costes-obras", "/contabilidad/diario",
                 "/contabilidad/internacional", "/contabilidad/bancos", "/contabilidad/bancos?estado=",
                 "/contabilidad/iva?libro=recibidas", "/contabilidad/modelos", "/contabilidad/modelos/303/2026/2T",
                 "/contabilidad/modelos/111/2026/2T", "/contabilidad/modelos/349/2026/2T", "/contabilidad/modelos/390/2026/0A", "/contabilidad/modelos/190/2026/0A", "/contabilidad/modelos/184/2026/0A", "/contabilidad/modelos/347/2026/0A", "/contabilidad/bolsas",
