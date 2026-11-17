@@ -251,3 +251,93 @@ def test_olvidar_la_sesion_recordada(demo, entrar):
     assert "recuerda la sesión" in c.get("/usuarios").get_data(as_text=True)
     c.post("/usuarios/sesion-recordada", data={"_token": _token(c, "/usuarios")})
     assert us.sesion_recordada(con) is None
+
+
+# --- Recorrido completo por perfiles (tabla de la fase P2, escrita aquí aparte de PERMISOS_DE_PERFIL) ---------
+
+ESPERADO = {     # módulo → nivel por perfil
+    "socio": {m: 2 for m in us.MODULOS},
+    "empleado": {"expedientes": 2, "clientes": 2, "documentos": 2, "obra": 2, "horas": 2, "honorarios": 1},
+    "colaborador": {"obra": 2, "expedientes": 1, "documentos": 1, "horas": 2},
+    "asesoria": {"contabilidad": 1, "impuestos": 1},
+}
+
+
+@pytest.fixture
+def cuatro(demo):
+    app, con = demo
+    for usuario, perfil in [("ana", "empleado"), ("colab", "colaborador"), ("gestoria", "asesoria")]:
+        us.crear(con, usuario, usuario.capitalize(), perfil)
+    e1 = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
+    us.asignar_expediente(con, "colab", e1)
+    delineante = con.execute("SELECT id FROM personas_equipo WHERE nombre LIKE 'Delineante%'").fetchone()[0]
+    us.ligar_persona(con, "colab", delineante)
+    valores = {
+        "id_expediente": e1, "id_usuario": "david",
+        "id_presupuesto": con.execute("SELECT id FROM presupuestos WHERE expediente_id = ?", (e1,)).fetchone()[0],
+        "id_tercero": con.execute("SELECT id FROM terceros LIMIT 1").fetchone()[0],
+        "id_op": (con.execute("SELECT id FROM operaciones LIMIT 1").fetchone() or ["x"])[0],
+        "id_doc": "x", "id_p": "x", "modelo": "303", "anio": 2026, "periodo": "2T", "tipo": "gasto_factura",
+    }
+    return app, con, valores
+
+
+def _gets(app, valores):
+    for regla in app.url_map.iter_rules():
+        if "GET" not in regla.methods or permisos.libre(regla.endpoint):
+            continue
+        if set(regla.arguments) - set(valores):
+            raise AssertionError(f"Falta un valor de prueba para {regla.rule}")
+        with app.test_request_context():
+            from flask import url_for
+            yield regla.endpoint, url_for(regla.endpoint, **{a: valores[a] for a in regla.arguments})
+
+
+@pytest.mark.parametrize("perfil,usuario", [("socio", "david"), ("empleado", "ana"), ("colaborador", "colab"),
+                                            ("asesoria", "gestoria")])
+def test_cada_perfil_en_cada_pantalla(cuatro, entrar, perfil, usuario):
+    app, con, valores = cuatro
+    c = como(app, entrar, usuario)
+    for endpoint, url in _gets(app, valores):
+        modulo = permisos.modulo_de(endpoint)
+        permitido = ESPERADO[perfil].get(modulo, 0) >= 1 and (perfil == "socio" or not permisos.solo_socios(endpoint))
+        r = c.get(url)
+        assert r.status_code != 500, url
+        if permitido:
+            assert r.status_code != 403, (perfil, url)
+        else:
+            assert r.status_code == 403, (perfil, url, r.status_code)
+
+
+POST_POR_MODULO = {
+    "expedientes": ("/expedientes/{id_expediente}/estado", {"estado": "encargo"}),
+    "clientes": ("/terceros/nuevo", {"nombre": "Cliente de la prueba de permisos"}),
+    "honorarios": ("/expedientes/{id_expediente}/pem", {}),
+    "horas": ("/horas", {"fecha": "2026-01-02", "horas": "1", "destino": "e:{id_expediente}"}),
+    "documentos": ("/expedientes/{id_expediente}/documento", {"plantilla": "no-existe.docx"}),
+    "contabilidad": ("/contabilidad/asiento", {"fecha": "2026-01-02", "concepto": "x"}),
+    "impuestos": ("/contabilidad/modelos/303/2026/2T", {"accion": "nada"}),
+    "configuracion": ("/estudio", {}),
+}
+
+
+@pytest.mark.parametrize("perfil,usuario", [("socio", "david"), ("empleado", "ana"), ("colaborador", "colab"),
+                                            ("asesoria", "gestoria")])
+def test_cada_perfil_en_un_post_de_cada_modulo(cuatro, entrar, perfil, usuario):
+    app, con, valores = cuatro
+    c = como(app, entrar, usuario)
+    t = _token(c, "/mi-contrasena")
+    persona = permisos.persona_propia(con, usuario)
+    for modulo, (ruta, datos) in POST_POR_MODULO.items():
+        datos = {k: v.format(**valores) for k, v in datos.items()}
+        if modulo == "horas" and persona:
+            datos["persona_id"] = persona
+        r = c.post(ruta.format(**valores), data={"_token": t, **datos})
+        assert r.status_code != 500, ruta
+        if ESPERADO[perfil].get(modulo, 0) >= 2:
+            assert r.status_code != 403, (perfil, ruta, r.status_code)   # (puede dar 404 si falta la plantilla)
+        else:
+            assert r.status_code == 403, (perfil, ruta, r.status_code)
+    # administrar copias y exportar: solo socios
+    r = c.post("/copias/ahora", data={"_token": t})
+    assert (r.status_code == 403) == (perfil != "socio")
