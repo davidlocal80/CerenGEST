@@ -169,4 +169,5 @@ Claves por módulo y copia parcial en el equipo del colaborador (P6). Registro d
 
 ## Ideas para después
 
-(vacío)
+- Etiquetas en llano para los campos del historial (hoy enseña el nombre de la columna).
+- Ligar técnicos internos con su usuario para proponer el acceso al asignarlos a un expediente.

@@ -496,3 +496,60 @@ Rama `p01-seguridad-web` (desde `p00-higiene`). Sin cambios de esquema (sigue en
   extensión instalada y la sede). Pasos: abrir CerenGEST, Facturas emitidas → copiar la clave en la extensión →
   abrir la aplicación de facturación de la AEAT → «Rellenar desde CerenGEST». La API que usa sigue respondiendo
   igual (pruebas de `test_web` y `test_seguridad_web`).
+
+## P2: usuarios, permisos por módulo y por expediente, e historial de cambios (17/11/2026)
+Rama `p02-usuarios-permisos` (desde `p01-seguridad-web`). Esquema **M31**.
+- **Usuarios** (`cerengest/usuarios.py`): perfil (socio, empleado, colaborador externo, asesoría), alcance (todos o
+  solo los expedientes asignados), activo, contraseña (scrypt n=2¹⁵, r=8, p=1, sal de 16 bytes; mínimo 10
+  caracteres) y correo. Los perfiles son plantillas de permisos de partida (tabla de `P02_usuarios_permisos.md`);
+  después se ajustan módulo a módulo. Los **socios tienen siempre todo** (no se guardan sus permisos). Siempre queda
+  un socio activo; solo un socio administra usuarios; nadie se borra (se desactiva). Los usuarios que ya había
+  quedan como socios. Una entidad sin usuarios crea el primero al abrirse la web: el de la sincronización o, si no,
+  el de la sesión de Windows («david»).
+- **Lista única de módulos** (`usuarios.MODULOS`), la misma que usará P6 para las claves. Con alcance «asignados»
+  no se admiten clientes, contabilidad, impuestos, personal, paneles ni configuración.
+- **Quién trabaja:** `bd.usuario_actual` (ContextVar). La web lo fija en cada petición; las migraciones de línea de
+  órdenes, «sistema». Asientos, operaciones, cierres, documentos y autorizaciones de modelos lo guardan.
+- **Entrada:** tras el código de arranque de P1, un único usuario activo sin contraseña entra directo (como hasta
+  ahora); si no, «¿Quién eres?». Cinco fallos seguidos → 30 s de espera. «Recordarme en este equipo»: testigo en el
+  almacén de Windows (`CerenGEST` / `sesion:<entidad>`) y su resumen en `metadatos.sesion_recordada` (local). Se
+  anula al cambiar la contraseña, al desactivar al usuario o desde «Usuarios». La inactividad y «Salir» vuelven a
+  «¿Quién eres?» (sin entrada automática). Un usuario sin contraseña entra eligiendo su nombre: la pantalla de
+  usuarios avisa en rojo si hay más de un usuario y alguno no tiene contraseña.
+- **Permisos por ruta, cerrados por defecto** (`web/permisos.py`, `MODULO_DE_PREFIJO`): ver exige nivel 1 y cambiar,
+  nivel 2. Una ruta sin módulo da 403 y una prueba recorre el mapa de rutas. Solo socios: usuarios, actividad,
+  copias, exportaciones, clave de recuperación y «Quién puede verlo». «Abrir» un documento es un `POST` de solo
+  lectura (nivel 1).
+- **Pantallas de solo consulta:** en vez de tocar cada plantilla, la respuesta envuelve en `<fieldset disabled
+  class="consulta">` cada formulario `POST` cuyo destino el usuario no puede usar (se ven los datos; los botones se
+  ocultan). Lo decide el destino de cada formulario, así la ficha del expediente deja apuntar horas a un colaborador
+  y nada más. El servidor lo vuelve a comprobar. Menú e Inicio enseñan solo lo permitido.
+- **Alcance por expediente:** listas de expedientes, presupuestos, horas, costes de obras e Inicio filtran con
+  `usuarios.filtro_expedientes`. Toda petición que cite un expediente (en la dirección, un presupuesto, proforma,
+  documento o parte que cuelga de él, o los campos `expediente`, `expediente_id` y `destino=e:…`) da **404** si no
+  es visible. En horas, quien solo ve lo asignado solo ve y toca sus partes (persona del estudio ligada a su usuario,
+  `personas_equipo.usuario_id`) y no ve los resúmenes del estudio. La ficha del expediente oculta presupuestos,
+  documentos, horas, costes y movimientos contables según el módulo, y tiene el bloque «Quién puede verlo» (socios).
+- **Historial** (`sync_historial`, `cerengest/historial.py`): lo escriben los mismos disparadores de la
+  sincronización (usuario de `sync_control.usuario`, que la web fija en cada petición que cambia algo) y la recepción
+  de otro equipo (con su usuario, equipo y hora). No se puede modificar ni borrar (disparadores que lo impiden) y no
+  guarda contraseñas. Se ve en las fichas de expediente (con su ficha de datos, promotores, técnicos y accesos),
+  cliente y presupuesto, en cada operación (enlace «historial» en los movimientos) y en «Configuración → Actividad»
+  (filtros por usuario, fechas y tabla). Hora en la del equipo.
+- **Configuración → Usuarios y permisos** (solo socios): alta con perfil, persona del estudio y contraseña;
+  ficha con módulos × nivel, alcance, expedientes asignados, contraseña, activar/desactivar; olvidar la sesión
+  recordada. Cada usuario cambia la suya desde su nombre en la cabecera («Mi contraseña»).
+- **Decisión de David para P6** (anotada en `P06_sincronizacion.md`): una carpeta de intercambio de Dropbox por
+  colaborador, en lugar de compartir la carpeta de sincronización entera.
+- Pruebas: 475 (suite completa); `test_usuarios`, `test_historial`, `test_permisos` (cuatro perfiles contra todas
+  las pantallas y un `POST` de cada módulo; colaborador con un expediente asignado). Las pruebas rápidas pasan de
+  ~28 s a ~38 s por el historial.
+- Comprobado en el navegador con la demo de pruebas (que ahora crea un usuario por perfil): «¿Quién eres?», el menú y
+  la ficha del colaborador (solo el formulario de horas activo), «Usuarios y permisos», «Actividad» y el historial
+  de un expediente con el nombre de quien cambió el estado. Sin errores en la consola.
+- **Pendiente de confirmar:** la tabla de perfiles de partida y si la asesoría puede apuntar asientos (hoy: solo
+  consulta). Al asignar un técnico al expediente no se propone dar acceso, porque los técnicos no están ligados a
+  usuarios (sí las personas del estudio); el bloque «Quién puede verlo» hace ese papel.
+- **No verificado:** «Recordarme» contra el almacén de Windows real (las pruebas usan uno en memoria). Pasos: con dos
+  usuarios, entrar marcando «Recordarme», cerrar CerenGEST, volver a abrirlo desde el acceso directo → entra sin
+  preguntar; cambiar la contraseña → vuelve a preguntar.

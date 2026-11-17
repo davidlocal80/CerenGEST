@@ -44,7 +44,7 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 |---|---|---|---|---|
 | P0 | `P00_higiene.md` | Dependencias, pruebas rápidas, registro de errores, arreglos sueltos | — | hecha (17/11/2026) |
 | P1 | `P01_seguridad_web.md` | Sesión de la web local, cabeceras, subidas, lector | P0 | hecha (17/11/2026) |
-| P2 | `P02_usuarios_permisos.md` | Usuarios, permisos por módulo y por expediente, historial de cambios | P1 | pendiente |
+| P2 | `P02_usuarios_permisos.md` | Usuarios, permisos por módulo y por expediente, historial de cambios | P1 | hecha (17/11/2026) |
 | P3 | `P03_calculadora.md` | Calculadora C3–C7: personas del estudio, coste hora, registro, planificación | P0 | pendiente |
 | P4 | `P04_gestion.md` | Ficha por tipo de encargo, procedencia, hitos, bloc de notas, autopromoción, plantillas | P3 | pendiente |
 | P5 | `P05_claves_copias_entidades.md` | Claves separadas, copias y restauración, selector de entidad | P2 | pendiente |

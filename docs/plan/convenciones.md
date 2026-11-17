@@ -72,7 +72,7 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 ## Migraciones del esquema
 
 - Una migración publicada no se edita. Lo nuevo va al final: `_Mnn = """..."""`, función `_semillas_mnn(con)` si
-  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M31**.
+  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M32**.
 - Toda tabla nueva lleva clave primaria de texto y se sincroniza sola (cualquier tabla que no empiece por `sync_`).
   Lo que sea propio de un equipo va en `metadatos` con una clave que no esté en `METADATOS_SINCRONIZADOS`, o en
   `%APPDATA%\CerenGEST\equipo.json` (`equipo.guardar_seccion`).
@@ -122,7 +122,12 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 - Archivos que salen al navegador: como descarga (`as_attachment=True`) salvo PDF e imágenes, y con la cabecera
   `Content-Security-Policy: sandbox`. Si una pantalla los enseña en un `<iframe>`, su ruta va en
   `seguridad.EN_MARCO_PROPIO`.
-- Una opción nueva del menú se añade en `AREAS` con sus prefijos de ruta y, desde P2, con su módulo de permisos.
+- Una opción nueva del menú se añade en `AREAS` con sus prefijos de ruta. Desde P2, **toda ruta nueva declara su
+  módulo** en `web/permisos.py` (`MODULO_DE_PREFIJO`; si no, da 403 y falla `test_ninguna_ruta_sin_modulo`) y, si
+  lista o abre expedientes, respeta el alcance (`usuarios.filtro_expedientes`; los objetos que cuelgan de un
+  expediente se añaden a `permisos._EXPEDIENTE_DE`). Una tabla nueva se ve en el historial sin hacer nada.
+- En las pruebas de la web, el usuario es «david» (único, sin contraseña: entra directo). Para otros perfiles,
+  `us.crear(...)` y elegirlo en `/quien` (ver `tests/test_permisos.py`, `como`).
 - Estilo visual: el de `estilo.css` (paneles, tablas, `class="sub"`, `class="num"`). No rediseñar: David traerá
   bocetos.
 
