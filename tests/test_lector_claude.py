@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -19,6 +20,8 @@ RESPUESTA = {"nif": "B-12345674", "nombre": "Bar Ejemplo S.L.", "numero": "T-004
 @pytest.fixture
 def entorno(con, tmp_path, monkeypatch):
     monkeypatch.setenv("CERENGEST_EQUIPO", str(tmp_path / "equipo.json"))
+    (tmp_path / "temporal").mkdir()
+    monkeypatch.setattr(lc.tempfile, "tempdir", str(tmp_path / "temporal"))   # la carpeta aislada, dentro de la prueba
     claves = {}
     monkeypatch.setattr(lc, "guardar_clave", lambda c: claves.__setitem__("api", c))
     monkeypatch.setattr(lc, "_clave", lambda: claves.get("api"))
@@ -88,7 +91,8 @@ def test_leer_con_claude_code(entorno, monkeypatch):
     llamada = {}
 
     def ejecutar(args, **kw):
-        llamada.update(args=args, cwd=kw["cwd"])
+        # Lo que ve Claude Code: su carpeta de trabajo y lo que hay en ella.
+        llamada.update(args=args, cwd=kw["cwd"], contenido=sorted(p.name for p in Path(kw["cwd"]).iterdir()))
         salida = {"type": "result", "is_error": False, "total_cost_usd": 0.02,
                   "result": "Aquí están los datos:\n```json\n" + json.dumps(RESPUESTA) + "\n```"}
         return subprocess.CompletedProcess(args, 0, stdout=json.dumps(salida), stderr="")
@@ -97,7 +101,28 @@ def test_leer_con_claude_code(entorno, monkeypatch):
     lectura = rec.leer_con_claude(con, raiz, id_d)
     assert lectura["nif"] == "B12345674"
     assert llamada["args"][0] == str(exe) and "--allowedTools" in llamada["args"]
-    assert "ticket.jpg" in llamada["args"][2] and llamada["cwd"] == rec.archivo_de(raiz, rec.obtener(con, id_d)).parent
+    archivo = rec.archivo_de(raiz, rec.obtener(con, id_d))
+    assert "ticket.jpg" in llamada["args"][2]
+    # Trabaja en una carpeta temporal con una copia del documento y nada más, que se borra al terminar.
+    assert Path(llamada["cwd"]).parent == tmp_path / "temporal" and llamada["contenido"] == [archivo.name]
+    assert not Path(llamada["cwd"]).exists() and archivo.exists()
+
+
+def test_claude_code_que_falla_no_deja_carpeta(entorno, monkeypatch):
+    con, raiz, id_d, tmp_path = entorno
+    exe = tmp_path / "claude.exe"
+    exe.write_bytes(b"")
+    lc.guardar_config("claude_code", ruta_claude=str(exe))
+    carpetas = []
+
+    def falla(args, **kw):
+        carpetas.append(Path(kw["cwd"]))
+        raise subprocess.TimeoutExpired(args, 300)
+
+    monkeypatch.setattr(subprocess, "run", falla)
+    with pytest.raises(DatoInvalido, match="Claude Code"):
+        rec.leer_con_claude(con, raiz, id_d)
+    assert carpetas and not carpetas[0].exists()
     assert lc.gasto_mes(con) == 0        # con la suscripción no cuenta para el tope de la API
 
 

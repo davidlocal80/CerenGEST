@@ -21,6 +21,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -217,12 +218,18 @@ def _por_api(ruta: Path) -> tuple[dict, int, int]:
 
 def _por_claude_code(ruta: Path, ruta_claude: str) -> tuple[dict, int]:
     exe = ejecutable_claude(ruta_claude)
+    # Claude Code trabaja en una carpeta temporal con una copia del documento y nada más: no ve los demás
+    # documentos de la bandeja. La carpeta se borra al terminar, también si falla.
+    aislada = Path(tempfile.mkdtemp(prefix="cerengest_lector_"))
     try:
+        shutil.copy2(ruta, aislada / ruta.name)
         r = subprocess.run([exe, "-p", _instrucciones(ruta.name), "--output-format", "json",
                             "--allowedTools", "Read"],
-                           cwd=ruta.parent, capture_output=True, text=True, encoding="utf-8", timeout=300)
+                           cwd=aislada, capture_output=True, text=True, encoding="utf-8", timeout=300)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise DatoInvalido(f"No se ha podido ejecutar Claude Code ({exc}).") from exc
+    finally:
+        shutil.rmtree(aislada, ignore_errors=True)
     try:
         salida = json.loads(r.stdout)
     except json.JSONDecodeError as exc:
