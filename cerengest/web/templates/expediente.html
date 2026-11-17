@@ -373,15 +373,20 @@
 {% endif %}
 
 <h2>Planificación del expediente</h2>
-{% if encargo %}
-<p class="sub">Faltan {{ encargo.horas_pendientes | horas }} h{% if encargo.fin %} · fin previsto {{ encargo.fin.isoformat() | fecha }}{% endif %}
-  {% if encargo.aviso == 'retraso' %} · <span class="etiqueta rechazado">Retraso {{ -encargo.holgura }} d</span>{% elif encargo.aviso == 'ajustado' %} · <span class="etiqueta encargo">Ajustado</span>{% endif %}
+{% if encargos_e %}
+<p class="sub">{% if encargos_e | length > 1 or encargos_e[0].etiqueta %}Por hitos de facturación: los que dependen del estudio,
+  con sus horas y su fecha prevista; lo de la obra no se planifica salvo que vaya «en paralelo».{% endif %}
   · <a href="{{ url_for('planificacion_pantalla', persona=e.responsable_id or None) }}">ver la planificación del estudio</a></p>
 <div class="tabla"><table class="gantt">
-  <tr>{% for c in columnas %}<th class="gantt-col">{{ c.etiqueta }}</th>{% endfor %}</tr>
-  <tr>{% for c in columnas %}{% set h = horas_en(encargo, c) %}
+  <tr><th></th><th class="num">Faltan (h)</th><th>Entrega</th><th>Fin previsto</th><th></th>{% for c in columnas %}<th class="gantt-col">{{ c.etiqueta }}</th>{% endfor %}</tr>
+  {% for encargo in encargos_e %}
+  <tr><td>{{ encargo.etiqueta or 'Encargo' }}</td><td class="num">{{ encargo.horas_pendientes | horas }}</td>
+    <td>{{ encargo.fecha_entrega.isoformat() | fecha if encargo.fecha_entrega }}</td><td>{{ encargo.fin.isoformat() | fecha if encargo.fin }}</td>
+    <td>{% if encargo.aviso == 'retraso' %}<span class="etiqueta rechazado">Retraso {{ -encargo.holgura }} d</span>{% elif encargo.aviso == 'ajustado' %}<span class="etiqueta encargo">Ajustado</span>{% elif encargo.aviso == 'ok' %}<span class="etiqueta terminado">OK</span>{% endif %}</td>
+    {% for c in columnas %}{% set h = horas_en(encargo, c) %}
     <td class="gantt-celda{{ ' gantt-barra' if h }}{{ ' gantt-tarde' if h and encargo.aviso == 'retraso' }}" title="{{ c.etiqueta }}{% if h %}: {{ h | horas }} h{% endif %}">{% if c.contiene(encargo.fecha_entrega) %}<span class="gantt-entrega">◆</span>{% endif %}</td>
-  {% endfor %}</tr>
+    {% endfor %}</tr>
+  {% endfor %}
 </table></div>
 {% else %}
 <p class="sub">Se planifica cuando el expediente está en encargo.</p>
@@ -394,7 +399,7 @@
       {% for g in gente if g.activo or g.id == e.responsable_id %}<option value="{{ g.id }}" {{ 'selected' if g.id == e.responsable_id }}>{{ g.nombre }}</option>{% endfor %}</select></label>
     <label>Fecha de entrega<input type="date" name="fecha_entrega" value="{{ e.fecha_entrega or '' }}">
       {% if e.fecha_entrega_inicial and e.fecha_entrega_inicial != e.fecha_entrega %}<small class="sub">al principio {{ e.fecha_entrega_inicial | fecha }}</small>{% endif %}</label>
-    <label>Horas que faltan<input name="horas_faltan" value="{{ e.horas_faltan | numero if e.horas_faltan is not none }}" placeholder="{{ (encargo.horas_pendientes | horas) ~ ' (calculadas)' if encargo }}">
+    <label>Horas que faltan<input name="horas_faltan" value="{{ e.horas_faltan | numero if e.horas_faltan is not none }}" placeholder="{{ ((encargos_e | sum(attribute='horas_pendientes')) | horas) ~ ' (calculadas)' if encargos_e }}">
       <small class="sub">vacío = las del presupuesto menos lo apuntado</small></label>
     <label>No empezar antes de<input type="date" name="plan_no_antes" value="{{ e.plan_no_antes or '' }}"></label>
     <label>Horas por semana<input name="plan_horas_semana" value="{{ e.plan_horas_semana | numero if e.plan_horas_semana }}" placeholder="toda la que quede libre"></label>

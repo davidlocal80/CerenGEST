@@ -45,12 +45,43 @@ def horas_pendientes(con, e, hoy: date | None = None) -> Decimal:
     return max(_d(p[0]) - _d(apuntadas), CERO)
 
 
-def _encargo(e, horas: Decimal, persona_id, provisional: bool) -> planificacion.Encargo:
+def _encargo(e, horas: Decimal, persona_id, provisional: bool, hito=None, paralelo=None) -> planificacion.Encargo:
     return planificacion.Encargo(
-        id=e["id"], codigo=e["codigo"], titulo=e["titulo"], persona_id=persona_id, horas_pendientes=horas,
-        fecha_entrega=_fecha(e["fecha_entrega"]), orden=e["plan_orden"], no_antes=_fecha(e["plan_no_antes"]),
+        id=hito["id"] if hito else e["id"], codigo=e["codigo"], titulo=e["titulo"], persona_id=persona_id,
+        horas_pendientes=horas,
+        fecha_entrega=_fecha((hito["fecha_prevista"] if hito else None) or e["fecha_entrega"]),
+        orden=e["plan_orden"], no_antes=_fecha(e["plan_no_antes"]),
         horas_semana=_d(e["plan_horas_semana"]) if e["plan_horas_semana"] else None,
-        paralelo=bool(e["plan_paralelo"]), provisional=provisional)
+        paralelo=bool(e["plan_paralelo"]) if paralelo is None else paralelo, provisional=provisional,
+        expediente_id=e["id"] if hito else None, etiqueta=hito["nombre"] if hito else "")
+
+
+def por_hitos(con, e) -> list[planificacion.Encargo] | None:
+    """P3C: un encargo por hito pendiente que depende del estudio, con sus horas (menos lo apuntado, en orden) y su
+    fecha prevista. Pasado el último hito propio, el expediente sale de la planificación, salvo que lleve horas por
+    semana «en paralelo» (dirección de obra). None si el expediente no tiene hitos con horas (antes de P3C) o si se
+    han corregido a mano las horas que faltan."""
+    if e["horas_faltan"] is not None:
+        return None
+    hitos = con.execute("SELECT * FROM hitos_facturacion WHERE expediente_id = ? AND estado <> 'anulado'"
+                        " AND horas IS NOT NULL ORDER BY orden", (e["id"],)).fetchall()
+    if not hitos or not any(h["horas"] for h in hitos):
+        return None
+    apuntadas = _d(con.execute("SELECT COALESCE(SUM(horas), 0) FROM partes_horas WHERE expediente_id = ?",
+                               (e["id"],)).fetchone()[0])
+    lista = []
+    for h in hitos:
+        horas = _d(h["horas"])
+        gastadas = min(horas, apuntadas)
+        apuntadas -= gastadas
+        pendientes = horas - gastadas
+        if h["estado"] != "pendiente" or pendientes <= 0:
+            continue
+        if h["depende_estudio"]:
+            lista.append(_encargo(e, pendientes, e["responsable_id"], False, h))
+        elif e["plan_paralelo"] and e["plan_horas_semana"]:
+            lista.append(_encargo(e, pendientes, e["responsable_id"], False, h, paralelo=True))
+    return lista
 
 
 def encargos(con, *, provisionales: bool = False, sql_alcance: str = "", params: list | None = None
@@ -61,7 +92,11 @@ def encargos(con, *, provisionales: bool = False, sql_alcance: str = "", params:
     for e in con.execute(f"SELECT e.* FROM expedientes e WHERE e.estado IN {estados}" + sql_alcance
                          + " ORDER BY e.codigo", list(params or [])).fetchall():
         if e["estado"] == "encargo":
-            lista.append(_encargo(e, horas_pendientes(con, e), e["responsable_id"], False))
+            de_hitos = por_hitos(con, e)
+            if de_hitos is not None:
+                lista.extend(de_hitos)
+            else:
+                lista.append(_encargo(e, horas_pendientes(con, e), e["responsable_id"], False))
             continue
         p = con.execute("SELECT horas_total, responsable_id FROM presupuestos WHERE expediente_id = ?"
                         " AND estado = 'enviado' ORDER BY version DESC LIMIT 1", (e["id"],)).fetchone()
@@ -88,7 +123,7 @@ def mover(con, id_expediente: str, direccion: str) -> None:
     if not e["responsable_id"]:
         raise DatoInvalido("Pon antes un responsable: el orden es el de su cola de trabajo.")
     cola = [x for x in planificacion.cola(encargos(con), e["responsable_id"]) if not x.paralelo]
-    ids = [x.id for x in cola]
+    ids = list(dict.fromkeys(x.exp_id for x in cola))          # un expediente aunque vaya por hitos
     if id_expediente not in ids:
         raise DatoInvalido("Los encargos en paralelo no tienen orden en la cola.")
     i = ids.index(id_expediente)

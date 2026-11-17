@@ -628,7 +628,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                 equipo=[p for p in horas_mod.equipo(con) if not solo_suyo or p["id"] == propia],
                 partes_exp=[p for p in horas_mod.partes(con, expediente_id=id_expediente, limite=20)
                             if not solo_suyo or p["persona_id"] == propia],
-                encargo=next((x for x in plan.encargos if x.id == id_expediente), None),
+                encargos_e=[x for x in plan.encargos if x.exp_id == id_expediente],
                 columnas=pl.columnas(plan, "semanas"), horas_en=pl.horas_en,
                 gente=personas_mod.del_estudio(con),
                 quien_ve=us.con_acceso_a(con, id_expediente) if socio else [],

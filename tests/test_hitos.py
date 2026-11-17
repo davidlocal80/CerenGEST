@@ -159,3 +159,28 @@ def test_semanas_en_el_presupuesto_y_hitos_en_el_expediente(tmp_path, copia_demo
     assert c.post(f"/expedientes/{e}/hitos", data=datos, headers=h).status_code == 302
     assert con.execute("SELECT fecha_prevista FROM hitos_facturacion WHERE id = ?", (hs[2]["id"],)).fetchone()[0] \
         == "2027-07-01"
+
+
+def test_planificacion_por_hitos(edificacion):
+    from cerengest import carga_trabajo as ct
+    from cerengest import horas as horas_mod
+
+    con, e, p = edificacion
+    ana = horas_mod.crear_persona(con, "Ana", horas_semana=40)
+    con.execute("UPDATE presupuestos SET responsable_id = ? WHERE id = ?", (ana, p))
+    pres.aceptar(con, p, "2027-03-01")
+    lista = [x for x in ct.encargos(con) if x.exp_id == e]
+    # dos barras (básico y ejecución); la provisión de fondos no lleva horas y lo de la obra no se planifica
+    assert [x.etiqueta for x in lista] == ["Proyecto básico", "Proyecto de ejecución"]
+    assert [x.fecha_entrega for x in lista] == [date(2027, 4, 12), date(2027, 6, 7)]
+    plan = ct.plan(con, date(2027, 3, 1))
+    basico, ejecucion = [x for x in plan.encargos if x.exp_id == e]
+    assert basico.fin and ejecucion.fin and basico.fin <= ejecucion.fin
+    # lo apuntado se descuenta del primer hito
+    horas_basico = basico.horas_pendientes
+    horas_mod.registrar(con, "2026-11-02", ana, 10, expediente_id=e)
+    assert [x for x in ct.encargos(con) if x.exp_id == e][0].horas_pendientes == horas_basico - 10
+    # con «en paralelo» y horas por semana, la dirección de obra también se planifica
+    exp.cambiar_planificacion(con, e, plan_paralelo="1", plan_horas_semana="4")
+    etiquetas = [x.etiqueta for x in ct.encargos(con) if x.exp_id == e]
+    assert "Dirección de obra" in etiquetas and "Liquidación de obra" in etiquetas

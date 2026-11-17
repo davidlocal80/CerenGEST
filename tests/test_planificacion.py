@@ -174,7 +174,7 @@ def test_mover_en_la_cola(estudio):
         pres.aceptar(con, p, "2027-02-10")
         exp.cambiar_planificacion(con, e, fecha_entrega=entrega)
         ids.append(e)
-    cola = lambda: [x.id for x in pl.cola(ct.encargos(con), ana)]  # noqa: E731
+    cola = lambda: [x.exp_id for x in pl.cola(ct.encargos(con), ana)]  # noqa: E731
     assert cola() == [ids[1], ids[0], ids[2]]
     ct.mover(con, ids[2], "subir")
     assert cola() == [ids[1], ids[2], ids[0]]

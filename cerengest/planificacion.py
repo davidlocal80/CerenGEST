@@ -48,10 +48,16 @@ class Encargo:
     horas_semana: Decimal | None = None
     paralelo: bool = False
     provisional: bool = False                     # presupuesto aún sin aceptar
+    expediente_id: str | None = None              # P3C: si el encargo es un hito, su expediente
+    etiqueta: str = ""                            # P3C: nombre del hito («Proyecto básico»)
     # Resultado
     horas: dict[int, Decimal] = field(default_factory=dict)   # nº de semana → horas
     inicio: date | None = None
     fin: date | None = None
+
+    @property
+    def exp_id(self) -> str:
+        return self.expediente_id or self.id
 
     @property
     def holgura(self) -> int | None:
@@ -110,7 +116,7 @@ def capacidad(persona: Persona, lunes: date) -> Decimal:
 
 def _clave_cola(e: Encargo):
     return (e.provisional, e.orden is None, e.orden or 0, e.fecha_entrega is None,
-            e.fecha_entrega or date.max, e.codigo)
+            e.fecha_entrega or date.max, e.codigo, e.etiqueta)
 
 
 def cola(encargos: list[Encargo], persona_id: str) -> list[Encargo]:

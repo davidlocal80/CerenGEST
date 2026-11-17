@@ -20,7 +20,7 @@ from .terceros import DatoInvalido
 D = Decimal
 CERO = D(0)
 _DE_OBRA = ("direccion de obra", "liquidacion", "recepcion", "final de obra", "certificado final")
-_SIN_TRABAJO = ("provision de fondos", "aceptacion del encargo", "anticipo")
+_SIN_TRABAJO = ("provision de fondos", "aceptacion del encargo", "anticipo", "firma del encargo", "firma del contrato")
 
 
 def _plano(texto: str) -> str:
