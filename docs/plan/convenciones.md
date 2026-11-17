@@ -149,6 +149,36 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
   antes con David.
 - Datos personales: no se escriben datos reales de clientes en pruebas, ejemplos ni documentos; usar inventados.
 
+## Módulos de permisos (desde P2; claves desde P6)
+
+La lista única de módulos es `usuarios.MODULOS`. La usan los permisos de la web (P2) y, desde P6, las claves por
+compartimento. Quien añada un módulo lo hace en la misma fase que lo crea, sin reabrir P1, P2, P5 ni P6.
+
+**Añadir un módulo:**
+1. `cerengest/usuarios.py`: una entrada en `MODULOS` (código → nombre visible). Si sus datos no cuelgan de un
+   expediente, también en `MODULOS_SIN_EXPEDIENTE`. Si algún perfil debe tenerlo de partida, en
+   `PERMISOS_DE_PERFIL` (y en `ESPERADO` de `tests/test_permisos.py`).
+2. `cerengest/web/permisos.py`: sus prefijos de *endpoint* en `MODULO_DE_PREFIJO`. Si tiene objetos que cuelgan de
+   un expediente con ruta propia, su consulta en `_EXPEDIENTE_DE` (alcance «asignados» → 404). Si administra algo
+   reservado a socios, en `SOLO_SOCIOS`.
+3. `cerengest/web/__init__.py`: su opción del menú en `AREAS`.
+4. Listas que enseñen expedientes: `usuarios.filtro_expedientes`.
+5. Desde P6: cada tabla nueva en `sync_mapa` (módulo y cómo se llega a su expediente).
+6. Pruebas: el `POST` principal del módulo en `POST_POR_MODULO` de `tests/test_permisos.py`.
+
+No hace falta migración de permisos: los socios lo tienen al momento y los demás usuarios a 0 hasta que un socio
+se lo dé. El historial de cambios recoge solo cualquier tabla nueva. Si se olvida algo, queda **cerrado, no
+abierto**: una ruta sin módulo da 403 (`test_ninguna_ruta_sin_modulo`) y, desde P6, una tabla sin compartimento hace
+fallar su prueba.
+
+**Cambiar un módulo:**
+- El **nombre visible** (el valor de `MODULOS`) se cambia sin más.
+- El **código** (`obra`, `honorarios`…) **no se renombra nunca**: va guardado en `usuario_permisos` y, desde P6, en
+  el nombre del compartimento del que se deriva su clave. Renombrarlo exigiría una migración y, con P6 hecha, cambiar
+  la época de las claves.
+- **Partir o juntar módulos**: solo con una migración que reparta `usuario_permisos` de cada usuario (nivel del
+  módulo de origen) y, con P6 hecha, cambio de época de los compartimentos afectados. Se consulta antes con David.
+
 ## Mensajes de commit
 
 En español, en infinitivo o sustantivo, como los existentes: «Fase 8: rectificar lo presentado», «Alta de clientes:
