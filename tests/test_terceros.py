@@ -48,3 +48,24 @@ def test_alta_rapida_desde_la_web(tmp_path, copia_demo, entrar):
     assert r.status_code == 200 and r.get_json()["nuevo"]
     assert c.post("/terceros/alta-rapida", data={"_token": token, "nombre": "", "tipo": "proveedores"},
                   headers=h).status_code == 400
+
+
+def test_ficha_del_cliente_con_sus_datos(tmp_path, copia_demo, entrar):
+    """P4: expedientes, presupuestos, facturas con lo pendiente y proformas del cliente; cada bloque con su permiso."""
+    from cerengest import usuarios as us
+    from cerengest.web import crear_app
+
+    con, rec = copia_demo(tmp_path)
+    app = crear_app(con, rec)
+    c = entrar(app)
+    h = {"Host": "127.0.0.1"}
+    cliente = con.execute("SELECT e.cliente_id FROM expedientes e WHERE e.codigo = 'E26_002'").fetchone()[0]
+    html = c.get(f"/terceros/{cliente}", headers=h).get_data(as_text=True)
+    assert "<h2>Expedientes</h2>" in html and "<h2>Presupuestos</h2>" in html
+    assert "Facturas emitidas y lo que falta por cobrar" in html and "F26_001" in html
+    # la asesoría (solo contabilidad e impuestos) no llega a la ficha del cliente
+    us.crear(con, "gestoria", "Asesoría", "asesoria")
+    import re
+    token = re.search(r'name="_token" value="([^"]+)"', c.get("/mi-contrasena", headers=h).get_data(as_text=True))[1]
+    c.post("/quien", headers=h, data={"_token": token, "usuario": "gestoria"})
+    assert c.get(f"/terceros/{cliente}", headers=h).status_code == 403

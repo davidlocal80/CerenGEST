@@ -438,18 +438,46 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             if ok:
                 return volver()
             fila = {**dict(fila), **{k: v or "" for k, v in datos.items()}, "nombre_guardado": fila["nombre"]}
+        usuario = bd.usuario_actual.get()
+        niveles = us.permisos(con, usuario) if usuario else {}
+        sql_alcance, params_alcance = us.filtro_expedientes(con, usuario)
         expedientes_t = con.execute(
             """SELECT DISTINCT e.* FROM expedientes e
                LEFT JOIN expediente_personas p ON p.expediente_id = e.id
-               WHERE e.cliente_id = ? OR p.tercero_id = ? ORDER BY e.codigo DESC""",
-            (id_tercero, id_tercero),
-        ).fetchall()
+               WHERE (e.cliente_id = ? OR p.tercero_id = ?)""" + sql_alcance + " ORDER BY e.codigo DESC",
+            (id_tercero, id_tercero, *params_alcance),
+        ).fetchall() if niveles.get("expedientes", 0) >= 1 else []
+        ids_e = [e["id"] for e in expedientes_t]
+        marcas = ", ".join("?" for _ in ids_e) or "NULL"
+        # P4: lo del cliente a la vista, cada bloque solo con su permiso
+        presupuestos_t = con.execute(
+            f"""SELECT p.*, e.codigo FROM presupuestos p JOIN expedientes e ON e.id = p.expediente_id
+                WHERE p.expediente_id IN ({marcas}) ORDER BY p.fecha DESC, e.codigo DESC""", ids_e
+        ).fetchall() if niveles.get("honorarios", 0) >= 1 else []
+        proformas_t = con.execute(
+            f"""SELECT pf.*, e.codigo FROM proformas pf JOIN expedientes e ON e.id = pf.expediente_id
+                WHERE pf.expediente_id IN ({marcas}) ORDER BY pf.fecha DESC""", ids_e
+        ).fetchall() if niveles.get("honorarios", 0) >= 1 else []
+        facturas_t, gastos_t = [], []
+        if niveles.get("contabilidad", 0) >= 1:
+            from .. import operaciones as op
+
+            for f in con.execute("""SELECT o.*, e.codigo AS expediente FROM operaciones o
+                                    LEFT JOIN expedientes e ON e.id = o.expediente_id
+                                    WHERE o.tercero_id = ? AND o.estado = 'activa' AND o.tipo = 'factura_emitida'
+                                    ORDER BY o.fecha DESC""", (id_tercero,)):
+                facturas_t.append((f, op.pendiente_de(con, f) if f["pendiente"] else 0))
+            for f in con.execute(f"""SELECT o.* FROM operaciones o WHERE o.tercero_id = ? AND o.estado = 'activa'
+                                     AND o.tipo IN ({', '.join('?' for _ in op.TIPOS_A_PAGAR)})
+                                     ORDER BY o.fecha DESC LIMIT 50""", (id_tercero, *op.TIPOS_A_PAGAR)):
+                gastos_t.append((f, op.pendiente_de(con, f) if f["pendiente"] else 0))
         saldo_cliente = con.execute(
             "SELECT COALESCE(SUM(debe_cent - haber_cent), 0) FROM apuntes WHERE cuenta = '430' AND tercero_id = ?",
             (id_tercero,),
-        ).fetchone()[0]
+        ).fetchone()[0] if niveles.get("contabilidad", 0) >= 1 else None
         return render_template("tercero.html", t=fila, expedientes=expedientes_t, saldo_cliente=saldo_cliente,
-                               cambios=historial.de_fila(con, "terceros", id_tercero))
+                               presupuestos_t=presupuestos_t, proformas_t=proformas_t, facturas_t=facturas_t,
+                               gastos_t=gastos_t, cambios=historial.de_fila(con, "terceros", id_tercero))
 
     # --- Técnicos ---
     @app.post("/tecnicos/nuevo")

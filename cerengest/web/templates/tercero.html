@@ -7,7 +7,7 @@
 <p class="sub">{% if t.nif %}{{ t.nif }}{% if t.tipo_identificador and t.tipo_identificador != 'nif' %}
   ({{ TIPOS_IDENTIFICADOR[t.tipo_identificador][0] | lower }}){% endif %}{% else %}Sin identificador{% endif %}
   · {{ "Persona jurídica" if t.tipo_persona == "juridica" else "Persona física" }}
-  {% if t.es_cliente %} · saldo pendiente: {{ saldo_cliente | euros }}{% endif %}</p>
+  {% if t.es_cliente and saldo_cliente is not none %} · saldo pendiente: {{ saldo_cliente | euros }}{% endif %}</p>
 
 <form class="panel" method="post">
   <input type="hidden" name="_token" value="{{ token }}">
@@ -31,6 +31,7 @@
   </p>
 </form>
 
+{% if puede('expedientes', 1) %}
 <h2>Expedientes</h2>
 <div class="tabla"><table>
   <tr><th>Código</th><th>Título</th><th>Estado</th></tr>
@@ -41,5 +42,53 @@
   <tr><td colspan="3" class="sub">Sin expedientes.</td></tr>
   {% endfor %}
 </table></div>
+{% endif %}
+
+{% if puede('honorarios', 1) and presupuestos_t %}
+<h2>Presupuestos</h2>
+<div class="tabla"><table>
+  <tr><th>Expediente</th><th>Fecha</th><th>Estado</th><th class="num">Base</th><th class="num">Total</th></tr>
+  {% for p in presupuestos_t %}
+  <tr><td><a href="{{ url_for('presupuesto', id_presupuesto=p.id) }}">{{ p.codigo }} v{{ p.version }}</a></td><td>{{ p.fecha | fecha }}</td>
+    <td>{{ ETIQUETAS_PRESUPUESTO[p.estado] }}</td><td class="num">{{ p.base_cent | euros }}</td><td class="num">{{ p.total_cent | euros }}</td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+
+{% if puede('contabilidad', 1) and facturas_t %}
+<h2>Facturas emitidas y lo que falta por cobrar</h2>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Factura</th><th>Expediente</th><th class="num">Total</th><th class="num">Pendiente</th><th></th></tr>
+  {% for f, pend in facturas_t %}
+  <tr><td>{{ f.fecha | fecha }}</td><td>{{ f.referencia or '' }}</td><td>{{ f.expediente or '' }}</td>
+    <td class="num">{{ f.importe_cent | euros }}</td><td class="num">{{ pend | euros if pend else '—' }}</td>
+    <td>{% if pend %}<a href="{{ url_for('contabilidad_operacion', tipo='cobro', factura=f.id) }}">Cobrar</a>{% endif %}</td></tr>
+  {% endfor %}
+  <tr><th colspan="4">Pendiente de cobro</th><th class="num">{{ facturas_t | sum(attribute='1') | euros }}</th><th></th></tr>
+</table></div>
+{% endif %}
+
+{% if puede('honorarios', 1) and proformas_t %}
+<h2>Proformas</h2>
+<div class="tabla"><table>
+  <tr><th>Número</th><th>Fecha</th><th>Expediente</th><th>Concepto</th><th class="num">Total</th><th>Estado</th></tr>
+  {% for pf in proformas_t %}
+  <tr><td>{{ pf.numero }}</td><td>{{ pf.fecha | fecha }}</td><td>{{ pf.codigo }}</td><td>{{ pf.concepto }}</td>
+    <td class="num">{{ pf.total_cent | euros }}</td><td>{{ ESTADOS_PROFORMA[pf.estado] }}{% if pf.factura_ref %}: {{ pf.factura_ref }}{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+
+{% if puede('contabilidad', 1) and gastos_t %}
+<h2>Facturas recibidas y lo que falta por pagar</h2>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Concepto</th><th>Su factura</th><th class="num">Total</th><th class="num">Pendiente</th><th></th></tr>
+  {% for g, pend in gastos_t %}
+  <tr><td>{{ g.fecha | fecha }}</td><td>{{ g.concepto }}</td><td>{{ g.referencia or '' }}</td>
+    <td class="num">{{ g.importe_cent | euros }}</td><td class="num">{{ pend | euros if pend else '—' }}</td>
+    <td>{% if pend %}<a href="{{ url_for('contabilidad_operacion', tipo='pago_proveedor', gasto=g.id) }}">Pagar</a>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
 {% from "_historial.html" import bloque_historial %}{{ bloque_historial(cambios) }}
 {% endblock %}
