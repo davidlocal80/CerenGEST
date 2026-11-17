@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Catastro {{ e.codigo }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('expediente', id_expediente=e.id, bloque='datos') }}">← {{ e.codigo }} · {{ e.titulo }}</a></p>
+<h1>Datos del Catastro</h1>
+<p class="sub">Referencia {{ p.rc }} · {{ p.texto }}{% if p.inmuebles > 1 %} · la referencia tiene {{ p.inmuebles }} inmuebles: se enseña
+  el primero (escribe los 20 caracteres para uno concreto){% endif %}. Datos no protegidos de la Sede del Catastro.
+  Marca los que quieras pasar a la ficha.</p>
+<form method="post" action="{{ url_for('expediente_catastro_aceptar', id_expediente=e.id) }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="rc" value="{{ p.rc }}">
+  <div class="tabla"><table>
+    <tr><th></th><th>Dato</th><th>En la ficha</th><th>En el Catastro</th></tr>
+    {% for campo, valor in p.campos.items() if valor %}
+    <tr><td><input type="checkbox" name="aceptar" value="{{ campo }}" {{ 'checked' if actuales.get(campo, '') != valor }} aria-label="Usar {{ etiquetas.get(campo, campo) }}">
+        <input type="hidden" name="valor:{{ campo }}" value="{{ valor }}"></td>
+      <td>{{ etiquetas.get(campo, campo) }}</td><td class="sub">{{ actuales.get(campo, '') or '—' }}</td><td>{{ valor }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% set info = p.informacion.items() | selectattr('1') | list %}
+  {% if info %}<p class="sub">También dice: {% for k, v in info %}{{ k | lower }} {{ v }}{{ ' · ' if not loop.last }}{% endfor %}.
+    Uso y superficie salen en la ficha de «Superficies y usos»: compruébalos allí.</p>{% endif %}
+  <p><button class="primario">Pasar lo marcado a la ficha</button> <a href="{{ url_for('expediente', id_expediente=e.id, bloque='datos') }}">No pasar nada</a></p>
+</form>
+{% endblock %}

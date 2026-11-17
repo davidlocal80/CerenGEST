@@ -703,6 +703,38 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         return render_template("buscar.html", q=q, grupos=grupos,
                                total=sum(len(v) for v in grupos.values()) if grupos else 0)
 
+    # --- Traer del Catastro (P4) ---
+    app.config.setdefault("CATASTRO_PEDIR", None)       # las pruebas lo sustituyen por una respuesta guardada
+
+    @app.post("/expedientes/<id_expediente>/catastro")
+    def expediente_catastro(id_expediente):
+        from .. import catastro
+        from .. import ficha as ficha_mod
+
+        e = con.execute("SELECT * FROM expedientes WHERE id = ?", (id_expediente,)).fetchone() or abort(404)
+        propuesta, ok = ejecutar(catastro.consultar, request.form.get("rc", ""), app.config["CATASTRO_PEDIR"])
+        if not ok:
+            return volver()
+        actuales = ficha_mod.vigentes(con, id_expediente)
+        etiquetas = {f["campo"]: f["etiqueta"] for f in con.execute("SELECT campo, etiqueta FROM campos_ficha")}
+        return render_template("catastro.html", e=e, p=propuesta, actuales=actuales, etiquetas=etiquetas,
+                               volver_a=request.referrer or url_for("expediente", id_expediente=id_expediente))
+
+    @app.post("/expedientes/<id_expediente>/catastro/aceptar")
+    def expediente_catastro_aceptar(id_expediente):
+        from .. import catastro
+
+        def aceptar():
+            with transaccion(con):
+                exp.fijar_dato(con, id_expediente, "emplazamiento.ref_catastral",
+                               catastro.normalizar(request.form.get("rc", "")))
+                for campo in request.form.getlist("aceptar"):
+                    if campo.startswith("emplazamiento."):
+                        exp.fijar_dato(con, id_expediente, campo, request.form.get(f"valor:{campo}", ""))
+
+        ejecutar(aceptar, ok="Datos del Catastro guardados en la ficha.")
+        return redirect(url_for("expediente", id_expediente=id_expediente, bloque="datos"))
+
     @app.post("/expedientes/<id_expediente>/procedencia")
     def expediente_procedencia(id_expediente):
         from .. import procedencias as proc

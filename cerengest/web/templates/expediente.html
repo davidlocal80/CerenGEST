@@ -214,6 +214,14 @@
 {% endif %}
 
 <h2>Ficha de datos generales</h2>
+{% if 'emplazamiento' in bloques %}
+<form method="post" action="{{ url_for('expediente_catastro', id_expediente=e.id) }}" class="fila" style="margin-bottom:8px">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Referencia catastral<input name="rc" value="{{ valores.get('emplazamiento.ref_catastral', '') }}" size="22" placeholder="14 o 20 caracteres"></label>
+  <button title="Consulta la Sede del Catastro con la referencia (solo sale la referencia)">Traer del Catastro</button>
+  <span class="sub">propone dirección, código postal, municipio y provincia; los aceptas uno a uno</span>
+</form>
+{% endif %}
 {% if bloques %}
 <form method="post" action="{{ url_for('expediente_ficha', id_expediente=e.id) }}">
   <input type="hidden" name="_token" value="{{ token }}">
