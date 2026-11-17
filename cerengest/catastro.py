@@ -15,6 +15,7 @@ import urllib.request
 
 from defusedxml import ElementTree as ET
 
+from .lugares import _nombre_provincia, bonito
 from .terceros import DatoInvalido
 
 URL = "https://ovc.catastro.meh.es/ovcservweb/OVCSWLocalizacionRC/OVCCallejero.asmx/Consulta_DNPRC"
@@ -81,8 +82,8 @@ def leer(xml: bytes) -> dict:
         "campos": {
             "emplazamiento.direccion": (via + (f", {piso}" if piso and len(inmuebles) == 1 else "")) or rural,
             "emplazamiento.cp": _texto(dt, ".//c:locs/c:lous/c:lourb/c:dp"),
-            "emplazamiento.municipio": _bonito(_texto(dt, "c:nm")),
-            "emplazamiento.provincia": _bonito(_texto(dt, "c:np")),
+            "emplazamiento.municipio": bonito(_texto(dt, "c:nm")),
+            "emplazamiento.provincia": _nombre_provincia(_texto(dt, "c:np")),
         },
         "informacion": {"Uso": _texto(bi, "c:debi/c:luso"),
                         "Superficie construida": f"{superficie} m²" if superficie else "",

@@ -25,6 +25,7 @@ SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "activid
 MODULO_DE_PREFIJO = {
     # expedientes
     "expediente": "expedientes",
+    "lugares": "expedientes",
     # clientes
     "tercero": "clientes",
     # honorarios

@@ -562,6 +562,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from .. import procedencias as _proc
 
     app.jinja_env.globals["PROCEDENCIAS"] = lambda todas=False: _proc.lista(con, todas)
+    from .. import lugares as _lugares
+
+    app.jinja_env.globals["LUGARES"] = _lugares
 
     BLOQUES_EXPEDIENTE = {"datos": "Datos", "presupuestos": "Presupuestos y facturación",
                           "planificacion": "Planificación"}
@@ -693,6 +696,12 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         if not errores:
             flash("Ficha guardada.", "ok")
         return volver()
+
+    @app.get("/lugares/municipios")
+    def lugares_municipios():
+        from .. import lugares
+
+        return jsonify(lugares.municipios(request.args.get("provincia")))
 
     @app.get("/buscar")
     def buscar():

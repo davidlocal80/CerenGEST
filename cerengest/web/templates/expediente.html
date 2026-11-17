@@ -232,7 +232,27 @@
       {% for c in campos %}
         {% set valor = valores.get(c.campo) %}
         <label>{{ c.etiqueta }}{% if c.unidad %} ({{ c.unidad }}){% endif %}
-          {% if c.tipo == 'lista' %}
+          {% if c.campo == 'emplazamiento.provincia' %}
+            <select name="campo:{{ c.campo }}" data-provincia data-url="{{ url_for('lugares_municipios') }}">
+              <option value="">—</option>
+              {% if valor and not LUGARES.provincia_conocida(valor) %}<option selected>{{ valor }}</option>{% endif %}
+              {% for p in LUGARES.provincias() %}<option {{ 'selected' if LUGARES.mismo(valor, p) }}>{{ p }}</option>{% endfor %}
+            </select>
+          {% elif c.campo == 'emplazamiento.municipio' %}
+            {% set provincia_e = valores.get('emplazamiento.provincia') %}
+            {% set lista_m = LUGARES.municipios(provincia_e) %}
+            {% if lista_m %}
+            <select name="campo:{{ c.campo }}" data-municipio>
+              <option value="">—</option>
+              {% if valor and not LUGARES.esta_en_la_lista(provincia_e, valor) %}<option selected>{{ valor }}</option>{% endif %}
+              {% for m in lista_m %}{% set igual = LUGARES.mismo(valor, m) %}<option {{ 'selected' if igual }}>{{ valor if igual else m }}</option>{% endfor %}
+            </select>
+            {% if valor and not LUGARES.esta_en_la_lista(provincia_e, valor) %}<small class="aviso error" style="padding:2px 6px">«{{ valor }}» no está en el Catastro: elige el municipio de la lista</small>{% endif %}
+            {% else %}
+            <input name="campo:{{ c.campo }}" value="{{ valor or '' }}" data-municipio
+                   placeholder="{{ 'elige antes la provincia' if not provincia_e else 'escríbelo (provincia foral)' }}">
+            {% endif %}
+          {% elif c.tipo == 'lista' %}
             <select name="campo:{{ c.campo }}">
               <option value="">—</option>
               {% for o in c.opciones.split('|') %}<option value="{{ o }}" {{ 'selected' if valor == o }}>{{ o | opcion }}</option>{% endfor %}
@@ -500,4 +520,5 @@
 
 {% from "_historial.html" import bloque_historial %}{{ bloque_historial(cambios) }}
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='superficies.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='superficies.js') }}"></script>
+<script src="{{ url_for('static', filename='lugares.js') }}"></script>{% endblock %}

@@ -165,7 +165,7 @@ def ampliar_demo(con, c1: str, c2: str, c3: str, t1: str, t2: str) -> None:
 
     # 4. Vivienda de 200 m² por horas automático, urgente, con visado, impresión e hitos propios
     e = expediente("E26_004", "Vivienda unifamiliar en La Granja (200 m²)", "PROYECTO_DO", c6, "Segovia",
-                   "La Granja de San Ildefonso")
+                   "Real Sitio de San Ildefonso")
     exp.fijar_dato(con, e, "obra.sup_construida", "200")
     presupuesto(e, calc.Entrada(
         tipo="PROYECTO_DO", modo="horas", superficie=D(200), visitas=D(15), km_ida=D(12), plazo_semanas=D(10),

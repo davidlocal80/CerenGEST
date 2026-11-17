@@ -868,6 +868,14 @@ y 4 del archivo de la fase se hicieron en P3B y P3C.
   COACYLE, coste de referencia del COAL y el de «módulo para presupuesto» de los Excel. De partida, el del colegio de
   la obra (si se puede calcular) o el de módulo. Sobre él van la licencia y los honorarios en %. El cuadro guardado
   conserva los cálculos de ese momento.
+- **Provincia y municipio con desplegables (David, 17/11/2026)** (`lugares.py`, `static/lugares.js`): en la ficha del
+  expediente salen de la misma lista del Catastro que usa la comparación con el COACYLE, así el municipio siempre se
+  encuentra (antes «La Granja de San Ildefonso» no daba coste COACYLE; en el Catastro es «Real Sitio de San
+  Ildefonso»). Al cambiar la provincia, el municipio se rellena con los de esa provincia (ruta
+  `GET /lugares/municipios`, módulo `expedientes`). Las forales (Álava, Bizkaia, Gipuzkoa, Navarra) no vienen en la
+  lista: el municipio se escribe a mano. La lista del Catastro va **sin tildes**; un valor ya escrito con tildes se
+  reconoce igual y se conserva; uno que no está en la lista se enseña con el aviso «no está en el Catastro». La
+  consulta al Catastro por referencia catastral rellena provincia y municipio con estos mismos nombres.
 - **Varios IAE y CNAE** (`actividades_estudio.py`) en «Datos del estudio», uno principal por clase; `metadatos.iae`
   vale siempre el IAE principal (lo usan los modelos) y ya no se escribe en el formulario de datos del estudio. M37
   pasa a la lista el IAE que hubiera.
