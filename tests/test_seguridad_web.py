@@ -106,3 +106,46 @@ def test_clave_de_recuperacion_en_su_pantalla(web):
     assert r.status_code == 302
     assert clave not in c.get("/clave-de-recuperacion", headers=HOST).get_data(as_text=True)
     assert "Ver la clave de recuperación" not in c.get("/", headers=HOST).get_data(as_text=True)
+
+
+def test_excel_sin_formulas_ajenas(con, tmp_path):
+    from openpyxl import Workbook, load_workbook
+
+    from cerengest import copias, excel
+    from cerengest import migracion as mig
+    from cerengest.terceros import crear_tercero
+
+    malo = '=HYPERLINK("http://x.example.com","pulsa")'
+    crear_tercero(con, nombre=malo, es_cliente=1)
+    destino = copias.exportar_excel(con, tmp_path / "exportacion.xlsx")
+    hoja = load_workbook(destino)["terceros"]
+    celdas = [c for fila in hoja.iter_rows() for c in fila if c.value == malo]
+    assert celdas and all(c.data_type == "s" for c in celdas)
+
+    # El informe de la migración, igual.
+    informe = mig.Informe()
+    informe.aviso("revisar", "CLIENTES", 1, "=1+1")
+    hoja = load_workbook(mig.guardar_informe(informe, tmp_path / "informe.xlsx"))["Avisos"]
+    assert hoja["D2"].value == "=1+1" and hoja["D2"].data_type == "s"
+
+    # Y la función común: los números siguen siendo números.
+    libro = Workbook()
+    excel.anadir_fila(libro.active, ["=SUMA(A1)", 12.5, None, "texto"])
+    tipos = [c.data_type for c in libro.active[1]]
+    assert tipos[0] == "s" and tipos[1] == "n" and tipos[3] == "s"
+
+
+def test_api_de_la_extension_sin_cache_ni_cors(web):
+    _, c, con = web
+    clave = aeat.clave(con)
+    r = c.get("/api/aeat/proformas", headers={**HOST, "X-CerenGEST-Clave": clave, "Origin": "http://malo.example.com"})
+    assert r.status_code == 200
+    assert r.headers["Cache-Control"] == "no-store"
+    assert not any(k.lower().startswith("access-control-") for k in r.headers.keys())
+    # Una página web no puede preguntar antes («preflight») para que se le deje leer.
+    r = c.open("/api/aeat/proformas", method="OPTIONS",
+               headers={**HOST, "Origin": "http://malo.example.com", "Access-Control-Request-Method": "GET",
+                        "Access-Control-Request-Headers": "X-CerenGEST-Clave"})
+    assert not any(k.lower().startswith("access-control-") for k in r.headers.keys())
+    # Sin la clave, nada.
+    assert c.get("/api/aeat/proformas", headers=HOST).status_code == 401
