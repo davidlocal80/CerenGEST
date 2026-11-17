@@ -2,6 +2,7 @@ from datetime import date, datetime, timedelta
 
 import openpyxl
 import pytest
+from conftest import equipo_nuevo
 import sqlcipher3
 
 from cerengest import claves, copias, entidad
@@ -66,6 +67,7 @@ def test_exportar_con_contrasena_e_importar(con, tmp_path, almacen_memoria):
     sync_dir.mkdir()
     sync.vincular(con, sync_dir, "david")
     archivo = copias.exportar_con_contrasena(con, tmp_path / "salida" / "prueba.cgexp", "una contraseña larga")
+    equipo_nuevo()  # se importa en otro equipo (en este ya están las claves de «prueba»)
     with pytest.raises(copias.ErrorCopia, match="Contraseña incorrecta"):
         copias.importar_exportacion(archivo, "otra contraseña xx", tmp_path / "pc2")
     nueva, recuperacion = copias.importar_exportacion(archivo, "una contraseña larga", tmp_path / "pc2")
@@ -106,7 +108,7 @@ def test_restaurar(tmp_path):
     # La base anterior queda apartada, con sus datos
     apartada = next((tmp_path / "pc").glob("prueba.cgdb.antes-de-restaurar-*[0-9]"))
     v = sqlcipher3.connect(str(apartada))
-    v.execute(f"PRAGMA key = \"x'{_clave().hex()}'\"")
+    v.execute(f"PRAGMA key = \"x'{claves.leer_local('prueba').hex()}'\"")
     assert v.execute("SELECT count(*) FROM terceros").fetchone()[0] == 2
     v.close()
 

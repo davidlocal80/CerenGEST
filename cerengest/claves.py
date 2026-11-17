@@ -1,8 +1,13 @@
 """Claves de entidad: generación, clave de recuperación imprimible y almacén de Windows.
 
-Cada entidad tiene una clave aleatoria de 32 bytes. Se guarda en el almacén de
-credenciales de Windows (vía `keyring`) y se entrega una vez al crear la entidad
-como «clave de recuperación» para imprimir y guardar en lugar seguro.
+Cada entidad tiene dos claves aleatorias de 32 bytes (P5), las dos en el almacén de credenciales de Windows (vía
+`keyring`):
+
+- **Maestra** (`entidad:<id>`): es la clave de recuperación que se imprime. Cifra las copias de seguridad y de ella
+  salen las claves de los diarios de sincronización. Solo la tienen los socios.
+- **Local** (`local:<id>`): cifra la base de este equipo. No sale del equipo ni se imprime. Cada equipo la suya.
+
+Mientras se cambia la local, la nueva se guarda antes con nombre provisional (`local-nueva:<id>`).
 """
 
 from __future__ import annotations
@@ -77,31 +82,78 @@ def _usuario(id_entidad: str) -> str:
     return f"entidad:{id_entidad}"
 
 
+def huella(clave: bytes) -> str:
+    """Huella de la clave maestra (se guarda en la base para comprobar una clave de recuperación sin descifrar nada
+    con ella). No permite reconstruir la clave."""
+    return hashlib.sha256(b"CerenGEST huella maestra " + clave).hexdigest()[:24]
+
+
 def guardar_en_almacen(id_entidad: str, clave: bytes, sustituir: bool = False) -> None:
     """Guarda la clave. Si ya hay otra distinta con ese nombre, no la pisa (`ClaveYaExiste`) salvo que se pida
     `sustituir` a propósito. Guardar la misma clave otra vez no hace nada."""
-    actual = leer_de_almacen(id_entidad)
-    if actual == clave:
-        return
-    if actual is not None and not sustituir:
-        raise ClaveYaExiste(id_entidad)
-    keyring.set_password(SERVICIO, _usuario(id_entidad), clave.hex())
+    _guardar(_usuario(id_entidad), id_entidad, clave, sustituir)
 
 
-def comprobar_libre(id_entidad: str, clave: bytes | None = None) -> None:
-    """Antes de crear o traer una base: que no haya otra clave con ese nombre (o que sea la misma)."""
+def comprobar_libre(id_entidad: str, clave: bytes | None = None, local: bool = True) -> None:
+    """Antes de crear o traer una base: que no haya otra clave maestra con ese nombre (o que sea la misma) ni, si
+    `local`, una clave local de otra base con ese id."""
     actual = leer_de_almacen(id_entidad)
     if actual is not None and actual != clave:
+        raise ClaveYaExiste(id_entidad)
+    if local and leer_local(id_entidad) is not None:
         raise ClaveYaExiste(id_entidad)
 
 
 def leer_de_almacen(id_entidad: str) -> bytes | None:
-    valor = keyring.get_password(SERVICIO, _usuario(id_entidad))
-    return bytes.fromhex(valor) if valor else None
+    return _leer(_usuario(id_entidad))
 
 
 def borrar_de_almacen(id_entidad: str) -> None:
+    _borrar(_usuario(id_entidad))
+
+
+# --- Clave local de este equipo -------------------------------------------------------------------------------------
+
+def _leer(usuario: str) -> bytes | None:
+    valor = keyring.get_password(SERVICIO, usuario)
+    return bytes.fromhex(valor) if valor else None
+
+
+def _borrar(usuario: str) -> None:
     try:
-        keyring.delete_password(SERVICIO, _usuario(id_entidad))
+        keyring.delete_password(SERVICIO, usuario)
     except keyring.errors.PasswordDeleteError:
         pass
+
+
+def _guardar(usuario: str, id_entidad: str, clave: bytes, sustituir: bool) -> None:
+    actual = _leer(usuario)
+    if actual == clave:
+        return
+    if actual is not None and not sustituir:
+        raise ClaveYaExiste(id_entidad)
+    keyring.set_password(SERVICIO, usuario, clave.hex())
+
+
+def guardar_local(id_entidad: str, clave: bytes, sustituir: bool = False) -> None:
+    _guardar(f"local:{id_entidad}", id_entidad, clave, sustituir)
+
+
+def leer_local(id_entidad: str) -> bytes | None:
+    return _leer(f"local:{id_entidad}")
+
+
+def borrar_local(id_entidad: str) -> None:
+    _borrar(f"local:{id_entidad}")
+
+
+def guardar_local_provisional(id_entidad: str, clave: bytes) -> None:
+    keyring.set_password(SERVICIO, f"local-nueva:{id_entidad}", clave.hex())
+
+
+def leer_local_provisional(id_entidad: str) -> bytes | None:
+    return _leer(f"local-nueva:{id_entidad}")
+
+
+def borrar_local_provisional(id_entidad: str) -> None:
+    _borrar(f"local-nueva:{id_entidad}")

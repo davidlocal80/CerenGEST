@@ -1,8 +1,9 @@
 """Base de datos cifrada (SQLCipher) de una entidad.
 
-Una entidad = un archivo `<id>.cgdb` autocontenido y portable, cifrado con su
-propia clave. La clave se toma del almacén de credenciales de Windows; si no
-está (otro PC, reinstalación), se puede restaurar con la clave de recuperación.
+Una entidad = un archivo `<id>.cgdb` autocontenido y portable. Desde P5 la base de cada equipo va cifrada con la
+clave local de ese equipo; la clave maestra (la de recuperación) cifra las copias y los diarios. Las dos están en el
+almacén de credenciales de Windows (ver `claves`). Si este equipo no tiene la maestra (otro PC, reinstalación), se
+introduce con la clave de recuperación.
 """
 
 from __future__ import annotations
@@ -67,7 +68,7 @@ def _conectar(ruta: Path, clave: bytes) -> sqlcipher3.Connection:
 def crear_entidad(
     carpeta: Path | str, id_entidad: str, nombre: str, tipo: str
 ) -> tuple[sqlcipher3.Connection, str]:
-    """Crea una entidad nueva. Devuelve la conexión y la clave de recuperación.
+    """Crea una entidad nueva. Devuelve la conexión y la clave de recuperación (la maestra).
 
     La clave de recuperación solo se muestra aquí: hay que imprimirla y guardarla.
     """
@@ -81,8 +82,8 @@ def crear_entidad(
     claves.comprobar_libre(id_entidad)  # otra base con el mismo id en este equipo: no se pisa su clave
     ruta.parent.mkdir(parents=True, exist_ok=True)
 
-    clave = claves.generar_clave()
-    con = _conectar(ruta, clave)
+    maestra, local = claves.generar_clave(), claves.generar_clave()
+    con = _conectar(ruta, local)
     try:
         with transaccion(con):
             con.execute("CREATE TABLE metadatos (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)")
@@ -94,6 +95,7 @@ def crear_entidad(
                     ("tipo", tipo),
                     ("creada", ahora()),
                     ("version_esquema", "0"),
+                    (HUELLA, claves.huella(maestra)),
                 ],
             )
         esquema.migrar(con)
@@ -101,43 +103,125 @@ def crear_entidad(
         con.close()
         ruta.unlink(missing_ok=True)
         raise
-    claves.guardar_en_almacen(id_entidad, clave)
-    return con, claves.a_recuperacion(clave)
+    claves.guardar_local(id_entidad, local)
+    claves.guardar_en_almacen(id_entidad, maestra)
+    return con, claves.a_recuperacion(maestra)
 
 
 def _id_desde_ruta(ruta: Path) -> str:
     return ruta.stem
 
 
+HUELLA = "huella_maestra"  # en `metadatos`, propia de cada equipo (no se sincroniza)
+
+
+def _rekey(con: sqlcipher3.Connection, clave: bytes) -> None:
+    con.execute(f"PRAGMA rekey = \"x'{clave.hex()}'\"")
+
+
+def _intentar(ruta: Path, clave: bytes | None) -> sqlcipher3.Connection | None:
+    if clave is None:
+        return None
+    try:
+        return _conectar(ruta, clave)
+    except ClaveIncorrecta:
+        return None
+
+
+def _fijar_huella(con: sqlcipher3.Connection, maestra: bytes) -> None:
+    with transaccion(con):
+        con.execute("INSERT OR REPLACE INTO metadatos (clave, valor) VALUES (?, ?)", (HUELLA, claves.huella(maestra)))
+
+
+def _pasar_a_clave_local(con: sqlcipher3.Connection, ruta: Path, id_entidad: str,
+                         maestra: bytes) -> sqlcipher3.Connection:
+    """Base anterior a P5, cifrada con la maestra: pasa a la clave local de este equipo.
+
+    Orden pensado para que un corte en cualquier punto deje una base que se abre: primero se guarda la clave local
+    en el almacén (si ya había una de un intento anterior, se usa esa), después `rekey`, se cierra y se vuelve a
+    abrir con la local para comprobarlo. Si el corte llega antes del `rekey`, la base sigue con la maestra y el
+    siguiente arranque repite; si llega después, ya se abre con la local."""
+    local = claves.leer_local(id_entidad) or claves.generar_clave()
+    claves.guardar_local(id_entidad, local)
+    _rekey(con, local)
+    con.close()
+    con = _conectar(ruta, local)
+    _fijar_huella(con, maestra)
+    return con
+
+
 def abrir_entidad(ruta: Path | str, clave: bytes | None = None) -> sqlcipher3.Connection:
-    """Abre una entidad existente con la clave del almacén de Windows (o la indicada)."""
+    """Abre una entidad existente con las claves del almacén de Windows (o con la indicada, sin convertir nada).
+
+    Prueba, por este orden: la clave local; la local nueva de un cambio de clave que se cortó (y lo termina); la
+    maestra, si la base es anterior a P5 (y entonces la pasa a la clave local)."""
     ruta = Path(ruta)
     if not ruta.exists():
         raise ErrorEntidad(f"No existe {ruta}.")
-    if clave is None:
-        clave = claves.leer_de_almacen(_id_desde_ruta(ruta))
-        if clave is None:
-            raise ClaveNoDisponible(
-                f"Este equipo no tiene la clave de «{_id_desde_ruta(ruta)}». "
-                "Introdúcela con la clave de recuperación."
-            )
-    con = _conectar(ruta, clave)
+    if clave is not None:
+        con = _conectar(ruta, clave)
+        esquema.migrar(con)
+        return con
+    id_entidad = _id_desde_ruta(ruta)
+    local, provisional = claves.leer_local(id_entidad), claves.leer_local_provisional(id_entidad)
+    maestra = claves.leer_de_almacen(id_entidad)
+    if local is None and provisional is None and maestra is None:
+        raise ClaveNoDisponible(
+            f"Este equipo no tiene la clave de «{id_entidad}». Introdúcela con la clave de recuperación."
+        )
+    con = _intentar(ruta, local)
+    if con is not None:
+        if provisional is not None:
+            claves.borrar_local_provisional(id_entidad)  # cambio de clave que se cortó al final: ya da igual
+    elif (con := _intentar(ruta, provisional)) is not None:
+        claves.guardar_local(id_entidad, provisional, sustituir=True)  # termina el cambio de clave cortado
+        claves.borrar_local_provisional(id_entidad)
+    elif (con := _intentar(ruta, maestra)) is not None:
+        con = _pasar_a_clave_local(con, ruta, id_entidad, maestra)
+    else:
+        raise ClaveIncorrecta(
+            f"No se puede abrir {ruta.name} con las claves de este equipo: restaura una copia de seguridad "
+            "(con la clave de recuperación) o rehaz la base desde los diarios de sincronización."
+        )
     esquema.migrar(con)
     return con
 
 
 def restaurar_con_recuperacion(ruta: Path | str, texto_recuperacion: str,
                                sustituir: bool = False) -> sqlcipher3.Connection:
-    """Abre la entidad con la clave de recuperación y la guarda en el almacén de este equipo.
+    """Guarda en este equipo la clave maestra (de recuperación) de la entidad y la abre.
 
-    Si el almacén ya guarda otra clave con ese id, no se pisa salvo `sustituir` (la persona lo confirma)."""
+    - Base anterior a P5 (cifrada con la maestra): se abre con ella y pasa a clave local.
+    - Base con clave local en este equipo: se abre con la local y se comprueba que la clave de recuperación es la
+      de esta entidad (por su huella).
+    - Base cuya clave local se perdió: no se puede abrir (la maestra no la descifra). Hay que restaurar una copia
+      o rehacerla desde los diarios.
+
+    Si el almacén ya guarda otra clave maestra con ese id, no se pisa salvo `sustituir` (la persona lo confirma)."""
     ruta = Path(ruta)
-    clave = claves.desde_recuperacion(texto_recuperacion)
+    if not ruta.exists():
+        raise ErrorEntidad(f"No existe {ruta}.")
+    id_entidad = _id_desde_ruta(ruta)
+    maestra = claves.desde_recuperacion(texto_recuperacion)
     if not sustituir:
-        claves.comprobar_libre(_id_desde_ruta(ruta), clave)
-    con = abrir_entidad(ruta, clave)
+        claves.comprobar_libre(id_entidad, maestra, local=False)
+    con = _intentar(ruta, claves.leer_local(id_entidad))
+    if con is not None:
+        guardada = (con.execute("SELECT valor FROM metadatos WHERE clave = ?", (HUELLA,)).fetchone() or [None])[0]
+        if guardada and guardada != claves.huella(maestra):
+            con.close()
+            raise ClaveIncorrecta("Esa clave de recuperación no es la de esta entidad.")
+    elif (con := _intentar(ruta, maestra)) is not None:
+        con = _pasar_a_clave_local(con, ruta, id_entidad, maestra)
+    else:
+        raise ClaveIncorrecta(
+            f"La clave de recuperación no abre {ruta.name}. Si es la correcta, la base estaba cifrada con la clave "
+            "de un equipo que ya no está: restaura una copia de seguridad o rehaz la base desde los diarios."
+        )
     try:
-        claves.guardar_en_almacen(_id_desde_ruta(ruta), clave, sustituir=sustituir)
+        claves.guardar_en_almacen(id_entidad, maestra, sustituir=sustituir)
+        _fijar_huella(con, maestra)
+        esquema.migrar(con)
     except Exception:
         con.close()
         raise
@@ -161,39 +245,47 @@ def unirse_a_entidad(
     ruta = ruta_entidad(carpeta_local, id_entidad)
     if ruta.exists():
         raise ErrorEntidad(f"Ya existe {ruta} en este equipo.")
-    clave = claves.desde_recuperacion(texto_recuperacion)
-    claves.comprobar_libre(id_entidad, clave)
+    maestra = claves.desde_recuperacion(texto_recuperacion)
+    claves.comprobar_libre(id_entidad, maestra)
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    con = _conectar(ruta, clave)
+    local = claves.generar_clave()
+    con = _conectar(ruta, local)
     try:
         with transaccion(con):
             con.execute("CREATE TABLE metadatos (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)")
             con.executemany(
                 "INSERT INTO metadatos (clave, valor) VALUES (?, ?)",
-                [("id", id_entidad), ("version_esquema", "0")],
+                [("id", id_entidad), ("version_esquema", "0"), (HUELLA, claves.huella(maestra))],
             )
         esquema.migrar(con)
         sincronizacion.vincular(con, carpeta_sync, usuario, nombre_dispositivo=nombre_dispositivo, primera_vez=False)
-        sincronizacion.sincronizar(con, clave)
+        sincronizacion.sincronizar(con, maestra)
         if "nombre" not in dict(con.execute("SELECT clave, valor FROM metadatos").fetchall()):
             raise ErrorEntidad("Los diarios no contienen los datos de la entidad: ¿la clave es la correcta?")
     except Exception:
         con.close()
         ruta.unlink(missing_ok=True)
         raise
-    claves.guardar_en_almacen(id_entidad, clave)
+    claves.guardar_local(id_entidad, local)
+    claves.guardar_en_almacen(id_entidad, maestra)
     return con
 
 
-def cambiar_clave(con: sqlcipher3.Connection, id_entidad: str) -> str:
-    """Vuelve a cifrar la entidad con una clave nueva (p. ej. al retirar un acceso).
+def rotar_clave_local(con: sqlcipher3.Connection, ruta: Path | str) -> None:
+    """Cambia la clave local de este equipo (la maestra y la clave de recuperación no cambian).
 
-    Devuelve la nueva clave de recuperación; la anterior deja de servir.
-    """
+    La conexión sigue abierta y válida. Orden: la nueva se guarda con nombre provisional; `rekey`; se comprueba
+    abriendo una segunda conexión con ella; se promueve al nombre de siempre y se borra la provisional. Un corte en
+    cualquier punto deja una base que `abrir_entidad` abre (y termina el cambio si hace falta)."""
+    ruta = Path(ruta)
+    id_entidad = info(con).id
     nueva = claves.generar_clave()
-    con.execute(f"PRAGMA rekey = \"x'{nueva.hex()}'\"")
-    claves.guardar_en_almacen(id_entidad, nueva, sustituir=True)
-    return claves.a_recuperacion(nueva)
+    claves.guardar_local_provisional(id_entidad, nueva)
+    _rekey(con, nueva)
+    prueba = _conectar(ruta, nueva)  # lanza ClaveIncorrecta si el rekey no se ha hecho bien
+    prueba.close()
+    claves.guardar_local(id_entidad, nueva, sustituir=True)
+    claves.borrar_local_provisional(id_entidad)
 
 
 def info(con: sqlcipher3.Connection) -> InfoEntidad:

@@ -34,6 +34,13 @@ class AlmacenMemoria(KeyringBackend):
         del self.datos[(service, username)]
 
 
+def equipo_nuevo():
+    """Desde aquí, el almacén de claves es el de otro equipo (vacío). La fixture `almacen_memoria` deja el de
+    antes al terminar la prueba. Desde P5 cada equipo tiene su clave local: dos «equipos» de una prueba no
+    pueden compartir almacén."""
+    keyring.set_keyring(AlmacenMemoria())
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _escrituras_sin_esperar_al_disco():
     from cerengest import entidad
@@ -103,25 +110,26 @@ def _plantillas(tmp_path_factory, _escrituras_sin_esperar_al_disco):
         conexion.close()
         return {
             "prueba": (entidad.ruta_entidad(carpeta / "vacia", "prueba"), claves.leer_de_almacen("prueba"),
-                       recuperacion_vacia),
+                       claves.leer_local("prueba"), recuperacion_vacia),
             "demo": (entidad.ruta_entidad(carpeta / "demo", "demo"), claves.leer_de_almacen("demo"),
-                     recuperacion_demo),
+                     claves.leer_local("demo"), recuperacion_demo),
         }
     finally:
         keyring.set_keyring(anterior)
 
 
 def _abrir_copia(plantillas, nombre, carpeta):
-    """Copia la plantilla a `carpeta`, guarda su clave en el almacén de la prueba y la abre."""
+    """Copia la plantilla a `carpeta`, guarda sus claves (maestra y local) en el almacén de la prueba y la abre."""
     from cerengest import claves, entidad
 
-    origen, clave, recuperacion = plantillas[nombre]
+    origen, maestra, local, recuperacion = plantillas[nombre]
     carpeta = Path(carpeta)
     carpeta.mkdir(parents=True, exist_ok=True)
     destino = carpeta / origen.name
     shutil.copyfile(origen, destino)
-    claves.guardar_en_almacen(nombre, clave)
-    return entidad.abrir_entidad(destino, clave), recuperacion
+    claves.guardar_en_almacen(nombre, maestra)
+    claves.guardar_local(nombre, local)
+    return entidad.abrir_entidad(destino, local), recuperacion
 
 
 @pytest.fixture

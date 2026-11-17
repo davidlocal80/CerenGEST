@@ -80,6 +80,9 @@ def test_cambios_recibidos_de_otro_equipo(tmp_path):
     a, recuperacion = entidad.crear_entidad(tmp_path / "pcA", "ceren", "CEREN", "comunidad_bienes")
     sync.vincular(a, dropbox, "david", nombre_dispositivo="PC estudio")
     sync.sincronizar(a, claves.leer_de_almacen("ceren"))
+    from conftest import equipo_nuevo
+
+    equipo_nuevo()
     b = entidad.unirse_a_entidad(tmp_path / "pcB", dropbox, "ceren", recuperacion, "miguel", "Portátil")
     try:
         with bd.trabajando_como(a, "david"):

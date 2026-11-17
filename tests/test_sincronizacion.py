@@ -11,6 +11,7 @@ from cerengest import expedientes as exp
 from cerengest import sincronizacion as sync
 from cerengest import terceros as ter
 from cerengest.contabilidad import Linea
+from conftest import equipo_nuevo
 
 TABLAS_NEGOCIO = ["terceros", "tecnicos", "expedientes", "expediente_personas", "expediente_tecnicos",
                   "expediente_datos", "asientos", "apuntes", "cuentas", "campos_ficha"]
@@ -33,6 +34,7 @@ def entorno(tmp_path):
     ter.crear_tercero(a, codigo="C_001", nombre="María López", nif="12345678Z", es_cliente=1)
     sync.vincular(a, dropbox, "david", nombre_dispositivo="PC estudio")
     sinc(a)
+    equipo_nuevo()
     b = entidad.unirse_a_entidad(tmp_path / "pcB", dropbox, "ceren", recuperacion, "socio", "Portátil")
     yield {"a": a, "b": b, "dropbox": dropbox, "recuperacion": recuperacion, "tmp": tmp_path}
     a.close()
@@ -193,11 +195,7 @@ def test_diario_recortado_se_detecta(entorno):
 
 
 def test_no_se_puede_crear_dos_veces_la_misma_entidad_en_dropbox(entorno, tmp_path):
-    import keyring
-
-    from conftest import AlmacenMemoria
-
-    keyring.set_keyring(AlmacenMemoria())  # otro equipo, con su propio almacén
+    equipo_nuevo()
     otra, _ = entidad.crear_entidad(tmp_path / "pcX", "ceren", "Otra CEREN", "comunidad_bienes")
     with pytest.raises(sync.ErrorSincronizacion, match="únete"):
         sync.vincular(otra, entorno["dropbox"], "david")
@@ -211,6 +209,7 @@ def test_tercer_equipo_tarde_obtiene_lo_mismo(entorno):
     exp.fijar_dato(b, id_e if False else exp.crear_expediente(b, "E26_011", "CEE piso"), "obra.uso", "residencial")
     ter.modificar_tercero(b, _tercero(b, "C_001")["id"], telefono="600000000")
     sinc(a); sinc(b); sinc(a)
+    equipo_nuevo()
     c = entidad.unirse_a_entidad(entorno["tmp"] / "pcC", entorno["dropbox"], "ceren",
                                  entorno["recuperacion"], "david", "Casa")
     assert volcado(c) == volcado(a) == volcado(b)

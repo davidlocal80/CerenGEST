@@ -31,18 +31,16 @@ def test_clave_incorrecta(tmp_path):
         entidad.abrir_entidad(entidad.ruta_entidad(tmp_path, "ceren"), claves.generar_clave())
 
 
-def test_otro_equipo_sin_clave_usa_recuperacion(tmp_path):
+def test_equipo_sin_la_maestra_la_recupera_con_la_clave_de_recuperacion(tmp_path):
     con, recuperacion = entidad.crear_entidad(tmp_path, "david", "David", "persona_fisica")
     con.close()
-    claves.borrar_de_almacen("david")  # simula un PC nuevo
+    claves.borrar_de_almacen("david")  # este equipo se queda sin la maestra (la local sigue)
     ruta = entidad.ruta_entidad(tmp_path, "david")
-
-    with pytest.raises(entidad.ClaveNoDisponible):
-        entidad.abrir_entidad(ruta)
+    entidad.abrir_entidad(ruta).close()  # la base se abre con la local
 
     tecleada = recuperacion.lower().replace("-", " ")
     entidad.restaurar_con_recuperacion(ruta, tecleada).close()
-    entidad.abrir_entidad(ruta).close()  # ya está en el almacén
+    assert claves.leer_de_almacen("david") == claves.desde_recuperacion(recuperacion)
 
 
 def test_recuperacion_con_error_de_tecleo():
@@ -51,18 +49,6 @@ def test_recuperacion_con_error_de_tecleo():
     grupos[3] = "AAAA" if grupos[3] != "AAAA" else "BBBB"
     with pytest.raises(claves.ClaveRecuperacionInvalida):
         claves.desde_recuperacion("-".join(grupos))
-
-
-def test_cambiar_clave_invalida_la_anterior(tmp_path):
-    con, recuperacion_vieja = entidad.crear_entidad(tmp_path, "ceren", "CEREN", "comunidad_bienes")
-    nueva = entidad.cambiar_clave(con, "ceren")
-    con.close()
-    ruta = entidad.ruta_entidad(tmp_path, "ceren")
-
-    with pytest.raises(entidad.ClaveIncorrecta):
-        entidad.abrir_entidad(ruta, claves.desde_recuperacion(recuperacion_vieja))
-    entidad.abrir_entidad(ruta, claves.desde_recuperacion(nueva)).close()
-    entidad.abrir_entidad(ruta).close()
 
 
 def test_no_sobrescribe_entidad_existente(tmp_path):
@@ -106,4 +92,149 @@ def test_recuperacion_no_pisa_otra_clave_sin_confirmar(tmp_path):
         entidad.restaurar_con_recuperacion(ruta, recuperacion)
     entidad.restaurar_con_recuperacion(ruta, recuperacion, sustituir=True).close()
     entidad.abrir_entidad(ruta).close()
+
+
+# --- P5: clave local y clave maestra ---------------------------------------------------------------------------------
+
+def _base_antigua(carpeta, id_entidad="ceren"):
+    """Base como las de antes de P5: cifrada con la maestra y sin clave local en el almacén."""
+    con, recuperacion = entidad.crear_entidad(carpeta, id_entidad, "CEREN", "comunidad_bienes")
+    maestra = claves.leer_de_almacen(id_entidad)
+    entidad._rekey(con, maestra)
+    con.execute("DELETE FROM metadatos WHERE clave = 'huella_maestra'")
+    con.close()
+    claves.borrar_local(id_entidad)
+    return entidad.ruta_entidad(carpeta, id_entidad), maestra, recuperacion
+
+
+def _abre_con(ruta, clave):
+    try:
+        entidad._conectar(ruta, clave).close()
+        return True
+    except entidad.ClaveIncorrecta:
+        return False
+
+
+def test_la_base_nueva_va_con_clave_local_distinta_de_la_maestra(tmp_path):
+    con, recuperacion = entidad.crear_entidad(tmp_path, "ceren", "CEREN", "comunidad_bienes")
+    con.close()
+    ruta = entidad.ruta_entidad(tmp_path, "ceren")
+    maestra, local = claves.leer_de_almacen("ceren"), claves.leer_local("ceren")
+    assert maestra == claves.desde_recuperacion(recuperacion)
+    assert local and local != maestra
+    assert _abre_con(ruta, local) and not _abre_con(ruta, maestra)
+
+
+def test_base_antigua_pasa_a_clave_local_al_abrir(tmp_path):
+    ruta, maestra, _ = _base_antigua(tmp_path)
+    con = entidad.abrir_entidad(ruta)
+    assert entidad.info(con).nombre == "CEREN"
+    con.close()
+    local = claves.leer_local("ceren")
+    assert local and _abre_con(ruta, local) and not _abre_con(ruta, maestra)
+    assert claves.leer_de_almacen("ceren") == maestra
+    entidad.abrir_entidad(ruta).close()
+
+
+def test_conversion_cortada_tras_guardar_la_clave_y_antes_del_rekey(tmp_path, monkeypatch):
+    ruta, maestra, _ = _base_antigua(tmp_path)
+
+    def corte(con, clave):
+        raise OSError("corte de luz")
+
+    monkeypatch.setattr(entidad, "_rekey", corte)
+    with pytest.raises(OSError):
+        entidad.abrir_entidad(ruta)
+    guardada = claves.leer_local("ceren")
+    assert guardada and _abre_con(ruta, maestra)       # la base sigue con la maestra
+    monkeypatch.undo()
+    entidad.abrir_entidad(ruta).close()                 # el siguiente arranque repite y termina
+    assert claves.leer_local("ceren") == guardada and _abre_con(ruta, guardada)
+
+
+def test_conversion_cortada_tras_el_rekey(tmp_path, monkeypatch):
+    ruta, maestra, _ = _base_antigua(tmp_path)
+    original = entidad._rekey
+
+    def rekey_y_corte(con, clave):
+        original(con, clave)
+        raise OSError("corte de luz")
+
+    monkeypatch.setattr(entidad, "_rekey", rekey_y_corte)
+    with pytest.raises(OSError):
+        entidad.abrir_entidad(ruta)
+    monkeypatch.undo()
+    con = entidad.abrir_entidad(ruta)
+    assert entidad.info(con).id == "ceren"
+    con.close()
+    assert not _abre_con(ruta, maestra)
+
+
+def test_rotar_la_clave_local(tmp_path):
+    con, recuperacion = entidad.crear_entidad(tmp_path, "ceren", "CEREN", "comunidad_bienes")
+    ruta = entidad.ruta_entidad(tmp_path, "ceren")
+    anterior = claves.leer_local("ceren")
+    entidad.rotar_clave_local(con, ruta)
+    assert entidad.info(con).nombre == "CEREN"          # la conexión sigue valiendo
+    con.close()
+    nueva = claves.leer_local("ceren")
+    assert nueva != anterior and _abre_con(ruta, nueva) and not _abre_con(ruta, anterior)
+    assert claves.leer_local_provisional("ceren") is None
+    assert claves.leer_de_almacen("ceren") == claves.desde_recuperacion(recuperacion)  # la maestra no cambia
+    entidad.abrir_entidad(ruta).close()
+
+
+@pytest.mark.parametrize("momento", ["antes_del_rekey", "tras_el_rekey", "antes_de_promover"])
+def test_rotacion_cortada_siempre_se_abre(tmp_path, monkeypatch, momento):
+    con, _ = entidad.crear_entidad(tmp_path, "ceren", "CEREN", "comunidad_bienes")
+    ruta = entidad.ruta_entidad(tmp_path, "ceren")
+    original_rekey = entidad._rekey
+
+    def corte(*_a, **_k):
+        raise OSError("corte de luz")
+
+    if momento == "antes_del_rekey":
+        monkeypatch.setattr(entidad, "_rekey", corte)
+    elif momento == "tras_el_rekey":
+        monkeypatch.setattr(entidad, "_rekey", lambda c, k: (original_rekey(c, k), corte()))
+    else:
+        monkeypatch.setattr(claves, "guardar_local", corte)
+    with pytest.raises(OSError):
+        entidad.rotar_clave_local(con, ruta)
+    con.close()
+    monkeypatch.undo()
+    con = entidad.abrir_entidad(ruta)
+    assert entidad.info(con).id == "ceren"
+    con.close()
+    assert claves.leer_local_provisional("ceren") is None
+    assert _abre_con(ruta, claves.leer_local("ceren"))
+
+
+def test_recuperacion_en_otro_equipo_con_base_antigua(tmp_path):
+    ruta, maestra, recuperacion = _base_antigua(tmp_path)
+    claves.borrar_de_almacen("ceren")                    # otro equipo: el almacén está vacío
+    with pytest.raises(entidad.ClaveNoDisponible):
+        entidad.abrir_entidad(ruta)
+    entidad.restaurar_con_recuperacion(ruta, recuperacion).close()
+    assert claves.leer_de_almacen("ceren") == maestra and claves.leer_local("ceren")
+    entidad.abrir_entidad(ruta).close()
+
+
+def test_recuperacion_sin_la_clave_local_no_abre_y_lo_explica(tmp_path):
+    con, recuperacion = entidad.crear_entidad(tmp_path, "ceren", "CEREN", "comunidad_bienes")
+    con.close()
+    claves.borrar_local("ceren")
+    claves.borrar_de_almacen("ceren")
+    with pytest.raises(entidad.ClaveIncorrecta, match="restaura una copia"):
+        entidad.restaurar_con_recuperacion(entidad.ruta_entidad(tmp_path, "ceren"), recuperacion)
+
+
+def test_recuperacion_de_otra_entidad_se_rechaza_por_la_huella(tmp_path):
+    con, _ = entidad.crear_entidad(tmp_path / "a", "ceren", "CEREN", "comunidad_bienes")
+    con.close()
+    claves.borrar_de_almacen("ceren")
+    otra = claves.a_recuperacion(claves.generar_clave())
+    with pytest.raises(entidad.ClaveIncorrecta, match="no es la de esta entidad"):
+        entidad.restaurar_con_recuperacion(entidad.ruta_entidad(tmp_path / "a", "ceren"), otra)
+    assert claves.leer_de_almacen("ceren") is None
 

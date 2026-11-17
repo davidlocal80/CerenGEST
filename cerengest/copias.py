@@ -206,16 +206,19 @@ def importar_exportacion(origen: Path | str, contrasena: str, carpeta_local: Pat
             raise ErrorCopia(f"Ya existe la entidad «{id_entidad}» en este equipo.")
         claves.comprobar_libre(id_entidad)
         ruta.parent.mkdir(parents=True, exist_ok=True)
-        clave = claves.generar_clave()
-        src.execute(f"ATTACH DATABASE ? AS nueva KEY {_clave_sql(clave)}", (str(ruta),))
+        maestra, local = claves.generar_clave(), claves.generar_clave()
+        src.execute(f"ATTACH DATABASE ? AS nueva KEY {_clave_sql(local)}", (str(ruta),))
         try:
             src.execute("SELECT sqlcipher_export('nueva')")
         finally:
             src.execute("DETACH DATABASE nueva")
     finally:
         src.close()
-    claves.guardar_en_almacen(id_entidad, clave)
-    return entidad.abrir_entidad(ruta), claves.a_recuperacion(clave)
+    claves.guardar_local(id_entidad, local)
+    claves.guardar_en_almacen(id_entidad, maestra)
+    con = entidad.abrir_entidad(ruta)
+    entidad._fijar_huella(con, maestra)
+    return con, claves.a_recuperacion(maestra)
 
 
 # --- Exportación en abierto -----------------------------------------------------------
