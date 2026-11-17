@@ -817,3 +817,56 @@ Rama `p03c-superficies` desde `p03b-expediente`. Esquemas **M35** y **M36**. Un 
 - **No verificado:** la estimación alta da bastantes más horas que la baja en la vivienda de la demo (935 h frente a
   389 h para 200 m² y 377.600 € de PEM); no se ha tocado (los coeficientes de las estimaciones son fijos), pero
   conviene que David lo mire con un caso real.
+
+## P4: procedencia, bloc de notas, ficha del cliente, buscador, Catastro, autopromoción e IAE/CNAE (17/11/2026)
+
+Rama `p04-gestion` desde `p03c-superficies`. Esquema **M37** (todo el de la fase). Un commit por tarea. Las tareas 2, 3
+y 4 del archivo de la fase se hicieron en P3B y P3C.
+
+- **Procedencia como lista** (`procedencias.py`, tabla `procedencias` con códigos fijos). Lista de partida: cliente
+  anterior, recomendación, web, colegio, otro estudio, administración, concurso, inmobiliaria, otro. M37 añade los
+  textos que ya había sin duplicar por mayúsculas o tildes y deja cada expediente con el nombre de la lista.
+  `expedientes.procedencia` sigue siendo texto (el nombre), así las estadísticas no cambian. Desplegable con «u otra
+  nueva» en el alta y en la cabecera del expediente; se edita en «Datos del estudio» (renombrar cambia los
+  expedientes que la tenían; desmarcar deja de ofrecerla).
+- **Bloc de notas** (`notas.py`): en la pestaña «Datos» del expediente, notas fechadas (reunión, llamada, visita,
+  correo, nota) con fotos, PDF y audio en `<carpeta del expediente>/Notas/` (`AAAAMMDD_<código>_nota_NN.ext`, lista
+  cerrada de extensiones, 40 MB). Si un adjunto falla no queda nada a medias. Las fotos se ven, el audio se escucha
+  en la página. Se corrigen y se anulan; no se borran. **Transcripción del audio: sin hacer** (decisión pendiente);
+  mientras, campo «Resumen de lo hablado».
+- **Ficha del cliente:** sus expedientes, presupuestos, facturas emitidas con lo pendiente de cobro, proformas y, si
+  es proveedor, sus facturas recibidas con lo pendiente de pago; cada bloque solo con su módulo y los expedientes
+  según el alcance del usuario.
+- **Buscador general** (`buscador.py`) en el lateral: expedientes (código, título, dirección, municipio, referencia
+  catastral, cliente), clientes y proveedores, presupuestos, facturas (número) y proformas. Sin tildes ni
+  mayúsculas, todas las palabras. La ruta es de todos (`permisos.LIBRES`), pero cada grupo se filtra por su módulo y
+  por los expedientes visibles.
+- **Traer del Catastro** (`catastro.py`): con la referencia catastral, consulta a petición el servicio público de
+  datos no protegidos (`OVCCallejero.asmx/Consulta_DNPRC`, XML leído con `defusedxml`; comprobado contra el servicio
+  real el 17/11/2026). Propone dirección, código postal, municipio y provincia, que se aceptan campo a campo; uso,
+  superficie y año salen como información. Solo sale la referencia. Sin red o con error del Catastro, mensaje en
+  llano. En las pruebas, XML inventado (`tests/datos/catastro_dnprc.xml`).
+- **Cuadro de costes de autopromoción** (`autopromocion.py`), desde «Presupuestos y facturación»: parcela (ITP, o IVA
+  y AJD si vende una empresa, notaría), ejecución (PEM de las superficies o de la ficha, IVA 10 %), honorarios
+  (proyecto del presupuesto aceptado o % del PEM virtual; si ese presupuesto ya incluye la dirección de obra, no se
+  cuenta dos veces; dirección de ejecución, coordinación de SyS, geotécnico, organismo de control e IVA 21 %), tasas
+  y licencias (4 % del PEM virtual, enganches) y gestiones (registro; decenal 0,5 % y AJD de obra nueva 1,5 % solo
+  si se quiere vender), con las notas *1–*5 de los Excel. **PEM virtual** = (distribuida + no distribuida × 50 %) ×
+  1.000 €/m², como en E20_089, E25_009 y E25_067 (en E25_075 la no distribuida iba al 80 %: el porcentaje es
+  editable). Comprobado al céntimo con el Excel de Villacastín. Versiones (`autopromocion`) y documento Word/PDF con
+  la plantilla nueva `autopromocion.docx` (no sale en «Documentos» del expediente).
+- **Varios IAE y CNAE** (`actividades_estudio.py`) en «Datos del estudio», uno principal por clase; `metadatos.iae`
+  vale siempre el IAE principal (lo usan los modelos) y ya no se escribe en el formulario de datos del estudio. M37
+  pasa a la lista el IAE que hubiera.
+- **Plantillas que falten (tarea 11):** en `impresos/` no hay modelo de la hoja de representación ante el
+  Ayuntamiento ni de la autorización para ITE y CEE. No se inventan: se harán cuando David deje los modelos.
+- Permisos: notas en `expedientes`; autopromoción en `honorarios`; procedencias y actividades en `configuracion`;
+  buscador según cada resultado.
+- Pruebas: 577 en la suite completa (558 al empezar). Nuevas: `test_procedencias`, `test_notas`, `test_buscador`, `test_catastro`,
+  `test_autopromocion`, `test_actividades_estudio` y la ficha del cliente en `test_terceros`.
+- Comprobado en el navegador con la demo de pruebas: una nota con foto en E26_001 y el cuadro de autopromoción de
+  E26_004.
+- **Pendiente de confirmar:** transcripción del audio (comprobar si la API de Claude admite audio y, si no, proponer
+  alternativas sin instalar nada); los porcentajes de partida del cuadro (5,60 / 2,40 / 2,40 / 0,70 % del PEM virtual
+  y el 50 % de la no distribuida), sacados de los Excel más recientes.
+- **No verificado:** el documento Word/PDF del cuadro con Word (se ha generado el .docx en las pruebas, no el PDF).

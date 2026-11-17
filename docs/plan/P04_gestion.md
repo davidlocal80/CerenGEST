@@ -97,4 +97,5 @@ Carpetas automáticas por tipo de encargo, correos y fotos (P8). Checklists y pl
 
 ## Ideas para después
 
-(vacío)
+- Bloc de notas: transcribir el audio (pendiente de decidir cómo; ver «Pendiente de confirmar»).
+- Catastro: buscar también por dirección cuando no se sepa la referencia.
