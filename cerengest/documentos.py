@@ -18,7 +18,7 @@ from pathlib import Path
 
 from . import entidad
 from . import expedientes as exp
-from .bd import ahora, nuevo_id, transaccion
+from .bd import ahora, nuevo_id, transaccion, usuario_actual
 from .terceros import DatoInvalido
 
 MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
@@ -248,9 +248,10 @@ def generar(con, plantilla: Path | str, id_expediente: str, carpeta_salida: Path
         archivos.append(a_pdf(docx))
     with transaccion(con):
         for archivo in archivos:
-            con.execute("INSERT INTO documentos (id, expediente_id, presupuesto_id, plantilla, archivo, generado)"
-                        " VALUES (?, ?, ?, ?, ?, ?)",
-                        (nuevo_id(), id_expediente, id_presupuesto, plantilla.name, archivo.name, ahora()))
+            con.execute("INSERT INTO documentos (id, expediente_id, presupuesto_id, plantilla, archivo, generado,"
+                        " usuario_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (nuevo_id(), id_expediente, id_presupuesto, plantilla.name, archivo.name, ahora(),
+                         usuario_actual.get()))
     return archivos
 
 
@@ -297,10 +298,10 @@ def adjuntar(con, id_expediente: str, carpeta_salida: Path | str, nombre_origina
     destino.write_bytes(contenido)
     id_doc = nuevo_id()
     with transaccion(con):
-        con.execute("INSERT INTO documentos (id, expediente_id, presupuesto_id, plantilla, archivo, generado)"
-                    " VALUES (?, ?, ?, ?, ?, ?)",
+        con.execute("INSERT INTO documentos (id, expediente_id, presupuesto_id, plantilla, archivo, generado,"
+                    " usuario_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (id_doc, id_expediente, id_presupuesto, f"(adjunto: {Path(nombre_original).name})",
-                     destino.name, ahora()))
+                     destino.name, ahora(), usuario_actual.get()))
     return id_doc
 
 

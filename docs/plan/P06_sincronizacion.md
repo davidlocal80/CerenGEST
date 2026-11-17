@@ -29,6 +29,12 @@ Leer antes: `cerengest/sincronizacion.py` entero, `tests/test_sincronizacion.py`
   (versión 1). Se sustituye por el nuevo.
 - Los archivos de los expedientes (planos, fotos, PDF) no los cifra CerenGEST: van en carpetas de Dropbox. A un
   colaborador se le comparte desde Dropbox solo la carpeta de sus expedientes; CerenGEST lo recuerda, no lo hace.
+- David, 17/11/2026: **cada colaborador tiene su propia carpeta de intercambio** en Dropbox, en lugar de compartir
+  la carpeta de sincronización entera. Un equipo de socio escribe allí, cifrado, solo lo que le corresponde (sus
+  compartimentos, su paquete de acceso) y el colaborador escribe allí su diario. Así no puede borrar ni estropear
+  los diarios de los socios, ni ve cuántos archivos, de qué tamaño ni de cuándo hay del resto. Los equipos de
+  socios leen también las carpetas de intercambio y aplican lo recibido con las reglas de B4. Esta decisión
+  manda sobre lo que la parte B diga de una carpeta compartida (B1, B3).
 
 ## Estado de partida (comprobado el 16/11/2026)
 

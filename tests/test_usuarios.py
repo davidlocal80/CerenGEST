@@ -157,3 +157,35 @@ def test_primer_usuario_es_el_de_la_sincronizacion(con, monkeypatch):
     monkeypatch.setenv("USERNAME", "otro")
     con.execute("INSERT INTO metadatos (clave, valor) VALUES ('sync_usuario', 'miguel')")
     assert us.asegurar_primero(con) == "miguel"
+
+
+# --- Quién está trabajando --------------------------------------------------------------------------
+
+def test_lo_apuntado_lleva_el_usuario_actual(con, socio):
+    from cerengest import bd
+    from cerengest import operaciones as op
+
+    arquia, bbva = op.nuevo_banco(con, "Arquia"), op.nuevo_banco(con, "BBVA")
+    with bd.trabajando_como(con, socio):
+        id_op = op.apuntar(con, "traspaso", {"fecha": "2026-01-03", "origen": bbva, "destino": arquia,
+                                             "importe": "400"})
+        assert con.execute("SELECT usuario FROM sync_control").fetchone()[0] == socio
+        op.deshacer(con, id_op, "prueba")
+    assert bd.usuario_actual.get() is None
+    fila = con.execute("SELECT usuario_id, asiento_id FROM operaciones WHERE id = ?", (id_op,)).fetchone()
+    assert fila["usuario_id"] == socio
+    usuarios_asientos = {f[0] for f in con.execute("SELECT usuario_id FROM asientos")}
+    assert usuarios_asientos == {socio}      # el asiento y su anulación
+    # un usuario explícito manda sobre el actual
+    with bd.trabajando_como(con, socio):
+        id_2 = op.apuntar(con, "traspaso", {"fecha": "2026-01-04", "origen": bbva, "destino": arquia,
+                                            "importe": "1"}, usuario_id="sistema")
+    assert con.execute("SELECT usuario_id FROM operaciones WHERE id = ?", (id_2,)).fetchone()[0] == "sistema"
+
+
+def test_cierre_del_ejercicio_lleva_el_usuario_actual(con, socio):
+    from cerengest import bd, ejercicios
+
+    with bd.trabajando_como(con, socio):
+        ejercicios._anotar(con, 2025, "cierre", None, 0, None)
+    assert con.execute("SELECT usuario_id FROM ejercicios_historial").fetchone()[0] == socio

@@ -1034,6 +1034,10 @@ def main() -> None:
     else:
         con, recuperacion = entidad.crear_entidad(carpeta, args.entidad, args.nombre, "comunidad_bienes")
         print(f"Entidad «{args.entidad}» creada. Clave de recuperación: {recuperacion}")
+    from .bd import fijar_usuario
+    from .usuarios import USUARIO_SISTEMA
+
+    fijar_usuario(con, USUARIO_SISTEMA)     # lo que apunte la migración queda como «sistema»
     print(importar_cuentas(con, args.excel).resumen())
     r = importar_contabilidad(con, args.excel)
     destino = guardar_informe(r, raiz / "exportaciones" /

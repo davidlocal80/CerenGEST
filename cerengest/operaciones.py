@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from .bd import ahora, nuevo_id, transaccion
+from .bd import ahora, nuevo_id, transaccion, usuario_actual
 from .contabilidad import Linea, ejercicio_cerrado, a_centimos, anular_asiento, registrar_asiento
 from .terceros import DatoInvalido
 
@@ -1233,6 +1233,7 @@ def siguiente_factura(con, anio: int | None = None) -> str:
 
 def _guardar(con, plan: Plan, datos: dict, usuario_id: str | None = None) -> str:
     tipo = plan.tipo
+    usuario_id = usuario_id or usuario_actual.get()
     datos = {**{k: v for k, v in datos.items() if not k.startswith("_")}, **plan.datos_extra}
     id_op = nuevo_id()
     with transaccion(con):

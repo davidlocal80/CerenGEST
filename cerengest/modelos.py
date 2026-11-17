@@ -27,7 +27,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP
 
 from . import operaciones as op
-from .bd import ahora, nuevo_id, transaccion
+from .bd import ahora, nuevo_id, transaccion, usuario_actual
 from .terceros import DatoInvalido
 
 PERIODOS = ("1T", "2T", "3T", "4T")
@@ -1166,7 +1166,7 @@ def autorizar(con, modelo: str, ejercicio, periodo: str, tipo: str, iban: str | 
         con.execute("INSERT INTO presentaciones (id, modelo, ejercicio, periodo, desde, hasta, cuentas, estado, datos,"
                     " huella, autorizado_por, autorizado_en, rectifica_a) VALUES (?,?,?,?,?,?,?,'autorizado',?,?,?,?,?)",
                     (id_p, modelo, b.ejercicio, b.periodo, b.desde, b.hasta, b.cuentas,
-                     json.dumps(datos, ensure_ascii=False), b.huella(), usuario, ahora(),
+                     json.dumps(datos, ensure_ascii=False), b.huella(), usuario or usuario_actual.get(), ahora(),
                      b.rectificativa.get("id")))
     return id_p
 

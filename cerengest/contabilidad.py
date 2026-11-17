@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from .bd import ahora, nuevo_id, transaccion
+from .bd import ahora, nuevo_id, transaccion, usuario_actual
 from .terceros import DatoInvalido
 
 
@@ -78,7 +78,8 @@ def registrar_asiento(
         con.execute(
             "INSERT INTO asientos (id, fecha, concepto, anula_a, origen, origen_id, usuario_id, creado)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (id_asiento, fecha, concepto.strip(), _anula_a, origen, origen_id, usuario_id, ahora()),
+            (id_asiento, fecha, concepto.strip(), _anula_a, origen, origen_id, usuario_id or usuario_actual.get(),
+             ahora()),
         )
         con.executemany(
             "INSERT INTO apuntes (id, asiento_id, linea, cuenta, debe_cent, haber_cent,"

@@ -24,7 +24,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from . import operaciones as op
-from .bd import ahora, nuevo_id, transaccion
+from .bd import ahora, nuevo_id, transaccion, usuario_actual
 from .contabilidad import Linea
 from .terceros import DatoInvalido
 
@@ -227,7 +227,7 @@ def resumen_cierre(con, anio: int) -> dict:
 
 def _anotar(con, anio, accion, motivo, resultado_cent, usuario_id) -> None:
     con.execute("INSERT INTO ejercicios_historial (id, anio, accion, motivo, resultado_cent, usuario_id, momento)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?)", (nuevo_id(), anio, accion, motivo, resultado_cent, usuario_id, ahora()))
+                " VALUES (?, ?, ?, ?, ?, ?, ?)", (nuevo_id(), anio, accion, motivo, resultado_cent, usuario_id or usuario_actual.get(), ahora()))
 
 
 def historial(con, anio: int | None = None):
