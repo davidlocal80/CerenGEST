@@ -420,3 +420,33 @@ Diseño completo en `docs/plan/P17_agenda.md`. Decidido:
 - Valores por defecto a la espera de David: las vacaciones no necesitan visto bueno; vista de semana de 8 a 20; sin
   calendario propio en Outlook; nota del día personal; sin recordatorios fuera del programa.
 - Orden: depende de P2 y P3; lo natural es hacerla después de P4.
+
+## P0: higiene del proyecto (17/11/2026)
+Rama `p00-higiene`. Sin cambios de esquema (sigue en M30). 396 pruebas.
+- **Dependencias:** `pyproject.toml` declara `docxtpl`, `pywin32` (solo Windows) y `defusedxml`, e incluye los JSON
+  de `referencias/` y `disenos/`. Versiones exactas en `requisitos-fijados.txt` (cómo regenerarlo, en
+  `docs/plan/convenciones.md`).
+- **Pruebas rápidas:** la lentitud no era del programa sino del **disco D:, que es mecánico**: crear una entidad
+  (30 migraciones) costaba ~2,5 s y cerrarla tras escribir ~1 s, esperando al disco en cada paso. Ahora la entidad
+  vacía y la demo se crean una vez por sesión y cada prueba copia su archivo (`con`, `copia_demo`), y las conexiones
+  de las pruebas no esperan al disco (`synchronous = OFF`, solo en `conftest.py`). Resultado: `-m "not lenta"`
+  ~80 s; suite completa ~100 s (antes 310 s o más). Marcadas como lentas: exportar con contraseña (~50 s, por la
+  derivación de la contraseña, que es deliberada), PDF con Word, lector por API y bandeja de recibidos.
+- El volcado de `faulthandler` que se vio el 16/11 **no se ha reproducido** en tres pasadas completas ni con las
+  pruebas lentas solas (incluida la que abre Word). Si vuelve a salir, anotar la prueba que lo provoca.
+- **Registro de errores:** `cerengest/registro.py`, en `%APPDATA%\CerenGEST\registro\cerengest.log` (5 × 1 MB).
+  Se anota ruta sin la parte de después de «?», método, tipo de error y traza; **no el mensaje del error**, que puede
+  llevar datos. La web enseña «Algo ha fallado» con la hora; los 403/404 siguen igual y no se anotan.
+- **XML de fuera** con `defusedxml`: entidades o referencias externas → aviso en llano (`DatoInvalido`); un XML mal
+  formado sigue sin leerse, como antes. Solo `lector.py` leía XML.
+- **Redondeos:** `Decimal` y «la mitad hacia arriba» en el reparto por fases (`presupuestos.repartir_por_fases`),
+  el coste por hora de las personas, el porcentaje del 184 (podía salir con 5 cifras y descuadrar el fichero) y el
+  coste de obra (truncaba). Proformas, vivienda afecta, precios cerrados de la calculadora e IVA de las obras de
+  coste solo cambian cómo se guardan (desde el `Decimal`, no desde un `float`). Quedan `float` en horas,
+  superficies y coeficientes, y en la semilla de precios de una migración publicada (no se edita; mismo valor).
+- **Copia del código (decisión de David, 17/11/2026):** paquete de git semanal en `<copias>/codigo`, 8 últimos, al
+  arrancar CerenGEST si el último tiene 7 días o con `python -m cerengest.mantenimiento copia-codigo [--destino]`.
+  Nada sale del equipo. **Hoy la carpeta de copias está en D:**, el mismo disco que el código: el programa lo avisa
+  y la copia no protege de un fallo del disco hasta que esa carpeta esté en otro (segundo destino, P5).
+- `.claude/launch.json`: quitada la configuración «cerengest-pruebas-intl» (solo en la copia local). Ese archivo
+  está en el historial aunque las convenciones dicen que no se sube; no se ha tocado eso.

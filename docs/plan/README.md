@@ -42,7 +42,7 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 
 | Fase | Archivo | Qué es | Depende de | Estado |
 |---|---|---|---|---|
-| P0 | `P00_higiene.md` | Dependencias, pruebas rápidas, registro de errores, arreglos sueltos | — | pendiente |
+| P0 | `P00_higiene.md` | Dependencias, pruebas rápidas, registro de errores, arreglos sueltos | — | hecha (17/11/2026) |
 | P1 | `P01_seguridad_web.md` | Sesión de la web local, cabeceras, subidas, lector | P0 | pendiente |
 | P2 | `P02_usuarios_permisos.md` | Usuarios, permisos por módulo y por expediente, historial de cambios | P1 | pendiente |
 | P3 | `P03_calculadora.md` | Calculadora C3–C7: personas del estudio, coste hora, registro, planificación | P0 | pendiente |
@@ -105,7 +105,7 @@ se completa en P10 · 6 → hecha · 7 → hecha, se pule en P7 y P11 · 8 → h
 
 | Tema | Valor por defecto mientras no conteste | Afecta a |
 |---|---|---|
-| Repositorio remoto privado para el código (hoy solo existe en este disco) | No crear ninguno; avisar en cada cierre de fase | P0 |
+| Repositorio remoto privado para el código | Decidido 17/11/2026: paquete de git semanal en la carpeta de copias, sin remoto. Falta que esa carpeta esté en otro disco | P0, P5 |
 | Horas de las tareas del DERRIBO y fases de LEGALIZACION | Se quedan como están (a 0 / grupo «TRABAJO») | P3 |
 | Puntos dudosos de la calculadora (visado e impresión dentro de la base; la urgencia sube la RC) | No tocar | P3 |
 | Modelos de impresos y plantillas (representación, autorización ITE/CEE, colegios) | Solo se hacen las que estén en `impresos/` o `plantillas/` | P4, P8 |
