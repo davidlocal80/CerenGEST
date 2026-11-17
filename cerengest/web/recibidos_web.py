@@ -8,7 +8,7 @@ from pathlib import Path
 
 from flask import abort, flash, redirect, render_template, request, send_file, url_for
 
-from .. import bancos
+from .. import copias, bancos
 from .. import contabilidad as cont
 from .. import equipo
 from .. import operaciones as op
@@ -49,7 +49,10 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
             _, ok = ejecutar(equipo.guardar, {c: request.form.get(c, "") for c in equipo.CLAVES},
                              ok="Carpetas de este equipo guardadas. Cierra y vuelve a abrir CerenGEST para usarlas.")
             return redirect(url_for("este_equipo"))
-        return render_template("este_equipo.html", rutas=equipo.RUTAS, valores=equipo.leer(),
+        valores = equipo.leer()
+        return render_template("este_equipo.html", rutas=equipo.RUTAS, valores=valores,
+                               aviso_disco=copias.aviso_mismo_disco(valores["datos"], valores["copias"],
+                                                                    valores["copias2"]),
                                configurado=equipo.configurado(), archivo=equipo.archivo(),
                                lector=lector_claude.config(), formas=lector_claude.FORMAS,
                                hay_clave=lector_claude.hay_clave(), claude_encontrado=lector_claude.ejecutable_claude(),

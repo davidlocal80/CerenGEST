@@ -178,3 +178,55 @@ def test_las_copias_de_antes_de_p5_se_restauran(tmp_path):
     assert b.execute("SELECT nombre FROM terceros").fetchone()[0] == "De antes"
     b.close()
 
+
+# --- P5: segunda carpeta y avisos ------------------------------------------------------------------------------------
+
+def test_la_ultima_copia_se_duplica_en_la_segunda_carpeta(con, tmp_path):
+    copias.hacer_copia(con, tmp_path / "c1", _clave())
+    assert copias.duplicar_ultima(tmp_path / "c1", None, "prueba") is None
+    (tmp_path / "c2").mkdir()
+    assert copias.duplicar_ultima(tmp_path / "c1", tmp_path / "c2", "prueba") is None
+    assert [c.ruta.name for c in copias.listar(tmp_path / "c2", "prueba")] == \
+        [c.ruta.name for c in copias.listar(tmp_path / "c1", "prueba")]
+    assert copias.duplicar_ultima(tmp_path / "c1", tmp_path / "c2", "prueba") is None  # ya estaba: nada
+
+
+def test_segunda_carpeta_no_disponible_avisa_y_sigue(con, tmp_path):
+    copias.hacer_copia(con, tmp_path / "c1", _clave())
+    aviso = copias.duplicar_ultima(tmp_path / "c1", tmp_path / "desenchufado", "prueba")
+    assert "no está disponible" in aviso
+    assert len(copias.listar(tmp_path / "c1", "prueba")) == 1
+    assert any("no está disponible" in a for a in copias.avisos(con, tmp_path / "c1", tmp_path / "desenchufado"))
+
+
+def test_aviso_mismo_disco():
+    assert copias.aviso_mismo_disco("C:/datos", "C:/copias", None)
+    assert copias.aviso_mismo_disco("C:/datos", "D:/copias", None) is None
+    assert copias.aviso_mismo_disco("C:/datos", "C:/copias", "E:/externo") is None
+
+
+def test_avisos_de_copia_antigua_y_de_restauracion_sin_probar(con, tmp_path):
+    hoy = date(2026, 11, 17)
+    assert copias.avisos(con, tmp_path / "c", hoy=hoy)[0].startswith("Todavía no hay ninguna copia")
+    copias.hacer_copia(con, tmp_path / "c", _clave(), momento=datetime(2026, 11, 1, 9))
+    avisos = copias.avisos(con, tmp_path / "c", hoy=hoy)
+    assert "hace 16 días" in avisos[0] and "Nunca se ha probado" in avisos[1]
+    copias.hacer_copia(con, tmp_path / "c", _clave(), momento=datetime(2026, 11, 16, 9))
+    con.execute("INSERT INTO metadatos (clave, valor) VALUES ('copia_probada', '2025-10-01')")
+    assert copias.avisos(con, tmp_path / "c", hoy=hoy) == [
+        "Hace más de 12 meses que no se prueba a restaurar una copia (la última vez, el 01/10/2025)."]
+    con.execute("UPDATE metadatos SET valor = '2026-01-10' WHERE clave = 'copia_probada'")
+    assert copias.avisos(con, tmp_path / "c", hoy=hoy) == []
+
+
+
+def test_inicio_avisa_de_las_copias_y_este_equipo_del_mismo_disco(con, tmp_path, entrar):
+    from cerengest.web import crear_app
+
+    app = crear_app(con, clave=_clave(), carpeta_copias=tmp_path / "copias",
+                    carpeta_plantillas=tmp_path / "plantillas")
+    c = entrar(app)
+    html = c.get("/").get_data(as_text=True)
+    assert "Todavía no hay ninguna copia" in html and "Nunca se ha probado" in html
+    html = c.get("/este-equipo").get_data(as_text=True)
+    assert "Segunda carpeta de copias" in html

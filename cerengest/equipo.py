@@ -23,7 +23,7 @@ class Ruta:
     clave: str
     nombre: str
     ayuda: str
-    defecto: Path
+    defecto: Path | None     # None: opcional (vacía, no se usa)
 
 
 RUTAS = [
@@ -42,6 +42,9 @@ RUTAS = [
          "Plantillas del estudio para presupuestos, hojas de encargo y proformas.", RAIZ / "plantillas"),
     Ruta("copias", "Copias de seguridad",
          "Copias cifradas diarias, semanales y mensuales. Mejor en un disco distinto o en la nube.", RAIZ / "copias"),
+    Ruta("copias2", "Segunda carpeta de copias (opcional)",
+         "Cada copia diaria se duplica aquí: un disco externo o una segunda nube. Si no está disponible (disco "
+         "desenchufado), se avisa y se sigue. Vacía: sin segunda carpeta.", None),
     Ruta("exportaciones", "Exportaciones e informes",
          "Libros en Excel, informes de migración, exportaciones en abierto.", RAIZ / "exportaciones"),
 ]
@@ -80,8 +83,8 @@ def guardar_seccion(nombre: str, valores: dict) -> None:
     _escribir(todo)
 
 
-def leer() -> dict[str, Path]:
-    """Rutas de este equipo (las no configuradas, con su valor de siempre)."""
+def leer() -> dict[str, Path | None]:
+    """Rutas de este equipo (las no configuradas, con su valor de siempre; las opcionales sin configurar, None)."""
     guardadas = _todo().get("rutas", {})
     return {r.clave: Path(guardadas[r.clave]) if guardadas.get(r.clave) else r.defecto for r in RUTAS}
 
@@ -101,6 +104,9 @@ def guardar(rutas: dict[str, str]) -> dict[str, Path]:
         try:
             ruta.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
+            if r.defecto is None:   # opcional (disco externo): se guarda aunque ahora no esté
+                limpias[r.clave] = str(ruta)
+                continue
             raise DatoInvalido(f"{r.nombre}: no se puede usar «{ruta}» ({exc}).") from exc
         limpias[r.clave] = str(ruta)
     todo = _todo()

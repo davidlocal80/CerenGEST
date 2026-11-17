@@ -173,7 +173,8 @@ def menu_para(niveles: dict[str, int]) -> list:
 def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None = None,
               carpeta_copias: Path | None = None, carpeta_exportaciones: Path | None = None,
               carpeta_plantillas: Path | None = None, carpeta_documentos: Path | None = None,
-              carpeta_recibidos: Path | None = None, exigir_sesion: bool = True) -> Flask:
+              carpeta_recibidos: Path | None = None, exigir_sesion: bool = True,
+              carpeta_copias2: Path | None = None) -> Flask:
     from ..demo import ID_DEMO
     from . import permisos, seguridad, sesion
 
@@ -353,7 +354,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         lista_copias = copias.listar(carpeta_copias, entidad.info(con).id) if (carpeta_copias and socio) else []
         return render_template("inicio.html", resumen=resumen, recientes=recientes,
                                recuperacion=bool(estado.get("recuperacion")) and socio,
-                               copias=lista_copias, carpeta_copias=carpeta_copias)
+                               copias=lista_copias, carpeta_copias=carpeta_copias,
+                               avisos_copias=copias.avisos(con, carpeta_copias, carpeta_copias2) if socio else [])
 
     @app.post("/copias/ahora")
     def copia_ahora():
@@ -363,6 +365,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         if ok:
             copias.rotar(carpeta_copias, entidad.info(con).id)
             flash(f"Copia hecha y verificada: {copia.ruta.name}", "ok")
+            aviso = copias.duplicar_ultima(carpeta_copias, carpeta_copias2, entidad.info(con).id)
+            if aviso:
+                flash(aviso, "error")
         return volver()
 
     @app.post("/exportar/excel")

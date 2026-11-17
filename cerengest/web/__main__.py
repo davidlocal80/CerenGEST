@@ -18,6 +18,7 @@ from . import crear_app, sesion
 RUTAS = equipo.leer()
 CARPETA_DATOS = RUTAS["datos"]
 CARPETA_COPIAS = RUTAS["copias"]
+CARPETA_COPIAS2 = RUTAS["copias2"]
 CARPETA_EXPORTACIONES = RUTAS["exportaciones"]
 CARPETA_PLANTILLAS = RUTAS["plantillas"]
 CARPETA_DOCUMENTOS = RUTAS["expedientes"]
@@ -59,6 +60,9 @@ def main() -> None:
     copia = copias.copia_si_toca(con, CARPETA_COPIAS, clave)
     if copia:
         print(f"Copia de seguridad del día: {copia.ruta}")
+    aviso = copias.duplicar_ultima(CARPETA_COPIAS, CARPETA_COPIAS2, args.entidad)
+    if aviso:
+        print(f"Aviso: {aviso}")
     from ..mantenimiento import ErrorMantenimiento, copia_codigo_si_toca
 
     try:
@@ -74,7 +78,7 @@ def main() -> None:
     from ..plantillas_ejemplo import crear_si_faltan
 
     crear_si_faltan(CARPETA_PLANTILLAS)
-    app = crear_app(con, recuperacion, clave=clave, carpeta_copias=CARPETA_COPIAS,
+    app = crear_app(con, recuperacion, clave=clave, carpeta_copias=CARPETA_COPIAS, carpeta_copias2=CARPETA_COPIAS2,
                     carpeta_exportaciones=CARPETA_EXPORTACIONES, carpeta_plantillas=CARPETA_PLANTILLAS,
                     carpeta_documentos=CARPETA_DOCUMENTOS, carpeta_recibidos=CARPETA_RECIBIDOS)
     url = f"http://127.0.0.1:{args.puerto}/entrar?c={app.config['CODIGO_ENTRADA']}"

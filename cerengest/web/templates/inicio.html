@@ -24,6 +24,11 @@
   {% if resumen.facturas_faltan %}Faltan {{ resumen.facturas_faltan }} factura(s) de proveedores que facturan cada mes o trimestre. {% endif %}
   <a href="{{ url_for('recibidos') }}">Ver facturas y tickets recibidos</a></div>
 {% endif %}
+{% if avisos_copias %}
+<div class="aviso importante" style="margin-top:12px">
+  {% for a in avisos_copias %}{{ a }}{{ ' ' if not loop.last }}{% endfor %}
+  <a href="{{ url_for('este_equipo') }}">Copias de este equipo</a></div>
+{% endif %}
 {% if resumen.sin_respuesta %}
 <div class="aviso importante" style="margin-top:12px">{{ resumen.sin_respuesta }} presupuesto{{ 's' if resumen.sin_respuesta > 1 }} enviado{{ 's' if resumen.sin_respuesta > 1 }} hace más de 15 días sin respuesta.
   <a href="{{ url_for('presupuestos') }}">Ver cuáles</a></div>

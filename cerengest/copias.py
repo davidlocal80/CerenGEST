@@ -148,6 +148,90 @@ def copia_si_toca(con, carpeta_copias: Path | str, clave: bytes, hoy: date | Non
     return copia
 
 
+# --- Segunda carpeta y avisos (P5) ------------------------------------------------------
+
+DIAS_SIN_COPIA = 7
+MESES_SIN_PROBAR = 12
+CLAVE_PROBADA = "copia_probada"   # en `metadatos`, propia de este equipo (no se sincroniza)
+
+
+def duplicar_ultima(carpeta_copias: Path | str, carpeta2: Path | str | None, id_entidad: str) -> str | None:
+    """Deja la última copia también en la segunda carpeta (si aún no está) y rota allí. Devuelve un aviso si la
+    segunda carpeta no está disponible; nunca impide la copia principal."""
+    if not carpeta2:
+        return None
+    existentes = listar(carpeta_copias, id_entidad)
+    if not existentes:
+        return None
+    ultima = existentes[0]
+    carpeta2 = Path(carpeta2)
+    if not carpeta2.is_dir():
+        return (f"La segunda carpeta de copias ({carpeta2}) no está disponible (¿disco externo desenchufado?): "
+                "la copia solo está en la primera.")
+    try:
+        destino = carpeta_de(carpeta2, id_entidad)
+        destino.mkdir(parents=True, exist_ok=True)
+        final = destino / ultima.ruta.name
+        if not final.exists():
+            temporal = final.with_suffix(".tmp")
+            shutil.copy2(ultima.ruta, temporal)
+            os.replace(temporal, final)
+        rotar(carpeta2, id_entidad)
+    except OSError as exc:
+        return f"No se ha podido duplicar la copia en {carpeta2} ({exc}): la copia solo está en la primera carpeta."
+    return None
+
+
+def _unidad(ruta: Path | str) -> str:
+    try:
+        ruta = Path(ruta).resolve()
+    except OSError:
+        ruta = Path(ruta)
+    return (ruta.drive or ruta.anchor).upper()
+
+
+def aviso_mismo_disco(carpeta_datos: Path | str | None, carpeta_copias: Path | str | None,
+                      carpeta2: Path | str | None) -> str | None:
+    if not (carpeta_datos and carpeta_copias) or carpeta2:
+        return None
+    if _unidad(carpeta_datos) != _unidad(carpeta_copias):
+        return None
+    return (f"Las copias están en el mismo disco que los datos ({_unidad(carpeta_datos)}): si ese disco falla, se "
+            "pierden los dos. Pon la carpeta de copias en otro disco o añade una segunda carpeta de copias.")
+
+
+def fecha_probada(con) -> date | None:
+    fila = con.execute("SELECT valor FROM metadatos WHERE clave = ?", (CLAVE_PROBADA,)).fetchone()
+    try:
+        return date.fromisoformat(fila[0]) if fila else None
+    except ValueError:
+        return None
+
+
+def avisos(con, carpeta_copias: Path | str | None, carpeta2: Path | str | None = None,
+           hoy: date | None = None) -> list[str]:
+    """Avisos de Inicio sobre las copias de esta entidad (solo los ven los socios)."""
+    if not carpeta_copias:
+        return []
+    hoy = hoy or date.today()
+    resultado = []
+    existentes = listar(carpeta_copias, entidad.info(con).id)
+    if not existentes:
+        resultado.append("Todavía no hay ninguna copia de seguridad de esta entidad.")
+    elif (dias := (hoy - existentes[0].momento.date()).days) > DIAS_SIN_COPIA:
+        resultado.append(f"La última copia de seguridad es de hace {dias} días.")
+    if carpeta2 and not Path(carpeta2).is_dir():
+        resultado.append(f"La segunda carpeta de copias ({carpeta2}) no está disponible (¿disco externo "
+                         "desenchufado?).")
+    probada = fecha_probada(con)
+    if probada is None:
+        resultado.append("Nunca se ha probado a restaurar una copia de esta entidad.")
+    elif (hoy.year - probada.year) * 12 + hoy.month - probada.month > MESES_SIN_PROBAR:
+        resultado.append(f"Hace más de {MESES_SIN_PROBAR} meses que no se prueba a restaurar una copia "
+                         f"(la última vez, el {probada:%d/%m/%Y}).")
+    return resultado
+
+
 # --- Exportación con contraseña ----------------------------------------------------
 
 def _texto_sql(texto: str) -> str:
