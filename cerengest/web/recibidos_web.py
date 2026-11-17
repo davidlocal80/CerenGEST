@@ -26,6 +26,17 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
             abort(404)
         return Path(carpeta_recibidos)
 
+    def _ordenar():
+        """Archiva por trimestres lo que toque. Es una ayuda: si falla, la bandeja se sigue viendo."""
+        if carpeta_recibidos is None:
+            return
+        try:
+            rec.ordenar_por_trimestre(con, Path(carpeta_recibidos))
+        except Exception:
+            pass
+
+    _ordenar()   # al arrancar, no al pintar la bandeja (un GET no escribe)
+
     # --- Rutas de este equipo ---
     @app.route("/este-equipo", methods=["GET", "POST"])
     def este_equipo():
@@ -52,10 +63,6 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
     @app.get("/recibidos")
     def recibidos():
         estado = request.args.get("estado", "pendiente")
-        try:
-            rec.ordenar_por_trimestre(con, raiz())
-        except Exception:       # ordenar es una ayuda: nunca impide ver la bandeja
-            pass
         return render_template("recibidos.html", lista=rec.lista(con, estado or None), estado=estado,
                                entrada=raiz() / "Entrada", faltan=recurrentes.faltan(con))
 
@@ -81,6 +88,7 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
     @app.post("/recibidos/recoger")
     def recibidos_recoger():
         r, ok = ejecutar(rec.recoger_entrada, con, raiz())
+        _ordenar()
         if ok:
             texto = f"Recogidos {r['nuevos']} documento(s) de la carpeta de entrada."
             if r["repetidos"]:

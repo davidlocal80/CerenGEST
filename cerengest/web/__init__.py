@@ -166,6 +166,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     app.secret_key = secrets.token_bytes(32)
     sesion.instalar(app, exigir_sesion)
     seguridad.instalar_cabeceras(app)
+    seguridad.instalar_limite_de_subida(app)
     app.config["CARPETA_RECIBIDOS"] = carpeta_recibidos
     token = secrets.token_urlsafe(32)
     estado = {"recuperacion": recuperacion_nueva}
@@ -186,9 +187,13 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         fuera = app.config["COMPROBAR_SESION"]()
         if fuera is not None:
             return fuera
-        # La reentrada lleva su propia clave en una cabecera; la API de la extensión no tiene POST.
-        if request.method == "POST" and request.path != "/entrar/nuevo" and request.form.get("_token") != token:
-            abort(403)
+        if request.method == "POST":
+            # Un formulario de otra página (aunque sea del mismo equipo) no puede enviar aquí.
+            if not seguridad.origen_valido():
+                abort(403)
+            # La reentrada lleva su propia clave en una cabecera; la API de la extensión no tiene POST.
+            if request.path != "/entrar/nuevo" and request.form.get("_token") != token:
+                abort(403)
 
     @app.errorhandler(Exception)
     def error_inesperado(exc):
@@ -209,7 +214,10 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                 "previo": g.get("previo") or {}, "campo_error": g.get("campo_error")}
 
     def volver(destino: str | None = None):
-        return redirect(destino or request.referrer or url_for("inicio"))
+        if destino:
+            return redirect(destino)
+        # Solo se vuelve a la página anterior si es de esta misma aplicación.
+        return redirect(request.referrer if seguridad.mismo_origen(request.referrer) else url_for("inicio"))
 
     def ejecutar(funcion, *args, ok: str | None = None, **kwargs):
         """Ejecuta una acción y muestra el error de negocio en pantalla si lo hay."""
@@ -232,10 +240,20 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             datos[c] = (None if vacio_none and v == "" else v)
         return datos
 
+    # --- Clave de recuperación de una entidad recién creada ---
+    @app.get("/clave-de-recuperacion")
+    def clave_de_recuperacion():
+        return render_template("clave_recuperacion.html", recuperacion=estado.get("recuperacion"))
+
+    @app.post("/clave-de-recuperacion")
+    def clave_de_recuperacion_guardada():
+        estado.pop("recuperacion", None)
+        flash("La clave de recuperación ya no se puede volver a ver en este programa.", "ok")
+        return redirect(url_for("inicio"))
+
     # --- Inicio ---
     @app.get("/")
     def inicio():
-        recuperacion = estado.pop("recuperacion", None)
         por_estado = dict(con.execute("SELECT estado, count(*) FROM expedientes GROUP BY estado").fetchall())
         resumen = {
             "sin_respuesta": len(presupuestos_mod.pendientes_respuesta(con, 15)),
@@ -254,7 +272,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                ORDER BY e.creado DESC LIMIT 5"""
         ).fetchall()
         lista_copias = copias.listar(carpeta_copias, entidad.info(con).id) if carpeta_copias else []
-        return render_template("inicio.html", resumen=resumen, recientes=recientes, recuperacion=recuperacion,
+        return render_template("inicio.html", resumen=resumen, recientes=recientes, recuperacion=bool(estado.get("recuperacion")),
                                copias=lista_copias, carpeta_copias=carpeta_copias)
 
     @app.post("/copias/ahora")

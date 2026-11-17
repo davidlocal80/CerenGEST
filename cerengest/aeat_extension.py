@@ -22,9 +22,14 @@ from .terceros import DatoInvalido
 CLAVE = "clave_extension"     # en metadatos; es de este equipo: no se sincroniza
 
 
-def clave(con) -> str:
+def clave(con) -> str | None:
+    """La clave de la extensión de este equipo (solo lectura: se crea al arrancar con `asegurar_clave`)."""
     fila = con.execute("SELECT valor FROM metadatos WHERE clave = ?", (CLAVE,)).fetchone()
-    return fila[0] if fila else nueva_clave(con)
+    return fila[0] if fila else None
+
+
+def asegurar_clave(con) -> str:
+    return clave(con) or nueva_clave(con)
 
 
 def nueva_clave(con) -> str:

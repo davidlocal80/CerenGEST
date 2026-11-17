@@ -15,6 +15,8 @@ from ..terceros import DatoInvalido
 
 
 def registrar(app, con, ejecutar, volver):
+    aeat.asegurar_clave(con)   # al arrancar, no al pintar una pantalla (un GET no escribe)
+
     def nombre_tercero(id_t):
         if not id_t:
             return ""

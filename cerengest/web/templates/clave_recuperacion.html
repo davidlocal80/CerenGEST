@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Clave de recuperación{% endblock %}
+{% block contenido %}
+<h1>Clave de recuperación</h1>
+{% if recuperacion %}
+<div class="panel">
+  <p>Con esta clave se puede abrir la entidad «{{ info.nombre }}» en otro equipo o tras reinstalar Windows.
+     Imprímela y guárdala en un lugar seguro, fuera del ordenador.{% if info.id == 'demo' %} En la entidad de
+     demostración no importa.{% endif %}</p>
+  <p><code style="font-size:16px">{{ recuperacion }}</code></p>
+  <form method="post" action="{{ url_for('clave_de_recuperacion_guardada') }}"
+        data-confirmar="Después no se podrá volver a ver aquí. ¿La has guardado?">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <button class="primario">Ya la he guardado</button>
+  </form>
+</div>
+{% else %}
+<p>No hay ninguna clave de recuperación pendiente de guardar.</p>
+{% endif %}
+{% endblock %}

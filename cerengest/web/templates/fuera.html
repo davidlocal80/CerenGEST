@@ -11,6 +11,7 @@
   <h1>CerenGEST</h1>
   <div class="panel">
     <p>{{ motivo }}</p>
+    {% if volver %}<p><a href="{{ url_for('inicio') }}">Volver a Inicio</a></p>{% endif %}
   </div>
 </main>
 </body>

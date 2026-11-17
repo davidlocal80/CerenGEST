@@ -3,9 +3,8 @@
 {% block contenido %}
 {% if recuperacion %}
 <div class="aviso importante">
-  <strong>Clave de recuperación de esta entidad</strong> (solo se muestra ahora). En la entidad de demostración no importa,
-  pero en una real habría que imprimirla y guardarla en lugar seguro:<br>
-  <code style="font-size:14px">{{ recuperacion }}</code>
+  <strong>Esta entidad es nueva y tiene una clave de recuperación sin guardar.</strong>
+  <a href="{{ url_for('clave_de_recuperacion') }}">Ver la clave de recuperación</a> e imprimirla.
 </div>
 {% endif %}
 <h1>{{ info.nombre }}</h1>
