@@ -158,7 +158,7 @@ def test_quien_puede_verlo_desde_la_ficha(colaborador, entrar):
     app, con, d = colaborador
     c = entrar(app)     # David, el único socio
     c.post("/quien", data={"_token": _token(c), "usuario": "david"})
-    ficha = c.get(f"/expedientes/{d['e2']}").get_data(as_text=True)
+    ficha = c.get(f"/expedientes/{d['e2']}?bloque=planificacion").get_data(as_text=True)
     assert "Quién puede verlo" in ficha and "Dar acceso" in ficha
     t = _token(c, "/expedientes")
     assert c.post(f"/expedientes/{d['e2']}/acceso", data={"_token": t, "usuario": "colab"}).status_code == 302

@@ -26,14 +26,18 @@
 
 <h2 id="categorias">Tipos de encargo</h2>
 <p class="sub">Es el desplegable que sale al crear un expediente. Una categoría desmarcada deja de ofrecerse,
-  pero los expedientes que ya la tienen la conservan.</p>
+  pero los expedientes que ya la tienen la conservan. Las otras casillas deciden qué enseña el expediente de cada
+  tipo: promotores (si no, solo el cliente), datos de la obra y datos urbanísticos.</p>
 <form method="post" action="{{ url_for('categorias_guardar') }}" class="panel">
   <input type="hidden" name="_token" value="{{ token }}">
   <div class="tabla"><table>
-    <tr><th>Nombre</th><th>En uso</th><th class="num">Expedientes</th></tr>
+    <tr><th>Nombre</th><th>En uso</th><th title="El expediente lleva promotores (si no, solo cliente)">Promotores</th>
+      <th title="La ficha enseña los datos de la obra">Datos de obra</th><th title="La ficha enseña los datos urbanísticos">Urbanismo</th>
+      <th class="num">Expedientes</th></tr>
     {% for k in categorias %}
     <tr><td><input name="nombre:{{ k.codigo }}" value="{{ k.nombre }}"></td>
       <td><input type="checkbox" name="activa:{{ k.codigo }}" value="1" {{ 'checked' if k.activa }}></td>
+      {% for c in ('promotor', 'obra', 'urbanismo') %}<td><input type="checkbox" name="{{ c }}:{{ k.codigo }}" value="1" {{ 'checked' if k['con_' ~ c] }} aria-label="{{ c }} en {{ k.nombre }}"></td>{% endfor %}
       <td class="num">{{ uso_categorias.get(k.codigo, 0) }}</td></tr>
     {% endfor %}
   </table></div>

@@ -12,7 +12,6 @@
       {% if e.importe_cent and puede('honorarios', 1) %} · presupuesto {{ e.importe_cent | euros }}{% endif %}</p>
   </div>
   <div class="fila">
-  {% if puede('honorarios') %}<a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button class="primario" title="Abre la calculadora de honorarios">Nuevo presupuesto</button></a>{% endif %}
   <form class="fila" method="post" action="{{ url_for('expediente_categoria', id_expediente=e.id) }}">
     <input type="hidden" name="_token" value="{{ token }}">
     <label>Tipo de encargo<select name="categoria" data-enviar-al-cambiar>
@@ -38,7 +37,46 @@
   </div>
 </div>
 
-<div class="dos">
+<div class="rejilla" style="margin:12px 0">
+  <div class="cifra"><div class="et">Responsable</div><div class="val" style="font-size:16px">{{ e.responsable or '—' }}</div>
+    <div class="et">{% if e.fecha_entrega %}entrega {{ e.fecha_entrega | fecha }}{% else %}sin fecha de entrega{% endif %}</div></div>
+  {% if puede('honorarios', 1) %}
+  <div class="cifra"><div class="et">Presupuesto aceptado</div><div class="val">{{ e.importe_cent | euros if e.importe_cent else '—' }}</div>
+    <div class="et">con IVA</div></div>
+  {% endif %}
+  {% if puede('contabilidad', 1) %}
+  <div class="cifra"><div class="et">Facturado (base)</div><div class="val">{{ facturado | euros }}</div>
+    <div class="et">cobrado {{ cobrado | euros }}</div></div>
+  {% endif %}
+  {% if puede('horas', 1) %}
+  <div class="cifra"><div class="et">Horas apuntadas</div><div class="val">{{ horas_exp.total_real | horas }} h</div>
+    <div class="et">{% if horas_exp.total_presupuestado %}de {{ horas_exp.total_presupuestado | horas }} presupuestadas ({{ horas_exp.consumido | pct }}){% else %}sin presupuesto aceptado{% endif %}</div></div>
+  {% endif %}
+</div>
+{% if puede('documentos', 1) %}
+<details class="panel">
+<summary>Documentos: rellenar e imprimir plantillas ({{ documentos | length }} generados)</summary>
+{% set p = none %}{% include '_generar_documento.html' %}
+{% if documentos %}
+<div class="tabla"><table>
+  <tr><th>Archivo</th><th>Plantilla</th><th>Generado</th><th></th></tr>
+  {% for d in documentos %}
+  <tr><td>{{ d.archivo }}</td><td>{{ d.plantilla }}</td><td>{{ d.generado | fecha }}</td>
+    <td><form method="post" action="{{ url_for('documento_abrir', id_documento=d.id) }}">
+      <input type="hidden" name="_token" value="{{ token }}"><button>Abrir</button></form></td></tr>
+  {% endfor %}
+</table></div>
+{% elif not plantillas_docx %}<p class="sub">Sin documentos.</p>
+{% endif %}
+</details>
+{% endif %}
+
+<div class="pestanas" role="tablist">
+  {% for b in bloques_permitidos %}<a href="{{ url_for('expediente', id_expediente=e.id, bloque=b) }}" class="{{ 'activa' if bloque == b }}" role="tab">{{ BLOQUES_EXPEDIENTE[b] }}</a>{% endfor %}
+</div>
+
+{% if bloque == 'datos' %}
+{% if casillas.promotor %}<div class="dos">
   <div class="panel">
     <h2 style="margin-top:0">Promotores</h2>
     {% for p in personas %}
@@ -81,32 +119,100 @@
     </form>
   </div>
 </div>
-
-{% if quien_ve %}
+{% else %}
+<p class="sub">Cliente: <strong>{{ e.cliente or 'sin cliente' }}</strong>. Este tipo de encargo no lleva promotores.</p>
 <div class="panel">
-  <h2 style="margin-top:0">Quién puede verlo</h2>
-  <p class="sub" style="margin-top:0">Los socios y quien ve todos los expedientes, más quien lo tenga asignado.</p>
-  <ul>
-    {% for u in quien_ve %}
-    <li>{{ u.nombre }} <span class="etiqueta">{{ PERFILES[u.perfil] }}</span>
-      {% if u.alcance == 'asignados' %}<span class="sub">asignado desde {{ u.asignado_desde | fecha }}</span>
-      <form class="fila" style="display:inline" method="post" action="{{ url_for('expediente_acceso', id_expediente=e.id) }}">
-        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="usuario" value="{{ u.id }}">
-        <button class="enlace" name="quitar" value="1" title="Quitar el acceso">×</button></form>
-      {% else %}<span class="sub">ve todos</span>{% endif %}</li>
-    {% endfor %}
-  </ul>
-  {% if para_asignar %}
-  <form class="fila" method="post" action="{{ url_for('expediente_acceso', id_expediente=e.id) }}">
-    <input type="hidden" name="_token" value="{{ token }}">
-    <select name="usuario" required><option value="">Dar acceso a…</option>
-      {% for u in para_asignar %}<option value="{{ u.id }}">{{ u.nombre }} ({{ PERFILES[u.perfil] }})</option>{% endfor %}</select>
-    <button>Dar acceso</button>
-  </form>
-  {% endif %}
-</div>
+    <h2 style="margin-top:0">Técnicos</h2>
+    {% for t in tecnicos_e %}
+    <form method="post" action="{{ url_for('expediente_tecnico', id_expediente=e.id) }}" style="margin:0 0 6px">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <input type="hidden" name="tecnico_id" value="{{ t.id }}"><input type="hidden" name="papel" value="{{ t.papel }}">
+      {{ t.nombre }} <span class="etiqueta">{{ ETIQUETAS_PAPEL[t.papel] }}</span>
+      <span class="sub">{{ t.titulacion or "" }}{% if t.num_colegiado %} · col. {{ t.num_colegiado }}{% endif %}</span>
+      <button class="enlace" name="quitar" value="1" title="Quitar">×</button>
+    </form>
+    {% else %}<p class="sub">Ninguno todavía.</p>{% endfor %}
+    <form class="fila" method="post" action="{{ url_for('expediente_tecnico', id_expediente=e.id) }}">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <select name="tecnico_id" required><option value="">Añadir…</option>
+        {% for t in todos_tecnicos %}<option value="{{ t.id }}">{{ t.nombre }}</option>{% endfor %}</select>
+      <select name="papel">{% for k in ["proyectista", "director_obra", "director_ejecucion", "coordinador_seguridad", "otro"] %}
+        <option value="{{ k }}">{{ ETIQUETAS_PAPEL[k] }}</option>{% endfor %}</select>
+      <button>Añadir</button>
+    </form>
+  </div>
 {% endif %}
 
+<h2>Ficha de datos generales</h2>
+{% if bloques %}
+<form method="post" action="{{ url_for('expediente_ficha', id_expediente=e.id) }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  {% for nombre_bloque, campos in bloques.items() %}
+    <div class="panel">
+      <h2 style="margin-top:0">{{ ETIQUETAS_BLOQUE.get(nombre_bloque, nombre_bloque) }}</h2>
+      <div class="campos">
+      {% for c in campos %}
+        {% set valor = valores.get(c.campo) %}
+        <label>{{ c.etiqueta }}{% if c.unidad %} ({{ c.unidad }}){% endif %}
+          {% if c.tipo == 'lista' %}
+            <select name="campo:{{ c.campo }}">
+              <option value="">—</option>
+              {% for o in c.opciones.split('|') %}<option value="{{ o }}" {{ 'selected' if valor == o }}>{{ o | opcion }}</option>{% endfor %}
+            </select>
+          {% else %}
+            <input name="campo:{{ c.campo }}" value="{{ (valor | numero) if c.tipo in ('numero', 'importe') else (valor or '') }}">
+          {% endif %}
+          <code class="heredado">{{ c.campo }}</code>
+        </label>
+      {% endfor %}
+      </div>
+    </div>
+  {% endfor %}
+  <p><button class="primario">Guardar ficha</button></p>
+</form>
+{% endif %}
+
+<div class="panel">
+  <h2 style="margin-top:0">Versiones de la ficha</h2>
+  <p class="sub" style="margin-top:0">Guarda cómo está la ficha cuando se presenta un documento (proyecto básico, de ejecución…).
+    Los documentos se pueden generar con los datos de una versión anterior.</p>
+  {% if versiones_ficha %}
+  <div class="tabla"><table>
+    <tr><th>Versión</th><th>Fecha</th><th>Motivo</th><th></th></tr>
+    {% for v in versiones_ficha %}
+    <tr><td>v{{ v.version }}</td><td>{{ v.fecha | fecha }}</td><td>{{ v.motivo }}</td>
+      <td><a href="{{ url_for('expediente', id_expediente=e.id, bloque='datos', version=v.id) }}#version">Qué ha cambiado desde entonces</a></td></tr>
+    {% endfor %}
+  </table></div>
+  {% endif %}
+  {% if version_vista %}
+  <h3 id="version">v{{ version_vista.version }} · {{ version_vista.motivo }} frente a lo de ahora</h3>
+  {% if diferencias %}
+  <div class="tabla"><table>
+    <tr><th>Dato</th><th>En la versión</th><th>Ahora</th></tr>
+    {% for d in diferencias %}<tr><td>{{ d.etiqueta }}</td><td>{{ d.antes | opcion if d.antes else '—' }}</td><td>{{ d.ahora | opcion if d.ahora else '—' }}</td></tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="sub">Nada ha cambiado.</p>{% endif %}
+  {% endif %}
+  <form class="fila" method="post" action="{{ url_for('expediente_ficha_version', id_expediente=e.id) }}" style="margin-top:8px">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>Motivo<input name="motivo" placeholder="Proyecto básico" required></label>
+    <button>Guardar versión de la ficha</button>
+  </form>
+</div>
+
+<details class="panel">
+  <summary>Ver los datos tal como los recibirían las plantillas (memoria, impresos, cajetín)</summary>
+  <p class="sub">Cada plantilla usa estos nombres fijos para rellenarse sola.</p>
+  <div class="tabla"><table>
+    <tr><th>Nombre del dato</th><th>Valor</th></tr>
+    {% for k, v in datos_plantilla.items() | sort %}
+    <tr><td><code>{{ k }}</code></td><td>{{ v }}</td></tr>
+    {% endfor %}
+  </table></div>
+</details>
+
+{% elif bloque == 'presupuestos' %}
 {% if puede('honorarios', 1) %}
 <h2>Presupuestos</h2>
 <p class="sub">PEM de la ficha: <strong>{{ (datos_plantilla.get('obra.pem') | numero ~ ' €') if datos_plantilla.get('obra.pem') else 'sin estimar' }}</strong>
@@ -126,7 +232,7 @@
   <tr><td colspan="8" class="sub">Sin presupuestos. Pulsa «Nuevo presupuesto» para hacer el primero con la calculadora de honorarios.</td></tr>
   {% endfor %}
 </table></div>
-{% if puede('honorarios') %}<p><a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button>Nuevo presupuesto</button></a></p>{% endif %}
+{% if puede('honorarios') %}<p><a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button class="primario">Nuevo presupuesto</button></a></p>{% endif %}
 {% if hitos %}
 <h2>Hitos de facturación</h2>
 <div class="tabla"><table>
@@ -161,23 +267,20 @@
 {% endif %}
 {% endif %}
 
-{% if puede('documentos', 1) %}
-<h2>Documentos</h2>
-{% set p = none %}{% include '_generar_documento.html' %}
-{% if documentos %}
+{% if puede('contabilidad', 1) %}
+<h2>Movimientos contables del expediente</h2>
 <div class="tabla"><table>
-  <tr><th>Archivo</th><th>Plantilla</th><th>Generado</th><th></th></tr>
-  {% for d in documentos %}
-  <tr><td>{{ d.archivo }}</td><td>{{ d.plantilla }}</td><td>{{ d.generado | fecha }}</td>
-    <td><form method="post" action="{{ url_for('documento_abrir', id_documento=d.id) }}">
-      <input type="hidden" name="_token" value="{{ token }}"><button>Abrir</button></form></td></tr>
+  <tr><th>Fecha</th><th>Concepto</th><th>Cuenta</th><th class="num">Debe</th><th class="num">Haber</th></tr>
+  {% for a in apuntes %}
+  <tr><td>{{ a.fecha | fecha }}</td><td>{{ a.concepto }}</td><td>{{ a.cuenta }} {{ a.nombre_cuenta }}</td>
+      <td class="num">{{ a.debe_cent | euros if a.debe_cent }}</td><td class="num">{{ a.haber_cent | euros if a.haber_cent }}</td></tr>
+  {% else %}
+  <tr><td colspan="5" class="sub">Sin movimientos.</td></tr>
   {% endfor %}
 </table></div>
-{% elif not plantillas_docx %}<p class="sub">Sin documentos.</p>
-{% endif %}
 {% endif %}
 
-{% if puede('horas', 1) %}
+{% else %}
 <h2>Horas</h2>
 <div class="dos">
   <div class="tabla"><table>
@@ -224,75 +327,64 @@
     <td class="num">{{ p.horas | horas }}</td><td>{{ p.nota or '' }}</td></tr>{% endfor %}</table>
 </details>
 {% endif %}
-{% endif %}
 
-<h2>Ficha de datos generales</h2>
-<div class="pestanas">
-  {% for k, v in ETIQUETAS_FASE.items() %}
-  <a href="{{ url_for('expediente', id_expediente=e.id, fase=k) if k else url_for('expediente', id_expediente=e.id) }}"
-     class="{{ 'activa' if fase == k }}">{{ v }}</a>
-  {% endfor %}
-</div>
-{% if fase %}
-<p class="sub">Fase «{{ ETIQUETAS_FASE[fase] }}»: solo aparecen los datos que pueden cambiar entre fases. Si se deja vacío, se usa el valor general (en gris).</p>
+<h2>Planificación del expediente</h2>
+{% if encargo %}
+<p class="sub">Faltan {{ encargo.horas_pendientes | horas }} h{% if encargo.fin %} · fin previsto {{ encargo.fin.isoformat() | fecha }}{% endif %}
+  {% if encargo.aviso == 'retraso' %} · <span class="etiqueta rechazado">Retraso {{ -encargo.holgura }} d</span>{% elif encargo.aviso == 'ajustado' %} · <span class="etiqueta encargo">Ajustado</span>{% endif %}
+  · <a href="{{ url_for('planificacion_pantalla', persona=e.responsable_id or None) }}">ver la planificación del estudio</a></p>
+<div class="tabla"><table class="gantt">
+  <tr>{% for c in columnas %}<th class="gantt-col">{{ c.etiqueta }}</th>{% endfor %}</tr>
+  <tr>{% for c in columnas %}{% set h = horas_en(encargo, c) %}
+    <td class="gantt-celda{{ ' gantt-barra' if h }}{{ ' gantt-tarde' if h and encargo.aviso == 'retraso' }}" title="{{ c.etiqueta }}{% if h %}: {{ h | horas }} h{% endif %}">{% if c.contiene(encargo.fecha_entrega) %}<span class="gantt-entrega">◆</span>{% endif %}</td>
+  {% endfor %}</tr>
+</table></div>
+{% else %}
+<p class="sub">Se planifica cuando el expediente está en encargo.</p>
 {% endif %}
-
-<form method="post" action="{{ url_for('expediente_ficha', id_expediente=e.id) }}">
+<form class="panel" method="post" action="{{ url_for('planificacion_guardar', id_expediente=e.id) }}">
   <input type="hidden" name="_token" value="{{ token }}">
-  <input type="hidden" name="_fase" value="{{ fase }}">
-  {% for bloque, campos in bloques.items() %}
-    {% set visibles = campos | selectattr('por_fase') | list if fase else campos %}
-    {% if visibles %}
-    <div class="panel">
-      <h2 style="margin-top:0">{{ ETIQUETAS_BLOQUE.get(bloque, bloque) }}</h2>
-      <div class="campos">
-      {% for c in visibles %}
-        {% set valor = valores.get((c.campo, fase)) %}
-        {% set general = valores.get((c.campo, '')) %}
-        {% set mostrar = (valor | numero) if c.tipo in ('numero', 'importe') else (valor or '') %}
-        <label>{{ c.etiqueta }}{% if c.unidad %} ({{ c.unidad }}){% endif %}
-          {% if c.tipo == 'lista' %}
-            <select name="campo:{{ c.campo }}">
-              <option value="">—</option>
-              {% for o in c.opciones.split('|') %}<option value="{{ o }}" {{ 'selected' if valor == o }}>{{ o | opcion }}</option>{% endfor %}
-            </select>
-          {% else %}
-            <input name="campo:{{ c.campo }}" value="{{ mostrar }}"
-                   placeholder="{{ ((general | numero) if c.tipo in ('numero', 'importe') else general) if fase and general else '' }}">
-          {% endif %}
-          {% if fase and general and not valor %}<span class="heredado">usa el general</span>{% endif %}
-          <code class="heredado">{{ c.campo }}</code>
-        </label>
-      {% endfor %}
-      </div>
-    </div>
-    {% endif %}
-  {% endfor %}
-  <p><button class="primario">Guardar ficha{% if fase %} ({{ ETIQUETAS_FASE[fase] }}){% endif %}</button></p>
+  <h2 style="margin-top:0">Fecha límite y opciones</h2>
+  <div class="campos">
+    <label>Responsable<select name="responsable_id"><option value="">—</option>
+      {% for g in gente if g.activo or g.id == e.responsable_id %}<option value="{{ g.id }}" {{ 'selected' if g.id == e.responsable_id }}>{{ g.nombre }}</option>{% endfor %}</select></label>
+    <label>Fecha de entrega<input type="date" name="fecha_entrega" value="{{ e.fecha_entrega or '' }}">
+      {% if e.fecha_entrega_inicial and e.fecha_entrega_inicial != e.fecha_entrega %}<small class="sub">al principio {{ e.fecha_entrega_inicial | fecha }}</small>{% endif %}</label>
+    <label>Horas que faltan<input name="horas_faltan" value="{{ e.horas_faltan | numero if e.horas_faltan is not none }}" placeholder="{{ (encargo.horas_pendientes | horas) ~ ' (calculadas)' if encargo }}">
+      <small class="sub">vacío = las del presupuesto menos lo apuntado</small></label>
+    <label>No empezar antes de<input type="date" name="plan_no_antes" value="{{ e.plan_no_antes or '' }}"></label>
+    <label>Horas por semana<input name="plan_horas_semana" value="{{ e.plan_horas_semana | numero if e.plan_horas_semana }}" placeholder="toda la que quede libre"></label>
+    <label class="check"><input type="checkbox" name="plan_paralelo" value="1" {{ 'checked' if e.plan_paralelo }}> En paralelo</label>
+  </div>
+  <p><button class="primario">Guardar y recalcular</button></p>
 </form>
 
-<details class="panel">
-  <summary>Ver los datos tal como los recibirían las plantillas (memoria, impresos, cajetín)</summary>
-  <p class="sub">Fase: {{ ETIQUETAS_FASE[fase] }}. Cada plantilla usa estos nombres fijos para rellenarse sola.</p>
-  <div class="tabla"><table>
-    <tr><th>Nombre del dato</th><th>Valor</th></tr>
-    {% for k, v in datos_plantilla.items() | sort %}
-    <tr><td><code>{{ k }}</code></td><td>{{ v }}</td></tr>
+{% if quien_ve %}
+<div class="panel">
+  <h2 style="margin-top:0">Quién puede verlo</h2>
+  <p class="sub" style="margin-top:0">Los socios y quien ve todos los expedientes, más quien lo tenga asignado.</p>
+  <ul>
+    {% for u in quien_ve %}
+    <li>{{ u.nombre }} <span class="etiqueta">{{ PERFILES[u.perfil] }}</span>
+      {% if u.alcance == 'asignados' %}<span class="sub">asignado desde {{ u.asignado_desde | fecha }}</span>
+      <form class="fila" style="display:inline" method="post" action="{{ url_for('expediente_acceso', id_expediente=e.id) }}">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="usuario" value="{{ u.id }}">
+        <button class="enlace" name="quitar" value="1" title="Quitar el acceso">×</button></form>
+      {% else %}<span class="sub">ve todos</span>{% endif %}</li>
     {% endfor %}
-  </table></div>
-</details>
-
-{% if puede('contabilidad', 1) %}
-<h2>Movimientos contables del expediente</h2>
-<div class="tabla"><table>
-  <tr><th>Fecha</th><th>Concepto</th><th>Cuenta</th><th class="num">Debe</th><th class="num">Haber</th></tr>
-  {% for a in apuntes %}
-  <tr><td>{{ a.fecha | fecha }}</td><td>{{ a.concepto }}</td><td>{{ a.cuenta }} {{ a.nombre_cuenta }}</td>
-      <td class="num">{{ a.debe_cent | euros if a.debe_cent }}</td><td class="num">{{ a.haber_cent | euros if a.haber_cent }}</td></tr>
-  {% else %}
-  <tr><td colspan="5" class="sub">Sin movimientos.</td></tr>
-  {% endfor %}
-</table></div>
+  </ul>
+  {% if para_asignar %}
+  <form class="fila" method="post" action="{{ url_for('expediente_acceso', id_expediente=e.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <select name="usuario" required><option value="">Dar acceso a…</option>
+      {% for u in para_asignar %}<option value="{{ u.id }}">{{ u.nombre }} ({{ PERFILES[u.perfil] }})</option>{% endfor %}</select>
+    <button>Dar acceso</button>
+  </form>
+  {% endif %}
+</div>
 {% endif %}
+
+{% endif %}
+
 {% from "_historial.html" import bloque_historial %}{{ bloque_historial(cambios) }}
 {% endblock %}

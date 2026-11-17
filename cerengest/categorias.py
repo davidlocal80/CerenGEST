@@ -98,7 +98,8 @@ def crear(con, nombre: str) -> str:
 
 
 def cambiar(con, codigo: str, *, nombre: str | None = None, activa: bool | None = None,
-            orden: int | None = None) -> None:
+            orden: int | None = None, casillas: dict[str, bool] | None = None) -> None:
+    """`casillas`: qué enseña el expediente (P3B): {"promotor": …, "obra": …, "urbanismo": …}."""
     if not existe(con, codigo):
         raise DatoInvalido("Categoría desconocida.")
     if nombre is not None and not nombre.strip():
@@ -110,3 +111,7 @@ def cambiar(con, codigo: str, *, nombre: str | None = None, activa: bool | None 
             con.execute("UPDATE categorias_encargo SET activa = ? WHERE codigo = ?", (int(activa), codigo))
         if orden is not None:
             con.execute("UPDATE categorias_encargo SET orden = ? WHERE codigo = ?", (orden, codigo))
+        if casillas is not None:
+            con.execute("UPDATE categorias_encargo SET con_promotor = ?, con_obra = ?, con_urbanismo = ?"
+                        " WHERE codigo = ?", (int(bool(casillas.get("promotor"))), int(bool(casillas.get("obra"))),
+                                              int(bool(casillas.get("urbanismo"))), codigo))

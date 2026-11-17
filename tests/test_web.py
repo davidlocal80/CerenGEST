@@ -58,7 +58,8 @@ def test_todas_las_pantallas(cliente):
                 "/usuarios", "/usuarios/david", "/actividad", "/actividad?usuario=david&tabla=terceros", "/mi-contrasena"]:
         _get(c, url)
     for (id_e,) in con.execute("SELECT id FROM expedientes"):
-        _get(c, f"/expedientes/{id_e}")
+        for b in ("datos", "presupuestos", "planificacion"):
+            _get(c, f"/expedientes/{id_e}?bloque={b}")
         _get(c, f"/expedientes/{id_e}/presupuesto/nuevo")
     for (id_p,) in con.execute("SELECT id FROM presupuestos"):
         _get(c, f"/presupuestos/{id_p}")
@@ -318,7 +319,7 @@ def test_proforma_desde_hito(cliente):
     id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_002'").fetchone()[0]
     h = con.execute("SELECT id FROM hitos_facturacion WHERE expediente_id = ? AND estado = 'pendiente' ORDER BY orden",
                     (id_e,)).fetchone()[0]
-    html = _get(c, f"/expedientes/{id_e}")
+    html = _get(c, f"/expedientes/{id_e}?bloque=presupuestos")
     assert "Facturas proforma" in html and f"hito={h}" in html
     html = _get(c, f"/expedientes/{id_e}/proforma/nueva?hito={h}")
     assert "P26_001" in html
@@ -542,7 +543,7 @@ def test_presupuesto_enviado_guarda_el_documento(tmp_path, copia_demo, entrar):
         fila = con.execute("SELECT expediente_id FROM presupuestos WHERE estado = 'borrador' LIMIT 1").fetchone()
         id_e = fila[0] if fila else con.execute("SELECT id FROM expedientes LIMIT 1").fetchone()[0]
         codigo = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_e,)).fetchone()[0]
-        assert "Nuevo presupuesto" in _get(c, f"/expedientes/{id_e}")
+        assert "Nuevo presupuesto" in _get(c, f"/expedientes/{id_e}?bloque=presupuestos")
         id_p = con.execute("SELECT id FROM presupuestos WHERE estado = 'borrador' AND expediente_id = ?",
                            (id_e,)).fetchone()
         if id_p is None:
@@ -568,7 +569,7 @@ def test_presupuesto_enviado_guarda_el_documento(tmp_path, copia_demo, entrar):
         assert (tmp_path / "docs" / codigo / d["archivo"]).read_bytes() == b"%PDF-1.4 retocado"
         html = _get(c, f"/presupuestos/{id_p}")
         assert "Documento enviado:" in html and d["archivo"] in html
-        assert "abrir" in _get(c, f"/expedientes/{id_e}")
+        assert "abrir" in _get(c, f"/expedientes/{id_e}?bloque=presupuestos")
     finally:
         con.close()
 

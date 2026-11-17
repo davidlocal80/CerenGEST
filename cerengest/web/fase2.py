@@ -466,7 +466,8 @@ def registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas=None, ca
             abort(404)
         archivos, ok = ejecutar(docs.generar, con, plantilla, id_expediente, carpeta_de(id_expediente),
                                 id_presupuesto=request.form.get("presupuesto_id") or None,
-                                pdf=bool(request.form.get("pdf")))
+                                pdf=bool(request.form.get("pdf")),
+                                version_ficha=request.form.get("version_ficha") or None)
         if ok:
             flash("Generado: " + ", ".join(a.name for a in archivos), "ok")
         return volver()

@@ -50,7 +50,10 @@ def crear_demo(carpeta: Path | str):
         ("urbanismo.sup_parcela", "512"),
     ]:
         exp.fijar_dato(con, e1, campo, valor)
-    exp.fijar_dato(con, e1, "obra.pem", "245.000", fase="ejecucion")
+    from . import ficha
+
+    ficha.guardar_version(con, e1, "Proyecto básico")       # P3B: ficha única con versiones
+    exp.fijar_dato(con, e1, "obra.pem", "245.000")
 
     e2 = exp.crear_expediente(con, "E26_002", "Certificado energético piso C/ Manuel de Falla",
                               tipo_encargo="CEE_PISO", estado="presupuesto", cliente_id=c3,

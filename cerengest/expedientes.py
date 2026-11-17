@@ -8,6 +8,7 @@ toma del valor general.
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -229,14 +230,14 @@ def _validar_valor(campo, valor) -> str | None:
 
 
 def fijar_dato(con, id_expediente: str, nombre_campo: str, valor, fase: str = "") -> None:
-    """Guarda un dato de la ficha. Valor vacío = borrar el dato."""
-    if fase not in FASES:
-        raise DatoInvalido(f"Fase no válida: {fase}.")
+    """Guarda un dato de la ficha. Valor vacío = borrar el dato.
+
+    Desde P3B la ficha es única (sin fases): para conservar cómo estaba se guarda una versión (`ficha.py`)."""
+    if fase:
+        raise DatoInvalido("La ficha ya no va por fases: guarda una versión para conservar la anterior.")
     campo = con.execute("SELECT * FROM campos_ficha WHERE campo = ?", (nombre_campo,)).fetchone()
     if campo is None:
         raise DatoInvalido(f"Campo desconocido: {nombre_campo}.")
-    if fase and not campo["por_fase"]:
-        raise DatoInvalido(f"{campo['etiqueta']} no varía por fase: guárdalo como dato general.")
     texto = _validar_valor(campo, valor)
     with transaccion(con):
         if texto is None:
@@ -254,10 +255,11 @@ def fijar_dato(con, id_expediente: str, nombre_campo: str, valor, fase: str = ""
             )
 
 
-def ficha(con, id_expediente: str, fase: str = "") -> dict[str, str]:
+def ficha(con, id_expediente: str, fase: str = "", version: str | None = None) -> dict[str, str]:
     """Todos los datos del expediente con nombre fijo, listos para plantillas.
 
-    Incluye los de la ficha, el expediente, el cliente, los promotores y los técnicos.
+    Incluye los de la ficha, el expediente, el cliente, los promotores y los técnicos. `fase` ya no se usa (P3B);
+    con `version` (id de `ficha_versiones`), los datos de la ficha son los de esa versión.
     """
     exp = con.execute("SELECT * FROM expedientes WHERE id = ?", (id_expediente,)).fetchone()
     if exp is None:
@@ -271,14 +273,13 @@ def ficha(con, id_expediente: str, fase: str = "") -> dict[str, str]:
         "expediente.fecha_alta": exp["fecha_alta"],
     }
 
-    # Valor general primero; el de la fase pedida lo sobrescribe.
-    filas = con.execute(
-        "SELECT campo, fase, valor FROM expediente_datos WHERE expediente_id = ? AND fase IN ('', ?)"
-        " ORDER BY fase",
-        (id_expediente, fase),
-    ).fetchall()
-    for f in filas:
-        datos[f["campo"]] = f["valor"]
+    from . import ficha as ficha_mod
+
+    v = ficha_mod.version(con, version) if version else None
+    if v is not None and v["expediente_id"] == id_expediente:
+        datos.update(json.loads(v["datos"]))
+    else:
+        datos.update(ficha_mod.vigentes(con, id_expediente))
 
     personas = con.execute(
         """SELECT ep.papel, t.* FROM expediente_personas ep JOIN terceros t ON t.id = ep.tercero_id

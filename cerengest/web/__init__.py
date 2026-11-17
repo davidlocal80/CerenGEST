@@ -18,6 +18,7 @@ from .. import categorias as cat
 from .. import contabilidad as cont
 from .. import copias, entidad, historial, registro
 from .. import horas as horas_mod
+from .. import personas as personas_mod
 from .. import presupuestos as presupuestos_mod
 from .. import proformas as proformas_mod
 from .. import recurrentes
@@ -511,77 +512,129 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             g.campo_error = {"codigo": "codigo"}.get(g.campo_error, "nuevo_" + g.campo_error)
         return expedientes()
 
+    BLOQUES_EXPEDIENTE = {"datos": "Datos", "presupuestos": "Presupuestos y facturación",
+                          "planificacion": "Planificación"}
+
+    def _bloques_permitidos():
+        """Pestañas del expediente que el usuario puede ver (P3B): Datos siempre (con el módulo de expedientes)."""
+        permitidos = ["datos"]
+        usuario = bd.usuario_actual.get()
+        niveles = us.permisos(con, usuario) if usuario else {}
+        if niveles.get("honorarios", 0) >= 1 or niveles.get("contabilidad", 0) >= 1:
+            permitidos.append("presupuestos")
+        if niveles.get("horas", 0) >= 1:
+            permitidos.append("planificacion")
+        return permitidos
+
     @app.get("/expedientes/<id_expediente>")
     def expediente(id_expediente):
+        from .. import ficha as ficha_mod
+
         e = con.execute(
-            """SELECT e.*, t.nombre AS cliente, k.nombre AS categoria_nombre FROM expedientes e
-               LEFT JOIN terceros t ON t.id = e.cliente_id LEFT JOIN categorias_encargo k ON k.codigo = e.categoria
-               WHERE e.id = ?""", (id_expediente,)
+            """SELECT e.*, t.nombre AS cliente, k.nombre AS categoria_nombre, pe.nombre AS responsable
+               FROM expedientes e LEFT JOIN terceros t ON t.id = e.cliente_id
+               LEFT JOIN categorias_encargo k ON k.codigo = e.categoria
+               LEFT JOIN personas_equipo pe ON pe.id = e.responsable_id WHERE e.id = ?""", (id_expediente,)
         ).fetchone() or abort(404)
-        fase = request.args.get("fase", "")
-        if fase not in exp.FASES:
-            fase = ""
-        campos = con.execute("SELECT * FROM campos_ficha ORDER BY bloque, orden").fetchall()
-        valores = {(f["campo"], f["fase"]): f["valor"] for f in con.execute(
-            "SELECT campo, fase, valor FROM expediente_datos WHERE expediente_id = ?", (id_expediente,))}
-        bloques: dict[str, list] = {}
-        for c in campos:
-            bloques.setdefault(c["bloque"], []).append(c)
-        personas = con.execute(
-            """SELECT p.papel, t.* FROM expediente_personas p JOIN terceros t ON t.id = p.tercero_id
-               WHERE p.expediente_id = ? ORDER BY p.papel, p.orden""", (id_expediente,)).fetchall()
-        tecnicos_e = con.execute(
-            """SELECT et.papel, t.* FROM expediente_tecnicos et JOIN tecnicos t ON t.id = et.tecnico_id
-               WHERE et.expediente_id = ? ORDER BY et.papel""", (id_expediente,)).fetchall()
+        permitidos = _bloques_permitidos()
+        bloque = request.args.get("bloque") if request.args.get("bloque") in permitidos else "datos"
         usuario = bd.usuario_actual.get()
         socio = us.es_socio(con, usuario)
-        # Quien solo ve lo asignado, en horas, solo se ve a sí mismo.
-        solo_suyo = us.expedientes_visibles(con, usuario) is not None
-        propia = permisos.persona_propia(con, usuario) if solo_suyo else None
-        equipo_e = [p for p in horas_mod.equipo(con) if not solo_suyo or p["id"] == propia]
-        partes_e = [p for p in horas_mod.partes(con, expediente_id=id_expediente, limite=20)
-                    if not solo_suyo or p["persona_id"] == propia]
-        apuntes = con.execute(
-            """SELECT a.fecha, a.concepto, ap.cuenta, c.nombre AS nombre_cuenta, ap.debe_cent, ap.haber_cent
-               FROM apuntes ap JOIN asientos a ON a.id = ap.asiento_id JOIN cuentas c ON c.codigo = ap.cuenta
-               WHERE ap.expediente_id = ? ORDER BY a.fecha""", (id_expediente,)).fetchall()
-        return render_template(
-            "expediente.html", e=e, fase=fase, bloques=bloques, valores=valores,
-            personas=personas, tecnicos_e=tecnicos_e, apuntes=apuntes,
-            datos_plantilla=exp.ficha(con, id_expediente, fase),
-            todos_tecnicos=ter.tecnicos_activos(con),
-            presupuestos=con.execute(
-                "SELECT p.*, d.archivo AS doc_archivo FROM presupuestos p LEFT JOIN documentos d ON d.id = p.documento_enviado_id"
-                " WHERE p.expediente_id = ? ORDER BY p.version DESC", (id_expediente,)).fetchall(),
+        visibles = ficha_mod.bloques_visibles(con, e["categoria"])
+        bloques: dict[str, list] = {}
+        for c in con.execute("SELECT * FROM campos_ficha WHERE activo = 1 ORDER BY bloque, orden"):
+            if c["bloque"] in visibles:
+                bloques.setdefault(c["bloque"], []).append(c)
+        contexto = dict(
+            e=e, bloque=bloque, bloques_permitidos=permitidos, BLOQUES_EXPEDIENTE=BLOQUES_EXPEDIENTE,
+            casillas=ficha_mod.casillas(con, e["categoria"]), hoy=date.today().isoformat(),
             horas_exp=horas_mod.de_expediente(con, id_expediente),
             documentos=con.execute("SELECT * FROM documentos WHERE expediente_id = ? ORDER BY generado DESC LIMIT 30",
                                    (id_expediente,)).fetchall(),
-            partes_exp=partes_e, equipo=equipo_e, hoy=date.today().isoformat(),
+            versiones_ficha=ficha_mod.versiones(con, id_expediente),
             cambios=historial.de_expediente(con, id_expediente),
-            quien_ve=us.con_acceso_a(con, id_expediente) if socio else [],
-            para_asignar=[u for u in us.lista(con, activos=True) if u["alcance"] == "asignados"
-                          and not con.execute("SELECT 1 FROM usuario_expedientes WHERE usuario_id = ?"
-                                              " AND expediente_id = ?", (u["id"], id_expediente)).fetchone()]
-            if socio else [],
-            proformas=proformas_mod.de_expediente(con, id_expediente),
-            hitos=con.execute(
-                "SELECT * FROM hitos_facturacion WHERE expediente_id = ? AND estado <> 'anulado' ORDER BY orden",
-                (id_expediente,)).fetchall(),
+            facturado=con.execute(
+                "SELECT COALESCE(SUM(haber_cent - debe_cent), 0) FROM apuntes WHERE expediente_id = ?"
+                " AND cuenta LIKE '705%'", (id_expediente,)).fetchone()[0],
+            cobrado=con.execute(
+                "SELECT COALESCE(SUM(haber_cent - debe_cent), 0) FROM apuntes WHERE expediente_id = ?"
+                " AND cuenta LIKE '430%'", (id_expediente,)).fetchone()[0],
         )
+        if bloque == "datos":
+            id_version = request.args.get("version")
+            vista = ficha_mod.version(con, id_version) if id_version else None
+            if vista is not None and vista["expediente_id"] != id_expediente:
+                vista = None
+            contexto.update(
+                bloques=bloques, valores=ficha_mod.vigentes(con, id_expediente),
+                datos_plantilla=exp.ficha(con, id_expediente), todos_tecnicos=ter.tecnicos_activos(con),
+                personas=con.execute(
+                    """SELECT p.papel, t.* FROM expediente_personas p JOIN terceros t ON t.id = p.tercero_id
+                       WHERE p.expediente_id = ? ORDER BY p.papel, p.orden""", (id_expediente,)).fetchall(),
+                tecnicos_e=con.execute(
+                    """SELECT et.papel, t.* FROM expediente_tecnicos et JOIN tecnicos t ON t.id = et.tecnico_id
+                       WHERE et.expediente_id = ? ORDER BY et.papel""", (id_expediente,)).fetchall(),
+                version_vista=vista, diferencias=ficha_mod.diferencias(con, vista["id"]) if vista else [],
+            )
+        elif bloque == "presupuestos":
+            contexto.update(
+                datos_plantilla=exp.ficha(con, id_expediente),
+                presupuestos=con.execute(
+                    "SELECT p.*, d.archivo AS doc_archivo FROM presupuestos p LEFT JOIN documentos d"
+                    " ON d.id = p.documento_enviado_id WHERE p.expediente_id = ? ORDER BY p.version DESC",
+                    (id_expediente,)).fetchall(),
+                proformas=proformas_mod.de_expediente(con, id_expediente),
+                hitos=con.execute(
+                    "SELECT * FROM hitos_facturacion WHERE expediente_id = ? AND estado <> 'anulado' ORDER BY orden",
+                    (id_expediente,)).fetchall(),
+                apuntes=con.execute(
+                    """SELECT a.fecha, a.concepto, ap.cuenta, c.nombre AS nombre_cuenta, ap.debe_cent, ap.haber_cent
+                       FROM apuntes ap JOIN asientos a ON a.id = ap.asiento_id JOIN cuentas c ON c.codigo = ap.cuenta
+                       WHERE ap.expediente_id = ? ORDER BY a.fecha""", (id_expediente,)).fetchall(),
+            )
+        else:
+            from .. import carga_trabajo as ct
+            from .. import planificacion as pl
+
+            # Quien solo ve lo asignado, en horas, solo se ve a sí mismo.
+            solo_suyo = us.expedientes_visibles(con, usuario) is not None
+            propia = permisos.persona_propia(con, usuario) if solo_suyo else None
+            plan = ct.plan(con, date.today())
+            contexto.update(
+                equipo=[p for p in horas_mod.equipo(con) if not solo_suyo or p["id"] == propia],
+                partes_exp=[p for p in horas_mod.partes(con, expediente_id=id_expediente, limite=20)
+                            if not solo_suyo or p["persona_id"] == propia],
+                encargo=next((x for x in plan.encargos if x.id == id_expediente), None),
+                columnas=pl.columnas(plan, "semanas"), horas_en=pl.horas_en,
+                gente=personas_mod.del_estudio(con),
+                quien_ve=us.con_acceso_a(con, id_expediente) if socio else [],
+                para_asignar=[u for u in us.lista(con, activos=True) if u["alcance"] == "asignados"
+                              and not con.execute("SELECT 1 FROM usuario_expedientes WHERE usuario_id = ?"
+                                                  " AND expediente_id = ?", (u["id"], id_expediente)).fetchone()]
+                if socio else [],
+            )
+        return render_template("expediente.html", **contexto)
 
     @app.post("/expedientes/<id_expediente>/ficha")
     def expediente_ficha(id_expediente):
-        fase = request.form.get("_fase", "")
-        campos = con.execute("SELECT * FROM campos_ficha").fetchall()
+        campos = con.execute("SELECT * FROM campos_ficha WHERE activo = 1").fetchall()
         errores = 0
         for c in campos:
             nombre = f"campo:{c['campo']}"
             if nombre not in request.form:
                 continue
-            _, ok = ejecutar(exp.fijar_dato, con, id_expediente, c["campo"], request.form[nombre], fase=fase)
+            _, ok = ejecutar(exp.fijar_dato, con, id_expediente, c["campo"], request.form[nombre])
             errores += not ok
         if not errores:
             flash("Ficha guardada.", "ok")
+        return volver()
+
+    @app.post("/expedientes/<id_expediente>/ficha/version")
+    def expediente_ficha_version(id_expediente):
+        from .. import ficha as ficha_mod
+
+        ejecutar(ficha_mod.guardar_version, con, id_expediente, request.form.get("motivo", ""),
+                 ok="Versión de la ficha guardada.")
         return volver()
 
     @app.post("/expedientes/<id_expediente>/estado")
@@ -603,7 +656,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                 for k in cat.lista(con, todas=True):
                     nuevo = request.form.get(f"nombre:{k['codigo']}")
                     if nuevo is not None:
-                        cat.cambiar(con, k["codigo"], nombre=nuevo, activa=bool(request.form.get(f"activa:{k['codigo']}")))
+                        cat.cambiar(con, k["codigo"], nombre=nuevo, activa=bool(request.form.get(f"activa:{k['codigo']}")),
+                                    casillas={c: bool(request.form.get(f"{c}:{k['codigo']}"))
+                                              for c in ("promotor", "obra", "urbanismo")})
             ejecutar(guardar, ok="Categorías guardadas.")
         return volver()
 

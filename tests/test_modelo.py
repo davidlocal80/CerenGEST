@@ -85,19 +85,9 @@ def test_ficha_reune_todos_los_datos(con, expediente):
     assert f["emplazamiento.ref_catastral"] == "1234567VG4113S"
 
 
-def test_dato_por_fase_hereda_el_general(con, expediente):
-    exp.fijar_dato(con, expediente, "obra.pem", "230.000")
-    exp.fijar_dato(con, expediente, "obra.pem", "245.000,50", fase="ejecucion")
-    exp.fijar_dato(con, expediente, "obra.sup_construida", "186,40")
-    assert exp.ficha(con, expediente)["obra.pem"] == "230000"
-    assert exp.ficha(con, expediente, "basico")["obra.pem"] == "230000"
-    assert exp.ficha(con, expediente, "ejecucion")["obra.pem"] == "245000.50"
-    assert exp.ficha(con, expediente, "ejecucion")["obra.sup_construida"] == "186.40"
-
-
-def test_dato_que_no_varia_por_fase(con, expediente):
-    with pytest.raises(DatoInvalido, match="no varía por fase"):
-        exp.fijar_dato(con, expediente, "emplazamiento.direccion", "C/ Olivo 12", fase="ejecucion")
+def test_la_ficha_ya_no_va_por_fases(con, expediente):
+    with pytest.raises(DatoInvalido, match="ya no va por fases"):
+        exp.fijar_dato(con, expediente, "obra.pem", "245.000,50", fase="ejecucion")
 
 
 def test_validacion_de_tipos(con, expediente):

@@ -1106,6 +1106,32 @@ def _semillas_m32(con) -> None:
             con.execute("UPDATE tecnicos SET persona_id = ? WHERE id = ?", (candidatas[0], id_tecnico))
 
 
+# P3B: ficha única con versiones, casillas de la ficha según la categoría y campos que ya no se piden.
+_M33 = """
+CREATE TABLE ficha_versiones (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT NOT NULL REFERENCES expedientes(id),
+    version        INTEGER NOT NULL,
+    fecha          TEXT NOT NULL,
+    motivo         TEXT NOT NULL,
+    datos          TEXT NOT NULL,     -- JSON {campo: valor} con todos los valores de ese momento
+    creado         TEXT NOT NULL
+);
+CREATE INDEX ficha_versiones_expediente ON ficha_versiones(expediente_id, version);
+ALTER TABLE campos_ficha ADD COLUMN activo INTEGER NOT NULL DEFAULT 1;
+UPDATE campos_ficha SET activo = 0 WHERE campo IN ('emplazamiento.utm_x', 'emplazamiento.utm_y');
+ALTER TABLE categorias_encargo ADD COLUMN con_promotor INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE categorias_encargo ADD COLUMN con_obra INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE categorias_encargo ADD COLUMN con_urbanismo INTEGER NOT NULL DEFAULT 0;
+"""
+
+
+def _semillas_m33(con) -> None:
+    from .ficha import migrar_fases
+
+    migrar_fases(con)
+
+
 def _semillas_m27(con) -> None:
     from . import calculadora, calculadora_inicial, urbanismo
 
@@ -1168,6 +1194,7 @@ MIGRACIONES = [
     ("", _semillas_m30),
     (_M31, None),
     (_M32, _semillas_m32),
+    (_M33, _semillas_m33),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

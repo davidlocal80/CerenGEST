@@ -35,7 +35,9 @@ def test_datos_anidados_y_formateados(demo):
     con, _ = demo
     d = docs.datos(con, _id(con, "E26_001"), hoy=date(2026, 11, 13))
     assert d["promotor"]["nombre"] == "María López García"
-    assert d["obra"]["pem"] == "230.000,00 €"
+    assert d["obra"]["pem"] == "245.000,00 €"          # el vigente; el del básico está en su versión
+    v = con.execute("SELECT id FROM ficha_versiones WHERE motivo = 'Proyecto básico'").fetchone()[0]
+    assert docs.datos(con, _id(con, "E26_001"), version_ficha=v)["obra"]["pem"] == "230.000,00 €"
     assert d["obra"]["sup_construida"] == "186,4"
     assert d["obra"]["tipo_intervencion"] == "obra nueva"
     assert d["fecha"] == "13 de noviembre de 2026"

@@ -99,9 +99,9 @@ def _anidar(plano: dict[str, str]) -> dict:
     return anidado
 
 
-def _ficha_formateada(con, id_expediente: str, fase: str) -> dict[str, str]:
+def _ficha_formateada(con, id_expediente: str, version: str | None = None) -> dict[str, str]:
     tipos = {f["campo"]: (f["tipo"], f["opciones"]) for f in con.execute("SELECT campo, tipo, opciones FROM campos_ficha")}
-    plano = exp.ficha(con, id_expediente, fase)
+    plano = exp.ficha(con, id_expediente, version=version)
     for campo, valor in list(plano.items()):
         tipo = tipos.get(campo, (None, None))[0]
         if not valor:
@@ -149,10 +149,11 @@ def _datos_presupuesto(p) -> dict:
     }
 
 
-def datos(con, id_expediente: str, id_presupuesto: str | None = None, fase: str = "", hoy: date | None = None) -> dict:
+def datos(con, id_expediente: str, id_presupuesto: str | None = None, fase: str = "", hoy: date | None = None,
+          version_ficha: str | None = None) -> dict:
     """Todo lo que puede usar una plantilla, con nombres fijos y formato español."""
     hoy = hoy or date.today()
-    contexto = _anidar(_ficha_formateada(con, id_expediente, fase))
+    contexto = _anidar(_ficha_formateada(con, id_expediente, version_ficha))
     contexto["estudio"] = datos_estudio(con)
     contexto["entidad"] = {"nombre": entidad.info(con).nombre}
     contexto["fecha"] = fecha_larga(hoy)
@@ -224,13 +225,13 @@ def a_pdf(docx: Path | str, pdf: Path | str | None = None) -> Path:
 
 def generar(con, plantilla: Path | str, id_expediente: str, carpeta_salida: Path | str, *,
             id_presupuesto: str | None = None, id_proforma: str | None = None, pdf: bool = True,
-            hoy: date | None = None) -> list[Path]:
+            hoy: date | None = None, version_ficha: str | None = None) -> list[Path]:
     """Rellena la plantilla, guarda el .docx (y el PDF) y lo anota en el expediente."""
     plantilla = Path(plantilla)
     e = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_expediente,)).fetchone()
     if e is None:
         raise DatoInvalido("No existe ese expediente.")
-    contexto = datos(con, id_expediente, id_presupuesto, hoy=hoy)
+    contexto = datos(con, id_expediente, id_presupuesto, hoy=hoy, version_ficha=version_ficha)
     sufijo = f"_v{contexto['presupuesto']['version']}" if "presupuesto" in contexto else ""
     hoy = hoy or date.today()
     base = f"{e['codigo']}_{_nombre_seguro(plantilla.stem)}{sufijo}_{hoy:%Y-%m-%d}"
