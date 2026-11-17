@@ -161,8 +161,8 @@ Una migración (la siguiente libre): `tipologias_edificio`, `expediente_superfic
 - Lista de tipologías y clases de superficie: aceptada el 17/11/2026 (nave y equipamiento, separadas).
 - Fases de edificación: decididas el 17/11/2026 (15/25/25/25/10). Queda por saber si el estudio previo o el
   anteproyecto se facturan alguna vez aparte (por defecto, no: se pueden añadir a mano en el presupuesto).
-- Módulos de partida de garaje, piscina y urbanización: David pidió buscar fuentes (17/11/2026); la propuesta con
-  sus fuentes está en `docs/decisiones.md` («Módulos de PEM: propuesta con fuentes»). Coeficientes por tipología
+- Módulos de partida de garaje (850 €/m²), piscina (800 €/m² de lámina) y urbanización (150 €/m²): aceptados por
+  David el 17/11/2026; fuentes en `docs/decisiones.md` («Módulos de PEM: propuesta con fuentes»). Coeficientes por tipología
   (tarea 2): se enseñan al hacer la fase.
 
 ## Fuera de alcance

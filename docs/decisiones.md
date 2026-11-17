@@ -681,7 +681,7 @@ mucho más bajos que los del estudio (sus cuadros son mínimos para el visado), 
 | CYPE, módulos según usos (ya en el programa), calidad media | 1.542,60 | 451,51 → 0,29 | — | — |
 | Precios de mercado 2026 (comparadores y empresas) | — | — | hormigón o gunitado 650–1.000 €/m² de lámina; liner 350–800; poliéster 200–700 | viales y pavimentación 30–60 €/m²; jardinería y alumbrado 5–20 €/m² (sin dato oficial) |
 
-**Propuesta (euros de 2025, × factor de actualización):**
+**Propuesta (euros de 2025, × factor de actualización), aceptada por David el 17/11/2026:**
 
 | Clase | Proporción elegida | Módulo propuesto | Por qué |
 |---|---|---|---|
