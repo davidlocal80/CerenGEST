@@ -699,3 +699,57 @@ Fuentes: [COA Granada 2026](https://www.coagranada.org/vis_plan/visado/costesder
 [Detalle constructivo, piscinas 2026](https://www.detalleconstructivo.es/construccion-piscinas) ·
 [preciom2, piscina 2026](https://preciom2.com/guias/hormigon-estructuras/piscina/) ·
 [RealAdvisor, urbanizar un terreno 2026](https://realadvisor.es/es/blog/cuanto-cuesta-urbanizar-un-terreno).
+
+## P3B: expediente en bloques, navegación que no se pierde y permisos de empleados (17/11/2026)
+
+Rama `p03b-expediente` desde `p03-calculadora`. Esquemas **M33** y **M34**. Un commit por tarea.
+
+- **No perder la pantalla tras una acción.** `formularios.js` guarda la dirección y la altura al enviar un `POST`
+  (también los que se envían solos al cambiar una casilla) y, si la respuesta es la misma pantalla, vuelve a esa
+  altura. Los avisos salen en una franja fija arriba que se puede cerrar. La calculadora (catálogo de tareas y coste
+  hora) ya no vuelve con `#ancla`. La vuelta de una operación (`_volver`) solo acepta direcciones de la propia
+  aplicación. Regla nueva en `convenciones.md`. Las redirecciones a otra pantalla que quedan son de crear algo con
+  pantalla propia (presupuesto, usuario, tercero), del flujo de recibidos y bancos, y la de las proformas (abajo).
+- **Expediente en bloques.** Arriba, la cabecera (tipo, responsable, entrega, estado), un resumen en cifras
+  (responsable y entrega; presupuesto aceptado; facturado y cobrado; horas apuntadas frente a presupuestadas, cada
+  cifra solo con su módulo) y «Documentos: rellenar e imprimir plantillas» plegado. Debajo, tres pestañas
+  (`?bloque=`): **Datos** (promotores, técnicos, ficha, versiones de la ficha, datos para plantillas),
+  **Presupuestos y facturación** (presupuestos, hitos, proformas, movimientos contables) y **Planificación** (horas,
+  apuntar horas, planificación del expediente con su fila de 16 semanas y el formulario de fecha límite y opciones,
+  «Quién puede verlo»). Cada pestaña solo aparece con su módulo; la que se pide sin permiso cae en «Datos».
+- **Ficha única con versiones (M33)** (`cerengest/ficha.py`). Sin selector de fase; vigente = `fase = ''`. La
+  migración crea una versión por cada fase con datos («Proyecto básico (de la ficha por fases)»…), deja vigente el
+  general o, si no lo había, el de la fase más avanzada, y borra los valores por fase. «Guardar versión de la
+  ficha» con motivo, lista de versiones y «Qué ha cambiado desde entonces». Al generar un documento se puede elegir
+  una versión anterior. `expedientes.ficha(con, id, fase="", version=None)`: `fase` ya no se usa.
+- **Ficha según el tipo de encargo (M33).** `categorias_encargo` gana `con_promotor`, `con_obra` y `con_urbanismo`
+  (Edificación y Licencias, las tres; Urbanismo, promotor y urbanismo; el resto, ninguna), editables en «Datos del
+  estudio → Tipos de encargo». Sin promotor, el expediente dice que solo lleva cliente. Coordenadas UTM fuera
+  (`campos_ficha.activo`). Un expediente sin categoría lo enseña todo.
+- **Permisos de empleados y colaboradores (M34).** La planificación pasa al módulo `horas`, que se llama «Horas y
+  planificación». Perfiles de partida: empleado expedientes 2, horas 2, obra 2; colaborador expedientes 1, horas 2,
+  obra 2 (solo asignados). Sin clientes, documentos ni honorarios (David: el empleado no genera plantillas ni ve los
+  clientes). M34 cambia solo a los usuarios que seguían exactamente con los permisos de partida antiguos. Al acabar
+  cada petición se suelta el usuario actual (una prueba lo destapó: se quedaba puesto para la siguiente).
+- **Proformas solo desde Facturación.** El expediente las lista (con PDF, cobro y anular) pero no las crea. En
+  Facturas se elige el expediente; en la proforma, el hito; al guardarla se vuelve a Facturas. Sin regla nueva de
+  módulo: siguen en `honorarios`.
+- **Clientes y proveedores en los desplegables.** `terceros.buscar(tipo=…)` ya filtra (antes solo ordenaba); un
+  tercero que es las dos cosas sale en los dos. `Campo.tercero_tipo` en cada campo de tercero de las operaciones
+  (una prueba lo exige). En los de proveedores, «+ Dar de alta el proveedor «…»» lo crea al momento
+  (`POST /terceros/alta-rapida`, módulo clientes) y lo deja elegido; si ya existía con otro papel, se le añade el de
+  proveedor en vez de duplicarlo.
+- **Enlace a VERI\*FACTU.** Botón en «Facturas emitidas» que abre en otra pestaña la página de la Sede con el acceso a
+  la aplicación gratuita de facturación (dirección comprobada el 17/11/2026; editable en «Datos del estudio»,
+  `metadatos.url_verifactu`, sincronizada; solo `https://`).
+- **Costes del año editables sin copiar antes.** Un año que hereda los costes de otro se ve editable; el primer
+  cambio (guardar, quitar, añadir o aceptar una línea de la propuesta) copia antes todo el año de origen, directos e
+  indirectos, con el aviso «Copiados a {año} los costes de {año origen}…».
+- Pruebas: 522 en la suite completa (509 al empezar). Nuevas: `test_navegacion`, `test_ficha` (incluye la migración M33), `test_terceros`, la de M34
+  en `test_usuarios` y la de editar un año heredado en `test_coste_hora`.
+- Comprobado en el navegador con la demo de pruebas: volver a la misma altura tras guardar la ficha, las tres
+  pestañas del expediente, el expediente visto por «ana» (sin importes, documentos ni presupuestos), el alta de un
+  proveedor desde «Gasto con factura» y editar un indirecto de 2027 (que heredaba de 2025).
+- **Pendiente de confirmar:** si el colaborador edita (2) o solo consulta (1) los datos generales (hoy, consulta).
+- **No verificado:** el enlace de VERI\*FACTU lleva a la página de la Sede con el acceso, no a la aplicación misma
+  (pide certificado o Cl@ve): comprobar que David llega con un clic más.
