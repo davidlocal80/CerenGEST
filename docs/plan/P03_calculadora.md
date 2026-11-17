@@ -126,4 +126,8 @@ Importar el histórico de presupuestos desde 2013. Enviar correos de seguimiento
 
 ## Ideas para después
 
-(vacío)
+- Planificación: mover y alargar las barras arrastrándolas con el ratón (sin librerías; hoy se hace con el formulario).
+- Planificación: avisar en Inicio de los encargos con retraso o ajustados.
+- Planificación: un expediente repartido entre varias personas (hoy, un responsable por expediente).
+- Coste hora: pasar `calc_coste_indirecto` a céntimos (hoy euros con decimales, calculados con `Decimal`).
+- Festivos móviles (Semana Santa) al copiar de un año a otro: hoy se corrigen a mano.

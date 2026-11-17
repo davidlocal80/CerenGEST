@@ -553,3 +553,86 @@ Rama `p02-usuarios-permisos` (desde `p01-seguridad-web`). Esquema **M31**.
 - **No verificado:** «Recordarme» contra el almacén de Windows real (las pruebas usan uno en memoria). Pasos: con dos
   usuarios, entrar marcando «Recordarme», cerrar CerenGEST, volver a abrirlo desde el acceso directo → entra sin
   preguntar; cambiar la contraseña → vuelve a preguntar.
+
+## P3: calculadora C3–C7, personas del estudio, coste hora, registro, calibración y planificación (17/11/2026)
+
+Rama `p03-calculadora` desde `p02-usuarios-permisos`. Esquema **M32**. Un commit por tarea.
+
+- **C3 y C6 cerrados.** Catálogo de tareas con cabeceras «Unidad», «Horas fijas», «Horas por unidad» y la línea de
+  ayuda (horas = fijas + por unidad × cantidad); el nombre de la tarea se leía cortado y ahora se ve entero. En el
+  presupuesto, «Documento Word / PDF» genera el .docx (el PDF necesita Word: no verificado aquí).
+- **M32:** `tecnicos.persona_id`, `festivos`, `ausencias` (vacaciones, baja, formación, otro), `personas_coste`
+  (céntimos, jornada en horas al año, parte facturable en tanto por uno) y en `expedientes`: `responsable_id`,
+  `fecha_entrega`, `fecha_entrega_inicial`, `horas_faltan`, `horas_faltan_fecha`, `plan_orden`, `plan_no_antes`,
+  `plan_horas_semana`, `plan_paralelo`. La migración enlaza cada técnico del estudio con la persona del mismo nombre
+  (sin mayúsculas, tildes ni espacios de más) solo si hay una; los dudosos salen en la pantalla para enlazarlos.
+- **C4 · Configuración → Personas del estudio** (`personas.py`, `web/personas_web.py`): sustituye a «Técnicos» y a
+  «Equipo y coste hora» (sus direcciones antiguas llevan aquí). Personas que apuntan horas (rol, horas semanales,
+  sigue o no; «Firma» con titulación, colegio, nº y NIF crea o actualiza su ficha de técnico enlazada), técnicos del
+  estudio sin enlazar, colaboradores externos (técnicos sin horas), festivos del año (a mano o «Copiar los del año
+  anterior», mismo día y mes) y ausencias. El usuario de cada persona se sigue ligando en «Usuarios y permisos».
+- **C5 · Coste hora editable por año** (`coste_hora.py`, bloque «Coste hora de {año}» en Calculadora y tarifas
+  anuales). Directos: `personas_coste` (coste hora de la persona = coste anual ÷ (jornada × % facturable)); si ningún
+  año hasta el pedido tiene costes por persona, se usan los de partida de la calculadora, como antes. Indirectos:
+  `calc_coste_indirecto` (siguen en euros con decimales: el plan no pedía pasarlos a céntimos; se calculan con
+  `Decimal`). Un año sin datos usa los del último anterior; **para cambiar un año que hereda hay que copiar antes**
+  («Copiar del año anterior»), así nunca queda un año con solo parte de las personas o de los conceptos.
+  «Proponer desde la contabilidad de {año − 1}»: 642/644 → cuotas; 621 → alquiler; 628 → suministros; 625 → seguros;
+  629 y 206 → software; 626, 662 y 669 → financieros; resto de 62/63/65/66 → otros (fuera: compras, 607, 623,
+  personal 640/641/649, amortizaciones y tributos sobre beneficio). Los profesionales (623) y trabajos de otras
+  empresas (607) se enseñan **aparte, por proveedor**, marcados de partida los que no se apuntaron a expedientes;
+  «Poner lo marcado como asesoría» suma los elegidos. Cada línea se acepta sola y queda como importe anual; nada se
+  cambia sin confirmar. `calculadora.cargar_config` toma los costes de `coste_hora`; los presupuestos guardados no
+  cambian (lo comprueba una prueba).
+- **C7a · Registro de presupuestos** (`registro_presupuestos.py`, `web/presupuestos_web.py`): filtros por año,
+  estado, categoría, responsable y procedencia; columnas de envío, respuesta, días sin respuesta, horas, base y €/h;
+  fila de totales; «Exportar a Excel» con los filtros a la carpeta de exportaciones. Siguen las estadísticas de
+  aceptación y el aviso de los enviados sin respuesta.
+- **C7b · Gestión → Calibración** (`calibracion.py`): sale de Horas. Por expediente terminado o archivado con
+  presupuesto aceptado: presupuestadas, rentables (con beneficio, con el coste hora del año del presupuesto),
+  apuntadas, desviación y €/h real; agregada por tipo y por categoría con el consejo de siempre (±10 %), con
+  `Decimal`. El €/h agregado solo cuenta los expedientes con horas apuntadas. Solo informa.
+- **C7c · Gestión → Planificación** (`planificacion.py` puro, `carga_trabajo.py` con la base). Rediseñada con David
+  antes de programarla (ver la comparación con la hoja PLANIFICACION, abajo):
+  - Horas pendientes = presupuesto aceptado − apuntadas (mínimo 0), o la corrección a mano «horas que faltan» menos
+    lo apuntado desde su fecha.
+  - Capacidad semanal = horas semanales × parte facturable del año (100 % si la persona no tiene coste), quitando
+    1/5 por cada día laborable festivo o de ausencia. La semana en curso cuenta entera.
+  - Cola por persona: primero el orden manual (↑ ↓, que fija el orden de toda la cola tal como se ve; «volver al orden
+    por fecha» lo quita), después por fecha de entrega y, sin entrega, por código. Los presupuestos enviados
+    (opcionales, «si me los aceptan») van detrás y en azul claro.
+  - Cada semana avanzan primero los «en paralelo» (exigen horas por semana) y la capacidad que queda se reparte por
+    la cola; un encargo con horas por semana no pasa de ellas y lo que sobra pasa al siguiente; «no empezar antes de»
+    cuenta desde la semana que contiene la fecha.
+  - Fin = viernes de la última semana con horas; aviso «Retraso» (rojo), «Ajustado» (menos de 7 días) u «OK».
+    Horizonte de cálculo: 10 años («No acaba» si no termina).
+  - Pantalla: vistas de 16 semanas, 12 meses o 3 años por trimestres (el cálculo es siempre semanal), ◆ en la
+    entrega, filtro por persona, carga de cada persona en % por columna. Pulsar un expediente abre debajo su
+    formulario (responsable, entrega, horas que faltan, no antes de, horas por semana, en paralelo) y al guardar se
+    recalcula. La primera fecha de entrega queda como plazo inicial y se enseña «antes …» si se amplía.
+  - Cabecera del expediente: responsable y fecha de entrega. Al aceptar un presupuesto, si el expediente no los
+    tiene, se proponen el responsable del presupuesto y la entrega = aceptación + plazo en semanas del presupuesto.
+  - La demo trae festivos nacionales de este año y el siguiente, una semana de vacaciones del arquitecto (40 h) y
+    dos encargos con responsable y plazo.
+- **Diferencias con la hoja PLANIFICACION del Excel** (dichas a David antes de programar): allí el orden es el de
+  las filas, aquí por fecha de entrega salvo orden manual; allí se trabaja por días laborables, aquí por semanas;
+  allí no se descuentan ausencias; allí ~52 semanas, aquí tres escalas. Se han traído del Excel: en paralelo, no
+  empezar antes de, horas por semana propias, presupuestos pendientes en azul claro y el aviso «Ajustado».
+- **Módulos de permisos:** Personas del estudio y coste hora en `configuracion`; registro, calibración y planificación
+  en `honorarios`; responsable y entrega desde la cabecera del expediente, en `expedientes`. Las listas respetan
+  `usuarios.filtro_expedientes`.
+- Pruebas: 509 en la suite completa (475 al empezar). Nuevas: `test_personas`, `test_coste_hora`, `test_registro_presupuestos`,
+  `test_planificacion` (incluye el criterio «40 h, dos encargos y una semana de vacaciones» calculado a mano) y la
+  calibración en `test_horas`.
+- Comprobado en el navegador con la demo de pruebas: catálogo de tareas, documento del presupuesto (.docx), Personas
+  del estudio, bloque de coste hora y propuesta, registro de presupuestos, calibración, planificación (16 semanas y
+  12 meses, editar un encargo y pasarlo a «en paralelo, 10 h/semana») y la cabecera del expediente.
+- **Pendiente de confirmar:** el reparto de cuentas en la propuesta desde la contabilidad (sobre todo 642/644 como
+  cuotas y 66x como financieros); que la parte facturable del coste anual sea la que reduce la capacidad semanal;
+  que la semana en curso cuente entera.
+- **No verificado:** el PDF del presupuesto (necesita Word); la propuesta desde la contabilidad con datos reales (la
+  demo apenas tiene gastos; está cubierta por pruebas con gastos inventados).
+- **Puntos dudosos de la calculadora (sin tocar, como se pidió):** visado e impresión dentro de la base imponible y
+  sin descuento; la urgencia sube la RC; con todo en «Medio» la estimación alta suma complejidad; tarifas de visado
+  del COAL de 2018; hitos que coinciden con los del grupo tratados como «los del tipo». Horas del DERRIBO y fases de
+  LEGALIZACION: sin respuesta de David, se quedan como estaban.
