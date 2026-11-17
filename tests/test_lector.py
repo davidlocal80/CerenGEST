@@ -64,6 +64,23 @@ def test_ubl():
     assert r["nif"] == "A12345674" and r["numero"] == "INV-2026-77" and r["total"] == "12,10" and r["iva_pct"] == "21"
 
 
+def test_xml_con_entidades_se_rechaza():
+    import pytest
+
+    from cerengest.terceros import DatoInvalido
+
+    bomba = (b'<?xml version="1.0"?><!DOCTYPE Facturae [<!ENTITY a "aaaaaaaaaa">'
+             b'<!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;"><!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">]>'
+             b"<Facturae><x>&c;</x></Facturae>")
+    with pytest.raises(DatoInvalido, match="no se admiten"):
+        lector.leer_xml(bomba)
+    externa = b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e SYSTEM "file:///C:/Windows/win.ini">]><Invoice>&e;</Invoice>'
+    with pytest.raises(DatoInvalido):
+        lector.leer_xml(externa)
+    # Un XML roto no es un ataque: simplemente no se lee.
+    assert lector.leer_xml(b"<Facturae><sin cerrar>") is None
+
+
 def test_qr_verifactu_en_una_foto(tmp_path):
     img = zxingcpp.create_barcode(QR, zxingcpp.BarcodeFormat.QRCode).to_image(scale=6, add_quiet_zones=True)
     mv = memoryview(img)

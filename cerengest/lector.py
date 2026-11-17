@@ -15,13 +15,17 @@ bases con coma decimal...) más «fuente» y «avisos»; o None si no se ha podi
 from __future__ import annotations
 
 import re
-import xml.etree.ElementTree as ET
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+from xml.etree.ElementTree import ParseError
+
+import defusedxml.ElementTree as ET
+from defusedxml import DefusedXmlException
 
 from . import nif as nifmod
+from .terceros import DatoInvalido
 
 D = Decimal
 
@@ -123,9 +127,13 @@ def _texto(e, *ruta) -> str | None:
 
 
 def leer_xml(contenido: bytes) -> dict | None:
+    """Factura electrónica en XML (Facturae o UBL). Lectura segura: sin entidades ni referencias externas."""
     try:
         raiz = ET.fromstring(contenido)
-    except ET.ParseError:
+    except DefusedXmlException as exc:
+        raise DatoInvalido("El XML trae definiciones internas que no se admiten por seguridad: "
+                           "pide la factura en PDF o rellénala a mano.") from exc
+    except ParseError:
         return None
     if _local(raiz) == "Facturae":
         return _facturae(raiz)
