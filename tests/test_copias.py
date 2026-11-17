@@ -1,3 +1,4 @@
+import shutil
 from datetime import date, datetime, timedelta
 
 import openpyxl
@@ -117,3 +118,63 @@ def test_copia_con_clave_equivocada_no_se_restaura(con, tmp_path):
     copia = copias.hacer_copia(con, tmp_path / "copias", _clave())
     with pytest.raises(copias.ErrorCopia):
         copias.restaurar(copia.ruta, tmp_path / "pc2", claves.generar_clave())
+
+
+def test_la_copia_va_con_la_maestra_y_no_con_la_local(con, tmp_path):
+    copia = copias.hacer_copia(con, tmp_path / "copias", _clave())
+    for clave, abre in ((_clave(), True), (claves.leer_local("prueba"), False)):
+        v = sqlcipher3.connect(str(copia.ruta))
+        v.execute(f"PRAGMA key = \"x'{clave.hex()}'\"")
+        try:
+            v.execute("SELECT count(*) FROM metadatos").fetchone()
+            assert abre
+        except sqlcipher3.DatabaseError:
+            assert not abre
+        finally:
+            v.close()
+
+
+def test_perder_el_equipo_y_restaurar_en_otro_con_la_recuperacion(tmp_path):
+    """Extremo a extremo: crear, apuntar, copia; el equipo A desaparece (datos y almacén); en el B, con solo la
+    copia y la clave de recuperación, está todo."""
+    from cerengest import contabilidad as cont
+    from cerengest.contabilidad import Linea
+
+    a, recuperacion = entidad.crear_entidad(tmp_path / "pcA", "ceren", "CEREN", "comunidad_bienes")
+    ter.crear_tercero(a, nombre="Cliente de A")
+    cont.registrar_asiento(a, "2026-11-17", "Prueba", [Linea("572", debe_cent=10000), Linea("100", haber_cent=10000)])
+    copia = copias.hacer_copia(a, tmp_path / "copias", claves.leer_de_almacen("ceren"))
+    local_a = claves.leer_local("ceren")
+    a.close()
+    shutil.rmtree(tmp_path / "pcA")
+
+    equipo_nuevo()
+    ruta = copias.restaurar(copia.ruta, tmp_path / "pcB", claves.desde_recuperacion(recuperacion))
+    b = entidad.abrir_entidad(ruta)
+    assert b.execute("SELECT nombre FROM terceros").fetchone()[0] == "Cliente de A"
+    assert b.execute("SELECT sum(debe_cent) - sum(haber_cent) FROM apuntes").fetchone()[0] == 0
+    assert b.execute("SELECT count(*) FROM apuntes").fetchone()[0] == 2
+    b.close()
+    assert claves.leer_local("ceren") not in (None, local_a)
+    assert claves.leer_de_almacen("ceren") == claves.desde_recuperacion(recuperacion)
+
+
+def test_las_copias_de_antes_de_p5_se_restauran(tmp_path):
+    """Antes de P5 la base y sus copias iban con una sola clave, que hoy es la maestra."""
+    a, recuperacion = entidad.crear_entidad(tmp_path / "pc", "ceren", "CEREN", "comunidad_bienes")
+    ter.crear_tercero(a, nombre="De antes")
+    maestra = claves.leer_de_almacen("ceren")
+    entidad._rekey(a, maestra)  # la base como antes de P5
+    carpeta = copias.carpeta_de(tmp_path / "copias", "ceren")
+    carpeta.mkdir(parents=True)
+    vieja = carpeta / "ceren_2026-11-01_090000.cgdb"
+    destino = sqlcipher3.connect(str(vieja))
+    destino.execute(f"PRAGMA key = \"x'{maestra.hex()}'\"")
+    a.backup(destino)
+    destino.close()
+    a.close()
+    ruta = copias.restaurar(vieja, tmp_path / "pc", maestra)
+    b = entidad.abrir_entidad(ruta)
+    assert b.execute("SELECT nombre FROM terceros").fetchone()[0] == "De antes"
+    b.close()
+

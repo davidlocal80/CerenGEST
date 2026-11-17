@@ -1,8 +1,9 @@
 """Copias de seguridad, exportaciones y restauración de una entidad.
 
-- Copia automática: archivo cifrado con la misma clave que la entidad, en
+- Copia automática: archivo cifrado con la clave maestra de la entidad (la de recuperación, P5), en
   `<carpeta_copias>/<entidad>/<entidad>_AAAA-MM-DD_HHMMSS.cgdb`. Se verifica
-  al terminar. Se conservan 7 diarias, 4 semanales y 12 mensuales.
+  al terminar. Se conservan 7 diarias, 4 semanales y 12 mensuales. Así se puede
+  restaurar en cualquier equipo con solo la clave de recuperación.
 - Exportación con contraseña: copia portable para llevar la entidad a otro
   sitio o entregarla; no lleva la configuración de sincronización.
 - Exportación en abierto: Excel con todas las tablas, legible sin CerenGEST.
@@ -78,7 +79,8 @@ def listar(carpeta_copias: Path | str, id_entidad: str) -> list[Copia]:
 
 
 def hacer_copia(con, carpeta_copias: Path | str, clave: bytes, momento: datetime | None = None) -> Copia:
-    """Copia cifrada y verificada de la entidad abierta."""
+    """Copia cifrada con `clave` (la maestra) y verificada de la entidad abierta, que va con la clave local: la API
+    de copia de SQLite vuelve a cifrar cada página con la clave del destino."""
     id_entidad = entidad.info(con).id
     momento = (momento or datetime.now()).replace(microsecond=0)
     carpeta = carpeta_de(carpeta_copias, id_entidad)
@@ -253,6 +255,8 @@ def exportar_excel(con, destino: Path | str) -> Path:
 def restaurar(copia: Path | str, carpeta_local: Path | str, clave: bytes) -> Path:
     """Sustituye la base local por la copia. La conexión a la entidad debe estar cerrada.
 
+    `clave` es la maestra (la de recuperación): sirve en cualquier equipo. La base restaurada queda cifrada con la
+    clave local de este equipo (la que ya tuviera o una nueva) y la maestra queda en su almacén.
     La base actual no se borra: se renombra a `<id>.cgdb.antes-de-restaurar-<fecha>`.
     Si la entidad está sincronizada, al sincronizar después recuperará del diario
     los cambios posteriores a la copia que ya estuvieran enviados.
@@ -262,6 +266,7 @@ def restaurar(copia: Path | str, carpeta_local: Path | str, clave: bytes) -> Pat
     m = _NOMBRE_COPIA.match(copia.name)
     if not m:
         raise ErrorCopia("El archivo no tiene el nombre de una copia de CerenGEST.")
+    claves.comprobar_libre(m["id"], clave, local=False)  # no pisar la maestra de otra base con ese id
     ruta = entidad.ruta_entidad(carpeta_local, m["id"])
     if ruta.exists():
         apartado = ruta.with_name(f"{ruta.name}.antes-de-restaurar-{datetime.now():%Y%m%d-%H%M%S}")
@@ -273,5 +278,23 @@ def restaurar(copia: Path | str, carpeta_local: Path | str, clave: bytes) -> Pat
                 os.replace(auxiliar, Path(str(apartado) + sufijo))
     for sufijo in ("-wal", "-shm"):
         Path(str(ruta) + sufijo).unlink(missing_ok=True)
-    shutil.copy2(copia, ruta)
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    temporal = ruta.with_name(ruta.name + ".restaurando")
+    shutil.copy2(copia, temporal)
+    # De la maestra a la clave local de este equipo, sobre un temporal: si algo se corta, la copia sigue intacta.
+    con = entidad._conectar(temporal, clave)
+    try:
+        local = claves.leer_local(m["id"]) or claves.generar_clave()
+        claves.guardar_local(m["id"], local)
+        entidad._rekey(con, local)
+        entidad._fijar_huella(con, clave)
+        con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        con.execute("PRAGMA journal_mode = DELETE")  # todo en un solo archivo antes de renombrarlo
+    finally:
+        con.close()
+    for sufijo in ("-wal", "-shm"):
+        Path(str(temporal) + sufijo).unlink(missing_ok=True)
+    os.replace(temporal, ruta)
+    claves.guardar_en_almacen(m["id"], clave)
+    entidad.abrir_entidad(ruta).close()  # comprueba que este equipo ya la abre
     return ruta
