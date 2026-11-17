@@ -219,16 +219,19 @@
   {% if pem_error %}<p class="sub">{{ pem_error }}</p>{% endif %}
   {% if pem_est %}
   <div class="tabla"><table>
-    <tr><th>Superficie</th><th class="num">m²</th><th class="num">€/m²</th><th class="num">Importe</th><th>Cómo sale el €/m²</th></tr>
-    {% for l in pem_est.lineas %}
+    <tr><th>Superficie</th><th class="num">m²</th><th class="num">€/m²</th><th class="num">Importe</th><th>Cómo sale el €/m²</th>
+      <th class="num" title="Mediana de las fuentes (horquilla del primer al tercer cuartil)">Referencia €/m²</th></tr>
+    {% for l in pem_est.lineas %}{% set ref = referencias.get(tipo_referencia[l.fila]) if referencias else none %}
     <tr><td>{{ l.concepto }}</td>
       <td class="num">{{ l.m2 | numero }}{% if l.m2_computables != l.m2 %}<br><span class="sub">cuenta {{ l.m2_computables | numero }}</span>{% endif %}</td>
       <td class="num"><input name="pem_modulo:{{ l.fila }}" value="{{ l.modulo | numero if l.escrito }}" placeholder="{{ l.modulo | numero }}" size="7"
         style="text-align:right" aria-label="€/m² de {{ l.concepto }}" title="Escribe otro €/m² solo para este presupuesto"></td>
-      <td class="num">{{ l.importe | eur }}</td><td class="sub">{{ l.nota }}</td></tr>
+      <td class="num">{{ l.importe | eur }}</td><td class="sub">{{ l.nota }}</td>
+      <td class="num">{% if ref %}<a href="#ref-{{ tipo_referencia[l.fila] }}">{{ ref.valor | numero }}</a>
+        <br><span class="sub">{{ ref.p25 | numero }}–{{ ref.p75 | numero }}</span>{% endif %}</td></tr>
     {% endfor %}
     <tr><th>PEM estimado</th><th class="num">{{ pem_est.superficie | numero }} m²</th><th class="num">{{ pem_est.pem_m2 | eur }}/m²</th>
-      <th class="num">{{ pem_est.pem | eur }}</th><th></th></tr>
+      <th class="num">{{ pem_est.pem | eur }}</th><th></th><th></th></tr>
   </table></div>
   {% endif %}
   <div class="campos" style="margin-top:8px">
@@ -239,20 +242,50 @@
     <label>Tipología de la estimación alta<input value="{{ tipologia_alta or 'sin equivalente: solo la estimación baja' }}" disabled>
       <small class="sub">sale de la tipología principal y del nº de viviendas de la ficha</small></label>
   </div>
-  {% if colegio %}
-  <details class="panel"><summary>Comparar con el colegio ({{ colegio[0].colegio }})</summary>
-    {% for c in colegio %}
+  {% if referencias %}
+  <details class="panel"><summary>De dónde salen las referencias (fuentes consolidadas, con sus enlaces)</summary>
+    {% for tipo, c in referencias.items() %}
+    <h3 id="ref-{{ tipo }}">{{ c.nombre }}: {{ c.valor | numero }} €/m² <span class="sub">(mediana de {{ c.fuentes | length }} fuente{{ 's' if c.fuentes | length > 1 }};
+      horquilla {{ c.p25 | numero }}–{{ c.p75 | numero }}; extremos {{ c.minimo | numero }}–{{ c.maximo | numero }})</span></h3>
+    <div class="tabla"><table>
+      <tr><th>Fuente</th><th>Ámbito</th><th class="num">Dato original</th><th class="num">Actualización</th><th class="num">PEM €/m² hoy</th></tr>
+      {% for f in c.fuentes %}
+      <tr><td>{% if f.url %}<a href="{{ f.url }}" target="_blank" rel="noopener noreferrer">{{ f.nombre }}</a>{% else %}{{ f.nombre }}{% endif %}
+          {% if f.nota %}<br><span class="heredado">{{ f.nota }}</span>{% endif %}</td>
+        <td>{{ f.ambito }}</td>
+        <td class="num">{% if f.tipo == 'proporción' %}× {{ f.original | numero }}{% else %}{{ f.original | numero }}{% if f.tipo == 'PEC' %} (contrata){% endif %}{% endif %}</td>
+        <td class="num">{{ '×' ~ (f.actualizacion | float | round(3) | numero) if f.actualizacion | float != 1 else '' }}</td>
+        <td class="num">{{ f.pem | numero }}</td></tr>
+      {% endfor %}
+    </table></div>
+    {% endfor %}
+    <p class="sub">Solo informan: el €/m² que se aplica es el módulo del estudio. Los precios de contrata se pasan a PEM quitando un
+      19 % de gastos generales y beneficio; Emedos se actualiza con el IPC (INE) desde su fecha. Las proporciones (garaje,
+      piscina, urbanización…) se aplican a la mediana de la superficie distribuida. Fuentes en
+      <code>cerengest/referencias/costes_referencia.json</code>.</p>
+  </details>
+  {% endif %}
+  {% for c in colegio %}
+  <details class="panel" {{ 'open' if c.del_obra }}><summary>Referencia {{ c.colegio }}{% if c.del_obra %} (colegio de la obra){% endif %}
+    {%- if c.total %}: {{ c.total | eur }} · {{ c.por_m2 | eur }}/m²{% if c.desviacion is not none %} · el PEM del estudio va {{ '+' if c.desviacion > 0 }}{{ c.desviacion | pct }}{% endif %}{% endif %}</summary>
     <p class="sub">{{ c.metodo }}</p>
+    {% if c.lineas %}
     <div class="tabla"><table>
       <tr><th>Partida</th><th class="num">m²</th><th class="num">€/m²</th><th class="num">Importe</th><th>Cálculo</th></tr>
       {% for l in c.lineas %}<tr><td>{{ l.concepto }}</td><td class="num">{{ l.superficie | numero }}</td>
         <td class="num">{{ l.pr | eur if l.pr is not none }}</td><td class="num">{{ l.importe | eur }}</td><td class="sub">{{ l.nota }}</td></tr>{% endfor %}
       <tr><th>Coste de referencia</th><th></th><th class="num">{{ c.por_m2 | eur }}/m²</th><th class="num">{{ c.total | eur }}</th>
-        <th>{% if c.desviacion is not none %}el PEM del estudio va {{ '+' if c.desviacion > 0 }}{{ c.desviacion | pct }}{% if c.dentro_tolerancia is defined %} · {{ 'dentro' if c.dentro_tolerancia else 'fuera' }} del ±10 % de visado{% endif %}{% endif %}</th></tr>
+        <th>{% if c.desviacion is not none %}PEM del estudio {{ '+' if c.desviacion > 0 }}{{ c.desviacion | pct }}{% if c.dentro_tolerancia is defined %}
+          · <span class="{{ '' if c.dentro_tolerancia else 'aviso error' }}">{{ 'dentro' if c.dentro_tolerancia else 'fuera' }} del ±{{ c.tolerancia | pct }} de visado</span>{% endif %}{% endif %}</th></tr>
     </table></div>
-    {% endfor %}
+    {% endif %}
+    {% if c.colegio == 'COAL' %}<p class="sub">El COAL visa sin más comprobaciones los presupuestos que no se desvían más de un 10 %;
+      si se desvían más, pide que el presupuesto esté justificado con mediciones y precios.</p>{% endif %}
+    {% if c.colegio == 'COACYLE' %}<p class="sub">El CRC del COACYLE no es obligatorio ni prevalece sobre el PEM del proyecto: es una
+      referencia para el visado.{% if not municipio_obra %} Escribe el municipio en la ficha del expediente para usar el módulo de su Catastro.{% endif %}</p>{% endif %}
   </details>
-  {% endif %}
+  {% endfor %}
+  <p class="sub">Módulos del COAL (Pb) y del COACYLE (M) de cada año: en <a href="{{ url_for('calculadora_config') }}#modulos-pem">la configuración de la calculadora</a>.</p>
   <p class="sub">Pulsa «Calcular» para rehacer la estimación con lo que cambies. Los módulos por clase y los coeficientes de cada
     tipología se cambian en <a href="{{ url_for('calculadora_config') }}#modulos-pem">la configuración de la calculadora</a>.</p>
 </div>

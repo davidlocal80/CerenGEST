@@ -133,7 +133,9 @@ def partida(tipo: str, tipologia: str, calidad: str, hoy: date | None = None,
         if base.valor:
             fuentes.append({"id": p["id"], "nombre": p["nombre"], "ambito": "proporción sobre la parte principal",
                             "original": D(str(p["factor"])), "tipo": "proporción", "actualizacion": D(1),
-                            "pem": _r(base.valor * D(str(p["factor"]))), "nota": "", "url": None})
+                            "pem": _r(base.valor * D(str(p["factor"]))), "nota": "", "url": p.get("url")})
+    if tipo == "garaje":
+        fuentes += principal("garaje", calidad, hoy, obras).fuentes
     est = datos()["estudio"]["valores"].get(tipo)
     if est is not None and (calidad == "media" or tipo == "demolicion"):
         fuentes.append({"id": "estudio", "nombre": "Módulo que venía usando el estudio", "ambito": "PBE del estudio",

@@ -43,8 +43,11 @@ def contexto_modulos(con, anio: int, factor) -> dict:
         except Exception:      # sin fuentes: no se enseña
             mediana[clase] = None
     origen = sup.anio_modulos(con, anio)
+    escritos = {c: con.execute("SELECT 1 FROM pem_modulos WHERE clase = ? AND anio <= ?", (c, anio)).fetchone()
+                is not None for c in sup.COLEGIOS}
     return {"modulos": sup.modulos(con, anio), "anio_origen": origen, "factor": factor, "mediana": mediana,
-            "tipologias": sup.tipologias(con, todas=True)}
+            "tipologias": sup.tipologias(con, todas=True), "colegios": sup.modulos_colegio(con, anio),
+            "colegios_escritos": escritos}
 
 
 def registrar(app, con, ejecutar, volver):
@@ -62,9 +65,12 @@ def registrar(app, con, ejecutar, volver):
         anio = int(request.form.get("anio") or 0) or None
         if anio is None:
             return volver()
-        ejecutar(sup.guardar_modulos, con, anio,
-                 {c: request.form.get(f"modulo:{c}", "") for c in sup.MODULOS_INICIALES},
-                 ok=f"Módulos de {anio} guardados.")
+        _, ok = ejecutar(sup.guardar_modulos, con, anio,
+                         {c: request.form.get(f"modulo:{c}", "") for c in sup.MODULOS_INICIALES})
+        if ok:
+            ejecutar(sup.guardar_modulos_colegio, con, anio,
+                     {c: request.form.get(f"colegio:{c}", "") for c in sup.COLEGIOS},
+                     ok=f"Módulos de {anio} guardados.")
         return volver()
 
     @app.post("/calculadora/tipologias")

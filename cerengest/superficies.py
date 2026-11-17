@@ -266,15 +266,18 @@ def entrada_colegio(lista: list[Fila], calidad: str = "media", plantas: int = 2,
 def modulos(con, anio: int) -> dict[str, Decimal]:
     """Módulo de cada clase (euros de 2025) que vale para `anio`: el del año o el del último anterior."""
     resultado = dict(MODULOS_INICIALES)
-    a = con.execute("SELECT MAX(anio) FROM pem_modulos WHERE anio <= ?", (anio,)).fetchone()[0]
+    a = anio_modulos(con, anio)
     if a is not None:
         for clase, cent in con.execute("SELECT clase, modulo_cent FROM pem_modulos WHERE anio = ?", (a,)):
-            resultado[clase] = D(cent) / 100
+            if clase in MODULOS_INICIALES:
+                resultado[clase] = D(cent) / 100
     return resultado
 
 
 def anio_modulos(con, anio: int) -> int | None:
-    return con.execute("SELECT MAX(anio) FROM pem_modulos WHERE anio <= ?", (anio,)).fetchone()[0]
+    marcas = ", ".join("?" for _ in MODULOS_INICIALES)
+    return con.execute(f"SELECT MAX(anio) FROM pem_modulos WHERE anio <= ? AND clase IN ({marcas})",
+                       (anio, *MODULOS_INICIALES)).fetchone()[0]
 
 
 def guardar_modulos(con, anio: int, valores: dict[str, str]) -> None:
@@ -507,25 +510,106 @@ def de_dicts(filas_: list[dict]) -> list[Fila]:
                  d.get("concepto") or "", bool(d.get("cerrado_tres_lados"))) for d in filas_]
 
 
-def comparar_colegio(lista: list[Fila], pem_estudio: Decimal, calidad: str, municipio: str | None,
-                     provincia: str | None, plantas: int, fecha) -> list[dict]:
-    """Costes de referencia del colegio de la obra (solo para comparar) y desviación del PEM del estudio."""
+# Módulos de los colegios por año (`pem_modulos` con estas claves): el Pb del COAL y la M del COACYLE.
+COLEGIOS = {"coal_pb": "COAL: precio base Pb (€/m²)",
+            "coacyle_m": "COACYLE: módulo M (€/m²; vacío = el del Catastro del municipio)"}
+
+
+def modulos_colegio(con, anio: int) -> dict[str, Decimal | None]:
+    """Pb del COAL y M del COACYLE que valen para `anio` (el del año o el del último anterior). Sin escribir: el Pb
+    publicado por el COAL para esa fecha y, en el COACYLE, el módulo del Catastro del municipio de la obra (None)."""
+    from datetime import date
+
     from . import pem
 
+    resultado: dict[str, Decimal | None] = {"coal_pb": pem.pb_coal(date(anio, 12, 31)), "coacyle_m": None}
+    for clave in COLEGIOS:
+        fila = con.execute("SELECT modulo_cent FROM pem_modulos WHERE clase = ? AND anio <= ? ORDER BY anio DESC"
+                           " LIMIT 1", (clave, anio)).fetchone()
+        if fila is not None:
+            resultado[clave] = D(fila[0]) / 100
+    return resultado
+
+
+def guardar_modulos_colegio(con, anio: int, valores: dict[str, str]) -> None:
+    from .contabilidad import a_centimos
+
+    with transaccion(con):
+        for clave in COLEGIOS:
+            texto = (valores.get(clave) or "").strip()
+            if not texto:
+                con.execute("DELETE FROM pem_modulos WHERE anio = ? AND clase = ?", (int(anio), clave))
+                continue
+            try:
+                cent = a_centimos(texto)
+            except Exception as exc:
+                raise DatoInvalido(f"{COLEGIOS[clave]}: «{texto}» no es un importe.", campo=f"colegio:{clave}") from exc
+            if cent <= 0:
+                raise DatoInvalido("El módulo del colegio tiene que ser más de cero.", campo=f"colegio:{clave}")
+            con.execute("INSERT INTO pem_modulos (anio, clase, modulo_cent) VALUES (?, ?, ?)"
+                        " ON CONFLICT(anio, clase) DO UPDATE SET modulo_cent = excluded.modulo_cent",
+                        (int(anio), clave, cent))
+
+
+_TIPO_REFERENCIA = {"distribuida": "distribuida", "no_distribuida": "no_distribuida", "porches": "no_distribuida",
+                    "garaje": "garaje", "piscina": "piscina", "urbanizacion": "urbanizacion"}
+NOMBRE_REFERENCIA = {"distribuida": "Superficie distribuida", "no_distribuida": "No distribuida y porches",
+                     "garaje": "Garaje", "piscina": "Piscina", "urbanizacion": "Urbanización de la parcela",
+                     "rehabilitacion": "Reforma y rehabilitación", "demolicion": "Demolición"}
+
+
+def tipo_referencia(f: Fila) -> str:
+    if f.intervencion == "demolicion":
+        return "demolicion"
+    if f.intervencion in ("reforma", "rehabilitacion") and f.clase == "distribuida":
+        return "rehabilitacion"
+    return _TIPO_REFERENCIA[f.clase]
+
+
+def referencias(lista: list[Fila], calidad: str = "media", obras: list[dict] | None = None) -> dict[str, dict]:
+    """€/m² de referencia de las fuentes (mediana, horquilla y cada fuente con su enlace) para cada clase que
+    aparece, con la tipología principal y la calidad. Solo informan: el módulo es el del estudio."""
+    from . import costes
+
+    tipologia = _PEM_DE_TIPOLOGIA.get(tipologia_principal(lista) or "OTRO", "unifamiliar_aislada")
+    resultado = {}
+    for tipo in dict.fromkeys(tipo_referencia(f) for f in lista):
+        c = costes.partida(tipo, tipologia, calidad if calidad in CALIDADES else "media", obras=obras)
+        if c.fuentes:
+            resultado[tipo] = {"nombre": NOMBRE_REFERENCIA[tipo], "valor": c.valor, "p25": c.p25, "p75": c.p75,
+                               "minimo": c.minimo, "maximo": c.maximo, "fuentes": c.fuentes}
+    return resultado
+
+
+def comparar_colegio(lista: list[Fila], pem_estudio: Decimal, calidad: str, municipio: str | None,
+                     provincia: str | None, plantas: int, fecha, modulos_col: dict | None = None) -> list[dict]:
+    """Costes de referencia del COACYLE y del COAL (solo para comparar) y desviación del PEM del estudio.
+
+    Se calculan los dos; el del colegio de la obra va primero. El COACYLE necesita el módulo M: el escrito para el
+    año o el del Catastro del municipio de la obra."""
+    from . import pem
+
+    modulos_col = modulos_col or {}
     m = pem.buscar_municipio(municipio or "", provincia) if municipio else None
-    colegio = pem.colegio_de(m) if m else (pem.COLEGIO_POR_PROVINCIA.get(pem.normalizar(provincia or "")) or None)
-    if not colegio:
-        return []
+    del_obra = pem.colegio_de(m) if m else (pem.COLEGIO_POR_PROVINCIA.get(pem.normalizar(provincia or "")) or None)
     e = entrada_colegio(lista, calidad, plantas, m["codigo_ine"] if m else None)
-    if colegio == "COACYLE":
-        if not m:
-            return []
-        ref = pem.referencia_coacyle(e, m)
+    refs = []
+    if modulos_col.get("coacyle_m") is not None or m:
+        refs.append(pem.referencia_coacyle(e, m, modulos_col.get("coacyle_m")))
     else:
-        ref = pem.referencia_coal(e, fecha)
+        falta = (f"No encuentro «{municipio}» en los módulos del Catastro: escribe el nombre oficial del municipio en "
+                 "la ficha o el módulo M del año en la configuración de la calculadora." if municipio else
+                 "Falta el módulo M: escribe el municipio de la obra en la ficha o el módulo del año en la configuración "
+                 "de la calculadora.")
+        refs.append({"colegio": "COACYLE", "metodo": falta, "total": CERO, "lineas": [],
+                     "tolerancia": None, "sin_modulo": True})
+    refs.append(pem.referencia_coal(e, fecha, modulos_col.get("coal_pb")))
     sup = superficie_construida(lista)
-    ref["por_m2"] = _r2(ref["total"] / sup) if sup else CERO
-    ref["desviacion"] = ((pem_estudio / ref["total"]) - 1) if ref["total"] else None
-    if ref["tolerancia"] is not None and ref["desviacion"] is not None:
-        ref["dentro_tolerancia"] = abs(ref["desviacion"]) <= ref["tolerancia"]
-    return [ref]
+    for ref in refs:
+        ref["del_obra"] = ref["colegio"] == del_obra
+        ref["por_m2"] = _r2(ref["total"] / sup) if sup and ref["total"] else CERO
+        ref["desviacion"] = ((pem_estudio / ref["total"]) - 1) if ref["total"] else None
+        if ref["tolerancia"] is not None and ref["desviacion"] is not None:
+            ref["dentro_tolerancia"] = abs(ref["desviacion"]) <= ref["tolerancia"]
+    refs.sort(key=lambda r: not r["del_obra"])
+    return refs

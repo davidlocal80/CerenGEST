@@ -214,3 +214,37 @@ def test_modulos_y_tipologias_en_la_calculadora(tmp_path, copia_demo, entrar):
     c.post("/calculadora/tipologias", data=datos, headers=h)
     assert next(t for t in sup.tipologias(con, todas=True) if t["codigo"] == "LOCAL")["coeficiente"] == 0.82
     assert "OTRO" not in [t["codigo"] for t in sup.tipologias(con)]
+
+
+def test_modulos_de_los_colegios_por_anio_y_comparacion_con_los_dos(con, expediente):
+    from datetime import date
+
+    from cerengest import pem
+
+    assert sup.modulos_colegio(con, 2026) == {"coal_pb": D(820), "coacyle_m": None}
+    sup.guardar_modulos_colegio(con, 2027, {"coal_pb": "850", "coacyle_m": "600"})
+    assert sup.modulos_colegio(con, 2028) == {"coal_pb": 850, "coacyle_m": 600}       # vale para los siguientes
+    assert sup.modulos(con, 2027)["distribuida"] == 1700                              # no se mezclan con los del estudio
+    filas = [F("VIV_UNI_AISLADA", "distribuida", 100), F("VIV_UNI_AISLADA", "garaje", 20)]
+    refs = sup.comparar_colegio(filas, D(200000), "media", None, "Segovia", 2, date(2027, 6, 1),
+                                sup.modulos_colegio(con, 2027))
+    assert [r["colegio"] for r in refs] == ["COACYLE", "COAL"] and refs[0]["del_obra"]
+    assert refs[0]["lineas"][0]["pr"] == D("750.00")                                # 600 × Ct 1,25
+    assert refs[1]["lineas"][0]["pr"] == D("850") * D("1.10") * 1                   # Pb × a·b (aislada, 2 plantas)
+    # sin módulo M ni municipio, el COACYLE lo dice; el COAL siempre se calcula con su Pb publicado
+    refs = sup.comparar_colegio(filas, D(200000), "media", None, None, 2, date(2026, 6, 1), sup.modulos_colegio(con, 2026))
+    assert refs[0].get("sin_modulo") and refs[1]["total"] > 0
+    assert pem.pb_coal(date(2026, 6, 1)) == 820
+
+
+def test_referencias_de_las_fuentes_con_sus_enlaces():
+    filas = [F("VIV_UNI_AISLADA", "distribuida", 100), F("VIV_UNI_AISLADA", "garaje", 20),
+             F("VIV_UNI_AISLADA", "piscina", 32), F("VIV_UNI_AISLADA", "urbanizacion", 200),
+             F("VIV_UNI_AISLADA", "distribuida", 50, "reforma")]
+    refs = sup.referencias(filas)
+    assert set(refs) == {"distribuida", "garaje", "piscina", "urbanizacion", "rehabilitacion"}
+    assert refs["piscina"]["valor"] < refs["distribuida"]["valor"] and refs["urbanizacion"]["valor"] < refs["piscina"]["valor"]
+    urls = {f["url"] for f in refs["piscina"]["fuentes"]}
+    assert "https://www.coagranada.org/vis_plan/visado/costesdereferencia2026.pdf" in urls
+    assert any(f["url"] and "cype" in f["url"] for f in refs["distribuida"]["fuentes"])
+    assert len(refs["garaje"]["fuentes"]) >= 5                       # proporciones de los colegios y CYPE

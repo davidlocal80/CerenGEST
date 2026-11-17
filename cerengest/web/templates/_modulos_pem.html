@@ -16,7 +16,15 @@
       <td class="num">{{ pem_mod.mediana.get(clase) | eur if pem_mod.mediana.get(clase) }}</td></tr>
     {% endfor %}
   </table></div>
-  <p class="sub">Fuentes de garaje, piscina y urbanización: <code>docs/decisiones.md</code>, «Módulos de PEM: propuesta con fuentes».</p>
+  <h3>Módulos de los colegios en {{ anio }} <span class="sub">(solo para comparar)</span></h3>
+  <div class="campos">
+    {% for clave, etiqueta in SUP.COLEGIOS.items() %}
+    <label>{{ etiqueta }}<input name="colegio:{{ clave }}" value="{{ pem_mod.colegios[clave] | numero if pem_mod.colegios_escritos[clave] }}"
+      placeholder="{{ (pem_mod.colegios[clave] | numero) ~ ' (publicado)' if pem_mod.colegios[clave] is not none else 'el del Catastro del municipio' }}"></label>
+    {% endfor %}
+  </div>
+  <p class="sub">El COAL publica cada año su precio base (Pb); el COACYLE usa el módulo de construcción (M) del Catastro del municipio.
+    Escríbelos cuando cambien; vacíos, valen los del año anterior o los publicados que trae el programa.</p>
   <p><button class="primario">Guardar módulos de {{ anio }}</button></p>
 </form>
 <form method="post" action="{{ url_for('calculadora_tipologias') }}" class="panel">

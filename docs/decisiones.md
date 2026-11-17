@@ -780,6 +780,13 @@ Rama `p03c-superficies` desde `p03b-expediente`. Esquemas **M35** y **M36**. Un 
   tipología de la estimación alta deducida; comparación con el colegio (COACYLE o COAL según la obra) plegada. La
   estimación alta usa la superficie construida (sin piscina ni urbanización). La pantalla aparte del PEM desaparece
   (su dirección lleva a las superficies del expediente). «Costes de obras» usa la misma lista de tipologías.
+- **Referencias y colegios recuperados (petición de David, 17/11/2026).** En el bloque «Estimación del PEM» vuelve,
+  por cada fila, el €/m² de referencia (mediana y horquilla de las fuentes) y, plegado, «De dónde salen las
+  referencias» con cada fuente y su enlace. Las fuentes de garaje, piscina y urbanización (COA Granada y Cádiz 2026,
+  COACM, COACYLE, COAL) están ahora en `costes_referencia.json` con sus enlaces. Se calculan siempre los dos colegios,
+  COACYLE y COAL, con sus partidas y la desviación (el de la obra primero y abierto). En «Módulos de PEM de {año}» se
+  escriben el Pb del COAL y la M del COACYLE de cada año (`pem_modulos`, claves `coal_pb` y `coacyle_m`); vacíos,
+  valen los del año anterior, el Pb publicado o el módulo del Catastro del municipio de la obra.
 - **Hitos con plazo y horas (M36)** (`cerengest/hitos.py`). Fases de edificación decididas por David: provisión de
   fondos 15 %, básico 25 %, ejecución 25 %, dirección de obra 25 %, liquidación 10 % (M36 las cambia solo si seguían
   las de partida). Cada hito depende o no del estudio (por el nombre: dirección de obra, liquidación, recepción y

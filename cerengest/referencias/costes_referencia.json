@@ -169,7 +169,7 @@
     }
   ],
   "proporciones": {
-    "_descripcion": "Fuentes que dan el coste de una partida como proporción del de la parte principal.",
+    "_descripcion": "Fuentes que dan el coste de una partida como proporción del de la parte principal. Garaje, piscina y urbanización: fuentes revisadas el 17/11/2026 (ver docs/decisiones.md, «Módulos de PEM: propuesta con fuentes»).",
     "no_distribuida": [
       {
         "id": "coacyle_ratio",
@@ -192,6 +192,76 @@
         "id": "coal_reforma",
         "nombre": "Cuadro COAL: adaptaciones o reformas × 0,6",
         "factor": 0.6
+      }
+    ],
+    "garaje": [
+      {
+        "id": "granada_garaje",
+        "nombre": "COA Granada 2026: garajes y trasteros anexos 0,65 × el módulo del uso",
+        "factor": 0.65,
+        "url": "https://www.coagranada.org/vis_plan/visado/costesdereferencia2026.pdf"
+      },
+      {
+        "id": "cadiz_garaje",
+        "nombre": "COA Cádiz 2026: garaje bajo rasante 508,71 frente a 991,98 de la unifamiliar exenta",
+        "factor": 0.51,
+        "url": "https://www.arquitectosdecadiz.com/wp-content/uploads/2026/01/MASTER-PRECIOS-2026.pdf"
+      },
+      {
+        "id": "coacm_garaje",
+        "nombre": "COACM: garaje en sótano de unifamiliar 0,9 frente a 1,8 de la aislada",
+        "factor": 0.5,
+        "url": "https://www.coacmto.com/documentos/normas-visado/normas-para-valoracion-presupuestos.pdf"
+      },
+      {
+        "id": "coacyle_garaje",
+        "nombre": "CRC COACYLE: garajes y porches 0,65 frente a 1,25 de la vivienda",
+        "factor": 0.52
+      },
+      {
+        "id": "coal_garaje",
+        "nombre": "Cuadro COAL: espacios sin distribuir al 50 %",
+        "factor": 0.5
+      }
+    ],
+    "piscina": [
+      {
+        "id": "granada_piscina",
+        "nombre": "COA Granada 2026: piscina descubierta 0,50 × Mo frente a 1,15 de la unifamiliar aislada",
+        "factor": 0.43,
+        "url": "https://www.coagranada.org/vis_plan/visado/costesdereferencia2026.pdf"
+      },
+      {
+        "id": "cadiz_piscina",
+        "nombre": "COA Cádiz 2026: J6 piscinas 457,84 frente a 991,98 de la unifamiliar exenta",
+        "factor": 0.46,
+        "url": "https://www.arquitectosdecadiz.com/wp-content/uploads/2026/01/MASTER-PRECIOS-2026.pdf"
+      },
+      {
+        "id": "coacm_piscina",
+        "nombre": "COACM: piscina al aire libre 1,1 frente a 1,8 de la unifamiliar aislada",
+        "factor": 0.61,
+        "url": "https://www.coacmto.com/documentos/normas-visado/normas-para-valoracion-presupuestos.pdf"
+      }
+    ],
+    "urbanizacion": [
+      {
+        "id": "granada_jardines",
+        "nombre": "COA Granada 2026: parques y jardines 0,20 × Mo frente a 1,15 de la unifamiliar aislada",
+        "factor": 0.17,
+        "url": "https://www.coagranada.org/vis_plan/visado/costesdereferencia2026.pdf"
+      },
+      {
+        "id": "cadiz_ajardinamiento",
+        "nombre": "COA Cádiz 2026: O11 ajardinamiento con elementos 101,74 frente a 991,98",
+        "factor": 0.1,
+        "url": "https://www.arquitectosdecadiz.com/wp-content/uploads/2026/01/MASTER-PRECIOS-2026.pdf"
+      },
+      {
+        "id": "cadiz_intersticiales",
+        "nombre": "COA Cádiz 2026: O12 espacios intersticiales 50,87 frente a 991,98",
+        "factor": 0.05,
+        "url": "https://www.arquitectosdecadiz.com/wp-content/uploads/2026/01/MASTER-PRECIOS-2026.pdf"
       }
     ]
   },

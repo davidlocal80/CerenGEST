@@ -154,9 +154,10 @@ def _r2(x: Decimal) -> Decimal:
     return x.quantize(D("0.01"), rounding=ROUND_HALF_UP)
 
 
-def referencia_coacyle(e: EntradaPEM, municipio: dict) -> dict:
+def referencia_coacyle(e: EntradaPEM, municipio: dict | None, m: Decimal | None = None) -> dict:
+    """CRC del COACYLE. `m`: módulo escrito para el año (si no, el del Catastro del municipio)."""
     tip = TIPOLOGIAS[e.tipologia]
-    m = municipio["mbc"]
+    m = m if m is not None else municipio["mbc"]
     lineas, total = [], D(0)
     for p in e.partidas:
         if p.tipo == "demolicion" or p.tipo == "otro":
@@ -170,13 +171,16 @@ def referencia_coacyle(e: EntradaPEM, municipio: dict) -> dict:
         total += importe
         lineas.append({"concepto": p.concepto or TIPOS_PARTIDA[p.tipo], "superficie": p.superficie,
                        "pr": _r2(pr), "importe": _r2(importe), "nota": f"M {m} × Ct {ct} × Ci {ci}"})
-    return {"colegio": "COACYLE", "metodo": f"CRC 2022 con módulo del Catastro 2026 de {municipio['municipio'].title()} "
-            f"(M = {m} €/m²)", "total": _r2(total), "lineas": lineas, "tolerancia": None}
+    origen = (f"módulo del Catastro 2026 de {municipio['municipio'].title()}" if municipio and m == municipio["mbc"]
+              else "módulo escrito para el año")
+    return {"colegio": "COACYLE", "metodo": f"CRC 2022 con {origen} (M = {m} €/m²)", "total": _r2(total),
+            "lineas": lineas, "tolerancia": None}
 
 
-def referencia_coal(e: EntradaPEM, fecha: date) -> dict:
+def referencia_coal(e: EntradaPEM, fecha: date, pb: Decimal | None = None) -> dict:
+    """Cuadro de estimación de costes del COAL. `pb`: precio base escrito para el año (si no, el publicado)."""
     tip = TIPOLOGIAS[e.tipologia]
-    pb = pb_coal(fecha)
+    pb = pb if pb is not None else pb_coal(fecha)
     regla = tip["coal"]
     if regla in ("vivienda", "oficina"):
         a = D("1.10") if e.plantas <= 1 else D(1)

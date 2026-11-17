@@ -289,7 +289,10 @@ def test_pem_dentro_del_presupuesto_y_comparacion_con_el_colegio(cliente):
              **_filas(("VIV_UNI_AISLADA", "distribuida", "182,30"), ("VIV_UNI_AISLADA", "porches", "40"))}
     r = c.post(f"/expedientes/{id_e}/presupuesto", headers={"Host": "127.0.0.1"}, data=datos)
     html = r.get_data(as_text=True)
-    assert r.status_code == 200 and "Comparar con el colegio (COACYLE)" in html
+    assert r.status_code == 200 and "Referencia COACYLE (colegio de la obra)" in html and "Referencia COAL" in html
+    # el cálculo de cada colegio y las fuentes de referencia con sus enlaces
+    assert "módulo del Catastro 2026 de Villacastin" in html and "Cuadro de estimación de costes" in html
+    assert "De dónde salen las referencias" in html and 'href="https://info.cype.com/' in html
     est = sup.estimar_pem(con, sup.filas(con, id_e), date.today().year, "media", {0: D(1700)})
     assert est.lineas[0]["importe"] == D("309910.00") and est.lineas[0]["escrito"]   # 182,30 × 1.700
     assert docs_euros(est.pem) in html

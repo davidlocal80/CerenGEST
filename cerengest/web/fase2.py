@@ -179,9 +179,15 @@ def bloque_pem(con, e, entrada: calc.Entrada, anio: int) -> dict:
     except Exception:
         viviendas = 1
     datos["tipologia_alta"] = sup.tipologia_alta(filas, viviendas)
+    from .. import costes
+
     datos.update(pem_est=est, colegio=sup.comparar_colegio(
         filas, entrada.pem or est.pem, entrada.calidad, ficha.get("emplazamiento.municipio"),
-        ficha.get("emplazamiento.provincia"), plantas, date(anio, 1, 1) if anio != date.today().year else date.today()))
+        ficha.get("emplazamiento.provincia"), plantas, date(anio, 1, 1) if anio != date.today().year else date.today(),
+        sup.modulos_colegio(con, anio)),
+        referencias=sup.referencias(filas, entrada.calidad, costes.obras_como_fuentes(con)),
+        tipo_referencia=[sup.tipo_referencia(f) for f in filas],
+        municipio_obra=ficha.get("emplazamiento.municipio"))
     return datos
 
 
