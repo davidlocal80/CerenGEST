@@ -55,6 +55,39 @@ Leer antes: `cerengest/sincronizacion.py` entero, `tests/test_sincronizacion.py`
 - La «foto consolidada mensual» y el cambio de clave con diarios nuevos no existen.
 - Un cambio que pisa otro no deja aviso con los dos valores (el requisito lo pide).
 
+## Lo que deja P5 y afecta a esta fase (17/11/2026)
+
+Detalle en `docs/decisiones.md`, sección «P5». Lo que hay que saber antes de empezar:
+
+- **Rama:** crear `p06-…` desde `p05-claves-copias` (P0–P5 están encadenadas en ramas sin fusionar a `main`).
+- **Claves:** maestra en el almacén como `entidad:<id>` (es la de recuperación; de ella se derivan hoy las claves
+  del diario v1 y se derivarán las de los compartimentos); local como `local:<id>` (cifra la base de cada equipo).
+  `claves.guardar_en_almacen(..., sustituir=False)` no pisa otra clave (`ClaveYaExiste`); la rotación de la
+  maestra (B5) tendrá que pedir `sustituir=True` a propósito. La base guarda `metadatos.huella_maestra` (propia de
+  cada equipo, no se sincroniza): al rotar la maestra hay que actualizarla. `entidad.cambiar_clave` ya no existe.
+- **`entidad.unirse_a_entidad`** ya crea la base con clave local nueva y guarda las dos claves; sincroniza con la
+  maestra. A4 lo cambia para empezar desde la foto.
+- **Fotos (A4):** `copias.hacer_copia` ya hace una copia cifrada con la maestra (la API de copia de SQLite vuelve a
+  cifrar con la clave del destino) y `copias.restaurar` la pasa a la clave local: reutilizarlos.
+- **Migraciones:** `entidad._migrar` hace una copia antes de migrar y llama a `esquema.migrar`; el cambio de A1.4
+  (no anotar las migraciones en el diario) va en `esquema.migrar`.
+- **Web:** el arranque es un lanzador (`web/lanzador.py`, envoltorio WSGI): pantalla de entidades, una entidad
+  cada vez, `Lanzador.abrir()` / `cerrar()`. Ahí van «Unirme a una entidad que ya existe» (A5.1) y «Pedir acceso a
+  una entidad» (B1), y ahí se arranca y se para el hilo de sincronización (A5.2). La sesión del navegador es del
+  proceso (`sesion.Puerta`). El archivo de instancia va por puerto.
+- **Hilos:** waitress con `threads=1`; la conexión de la web se abre con `check_same_thread=False` porque se crea
+  en el hilo principal. El hilo de sincronización debe abrir **su propia** conexión con la clave local
+  (`entidad._conectar(entidad.ruta_de(con), claves.leer_local(id))`, sin convertir ni migrar) y
+  `PRAGMA busy_timeout` en las dos.
+- **Pantallas:** existe «Configuración → Copias y claves» (B5 lanza desde ahí la rotación de la maestra). Inicio
+  sigue con el párrafo fijo «no está conectada a Dropbox» (A5.1 lo sustituye). La comprobación semanal
+  (`salud.py`) ya hace `foreign_key_check`: A5.3 puede reutilizar su texto.
+- **Pruebas:** desde P5 dos «equipos» de una prueba no pueden compartir almacén de claves: `conftest.equipo_nuevo()`
+  antes de unirse en el segundo (ya se usa en `test_sincronizacion.py` y `test_historial.py`).
+- Comprobar al empezar si el fallo de los datos iniciales duplicados (arriba) sigue igual: P3–P4 añadieron tablas
+  con datos iniciales (personas, procedencias, actividades del estudio, módulos de PEM…) que también hay que revisar
+  con la regla del id fijo.
+
 ---
 
 ## Parte A · equipos de socios
