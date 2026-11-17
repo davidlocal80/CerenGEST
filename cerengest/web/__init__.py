@@ -588,6 +588,18 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                        WHERE et.expediente_id = ? ORDER BY et.papel""", (id_expediente,)).fetchall(),
                 version_vista=vista, diferencias=ficha_mod.diferencias(con, vista["id"]) if vista else [],
             )
+            from .. import superficies as sup_mod
+
+            filas_sup = sup_mod.filas(con, id_expediente)
+            totales: dict = {}
+            for f in filas_sup:
+                totales[f.clase] = totales.get(f.clase, 0) + f.m2
+            contexto.update(
+                superficies_e=filas_sup, tipologias_sup=sup_mod.tipologias(con), totales_clase=totales,
+                construida=sup_mod.superficie_construida(filas_sup),
+                superficies_revisar=con.execute("SELECT 1 FROM expediente_superficies WHERE expediente_id = ?"
+                                                " AND revisar = 1", (id_expediente,)).fetchone() is not None,
+            )
         elif bloque == "presupuestos":
             contexto.update(
                 datos_plantilla=exp.ficha(con, id_expediente),
@@ -903,6 +915,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import presupuestos_web
 
     presupuestos_web.registrar(app, con, ejecutar, volver, carpeta_exportaciones)
+    from . import superficies_web
+
+    superficies_web.registrar(app, con, ejecutar, volver)
     from . import gestion_web
 
     gestion_web.registrar(app, con, ejecutar, volver)

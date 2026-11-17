@@ -154,3 +154,11 @@ fieldset.consulta button, fieldset.consulta input[type="submit"] { display: none
 .avisos-arriba .aviso { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, .15); }
 .avisos-arriba .cerrar-aviso { color: inherit; font-size: 16px; line-height: 1; }
+
+/* Superficies y usos (P3C) */
+table.superficies td { vertical-align: top; }
+table.superficies select { max-width: 13em; }
+table.superficies input[name*="concepto"] { width: 11em; }
+table.superficies .cerrado { display: block; font-size: 11px; margin-top: 2px; }
+table.superficies select[data-solo-rehabilitacion] { display: block; margin-top: 4px; }
+table.superficies select[data-solo-rehabilitacion][hidden], table.superficies .cerrado[hidden] { display: none; }

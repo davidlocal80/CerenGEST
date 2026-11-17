@@ -67,6 +67,7 @@ def crear_demo(carpeta: Path | str):
     completar_demo_fase2(con, e1, e2, e3)
     ampliar_demo(con, c1, c2, c3, t1, t2)
     completar_demo_planificacion(con)
+    completar_demo_superficies(con)
 
     # Contabilidad con operaciones guiadas (como la haría alguien sin formación contable)
     from . import operaciones as op
@@ -253,3 +254,22 @@ def completar_demo_planificacion(con) -> None:
         if fila:
             exp.cambiar_planificacion(con, fila[0], responsable_id=yo,
                                       fecha_entrega=(lunes + timedelta(weeks=semanas, days=4)).isoformat())
+
+
+def completar_demo_superficies(con) -> None:
+    """P3C: superficies y usos de dos viviendas, escritas una sola vez en el expediente."""
+    from decimal import Decimal as D
+
+    from . import superficies as sup
+
+    ejemplos = {
+        "E26_001": [("VIV_UNI_AISLADA", "distribuida", "156,40", "Vivienda"), ("VIV_UNI_AISLADA", "porches", "30", "Porche")],
+        "E26_004": [("VIV_UNI_AISLADA", "distribuida", "170", "Vivienda"), ("VIV_UNI_AISLADA", "garaje", "30", "Garaje"),
+                    ("VIV_UNI_AISLADA", "piscina", "32", "Piscina"),
+                    ("VIV_UNI_AISLADA", "urbanizacion", "250", "Jardín y accesos")],
+    }
+    for codigo, filas in ejemplos.items():
+        fila = con.execute("SELECT id FROM expedientes WHERE codigo = ?", (codigo,)).fetchone()
+        if fila:
+            sup.guardar_filas(con, fila[0], [sup.Fila(t, c, "obra_nueva", D(m2.replace(",", ".")), concepto=n)
+                                             for t, c, m2, n in filas])

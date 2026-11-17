@@ -1,0 +1,26 @@
+{# Filas de «Superficies y usos» (P3C). Variables: filas_sup (lista de superficies.Fila), tipologias_sup, prefijo (s_),
+   form_id (opcional: si las casillas van en un formulario de otro sitio de la página). #}
+{% set pre = prefijo or 's_' %}
+{% set total_filas = (filas_sup | length) + FILAS_VACIAS_SUPERFICIES %}
+<input type="hidden" name="{{ pre }}n" value="{{ total_filas }}" {% if form_id %}form="{{ form_id }}"{% endif %}>
+<div class="tabla"><table class="superficies">
+  <tr><th>Tipología</th><th>Clase de superficie</th><th>Intervención</th><th class="num">m²</th><th>Concepto</th></tr>
+  {% for i in range(total_filas) %}{% set f = filas_sup[i] if i < (filas_sup | length) else none %}
+  <tr>
+    <td>{% if f and f.id %}<input type="hidden" name="{{ pre }}id:{{ i }}" value="{{ f.id }}" {% if form_id %}form="{{ form_id }}"{% endif %}>{% endif %}
+      <select name="{{ pre }}tipologia:{{ i }}" aria-label="Tipología de la fila {{ i + 1 }}" {% if form_id %}form="{{ form_id }}"{% endif %}>
+      {% for t in tipologias_sup %}<option value="{{ t.codigo }}" {{ 'selected' if (f and f.tipologia == t.codigo) }}>{{ t.nombre }}</option>{% endfor %}</select></td>
+    <td><select name="{{ pre }}clase:{{ i }}" aria-label="Clase de la fila {{ i + 1 }}" {% if form_id %}form="{{ form_id }}"{% endif %}>
+      {% for k, v in SUP.CLASES.items() %}<option value="{{ k }}" {{ 'selected' if f and f.clase == k }}>{{ v }}</option>{% endfor %}</select>
+      <label class="check cerrado" data-solo-clase="porches"><input type="checkbox" name="{{ pre }}cerrado:{{ i }}" value="1" {{ 'checked' if f and f.cerrado_tres_lados }} {% if form_id %}form="{{ form_id }}"{% endif %}> cerrado por tres lados (cuenta al 100 %)</label></td>
+    <td><select name="{{ pre }}intervencion:{{ i }}" aria-label="Intervención de la fila {{ i + 1 }}" data-intervencion {% if form_id %}form="{{ form_id }}"{% endif %}>
+      {% for k, v in SUP.INTERVENCIONES.items() %}<option value="{{ k }}" {{ 'selected' if f and f.intervencion == k }}>{{ v }}</option>{% endfor %}</select>
+      <select name="{{ pre }}grado:{{ i }}" aria-label="Grado de rehabilitación de la fila {{ i + 1 }}" data-solo-rehabilitacion {% if form_id %}form="{{ form_id }}"{% endif %}>
+      {% for k, v in SUP.GRADOS.items() %}<option value="{{ k }}" {{ 'selected' if f and f.grado == k }}>{{ v }}</option>{% endfor %}</select></td>
+    <td class="num"><input name="{{ pre }}m2:{{ i }}" value="{{ f.m2 | numero if f else '' }}" size="7" style="text-align:right" aria-label="m² de la fila {{ i + 1 }}" {% if form_id %}form="{{ form_id }}"{% endif %}></td>
+    <td><input name="{{ pre }}concepto:{{ i }}" value="{{ f.concepto if f else '' }}" placeholder="Planta baja, porche sur…" aria-label="Concepto de la fila {{ i + 1 }}" {% if form_id %}form="{{ form_id }}"{% endif %}></td>
+  </tr>
+  {% endfor %}
+</table></div>
+<p class="sub">Los porches se miden con su superficie real: cuentan al 50 % salvo cerrados por tres lados. Deja los m² vacíos para quitar una fila.
+  Uso y superficie construida de la ficha salen de aquí.</p>

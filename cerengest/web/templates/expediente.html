@@ -143,6 +143,22 @@
   </div>
 {% endif %}
 
+{% if casillas.obra %}
+<h2 id="superficies">Superficies y usos</h2>
+<p class="sub" style="margin-top:-6px">Se escriben una sola vez, aquí: las usan la estimación del PEM, las estimaciones de horas y la
+  comparación con el colegio. Si se cambian desde un presupuesto, cambian aquí.</p>
+{% if superficies_revisar %}<div class="aviso importante">Algunas filas venían de una estimación antigua y no se han podido
+  clasificar del todo (marcadas con su concepto): revísalas y guarda.</div>{% endif %}
+<form method="post" action="{{ url_for('expediente_superficies', id_expediente=e.id) }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  {% set filas_sup = superficies_e %}{% set prefijo = 's_' %}{% set form_id = none %}
+  {% include "_superficies.html" %}
+  {% if superficies_e %}<p class="sub">Construida: <strong>{{ construida | numero }} m²</strong>
+    {% for k, v in totales_clase.items() %} · {{ SUP.CLASES[k] | lower }} {{ v | numero }} m²{% endfor %}</p>{% endif %}
+  <p><button class="primario">Guardar superficies</button></p>
+</form>
+{% endif %}
+
 <h2>Ficha de datos generales</h2>
 {% if bloques %}
 <form method="post" action="{{ url_for('expediente_ficha', id_expediente=e.id) }}">
@@ -388,3 +404,4 @@
 
 {% from "_historial.html" import bloque_historial %}{{ bloque_historial(cambios) }}
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='superficies.js') }}"></script>{% endblock %}

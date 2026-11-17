@@ -1139,6 +1139,50 @@ def _semillas_m34(con) -> None:
     actualizar_perfiles_de_partida(con)
 
 
+# P3C: superficies y usos del expediente (clasificación única) y módulos de PEM por año.
+_M35 = """
+CREATE TABLE tipologias_edificio (
+    codigo       TEXT PRIMARY KEY,           -- VIV_UNI_AISLADA, LOCAL…
+    nombre       TEXT NOT NULL,
+    coeficiente  REAL NOT NULL DEFAULT 1,    -- sobre el módulo de la unifamiliar aislada
+    orden        INTEGER NOT NULL DEFAULT 0,
+    activa       INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE expediente_superficies (
+    id                  TEXT PRIMARY KEY,
+    expediente_id       TEXT NOT NULL REFERENCES expedientes(id),
+    orden               INTEGER NOT NULL,
+    tipologia           TEXT NOT NULL REFERENCES tipologias_edificio(codigo),
+    clase               TEXT NOT NULL CHECK (clase IN ('distribuida', 'no_distribuida', 'porches', 'garaje',
+                                                       'piscina', 'urbanizacion')),
+    intervencion        TEXT NOT NULL CHECK (intervencion IN ('obra_nueva', 'ampliacion', 'reforma',
+                                                              'rehabilitacion', 'demolicion')),
+    grado               TEXT CHECK (grado IS NULL OR grado IN ('completa', 'instalaciones_acabados', 'acabados',
+                                                                'energetica')),
+    m2                  REAL NOT NULL CHECK (m2 > 0),
+    concepto            TEXT,
+    cerrado_tres_lados  INTEGER NOT NULL DEFAULT 0,
+    revisar             INTEGER NOT NULL DEFAULT 0    -- 1 = la migración no supo clasificarla
+);
+CREATE INDEX expediente_superficies_expediente ON expediente_superficies(expediente_id, orden);
+CREATE TABLE pem_modulos (
+    anio         INTEGER NOT NULL,
+    clase        TEXT NOT NULL,              -- las clases de superficie y «demolicion»
+    modulo_cent  INTEGER NOT NULL CHECK (modulo_cent >= 0),   -- euros de 2025 (× factor del año)
+    PRIMARY KEY (anio, clase)
+);
+INSERT INTO campos_ficha (campo, etiqueta, bloque, tipo, opciones, unidad, por_fase, orden)
+VALUES ('obra.calidad', 'Calidad', 'obra', 'lista', 'basica|media|alta', NULL, 0, 25);
+UPDATE campos_ficha SET activo = 0 WHERE campo IN ('obra.uso', 'obra.sup_construida');   -- salen de las superficies
+"""
+
+
+def _semillas_m35(con) -> None:
+    from .superficies import migrar
+
+    migrar(con)
+
+
 def _semillas_m27(con) -> None:
     from . import calculadora, calculadora_inicial, urbanismo
 
@@ -1203,6 +1247,7 @@ MIGRACIONES = [
     (_M32, _semillas_m32),
     (_M33, _semillas_m33),
     ("", _semillas_m34),
+    (_M35, _semillas_m35),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
