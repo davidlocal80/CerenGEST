@@ -5,13 +5,12 @@ import pytest
 from cerengest import documentos as docs
 from cerengest import plantillas_ejemplo
 from cerengest import proformas as pf
-from cerengest.demo import crear_demo
 from cerengest.terceros import DatoInvalido
 
 
 @pytest.fixture
-def demo(tmp_path):
-    con, _ = crear_demo(tmp_path / "datos")
+def demo(tmp_path, copia_demo):
+    con, _ = copia_demo(tmp_path / "datos")
     yield con, tmp_path
     con.close()
 

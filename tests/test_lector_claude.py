@@ -55,6 +55,7 @@ def test_configuracion_por_equipo_sin_perder_las_rutas(entorno, tmp_path):
         lc.guardar_config("claude_code", ruta_claude=str(tmp_path / "no_existe.exe"))
 
 
+@pytest.mark.lenta
 def test_leer_por_api_con_tope(entorno, monkeypatch):
     con, raiz, id_d, _ = entorno
     lc.guardar_config("api", tope="1", clave_api="sk-ant-prueba")

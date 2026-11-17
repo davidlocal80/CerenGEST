@@ -24,8 +24,16 @@ propia.
   `.venv\Scripts\python.exe -m pip freeze | findstr /v /i cerengest > requisitos-fijados.txt`
   (sin la línea del propio proyecto). Para montar un entorno nuevo idéntico:
   `pip install -r requisitos-fijados.txt` y después `pip install -e .[dev]`.
-- Pruebas completas: `.venv\Scripts\python.exe -m pytest -q` (unos 5 minutos; P0 las separa en rápidas y lentas).
+- Pruebas rápidas: `.venv\Scripts\python.exe -m pytest -q -m "not lenta"` (algo más de 1 minuto). Son las
+  «pruebas rápidas» que piden las fases al terminar cada tarea.
+- Suite completa: `.venv\Scripts\python.exe -m pytest -q` (unos 3 minutos; la exportación con contraseña sola
+  tarda ~1 minuto). Se pasa al cerrar una fase.
 - Durante una tarea, ejecutar solo los archivos de prueba del módulo tocado y `tests/test_web.py`.
+- En las pruebas, usar la fixture `con` (entidad vacía) o `copia_demo(carpeta)` (demo), que copian una plantilla
+  creada una vez por sesión. Crear una entidad de verdad (`crear_entidad`, `crear_demo`) solo en las pruebas que
+  prueban precisamente eso. Una prueba que tarde varios segundos lleva `@pytest.mark.lenta`.
+- El proyecto está en un disco mecánico: lo caro es esperar al disco, no calcular. `conftest.py` desactiva esa
+  espera (`synchronous = OFF`) solo en las pruebas.
 - Demo para el navegador: configuración «cerengest-pruebas» de `.claude/launch.json` (puerto 8768). Usa un almacén
   de claves en memoria y rehace sus datos en cada arranque. **Nunca** crear entidades de prueba que guarden su clave
   en el almacén de Windows con un id que ya exista («demo», «ceren_prueba»): la clave va por id y se pisaría.

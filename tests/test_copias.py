@@ -58,6 +58,7 @@ def test_rotacion_con_pocas_copias_no_borra(tmp_path):
     assert copias.rotar(tmp_path, "prueba") == []
 
 
+@pytest.mark.lenta
 def test_exportar_con_contrasena_e_importar(con, tmp_path, almacen_memoria):
     clave_original = _clave()
     ter.crear_tercero(con, nombre="Cliente exportado")

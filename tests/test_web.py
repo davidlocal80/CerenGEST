@@ -7,13 +7,12 @@ from decimal import Decimal as D
 
 import pytest
 
-from cerengest.demo import crear_demo
 from cerengest.web import crear_app
 
 
 @pytest.fixture
-def cliente(tmp_path):
-    con, recuperacion = crear_demo(tmp_path)
+def cliente(tmp_path, copia_demo):
+    con, recuperacion = copia_demo(tmp_path)
     app = crear_app(con, recuperacion, carpeta_recibidos=tmp_path / "recibidos")
     app.testing = True
     c = app.test_client()
@@ -196,10 +195,10 @@ def test_apuntar_horas_desde_la_pantalla(cliente):
     assert "Calibración" in _get(c, "/horas")
 
 
-def test_generar_documento_desde_el_expediente(tmp_path):
+def test_generar_documento_desde_el_expediente(tmp_path, copia_demo):
     from cerengest.plantillas_ejemplo import crear_si_faltan
 
-    con, _ = crear_demo(tmp_path / "datos")
+    con, _ = copia_demo(tmp_path / "datos")
     crear_si_faltan(tmp_path / "plantillas")
     app = crear_app(con, carpeta_plantillas=tmp_path / "plantillas", carpeta_documentos=tmp_path / "docs")
     c = app.test_client()
@@ -509,12 +508,12 @@ def test_alta_con_error_conserva_lo_escrito(cliente):
     assert con.execute("SELECT nombre FROM terceros WHERE id = ?", (id_t,)).fetchone()[0] == "Ana Sousa"
 
 
-def test_presupuesto_enviado_guarda_el_documento(tmp_path):
+def test_presupuesto_enviado_guarda_el_documento(tmp_path, copia_demo):
     import io
 
     from cerengest import presupuestos as pres
 
-    con, recuperacion = crear_demo(tmp_path / "datos")
+    con, recuperacion = copia_demo(tmp_path / "datos")
     app = crear_app(con, recuperacion, carpeta_plantillas=tmp_path / "plantillas", carpeta_documentos=tmp_path / "docs")
     app.testing = True
     c = app.test_client()
@@ -630,6 +629,7 @@ def test_crear_proforma_con_lineas_desde_el_formulario(cliente):
     assert p["base_cent"] == 100000
 
 
+@pytest.mark.lenta
 def test_bandeja_de_recibidos(cliente):
     import io
 

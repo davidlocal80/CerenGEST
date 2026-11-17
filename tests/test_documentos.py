@@ -5,13 +5,12 @@ from docx import Document
 
 from cerengest import documentos as docs
 from cerengest import plantillas_ejemplo
-from cerengest.demo import crear_demo
 from cerengest.terceros import DatoInvalido
 
 
 @pytest.fixture
-def demo(tmp_path):
-    con, _ = crear_demo(tmp_path / "datos")
+def demo(tmp_path, copia_demo):
+    con, _ = copia_demo(tmp_path / "datos")
     docs.guardar_datos_estudio(con, nombre="Estudio Demo C.B.", nif="E12345674", direccion="C/ Real 1",
                                cp="18001", municipio="Granada", telefono="958000000", email="estudio@example.com")
     plantillas_ejemplo.crear_si_faltan(tmp_path / "plantillas")
@@ -83,6 +82,7 @@ def test_nif_del_estudio_validado(demo):
         docs.guardar_datos_estudio(con, nif="B12345675")
 
 
+@pytest.mark.lenta
 def test_pdf_con_word(demo):
     con, tmp = demo
     try:

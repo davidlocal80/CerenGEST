@@ -1,4 +1,14 @@
-"""Las pruebas usan un almacén de claves en memoria: nunca tocan el de Windows."""
+"""Configuración común de las pruebas.
+
+- Almacén de claves en memoria: nunca se toca el de Windows.
+- Rapidez: la entidad vacía y la demo se crean una sola vez por sesión de pruebas; cada prueba trabaja con una
+  copia del archivo `.cgdb`. Además, las conexiones de las pruebas no esperan a que el disco confirme cada
+  escritura (`synchronous = OFF`): en un disco mecánico eso costaba más de un segundo por prueba. El programa
+  real no cambia.
+"""
+
+import shutil
+from pathlib import Path
 
 import keyring
 import pytest
@@ -24,14 +34,73 @@ class AlmacenMemoria(KeyringBackend):
         del self.datos[(service, username)]
 
 
-@pytest.fixture
-def con(tmp_path):
-    """Entidad de prueba recién creada."""
+@pytest.fixture(scope="session", autouse=True)
+def _escrituras_sin_esperar_al_disco():
     from cerengest import entidad
 
-    conexion, _ = entidad.crear_entidad(tmp_path, "prueba", "Entidad de prueba", "comunidad_bienes")
+    original = entidad._conectar
+
+    def conectar(ruta, clave):
+        conexion = original(ruta, clave)
+        conexion.execute("PRAGMA synchronous = OFF")
+        return conexion
+
+    entidad._conectar = conectar
+    yield
+    entidad._conectar = original
+
+
+@pytest.fixture(scope="session")
+def _plantillas(tmp_path_factory, _escrituras_sin_esperar_al_disco):
+    """Entidad vacía ya migrada y demo completa, creadas una vez. {nombre: (ruta, clave, recuperación)}."""
+    from cerengest import claves, entidad
+    from cerengest.demo import crear_demo
+
+    anterior = keyring.get_keyring()
+    keyring.set_keyring(AlmacenMemoria())
+    try:
+        carpeta = tmp_path_factory.mktemp("plantillas")
+        conexion, recuperacion_vacia = entidad.crear_entidad(
+            carpeta / "vacia", "prueba", "Entidad de prueba", "comunidad_bienes"
+        )
+        conexion.close()
+        conexion, recuperacion_demo = crear_demo(carpeta / "demo")
+        conexion.close()
+        return {
+            "prueba": (entidad.ruta_entidad(carpeta / "vacia", "prueba"), claves.leer_de_almacen("prueba"),
+                       recuperacion_vacia),
+            "demo": (entidad.ruta_entidad(carpeta / "demo", "demo"), claves.leer_de_almacen("demo"),
+                     recuperacion_demo),
+        }
+    finally:
+        keyring.set_keyring(anterior)
+
+
+def _abrir_copia(plantillas, nombre, carpeta):
+    """Copia la plantilla a `carpeta`, guarda su clave en el almacén de la prueba y la abre."""
+    from cerengest import claves, entidad
+
+    origen, clave, recuperacion = plantillas[nombre]
+    carpeta = Path(carpeta)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    destino = carpeta / origen.name
+    shutil.copyfile(origen, destino)
+    claves.guardar_en_almacen(nombre, clave)
+    return entidad.abrir_entidad(destino, clave), recuperacion
+
+
+@pytest.fixture
+def con(tmp_path, _plantillas, almacen_memoria):
+    """Entidad de prueba vacía (copia de la plantilla de la sesión)."""
+    conexion, _ = _abrir_copia(_plantillas, "prueba", tmp_path)
     yield conexion
     conexion.close()
+
+
+@pytest.fixture
+def copia_demo(_plantillas, almacen_memoria):
+    """Sustituto rápido de `crear_demo(carpeta)`: devuelve (conexión, clave de recuperación) de una copia."""
+    return lambda carpeta: _abrir_copia(_plantillas, "demo", carpeta)
 
 
 @pytest.fixture(autouse=True)

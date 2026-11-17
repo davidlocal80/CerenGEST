@@ -41,3 +41,6 @@ include = ["cerengest*"]
 testpaths = ["tests"]
 # Archivos temporales de las pruebas dentro del proyecto (no en la carpeta temporal del sistema)
 addopts = "--basetemp=.pytest_tmp -p no:cacheprovider"
+markers = [
+    "lenta: prueba de varios segundos (contraseñas, Word, tope del lector). Se salta con -m \"not lenta\".",
+]
