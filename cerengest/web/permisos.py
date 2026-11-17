@@ -136,6 +136,9 @@ _EXPEDIENTE_DE = {
     "id_proforma": "SELECT expediente_id FROM proformas WHERE id = ?",
     "id_documento": "SELECT expediente_id FROM documentos WHERE id = ?",
     "id_parte": "SELECT expediente_id FROM partes_horas WHERE id = ?",
+    "id_nota": "SELECT expediente_id FROM notas_expediente WHERE id = ?",
+    "id_adjunto": "SELECT n.expediente_id FROM notas_adjuntos a JOIN notas_expediente n ON n.id = a.nota_id"
+                  " WHERE a.id = ?",
 }
 _CAMPOS_EXPEDIENTE = ("expediente", "expediente_id")
 

@@ -162,3 +162,6 @@ table.superficies input[name*="concepto"] { width: 11em; }
 table.superficies .cerrado { display: block; font-size: 11px; margin-top: 2px; }
 table.superficies select[data-solo-rehabilitacion] { display: block; margin-top: 4px; }
 table.superficies select[data-solo-rehabilitacion][hidden], table.superficies .cerrado[hidden] { display: none; }
+
+/* Bloc de notas del expediente (P4) */
+.panel.nota.anulado > p { color: var(--suave); text-decoration: line-through; }

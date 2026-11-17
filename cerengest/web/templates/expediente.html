@@ -150,6 +150,53 @@
   </div>
 {% endif %}
 
+<h2 id="notas">Notas</h2>
+<details class="panel" {{ 'open' if not notas_e }}>
+  <summary>Añadir una nota (reunión, llamada, visita, correo…)</summary>
+  <form method="post" action="{{ url_for('expediente_notas', id_expediente=e.id) }}" enctype="multipart/form-data">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label>Fecha<input type="date" name="fecha" value="{{ hoy }}"></label>
+      <label>Qué es<select name="clase">{% for k, v in CLASES_NOTA.items() %}<option value="{{ k }}" {{ 'selected' if k == 'nota' }}>{{ v }}</option>{% endfor %}</select></label>
+      <label class="ancho">Texto<textarea name="texto" rows="3"></textarea></label>
+      <label class="ancho">Resumen de lo hablado <small class="sub">(si adjuntas un audio; la transcripción automática está pendiente)</small><textarea name="resumen" rows="2"></textarea></label>
+      <label class="ancho">Adjuntos <small class="sub">(fotos, PDF o audio; hasta 40 MB; se guardan en la carpeta Notas del expediente)</small>
+        <input type="file" name="adjuntos" multiple accept=".jpg,.jpeg,.png,.webp,.heic,.pdf,.mp3,.m4a,.wav,.ogg"></label>
+    </div>
+    <p><button class="primario">Guardar nota</button></p>
+  </form>
+</details>
+{% for n in notas_e %}
+<div class="panel nota{{ ' anulado' if n.anulada }}">
+  <p style="margin-top:0"><strong>{{ n.fecha | fecha }} · {{ CLASES_NOTA[n.clase] }}</strong>
+    {% if n.usuario_id %}<span class="sub">· {{ n.usuario_id }}</span>{% endif %}
+    {% if n.anulada %}<span class="etiqueta rechazado">anulada</span>{% endif %}</p>
+  {% if n.texto %}<p style="white-space:pre-wrap">{{ n.texto }}</p>{% endif %}
+  {% if n.resumen %}<p class="sub" style="white-space:pre-wrap">Resumen de lo hablado: {{ n.resumen }}</p>{% endif %}
+  {% if n.adjuntos %}<div class="fila" style="flex-wrap:wrap;gap:10px">
+    {% for a in n.adjuntos %}{% set url = url_for('expediente_nota_adjunto', id_adjunto=a.id) %}
+      {% if a.clase == 'imagen' and not a.archivo.lower().endswith('.heic') %}<a href="{{ url }}" target="_blank" rel="noopener"><img src="{{ url }}" alt="{{ a.archivo }}" style="max-height:120px;border-radius:6px"></a>
+      {% elif a.clase == 'audio' %}<span><audio controls preload="none" src="{{ url }}"></audio><br><span class="sub">{{ a.archivo }}</span></span>
+      {% else %}<a href="{{ url }}" target="_blank" rel="noopener">{{ a.archivo }}</a>{% endif %}
+    {% endfor %}</div>{% endif %}
+  <details><summary class="sub">Corregir o anular</summary>
+    <form method="post" action="{{ url_for('expediente_nota', id_nota=n.id) }}" enctype="multipart/form-data">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <div class="campos">
+        <label>Fecha<input type="date" name="fecha" value="{{ n.fecha }}"></label>
+        <label>Qué es<select name="clase">{% for k, v in CLASES_NOTA.items() %}<option value="{{ k }}" {{ 'selected' if k == n.clase }}>{{ v }}</option>{% endfor %}</select></label>
+        <label class="ancho">Texto<textarea name="texto" rows="3">{{ n.texto }}</textarea></label>
+        <label class="ancho">Resumen de lo hablado<textarea name="resumen" rows="2">{{ n.resumen or '' }}</textarea></label>
+        <label class="ancho">Añadir adjuntos<input type="file" name="adjuntos" multiple accept=".jpg,.jpeg,.png,.webp,.heic,.pdf,.mp3,.m4a,.wav,.ogg"></label>
+      </div>
+      <p>{% if not n.anulada %}<button>Guardar corrección</button>
+        <button class="enlace" name="accion" value="anular" data-confirmar="¿Anular esta nota? Se conserva tachada.">Anular</button>
+        {% else %}<button name="accion" value="recuperar">Recuperar</button>{% endif %}</p>
+    </form>
+  </details>
+</div>
+{% endfor %}
+
 {% if casillas.obra %}
 <h2 id="superficies">Superficies y usos</h2>
 <p class="sub" style="margin-top:-6px">Se escriben una sola vez, aquí: las usan la estimación del PEM, las estimaciones de horas y la

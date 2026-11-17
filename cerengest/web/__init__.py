@@ -599,8 +599,10 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                        WHERE et.expediente_id = ? ORDER BY et.papel""", (id_expediente,)).fetchall(),
                 version_vista=vista, diferencias=ficha_mod.diferencias(con, vista["id"]) if vista else [],
             )
+            from .. import notas as notas_mod
             from .. import superficies as sup_mod
 
+            contexto["notas_e"] = notas_mod.lista(con, id_expediente)
             filas_sup = sup_mod.filas(con, id_expediente)
             totales: dict = {}
             for f in filas_sup:
@@ -946,6 +948,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     fase2.registrar_pem(app, con, ejecutar, volver)
     fase2.registrar_costes_obras(app, con, ejecutar, volver)
     fase2.registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
+    from . import notas_web
+
+    notas_web.registrar(app, con, ejecutar, volver, carpeta_documentos)
     fase2.registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
     from . import presupuestos_web
 
