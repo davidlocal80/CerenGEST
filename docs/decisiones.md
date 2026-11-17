@@ -753,3 +753,60 @@ Rama `p03b-expediente` desde `p03-calculadora`. Esquemas **M33** y **M34**. Un c
 - **Confirmado por David (17/11/2026):** el colaborador solo consulta los datos generales (nivel 1).
 - **No verificado:** el enlace de VERI\*FACTU lleva a la página de la Sede con el acceso, no a la aplicación misma
   (pide certificado o Cl@ve): comprobar que David llega con un clic más.
+
+## P3C: superficies y usos una sola vez, PEM dentro del presupuesto y plazos por hitos (17/11/2026)
+
+Rama `p03c-superficies` desde `p03b-expediente`. Esquemas **M35** y **M36**. Un commit por tarea.
+
+- **Clasificación única** (`cerengest/superficies.py`). Cada fila de «Superficies y usos» del expediente
+  (`expediente_superficies`): tipología (`tipologias_edificio`, diez de partida, editables, con nave y equipamiento
+  separados), clase de superficie (distribuida, no distribuida, porches, garaje, piscina, urbanización de la
+  parcela), intervención (obra nueva, ampliación, reforma, rehabilitación con grado, demolición) y m². Los porches se
+  escriben con su superficie real y cuentan al 50 % (100 % si están cerrados por tres lados, criterio de Granada).
+  El grado solo aparece en las filas de rehabilitación. Uso y superficie construida de la ficha salen de aquí
+  (dejan de pedirse) y la ficha gana «Calidad». Correspondencias internas, una prueba por fila: estimación baja (uso ·
+  tipología · intervención), estimación alta (por la tipología principal y el nº de viviendas; nave, equipamiento y
+  residencial público no tienen equivalente y van solo con la baja), colegio (partidas de `pem.py`).
+- **M35** crea las filas de cada expediente desde su última estimación de PEM, su último presupuesto por superficies o
+  la ficha (uso + superficie construida); lo que no sabe clasificar lo marca «revisar» y el expediente lo avisa. Los
+  presupuestos guardados no cambian.
+- **Módulos de PEM por año** (`pem_modulos`, euros de 2025 × factor del año): distribuida 1.700, no distribuida y
+  porches 1.100, garaje 850, piscina 800, urbanización 150, demolición 100. Editables en «Calculadora y tarifas
+  anuales» junto a la mediana de las fuentes, con los coeficientes de tipología.
+- **PEM dentro del presupuesto** (modo «por PEM y superficies»): las filas del expediente se ven y se cambian ahí
+  mismo (al calcular o guardar se guardan en el expediente; el presupuesto guarda copia en `Entrada.superficies`).
+  Bloque «Estimación del PEM»: por fila, m² × módulo × coeficiente de tipología × intervención × calidad, con un
+  €/m² escrito solo para ese presupuesto; PEM que se usa (vacío = el estimado), que queda en la ficha al guardar;
+  tipología de la estimación alta deducida; comparación con el colegio (COACYLE o COAL según la obra) plegada. La
+  estimación alta usa la superficie construida (sin piscina ni urbanización). La pantalla aparte del PEM desaparece
+  (su dirección lleva a las superficies del expediente). «Costes de obras» usa la misma lista de tipologías.
+- **Hitos con plazo y horas (M36)** (`cerengest/hitos.py`). Fases de edificación decididas por David: provisión de
+  fondos 15 %, básico 25 %, ejecución 25 %, dirección de obra 25 %, liquidación 10 % (M36 las cambia solo si seguían
+  las de partida). Cada hito depende o no del estudio (por el nombre: dirección de obra, liquidación, recepción y
+  certificado final no; se puede cambiar) y, en el presupuesto, lleva semanas (desde la aceptación o el hito
+  anterior). Al aceptar: fecha prevista de los del estudio (la provisión de fondos, la de aceptación; sin semanas, sin
+  fecha) y horas de cada hito (documentación entre los del estudio con trabajo, según su %; dirección de obra entre
+  los de la obra). Desaparece el «plazo de entrega» único del presupuesto; la entrega propuesta es la del próximo
+  hito del estudio. En el expediente («Presupuestos y facturación») los hitos pendientes se corrigen (nombre, %,
+  importe, fecha, depende del estudio), se añaden y se quitan; aviso si no suman la base aceptada.
+- **Planificación por hitos.** Un encargo por hito pendiente del estudio con horas (menos lo apuntado, por orden) y
+  su fecha prevista como entrega (si no tiene, la del expediente). Pasado el último hito propio, el expediente deja
+  de planificarse, salvo que vaya «en paralelo» con horas por semana (entonces entra también la dirección de obra).
+  Las opciones del expediente (orden, no antes de, horas por semana) valen para todos sus hitos. Con «horas que
+  faltan» corregidas a mano se planifica como antes (un solo encargo).
+- **Cobros esperados** en Contabilidad → Resumen: hitos pendientes de los encargos por mes (6 meses) con su fecha
+  prevista o, si no, el fin de la planificación (en cursiva); atrasados en el mes actual; los de la obra aparte
+  («cuando avance la obra»). Base, IVA del presupuesto aceptado y total. P11 lo reutilizará.
+- Pruebas: 558 en la suite completa (522 al empezar). Nuevas: `test_superficies` (correspondencias, migración M35, PEM, módulos, pantallas),
+  `test_hitos` (reparto, fechas, aceptación, edición, M36, planificación por hitos, cobros esperados) y las de
+  `test_web` del presupuesto por superficies.
+- Comprobado en el navegador con la demo de pruebas: «Superficies y usos» del expediente, presupuesto nuevo de
+  E26_004 con la estimación del PEM y «Calcular», la planificación con una barra por hito y los cobros esperados.
+- **Pendiente de confirmar (valores puestos para que David los mire):** coeficientes de tipología (adosada 0,85;
+  plurifamiliar 0,75 y 0,72; residencial público 1,05; local 0,80; oficinas 0,90; nave 0,35; equipamiento 1,15),
+  factores de intervención (reforma × 0,6; rehabilitación completa 0,92, instalaciones y acabados 0,39, acabados 0,23,
+  energética 0,15) y de calidad (básica 0,85, media 1, alta 1,25). Los coeficientes se editan en la calculadora; los
+  factores de intervención y calidad están en `superficies.py`.
+- **No verificado:** la estimación alta da bastantes más horas que la baja en la vivienda de la demo (935 h frente a
+  389 h para 200 m² y 377.600 € de PEM); no se ha tocado (los coeficientes de las estimaciones son fijos), pero
+  conviene que David lo mire con un caso real.
