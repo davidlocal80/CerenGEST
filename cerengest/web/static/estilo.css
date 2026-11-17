@@ -125,3 +125,6 @@ button.peligro { color: var(--error); border-color: var(--error); background: va
 .usuario-actual { font-size: 12px; color: var(--suave); margin: -12px 0 16px; display: flex; gap: 6px; align-items: center; }
 .usuario-actual button.enlace { color: var(--acento); font-size: 12px; }
 main.entrada { max-width: 520px; margin: 40px auto; }
+/* Formularios de un módulo con solo consulta (P2): se ven los datos, no se puede enviar nada */
+fieldset.consulta { border: none; margin: 0; padding: 0; min-width: 0; }
+fieldset.consulta button, fieldset.consulta input[type="submit"] { display: none; }

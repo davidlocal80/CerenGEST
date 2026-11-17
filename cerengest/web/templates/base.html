@@ -19,12 +19,13 @@
     </form>
     {% endif %}
     <div class="areas">
-      {% for area, opciones in AREAS %}
-      <a href="{{ url_for(opciones[0][1]) }}" class="{{ 'activo' if area == area_activa }}">{{ area }}</a>
+      {% for area, opciones in menu %}
+      {% set primera = (opciones | selectattr("1") | first) %}
+      <a href="{{ url_for(primera[1]) }}" class="{{ 'activo' if area == area_activa }}">{{ area }}</a>
       {% endfor %}
     </div>
     <div class="menu">
-      {% for area, opciones in AREAS if area == area_activa %}
+      {% for area, opciones in menu if area == area_activa %}
       {% for etiqueta, endpoint, _, nota in opciones %}
       {% if endpoint %}<a href="{{ url_for(endpoint) }}" class="{{ 'activo' if etiqueta == opcion_activa }}">{{ etiqueta }}</a>
       {% else %}<span>{{ etiqueta }} <small>({{ nota }})</small></span>{% endif %}

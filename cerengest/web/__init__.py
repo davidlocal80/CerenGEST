@@ -153,12 +153,25 @@ def opcion_activa(endpoint: str | None) -> str | None:
     return activa
 
 
+def menu_para(niveles: dict[str, int]) -> list:
+    """AREAS con solo las opciones que el usuario puede ver (nivel ≥ 1); sin las áreas que se quedan vacías."""
+    from .permisos import libre, modulo_de
+
+    menu = []
+    for area, opciones in AREAS:
+        visibles = [o for o in opciones
+                    if o[1] is None or libre(o[1]) or niveles.get(modulo_de(o[1]) or "", 0) >= 1]
+        if any(o[1] for o in visibles):
+            menu.append((area, visibles))
+    return menu
+
+
 def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None = None,
               carpeta_copias: Path | None = None, carpeta_exportaciones: Path | None = None,
               carpeta_plantillas: Path | None = None, carpeta_documentos: Path | None = None,
               carpeta_recibidos: Path | None = None, exigir_sesion: bool = True) -> Flask:
     from ..demo import ID_DEMO
-    from . import seguridad, sesion
+    from . import permisos, seguridad, sesion
 
     if not exigir_sesion and entidad.info(con).id != ID_DEMO:
         raise ValueError("Solo la demo se puede abrir sin sesión (exigir_sesion=False).")
@@ -191,6 +204,10 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         fuera = app.config["COMPROBAR_SESION"]()
         if fuera is not None:
             return fuera
+        # Permisos por módulo (cerrado por defecto). Una ruta que no existe sigue su camino (404).
+        if request.endpoint and not permisos.permitido(con, bd.usuario_actual.get(), request.endpoint,
+                                                      request.method):
+            abort(403)
         if request.method == "POST":
             # Un formulario de otra página (aunque sea del mismo equipo) no puede enviar aquí.
             if not seguridad.origen_valido():
@@ -212,11 +229,37 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     @app.context_processor
     def comunes():
         usuario = bd.usuario_actual.get()
-        return {"token": token, "info": entidad.info(con), "usuario": us.obtener(con, usuario) if usuario else None, "seccion": request.endpoint or "", "AREAS": AREAS,
+        niveles = us.permisos(con, usuario) if usuario else {m: 0 for m in us.MODULOS}
+        modulo = permisos.modulo_de(request.endpoint)
+        return {"token": token, "info": entidad.info(con), "usuario": us.obtener(con, usuario) if usuario else None,
+                "menu": menu_para(niveles), "niveles": niveles, "es_socio": us.es_socio(con, usuario),
+                "puede": lambda m, nivel=2: niveles.get(m, 0) >= nivel,
+                "puede_editar": modulo is None or niveles.get(modulo, 0) >= 2, "seccion": request.endpoint or "", "AREAS": AREAS,
                 "area_activa": area_de(request.endpoint), "opcion_activa": opcion_activa(request.endpoint),
                 "TIPOS_IDENTIFICADOR": nifmod.TIPOS_IDENTIFICADOR,
                 # Lo escrito en un formulario que ha fallado (para no perderlo) y la casilla que hay que corregir
                 "previo": g.get("previo") or {}, "campo_error": g.get("campo_error")}
+
+    @app.after_request
+    def formularios_solo_consulta(respuesta):
+        usuario = bd.usuario_actual.get()
+        if (not usuario or respuesta.direct_passthrough or respuesta.status_code != 200
+                or not respuesta.mimetype == "text/html"):
+            return respuesta
+        adaptador = app.url_map.bind("127.0.0.1")
+
+        def resolver(ruta):
+            try:
+                return adaptador.match(ruta, method="POST")[0]
+            except HTTPException:
+                return None
+
+        cuerpo = respuesta.get_data(as_text=True)
+        nuevo = permisos.desactivar_formularios(
+            cuerpo, request.path, resolver, lambda ep: ep is None or permisos.permitido(con, usuario, ep, "POST"))
+        if nuevo != cuerpo:
+            respuesta.set_data(nuevo)
+        return respuesta
 
     def volver(destino: str | None = None):
         if destino:
@@ -259,25 +302,38 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     # --- Inicio ---
     @app.get("/")
     def inicio():
-        por_estado = dict(con.execute("SELECT estado, count(*) FROM expedientes GROUP BY estado").fetchall())
-        resumen = {
-            "sin_respuesta": len(presupuestos_mod.pendientes_respuesta(con, 15)),
-            "clientes": con.execute("SELECT count(*) FROM terceros WHERE es_cliente = 1 AND baja = 0").fetchone()[0],
-            "expedientes": sum(por_estado.values()),
-            "por_estado": por_estado,
-            "bancos": cont.saldo(con, "572"),
-            "pendiente_cobro": cont.saldo(con, "430"),
-            "cambios_sin_enviar": con.execute("SELECT count(*) FROM sync_cambios").fetchone()[0],
-            "facturas_faltan": len(recurrentes.faltan(con)),
-            "recibidos_pendientes": con.execute("SELECT count(*) FROM documentos_recibidos"
-                                                " WHERE estado = 'pendiente'").fetchone()[0],
-        }
-        recientes = con.execute(
-            """SELECT e.*, t.nombre AS cliente FROM expedientes e LEFT JOIN terceros t ON t.id = e.cliente_id
-               ORDER BY e.creado DESC LIMIT 5"""
-        ).fetchall()
-        lista_copias = copias.listar(carpeta_copias, entidad.info(con).id) if carpeta_copias else []
-        return render_template("inicio.html", resumen=resumen, recientes=recientes, recuperacion=bool(estado.get("recuperacion")),
+        # Solo lo de los módulos permitidos (un colaborador no ve saldos de bancos ni cobros pendientes).
+        usuario = bd.usuario_actual.get()
+        puede = us.permisos(con, usuario)
+        filtro, params = us.filtro_expedientes(con, usuario)
+        resumen = {}
+        recientes = []
+        if puede["expedientes"]:
+            por_estado = dict(con.execute("SELECT estado, count(*) FROM expedientes e WHERE 1 = 1" + filtro
+                                          + " GROUP BY estado", params).fetchall())
+            resumen.update(expedientes=sum(por_estado.values()), por_estado=por_estado)
+            recientes = con.execute(
+                """SELECT e.*, t.nombre AS cliente FROM expedientes e LEFT JOIN terceros t ON t.id = e.cliente_id
+                   WHERE 1 = 1""" + filtro + " ORDER BY e.creado DESC LIMIT 5", params).fetchall()
+        if puede["clientes"]:
+            resumen["clientes"] = con.execute("SELECT count(*) FROM terceros WHERE es_cliente = 1 AND baja = 0"
+                                              ).fetchone()[0]
+        if puede["honorarios"]:
+            visibles = us.expedientes_visibles(con, usuario)
+            resumen["sin_respuesta"] = len([p for p in presupuestos_mod.pendientes_respuesta(con, 15)
+                                            if visibles is None or p["expediente_id"] in visibles])
+        if puede["contabilidad"]:
+            resumen.update(
+                bancos=cont.saldo(con, "572"), pendiente_cobro=cont.saldo(con, "430"),
+                facturas_faltan=len(recurrentes.faltan(con)),
+                recibidos_pendientes=con.execute("SELECT count(*) FROM documentos_recibidos"
+                                                 " WHERE estado = 'pendiente'").fetchone()[0])
+        socio = us.es_socio(con, usuario)
+        if socio:
+            resumen["cambios_sin_enviar"] = con.execute("SELECT count(*) FROM sync_cambios").fetchone()[0]
+        lista_copias = copias.listar(carpeta_copias, entidad.info(con).id) if (carpeta_copias and socio) else []
+        return render_template("inicio.html", resumen=resumen, recientes=recientes,
+                               recuperacion=bool(estado.get("recuperacion")) and socio,
                                copias=lista_copias, carpeta_copias=carpeta_copias)
 
     @app.post("/copias/ahora")

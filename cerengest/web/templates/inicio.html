@@ -11,11 +11,11 @@
 <p class="sub">Entidad «{{ info.id }}» · {{ info.tipo | opcion }}{% if info.id == 'demo' %} · datos inventados para probar{% endif %}</p>
 
 <div class="rejilla">
-  <div class="cifra"><div class="et">Clientes</div><div class="val">{{ resumen.clientes }}</div></div>
-  <div class="cifra"><div class="et">Expedientes</div><div class="val">{{ resumen.expedientes }}</div>
-    <div class="et">{% for est, n in resumen.por_estado.items() %}{{ ETIQUETAS_ESTADO[est] }}: {{ n }}{{ " · " if not loop.last }}{% endfor %}</div></div>
-  <div class="cifra"><div class="et">Saldo en bancos</div><div class="val">{{ resumen.bancos | euros }}</div></div>
-  <div class="cifra"><div class="et">Pendiente de cobro</div><div class="val">{{ resumen.pendiente_cobro | euros }}</div></div>
+  {% if 'clientes' in resumen %}<div class="cifra"><div class="et">Clientes</div><div class="val">{{ resumen.clientes }}</div></div>{% endif %}
+  {% if 'expedientes' in resumen %}<div class="cifra"><div class="et">Expedientes</div><div class="val">{{ resumen.expedientes }}</div>
+    <div class="et">{% for est, n in resumen.por_estado.items() %}{{ ETIQUETAS_ESTADO[est] }}: {{ n }}{{ " · " if not loop.last }}{% endfor %}</div></div>{% endif %}
+  {% if 'bancos' in resumen %}<div class="cifra"><div class="et">Saldo en bancos</div><div class="val">{{ resumen.bancos | euros }}</div></div>
+  <div class="cifra"><div class="et">Pendiente de cobro</div><div class="val">{{ resumen.pendiente_cobro | euros }}</div></div>{% endif %}
 </div>
 
 {% if resumen.facturas_faltan or resumen.recibidos_pendientes %}
@@ -29,6 +29,7 @@
   <a href="{{ url_for('presupuestos') }}">Ver cuáles</a></div>
 {% endif %}
 
+{% if 'expedientes' in resumen %}
 <h2>Últimos expedientes</h2>
 <div class="tabla"><table>
   <tr><th>Código</th><th>Título</th><th>Cliente</th><th>Estado</th></tr>
@@ -37,7 +38,9 @@
       <td>{{ e.cliente or "" }}</td><td><span class="etiqueta {{ e.estado }}">{{ ETIQUETAS_ESTADO[e.estado] }}</span></td></tr>
   {% endfor %}
 </table></div>
+{% endif %}
 
+{% if es_socio %}
 <h2>Copias de seguridad</h2>
 <div class="panel">
   {% if copias %}
@@ -56,4 +59,5 @@
 
 <h2>Sincronización</h2>
 <p class="sub">Esta entidad de prueba no está conectada a Dropbox. Cambios registrados pendientes de enviar: {{ resumen.cambios_sin_enviar }}.</p>
+{% endif %}
 {% endblock %}

@@ -782,7 +782,7 @@ def test_error_inesperado_se_anota_sin_datos(tmp_path, copia_demo, monkeypatch, 
 
     datos_de_la_base = "NIF 12345678Z, importe 1.234,56"
 
-    @app.get("/prueba-de-error")
+    @app.get("/prueba-de-error", endpoint="expediente_prueba_de_error")   # toda ruta declara módulo
     def prueba_de_error():
         raise RuntimeError(datos_de_la_base)
 
