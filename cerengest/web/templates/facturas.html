@@ -4,6 +4,8 @@
 <h1>Facturas emitidas</h1>
 <p class="sub">Las facturas se emiten en la aplicación VERI*FACTU de la AEAT. Aquí están las apuntadas en la contabilidad,
   con lo cobrado y la proforma a la que sustituyen, y lo que falta por facturar.</p>
+<p><a class="boton" href="{{ url_verifactu }}" target="_blank" rel="noopener noreferrer"><button type="button" class="primario">Abrir la aplicación de facturación de la AEAT ↗</button></a>
+  <span class="sub">se abre en otra pestaña; entra con tu certificado o Cl@ve. CerenGEST no envía nada.</span></p>
 
 {% if r.proformas_cobradas or r.anticipos %}
 <div class="aviso importante">

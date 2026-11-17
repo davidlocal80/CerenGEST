@@ -25,7 +25,12 @@ MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto
          "noviembre", "diciembre")
 DATOS_ESTUDIO = ("nombre", "nif", "direccion", "cp", "municipio", "provincia", "telefono", "email", "web", "iban",
                  # Para los modelos de la AEAT (fase 8)
-                 "iae", "contacto_fiscal", "representante_nif", "representante_nombre")
+                 "iae", "contacto_fiscal", "representante_nif", "representante_nombre",
+                 # Enlace a la aplicación de facturación de la AEAT (P3B)
+                 "url_verifactu")
+# Página de la Sede de la AEAT con el acceso a su aplicación gratuita de facturación (comprobada el 17/11/2026).
+URL_VERIFACTU = ("https://sede.agenciatributaria.gob.es/Sede/ayuda/consultas-informaticas/"
+                 "presentacion-declaraciones-ayuda-tecnica/aplicacion-gratuita-verifactu-aeat.html")
 
 
 # --- Formatos -------------------------------------------------------------------------
@@ -79,6 +84,9 @@ def guardar_datos_estudio(con, **datos) -> None:
             datos["nif"] = nif.validar(datos["nif"]).valor
         except nif.NifInvalido as exc:
             raise DatoInvalido(f"NIF del estudio: {exc}") from exc
+    if (datos.get("url_verifactu") or "").strip() and not datos["url_verifactu"].strip().startswith("https://"):
+        raise DatoInvalido("La dirección de la aplicación de facturación tiene que empezar por https://.",
+                           campo="url_verifactu")
     if "nombre" in datos and not (datos["nombre"] or "").strip():
         raise DatoInvalido("El nombre del estudio es obligatorio.")
     with transaccion(con):

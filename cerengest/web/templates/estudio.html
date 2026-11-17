@@ -20,6 +20,8 @@
       <small class="sub">la «persona con quien relacionarse» de las declaraciones informativas</small></label>
     <label>NIF del representante<input name="representante_nif" value="{{ estudio.representante_nif or '' }}"></label>
     <label>Representante<input name="representante_nombre" value="{{ estudio.representante_nombre or '' }}" placeholder="Apellido1 Apellido2 Nombre"></label>
+    <label class="ancho">Aplicación de facturación de la AEAT (dirección)<input name="url_verifactu" value="{{ estudio.url_verifactu or '' }}"
+      placeholder="vacío = la página de la AEAT de la aplicación gratuita VERI*FACTU"></label>
   </div>
   <p><button class="primario">Guardar</button></p>
 </form>

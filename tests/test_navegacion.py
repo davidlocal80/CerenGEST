@@ -55,3 +55,15 @@ def test_una_operacion_no_vuelve_fuera_de_la_aplicacion(web):
     r = c.post("/contabilidad/operacion/gasto_factura", headers=H,
                data={"_token": token, "accion": "apuntar", "_volver": "/contabilidad/movimientos?x=1", **datos})
     assert r.headers["Location"].endswith("/contabilidad/movimientos?x=1")
+
+
+def test_enlace_a_la_aplicacion_de_facturacion_de_la_aeat(web):
+    from cerengest import documentos as docs
+
+    c, con, token, e = web
+    html = c.get("/contabilidad/facturas", headers=H).get_data(as_text=True)
+    assert docs.URL_VERIFACTU in html and 'target="_blank"' in html
+    docs.guardar_datos_estudio(con, url_verifactu="https://sede.agenciatributaria.gob.es/otra")
+    assert "https://sede.agenciatributaria.gob.es/otra" in c.get("/contabilidad/facturas", headers=H).get_data(as_text=True)
+    with pytest.raises(Exception, match="https://"):
+        docs.guardar_datos_estudio(con, url_verifactu="javascript:alert(1)")

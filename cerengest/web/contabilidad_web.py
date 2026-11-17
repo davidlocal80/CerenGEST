@@ -268,7 +268,11 @@ def registrar(app, con, ejecutar, volver):
             abort(404)
         expedientes = con.execute("SELECT id, codigo, titulo FROM expedientes WHERE estado IN ('encargo', 'presupuesto')"
                                   " ORDER BY codigo DESC").fetchall()
+        from .. import documentos as docs_mod
+
+        url_verifactu = docs_mod.datos_estudio(con).get("url_verifactu") or docs_mod.URL_VERIFACTU
         return render_template("facturas.html", r=fac.resumen(con, anio), anio=anio, expedientes=expedientes,
+                               url_verifactu=url_verifactu,
                                anios=range(hoy.year, hoy.year - 6, -1), clave_extension=aeat.clave(con))
 
     @app.get("/proformas/nueva")
