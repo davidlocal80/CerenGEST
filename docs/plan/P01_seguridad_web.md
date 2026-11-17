@@ -117,4 +117,9 @@ Usuarios y contraseñas (P2). Cifrado y sincronización (P5–P6). Rediseño vis
 
 ## Ideas para después
 
+- Cambiar los minutos de inactividad desde la pantalla «Este equipo» (hoy solo se ven; se cambian en `equipo.json`,
+  sección `web`).
+- Que el acceso directo y el instalador (P16) arranquen con `python -P` o desde un lanzador, para que nunca se cargue
+  un paquete `cerengest` de la carpeta actual.
+
 (vacío)

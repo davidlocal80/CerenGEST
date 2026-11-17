@@ -107,9 +107,21 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 - Rutas y funciones en español (`/expedientes/<id>/ficha`). Acciones con `ejecutar(funcion, ..., ok="Mensaje.")`
   y después `volver()` o `redirect`. Tras un error, la pantalla se repinta con lo escrito.
 - Nunca `|safe` ni HTML construido a mano con datos. En JavaScript, `textContent`; si hay que montar HTML, escapar.
-- Archivos que entran: lista cerrada de extensiones, tamaño máximo, nombre de destino generado por el programa (no
-  el que trae el archivo) y comprobación de que la ruta final queda dentro de su carpeta (`resolve()` y `parents`).
-- Archivos que salen al navegador: como descarga (`as_attachment=True`) salvo PDF e imágenes.
+- **Ningún JavaScript en las plantillas** (desde P1 la política de seguridad lo bloquea): ni `<script>` sin `src`
+  ni `onclick`/`onchange`/`onsubmit`. El código de una pantalla va en `static/<pantalla>.js`, cargado con
+  `{% block scripts %}`; los datos que necesite, en atributos `data-*`. Para lo habitual hay atributos atendidos
+  por `formularios.js`: `data-enviar-al-cambiar` (filtros) y `data-confirmar="¿…?"` (en un formulario o un botón).
+- Toda la web exige sesión (P1): en las pruebas, crear la aplicación y entrar con la fixture `entrar(app)`.
+  `exigir_sesion=False` solo se admite con la demo.
+- Archivos que entran: lista cerrada de extensiones, tamaño máximo (40 MB por petición), nombre de destino
+  generado por el programa (no el que trae el archivo) y ruta final con `rutas.dentro_de(carpeta, relativa)`.
+- Toda ruta o nombre de archivo que venga de la base (o de otro equipo) pasa por `rutas.dentro_de` o
+  `rutas.nombre_simple` antes de abrir, servir, mover o borrar nada.
+- Excel: escribir filas con `excel.anadir_fila(hoja, valores)`, nunca `hoja.append`, para que un texto con «=» no
+  se guarde como fórmula.
+- Archivos que salen al navegador: como descarga (`as_attachment=True`) salvo PDF e imágenes, y con la cabecera
+  `Content-Security-Policy: sandbox`. Si una pantalla los enseña en un `<iframe>`, su ruta va en
+  `seguridad.EN_MARCO_PROPIO`.
 - Una opción nueva del menú se añade en `AREAS` con sus prefijos de ruta y, desde P2, con su módulo de permisos.
 - Estilo visual: el de `estilo.css` (paneles, tablas, `class="sub"`, `class="num"`). No rediseñar: David traerá
   bocetos.

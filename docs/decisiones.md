@@ -458,3 +458,41 @@ Rama `p00-higiene`. Sin cambios de esquema (sigue en M30). 396 pruebas.
   `D:\CerenGEST\copias` (configurada en «Este equipo»), con las copias de datos y la copia semanal del código. Así
   las copias ya están en un disco distinto del de los datos.
 - La copia antigua del proyecto sigue en `D:\CerenGEST` hasta que David diga qué hacer con ella; no se trabaja allí.
+
+## P1: seguridad de la web local (17/11/2026)
+Rama `p01-seguridad-web` (desde `p00-higiene`). Sin cambios de esquema (sigue en M30).
+- **Sesión de arranque** (`web/sesion.py`): sin sesión, toda pantalla da 403 («Abre CerenGEST desde su acceso
+  directo»); solo quedan libres `static/`, `/entrar` y la API de la extensión (que tiene su clave). El arranque
+  abre el navegador en `/entrar?c=<código de un solo uso>`; con `--sin-navegador`, imprime esa dirección. Cookie
+  `HttpOnly`, `SameSite=Strict`, con un nombre distinto en cada arranque (las cookies no distinguen puertos).
+- **Volver a entrar:** el arranque deja `%APPDATA%\CerenGEST\instancia-<entidad>.json` (puerto, pid, clave de
+  reentrada). Un segundo arranque de la misma entidad no levanta otra: pide un código a la viva
+  (`POST /entrar/nuevo`) y abre el navegador. Si no responde, el archivo se trata como huérfano y se borra. No se usa
+  `os.kill(pid, 0)`, que en Windows envía un Ctrl+C.
+- **Inactividad:** 120 minutos por defecto (`equipo.json`, sección `web`, `minutos_inactividad`; 0 = nunca).
+  *Pendiente de confirmar por David.*
+- Solo la demo admite `exigir_sesion=False` (la de `.claude/pruebas`).
+- **Cabeceras** (`web/seguridad.py`): CSP sin scripts en línea, `nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: same-origin` y `no-store` fuera de `static/`. El visor de la bandeja enseña los archivos en
+  un marco propio (`frame-ancestors 'self'` solo en esa ruta).
+- **JavaScript fuera de las plantillas:** 5 `<script>` pasan a `static/calculadora.js`, `calculadora_config.js`,
+  `diario.js` y `expedientes.js`; los 24 `on…=` pasan a `data-enviar-al-cambiar`, `data-confirmar` y atributos
+  propios de la calculadora.
+- **Peticiones:** un `POST` con `Origin` ajeno da 403; `volver()` solo regresa a páginas propias; más de 40 MB da 413.
+- **Un `GET` no escribe:** la bandeja se ordena por trimestres al arrancar y al «Recoger»; la clave de la extensión
+  se crea al arrancar (`aeat.asegurar_clave`; `aeat.clave` solo lee); la clave de recuperación de una entidad nueva
+  tiene su pantalla (`/clave-de-recuperacion`) y se olvida con «Ya la he guardado». Prueba que recorre todos los `GET`.
+- **Archivos:** `rutas.dentro_de` y `rutas.nombre_simple` para documentos de expediente (también la carpeta por
+  código), recibidos y extractos. «Abrir» solo abre `.docx .doc .odt .pdf .xlsx`. La bandeja enseña en línea solo
+  PDF e imágenes; el resto se descarga; todo con `CSP: sandbox`. Comprobado en el navegador que el visor de PDF sigue
+  funcionando con `sandbox`.
+- **Excel:** `excel.anadir_fila` en la exportación y en los dos informes de migración: «=…» se guarda como texto.
+- **Lector con Claude Code:** trabaja sobre una copia en una carpeta temporal vacía que se borra al terminar.
+- **API de la extensión:** `no-store` y sin cabeceras CORS, fijado con prueba.
+- «Este equipo» explica desde dónde se entra, la inactividad y contra qué protege y contra qué no.
+- Comprobado con el servidor real: `curl http://127.0.0.1:8765/` da 403; el código de entrada abre sesión una sola
+  vez; la reentrada funciona; bancos, recibidos, modelos, expediente, calculadora y diario sin errores en la consola.
+- **No verificado:** la extensión de Chrome rellenando una proforma en la aplicación de la AEAT (necesita la
+  extensión instalada y la sede). Pasos: abrir CerenGEST, Facturas emitidas → copiar la clave en la extensión →
+  abrir la aplicación de facturación de la AEAT → «Rellenar desde CerenGEST». La API que usa sigue respondiendo
+  igual (pruebas de `test_web` y `test_seguridad_web`).
