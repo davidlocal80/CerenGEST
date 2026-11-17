@@ -979,30 +979,32 @@ def guardar_informe(r: Resultado, destino: Path | str) -> Path:
     from openpyxl import Workbook
     from openpyxl.styles import Font
 
+    from .excel import anadir_fila
+
     destino = Path(destino)
     libro = Workbook()
     h = libro.active
     h.title = "Comparación"
-    h.append(["Qué", "Excel (€)", "CerenGEST (€)", "Diferencia (€)"])
+    anadir_fila(h, ["Qué", "Excel (€)", "CerenGEST (€)", "Diferencia (€)"])
     for que, excel, nuestro in r.comparacion:
-        h.append([que, None if excel is None else excel / 100, nuestro / 100,
-                  None if excel is None else (nuestro - excel) / 100])
+        anadir_fila(h, [que, None if excel is None else excel / 100, nuestro / 100,
+                        None if excel is None else (nuestro - excel) / 100])
     h.column_dimensions["A"].width = 70
     d = libro.create_sheet("Dudas")
-    d.append(["Categoría", "Fila Excel", "Fecha", "Concepto", "Importe (€)", "Por qué", "Qué he hecho", "Decisión"])
+    anadir_fila(d, ["Categoría", "Fila Excel", "Fecha", "Concepto", "Importe (€)", "Por qué", "Qué he hecho", "Decisión"])
     for x in sorted(r.dudas, key=lambda x: (list(CATEGORIAS).index(x.categoria), x.fecha or "", x.fila)):
-        d.append([CATEGORIAS[x.categoria], x.fila or "", x.fecha, x.concepto, x.importe / 100, x.motivo, x.hecho, ""])
+        anadir_fila(d, [CATEGORIAS[x.categoria], x.fila or "", x.fecha, x.concepto, x.importe / 100, x.motivo, x.hecho, ""])
     for col, ancho in zip("ABCDEFGH", (40, 10, 11, 45, 12, 70, 60, 30)):
         d.column_dimensions[col].width = ancho
     n = libro.create_sheet("Criterios")
-    n.append(["Criterio aplicado"])
+    anadir_fila(n, ["Criterio aplicado"])
     for nota in r.notas:
-        n.append([nota])
+        anadir_fila(n, [nota])
     n.column_dimensions["A"].width = 140
     s = libro.create_sheet("Resumen")
-    s.append(["Concepto", "Cantidad"])
+    anadir_fila(s, ["Concepto", "Cantidad"])
     for k, v in r.contadores.items():
-        s.append([k, v])
+        anadir_fila(s, [k, v])
     s.column_dimensions["A"].width = 60
     for hoja in libro.worksheets:
         for celda in hoja[1]:

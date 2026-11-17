@@ -302,19 +302,21 @@ def guardar_informe(inf: Informe, destino: Path | str) -> Path:
     from openpyxl import Workbook
     from openpyxl.styles import Font
 
+    from .excel import anadir_fila
+
     destino = Path(destino)
     libro = Workbook()
     hoja = libro.active
     hoja.title = "Resumen"
-    hoja.append(["Concepto", "Cantidad"])
+    anadir_fila(hoja, ["Concepto", "Cantidad"])
     for k, v in inf.contadores.items():
-        hoja.append([k, v])
+        anadir_fila(hoja, [k, v])
     hoja.column_dimensions["A"].width = 60
     avisos = libro.create_sheet("Avisos")
-    avisos.append(["Nivel", "Hoja", "Referencia", "Aviso", "Revisado"])
+    anadir_fila(avisos, ["Nivel", "Hoja", "Referencia", "Aviso", "Revisado"])
     orden = sorted(inf.avisos, key=lambda a: (a.nivel != "revisar", a.hoja, a.ref))
     for a in orden:
-        avisos.append([a.nivel, a.hoja, a.ref, a.mensaje, ""])
+        anadir_fila(avisos, [a.nivel, a.hoja, a.ref, a.mensaje, ""])
     for h in (hoja, avisos):
         for celda in h[1]:
             celda.font = Font(bold=True)

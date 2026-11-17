@@ -222,6 +222,8 @@ def importar_exportacion(origen: Path | str, contrasena: str, carpeta_local: Pat
 def exportar_excel(con, destino: Path | str) -> Path:
     """Todas las tablas de negocio en un Excel, sin cifrar. ¡Guárdalo con cuidado!"""
     from openpyxl import Workbook
+
+    from .excel import anadir_fila
     from openpyxl.utils import get_column_letter
 
     destino = Path(destino)
@@ -231,9 +233,9 @@ def exportar_excel(con, destino: Path | str) -> Path:
         hoja = libro.create_sheet(tabla[:31])
         cur = con.execute(f"SELECT * FROM {tabla}")
         columnas = [d[0] for d in cur.description]
-        hoja.append(columnas)
+        anadir_fila(hoja, columnas)
         for fila in cur:
-            hoja.append([fila[c] for c in columnas])
+            anadir_fila(hoja, [fila[c] for c in columnas])
         hoja.freeze_panes = "A2"
         for i, col in enumerate(columnas, start=1):
             hoja.column_dimensions[get_column_letter(i)].width = max(10, min(40, len(col) + 4))
