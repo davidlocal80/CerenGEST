@@ -130,12 +130,12 @@
   <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="anio" value="{{ anio }}">
   <input type="hidden" name="ver" value="{{ cat_sel }}"></form>
 <div class="tabla"><table>
-  <tr><th>Categoría</th><th>Tarea</th><th>Unidad</th><th class="num">h fijas</th><th class="num">h / unidad</th><th>Nota</th><th></th></tr>
+  <tr><th>Categoría</th><th>Tarea</th><th>Unidad</th><th class="num">Horas fijas</th><th class="num">Horas por unidad</th><th>Nota</th><th></th></tr>
   {% for x in visibles %}{% set f = 't-' ~ x.id %}
   <tr>
     <td><select form="{{ f }}" name="categoria"><option value="">Común</option>
       {% for k in categorias %}<option value="{{ k.codigo }}" {{ 'selected' if x.categoria == k.codigo }}>{{ k.nombre }}</option>{% endfor %}</select></td>
-    <td><input form="{{ f }}" name="nombre" value="{{ x.nombre }}" style="width:100%" aria-label="Tarea"></td>
+    <td><input form="{{ f }}" name="nombre" value="{{ x.nombre }}" size="36" aria-label="Tarea"></td>
     <td><input form="{{ f }}" name="unidad" value="{{ x.unidad }}" size="10" placeholder="fija" aria-label="Unidad"></td>
     <td class="num"><input form="{{ f }}" name="horas_fijas" value="{{ x.horas_fijas | numero }}" size="4" style="text-align:right" aria-label="Horas fijas"></td>
     <td class="num"><input form="{{ f }}" name="horas_unidad" value="{{ x.horas_unidad | numero if x.horas_unidad }}" size="4" style="text-align:right" aria-label="Horas por unidad"></td>
@@ -148,7 +148,7 @@
   <tr>
     <td><select form="t-nueva" name="categoria"><option value="">Común</option>
       {% for k in categorias %}<option value="{{ k.codigo }}" {{ 'selected' if cat_sel == k.codigo }}>{{ k.nombre }}</option>{% endfor %}</select></td>
-    <td><input form="t-nueva" name="nombre" placeholder="Nueva tarea" style="width:100%" aria-label="Nueva tarea"></td>
+    <td><input form="t-nueva" name="nombre" placeholder="Nueva tarea" size="36" aria-label="Nueva tarea"></td>
     <td><input form="t-nueva" name="unidad" size="10" placeholder="fija" aria-label="Unidad de la nueva tarea"></td>
     <td class="num"><input form="t-nueva" name="horas_fijas" size="4" style="text-align:right" aria-label="Horas fijas de la nueva tarea"></td>
     <td class="num"><input form="t-nueva" name="horas_unidad" size="4" style="text-align:right" aria-label="Horas por unidad de la nueva tarea"></td>
