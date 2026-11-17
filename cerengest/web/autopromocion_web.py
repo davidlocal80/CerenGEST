@@ -25,11 +25,12 @@ ETIQUETAS = {
     "registro": "Registro de la propiedad (€)", "decenal_pct": "Seguro decenal (% del PEM)",
     "ajd_obra_pct": "AJD de obra nueva (% del PEM)", "para_vender": "Se quiere vender (suma decenal y AJD)",
     "sup_distribuida": "Superficie distribuida (m²)", "sup_no_distribuida": "No distribuida, garaje y ½ porches (m²)",
-    "modulo_virtual": "Módulo para presupuesto (€/m²)", "no_distribuida_pct": "La no distribuida cuenta al (%)",
+    "modulo_virtual": "Módulo para presupuesto (€/m²)", "base_pem": "Sale de", "no_distribuida_pct": "La no distribuida cuenta al (%)",
 }
 GRUPOS = [("Parcela", ["parcela_precio", "itp_pct", "vendedor_empresa", "iva_parcela_pct", "ajd_parcela_pct", "notaria"]),
           ("Ejecución", ["pem", "iva_obra_pct"]),
-          ("PEM «virtual»", ["sup_distribuida", "sup_no_distribuida", "no_distribuida_pct", "modulo_virtual"]),
+          ("PEM «virtual» (base de la licencia y de los honorarios en %)",
+           ["base_pem", "sup_distribuida", "sup_no_distribuida", "no_distribuida_pct", "modulo_virtual"]),
           ("Honorarios", ["proyecto_importe", "do_importe", "proyecto_pct", "do_pct", "de_pct", "css_pct", "geotecnico", "oct",
                           "iva_honorarios_pct"]),
           ("Tasas, licencias y gestiones", ["licencia_pct", "luz", "agua", "registro", "decenal_pct", "ajd_obra_pct",
@@ -45,7 +46,8 @@ def registrar(app, con, ejecutar, volver, carpeta_plantillas=None, carpeta_docum
                  for k, v in ap.PARTIDA.items()}
         # las fases de cobro y el presupuesto de origen se leen otra vez del expediente (no se escriben a mano)
         presupuestado = ap.honorarios_presupuestados(con, request.view_args["id_expediente"])
-        datos.update(fases_cobro=presupuestado["fases_cobro"], presupuesto=presupuestado["presupuesto"])
+        datos.update(fases_cobro=presupuestado["fases_cobro"], presupuesto=presupuestado["presupuesto"],
+                     calculos_pem=ap.calculos_del_expediente(con, request.view_args["id_expediente"]))
         return datos
 
     def _pantalla(e, datos, cuadro=None, sin_guardar=False):

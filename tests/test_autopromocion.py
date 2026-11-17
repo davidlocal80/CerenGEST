@@ -116,3 +116,31 @@ def test_pem_virtual_de_las_superficies_y_del_anio(con):
     with pytest.raises(DatoInvalido):
         sup.guardar_modulos_virtual(con, 2027, {"virtual_no_dist_pct": "150"})
 
+
+def test_el_pem_base_se_elige_entre_los_calculos_del_expediente(con):
+    """David, 17/11/2026: el PEM base del cuadro sale de la calculadora (estudio, COACYLE o COAL) o del módulo."""
+    from cerengest import calculadora as calc
+    from cerengest import superficies as sup
+
+    calc.cargar_configuracion_inicial(con)
+    e = exp.crear_expediente(con, "E26_080", "Vivienda", categoria="EDIFICACION")
+    exp.fijar_dato(con, e, "emplazamiento.municipio", "Villacastín")
+    exp.fijar_dato(con, e, "emplazamiento.provincia", "Segovia")
+    sup.guardar_filas(con, e, [sup.Fila("VIV_UNI_AISLADA", "distribuida", "obra_nueva", D("182.30")),
+                               sup.Fila("VIV_UNI_AISLADA", "garaje", "obra_nueva", D("92.04"))])
+    datos = ap.propuesta(con, e)
+    calculos = datos["calculos_pem"]
+    assert set(calculos) == {"estudio", "coacyle", "coal", "modulo"}
+    assert datos["base_pem"] == "coacyle" and calculos["coacyle"]["del_obra"]           # Segovia: COACYLE
+    for clave in ("estudio", "coacyle", "coal", "modulo"):
+        r = ap.calcular({**datos, "base_pem": clave})
+        assert r["pem_virtual"] == D(calculos[clave]["importe"]), clave
+        tasas = {x["nombre"]: x for x in r["bloques"]}["Tasas y licencias"]["lineas"][0]
+        assert tasas["importe"] == (r["pem_virtual"] * D("0.04")).quantize(D("0.01"))
+    assert ap.calcular({**datos, "base_pem": "coal"})["base_nombre"] == "Coste de referencia COAL"
+    # el cuadro guardado conserva los cálculos de ese momento
+    id_c = ap.guardar(con, e, {**datos, "base_pem": "coal"})
+    guardado = json.loads(ap.obtener(con, id_c)["datos"])
+    assert guardado["base_pem"] == "coal" and guardado["calculos_pem"]["coal"]["importe"] == calculos["coal"]["importe"]
+    assert "COAL" in ap.datos_plantilla(ap.obtener(con, id_c))["base_nombre"]
+

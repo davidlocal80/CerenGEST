@@ -333,7 +333,7 @@ def crear_autopromocion(destino: Path, logo: Path | None = None) -> None:
     _p(doc, antes=6)
     _p(doc, "TOTAL: {{ autopromocion.total }}", negrita=True, justificado=False)
     _p(doc, "PEM: {{ autopromocion.pem }} · PEM «virtual» (base de la licencia y de los honorarios): "
-       "{{ autopromocion.pem_virtual }}", justificado=False)
+       "{{ autopromocion.pem_virtual }} ({{ autopromocion.base_nombre }})", justificado=False)
     _p(doc, "{%p for n in autopromocion.notas %}")
     _p(doc, "{{ n }}", justificado=False)
     _p(doc, "{%p endfor %}")

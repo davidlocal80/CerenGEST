@@ -40,6 +40,7 @@ PARTIDA = {
     "licencia_pct": "4", "luz": "500", "agua": "1500",
     "registro": "800", "decenal_pct": "0.5", "ajd_obra_pct": "1.5", "para_vender": False,
     "sup_distribuida": "0", "sup_no_distribuida": "0", "modulo_virtual": "1000", "no_distribuida_pct": "50",
+    "base_pem": "modulo",           # de qué cálculo sale el PEM base: estudio, coacyle, coal o modulo
 }
 NOTAS = [
     "*1 El seguro decenal, el AJD de la obra nueva y el organismo de control solo son necesarios si se quiere vender "
@@ -73,10 +74,17 @@ def _r2(x: Decimal) -> Decimal:
 def calcular(datos: dict) -> dict:
     """Bloques con sus líneas (concepto, importe, nota) y el total. Función pura."""
     v = {**PARTIDA, **datos}
-    num = {k: _d(x, k) for k, x in v.items() if not isinstance(x, (bool, list)) and k != "presupuesto"}
+    num = {k: _d(x, k) for k, x in v.items()
+           if not isinstance(x, (bool, list, dict)) and k not in ("presupuesto", "base_pem")}
     pct = lambda clave: num[clave] / 100  # noqa: E731
     pem_virtual = _r2((num["sup_distribuida"] + num["sup_no_distribuida"] * pct("no_distribuida_pct"))
                       * num["modulo_virtual"])
+    # P4: el PEM base se elige entre los cálculos del expediente (estudio, COACYLE, COAL) o el de módulo
+    calculos = v.get("calculos_pem") or {}
+    elegido = calculos.get(v.get("base_pem") or "modulo") or {}
+    if v.get("base_pem") not in (None, "", "modulo") and elegido.get("importe") not in (None, ""):
+        pem_virtual = _r2(_d(elegido["importe"]))
+    base_nombre = elegido.get("nombre") or "Módulo para presupuesto"
     pem = num["pem"]
 
     precio = num["parcela_precio"]
@@ -134,7 +142,8 @@ def calcular(datos: dict) -> dict:
              for f in (v.get("fases_cobro") or [])]
     return {"bloques": bloques, "total": total, "pem_virtual": pem_virtual, "pem": pem,
             "superficie": num["sup_distribuida"] + num["sup_no_distribuida"], "notas": NOTAS,
-            "para_vender": bool(v["para_vender"]), "fases_cobro": fases, "presupuesto": v.get("presupuesto") or ""}
+            "para_vender": bool(v["para_vender"]), "fases_cobro": fases, "presupuesto": v.get("presupuesto") or "",
+            "base_nombre": base_nombre}
 
 
 def _txt(x: Decimal) -> str:
@@ -164,7 +173,20 @@ def propuesta(con, id_expediente: str) -> dict:
     if D(str(datos.get("pem") or 0)) == 0 and exp.ficha(con, id_expediente).get("obra.pem"):
         datos["pem"] = exp.ficha(con, id_expediente)["obra.pem"]
     datos.update(honorarios_presupuestados(con, id_expediente))
+    calculos = calculos_del_expediente(con, id_expediente)
+    datos["calculos_pem"] = calculos
+    if anterior is None or datos.get("base_pem") not in calculos:
+        del_obra = next((k for k, c in calculos.items() if c.get("del_obra") and c.get("importe")), None)
+        datos["base_pem"] = del_obra or "modulo"
     return datos
+
+
+def calculos_del_expediente(con, id_expediente: str) -> dict:
+    """Los PEM de la calculadora del expediente, guardables (importes como texto)."""
+    from . import superficies as sup
+
+    return {k: {**c, "importe": str(c["importe"]) if c["importe"] is not None else None}
+            for k, c in sup.calculos_pem(con, id_expediente, date.today().year).items()}
 
 
 def honorarios_presupuestados(con, id_expediente: str) -> dict:
@@ -211,6 +233,9 @@ def guardar(con, id_expediente: str, datos: dict) -> str:
         raise DatoInvalido("Ese expediente no existe.")
     limpios = {k: (bool(datos.get(k)) if isinstance(PARTIDA[k], bool) else str(datos.get(k, PARTIDA[k]) or ""))
                for k in PARTIDA}
+    limpios["calculos_pem"] = {k: {"nombre": str(c.get("nombre", "")), "importe": c.get("importe"),
+                                   "nota": str(c.get("nota", "")), "del_obra": bool(c.get("del_obra"))}
+                               for k, c in (datos.get("calculos_pem") or {}).items()}
     limpios["fases_cobro"] = [{"nombre": str(f["nombre"]), "pct": str(f.get("pct") or "0"), "importe": str(f["importe"])}
                               for f in (datos.get("fases_cobro") or [])]
     calcular(limpios)                       # valida los números antes de guardar
@@ -230,7 +255,7 @@ def datos_plantilla(fila) -> dict:
     r = calcular(json.loads(fila["datos"]))
     return {"version": fila["version"], "fecha": fila["fecha"], "total": euros(r["total"]),
             "pem": euros(r["pem"]), "pem_virtual": euros(r["pem_virtual"]), "notas": r["notas"],
-            "para_vender": r["para_vender"], "presupuesto": r["presupuesto"],
+            "para_vender": r["para_vender"], "presupuesto": r["presupuesto"], "base_nombre": r["base_nombre"],
             "fases_cobro": [{"nombre": f["nombre"], "base": euros(f["base"]), "iva": euros(f["iva"]),
                              "total": euros(f["total"])} for f in r["fases_cobro"]],
             "bloques": [{"nombre": b["nombre"], "subtotal": euros(b["subtotal"]),

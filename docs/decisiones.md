@@ -863,6 +863,11 @@ y 4 del archivo de la fase se hicieron en P3B y P3C.
   usos» y de la calculadora: (distribuida + no distribuida, garaje y porches medidos × 50 %) × módulo para presupuesto
   (1.000 €/m²), los dos editables por año en «Módulos de PEM» (`pem_modulos`, claves `virtual_modulo` y
   `virtual_no_dist_pct`), y se enseña también en el bloque del PEM del presupuesto.
+- **El PEM base del cuadro se elige (David, 17/11/2026):** «Sale de» ofrece los cálculos de la calculadora de PEM con
+  las superficies del expediente (`superficies.calculos_pem`): PEM estimado del estudio, coste de referencia del
+  COACYLE, coste de referencia del COAL y el de «módulo para presupuesto» de los Excel. De partida, el del colegio de
+  la obra (si se puede calcular) o el de módulo. Sobre él van la licencia y los honorarios en %. El cuadro guardado
+  conserva los cálculos de ese momento.
 - **Varios IAE y CNAE** (`actividades_estudio.py`) en «Datos del estudio», uno principal por clase; `metadatos.iae`
   vale siempre el IAE principal (lo usan los modelos) y ya no se escribe en el formulario de datos del estudio. M37
   pasa a la lista el IAE que hubiera.

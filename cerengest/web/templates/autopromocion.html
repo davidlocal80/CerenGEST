@@ -23,7 +23,15 @@
       {% for k in claves %}
       {% if datos[k] is sameas true or datos[k] is sameas false %}
       <label class="check"><input type="checkbox" name="{{ k }}" value="1" {{ 'checked' if datos[k] }}> {{ ETIQUETAS[k] }}</label>
-      {% elif k == 'presupuesto' %}
+      {% elif k == 'base_pem' %}
+      <label class="ancho">{{ ETIQUETAS[k] }}<select name="base_pem">
+        {% for clave, c in (datos.calculos_pem or {}).items() %}
+        <option value="{{ clave }}" {{ 'selected' if datos.base_pem == clave }} {{ 'disabled' if c.importe in (none, '') and clave != 'modulo' }}>
+          {{ c.nombre }}{% if c.importe not in (none, '') %}: {{ c.importe | eur }}{% else %} (sin calcular){% endif %}{% if c.del_obra %} · colegio de la obra{% endif %}</option>
+        {% else %}<option value="modulo">Módulo para presupuesto</option>{% endfor %}
+      </select>
+      <small class="sub">los cálculos de la calculadora de PEM con las superficies del expediente; las superficies y el módulo de abajo
+        solo cuentan con «Módulo para presupuesto»</small></label>
       {% else %}
       <label>{{ ETIQUETAS[k] }}<input name="{{ k }}" value="{{ datos[k] | numero if datos[k] not in (none, '') else '' }}"></label>
       {% endif %}
@@ -41,7 +49,7 @@
       <div class="cifra"><div class="et">Total</div><div class="val">{{ r.total | eur }}</div>
         <div class="et">{{ 'con' if r.para_vender else 'sin' }} seguro decenal ni AJD de obra nueva</div></div>
       <div class="cifra"><div class="et">PEM «virtual»</div><div class="val">{{ r.pem_virtual | eur }}</div>
-        <div class="et">(distribuida + {{ datos.no_distribuida_pct | numero }} % del resto) × {{ datos.modulo_virtual | numero }} €/m²</div></div>
+        <div class="et">{% if datos.base_pem and datos.base_pem != 'modulo' %}{{ r.base_nombre }}{% else %}(distribuida + {{ datos.no_distribuida_pct | numero }} % del resto) × {{ datos.modulo_virtual | numero }} €/m²{% endif %}</div></div>
     </div>
     {% for b in r.bloques %}
     <h3>{{ b.nombre }}</h3>

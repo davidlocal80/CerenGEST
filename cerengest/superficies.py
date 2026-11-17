@@ -668,3 +668,42 @@ def pem_virtual(con, lista: list[Fila], anio: int) -> dict:
     return {"importe": importe, "distribuida": distribuida, "resto": resto, "modulo": m["virtual_modulo"],
             "pct_resto": m["virtual_no_dist_pct"]}
 
+
+def calculos_pem(con, id_expediente: str, anio: int) -> dict[str, dict]:
+    """Los PEM que da la calculadora para el expediente, para elegir uno como base (cuadro de autopromoción):
+    el estimado del estudio, los costes de referencia del COACYLE y del COAL y el de «módulo para presupuesto».
+    Cada uno: {"nombre", "importe" (o None si no se puede calcular), "nota", "del_obra"}."""
+    from datetime import date
+
+    from . import expedientes as exp
+
+    lista = filas(con, id_expediente)
+    resultado: dict[str, dict] = {}
+    if not lista:
+        return resultado
+    ficha = exp.ficha(con, id_expediente)
+    calidad = ficha.get("obra.calidad") or "media"
+    try:
+        est = estimar_pem(con, lista, anio, calidad)
+        resultado["estudio"] = {"nombre": "PEM estimado del estudio", "importe": est.pem,
+                                "nota": f"{_es(est.pem_m2)} €/m² con los módulos del estudio", "del_obra": False}
+    except DatoInvalido:
+        est = None
+    try:
+        plantas = int(D(ficha.get("obra.plantas_sobre_rasante") or "2"))
+    except Exception:
+        plantas = 2
+    hoy = date.today()
+    fecha = hoy if anio == hoy.year else date(anio, 12, 31)
+    for ref in comparar_colegio(lista, est.pem if est else CERO, calidad, ficha.get("emplazamiento.municipio"),
+                                ficha.get("emplazamiento.provincia"), plantas, fecha, modulos_colegio(con, anio)):
+        clave = ref["colegio"].lower()
+        resultado[clave] = {"nombre": f"Coste de referencia {ref['colegio']}",
+                            "importe": ref["total"] if ref.get("total") else None,
+                            "nota": ref["metodo"], "del_obra": ref.get("del_obra", False)}
+    v = pem_virtual(con, lista, anio)
+    resultado["modulo"] = {"nombre": "Módulo para presupuesto", "importe": v["importe"],
+                           "nota": f"(distribuida + {_es(v['pct_resto'])} % del resto) × {_es(v['modulo'])} €/m²",
+                           "del_obra": False}
+    return resultado
+
