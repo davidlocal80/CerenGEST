@@ -694,6 +694,15 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             flash("Ficha guardada.", "ok")
         return volver()
 
+    @app.get("/buscar")
+    def buscar():
+        from .. import buscador
+
+        q = request.args.get("q", "").strip()
+        grupos = buscador.buscar(con, q, bd.usuario_actual.get()) if q else None
+        return render_template("buscar.html", q=q, grupos=grupos,
+                               total=sum(len(v) for v in grupos.values()) if grupos else 0)
+
     @app.post("/expedientes/<id_expediente>/procedencia")
     def expediente_procedencia(id_expediente):
         from .. import procedencias as proc

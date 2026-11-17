@@ -165,3 +165,7 @@ table.superficies select[data-solo-rehabilitacion][hidden], table.superficies .c
 
 /* Bloc de notas del expediente (P4) */
 .panel.nota.anulado > p { color: var(--suave); text-decoration: line-through; }
+
+/* Buscador general en el lateral (P4) */
+.buscador-general { margin: 8px 0 10px; }
+.buscador-general input { width: 100%; box-sizing: border-box; }

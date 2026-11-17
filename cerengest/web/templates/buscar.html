@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block titulo %}Buscar{% endblock %}
+{% block contenido %}
+<h1>Buscar</h1>
+<form method="get" action="{{ url_for('buscar') }}" class="fila" style="margin-bottom:12px">
+  <input type="search" name="q" value="{{ q }}" size="40" placeholder="Código, título, dirección, nombre, NIF, nº de factura…" aria-label="Buscar">
+  <button class="primario">Buscar</button>
+</form>
+{% if grupos is none %}
+<p class="sub">Escribe una o varias palabras: sin tildes ni mayúsculas, salen los que las contienen todas.</p>
+{% elif not total %}
+<p class="sub">Nada con «{{ q }}».</p>
+{% else %}
+{% if grupos.expedientes %}
+<h2>Expedientes</h2>
+<div class="tabla"><table>
+  {% for e in grupos.expedientes %}
+  <tr><td><a href="{{ url_for('expediente', id_expediente=e.id) }}">{{ e.codigo }}</a></td><td>{{ e.titulo }}</td>
+    <td class="sub">{{ e.emplazamiento or '' }}</td><td class="sub">{{ e.cliente or '' }}</td>
+    <td><span class="etiqueta {{ e.estado }}">{{ ETIQUETAS_ESTADO[e.estado] }}</span></td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+{% if grupos.terceros %}
+<h2>Clientes y proveedores</h2>
+<div class="tabla"><table>
+  {% for t in grupos.terceros %}
+  <tr><td><a href="{{ url_for('tercero', id_tercero=t.id) }}">{{ t.nombre }}</a></td><td class="sub">{{ t.nif }}</td><td class="sub">{{ t.municipio }}</td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+{% if grupos.presupuestos %}
+<h2>Presupuestos</h2>
+<div class="tabla"><table>
+  {% for p in grupos.presupuestos %}
+  <tr><td><a href="{{ url_for('presupuesto', id_presupuesto=p.id) }}">{{ p.codigo }} v{{ p.version }}</a></td><td>{{ p.titulo }}</td>
+    <td>{{ p.fecha | fecha }}</td><td>{{ ETIQUETAS_PRESUPUESTO[p.estado] }}</td><td class="num">{{ p.total_cent | euros }}</td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+{% if grupos.facturas %}
+<h2>Facturas</h2>
+<div class="tabla"><table>
+  {% for f in grupos.facturas %}
+  <tr><td><a href="{{ url_for('contabilidad_operacion_historial', id_op=f.id) }}">{{ f.referencia }}</a></td>
+    <td>{{ 'Emitida' if f.tipo == 'factura_emitida' else 'Recibida' }}</td><td>{{ f.tercero or '' }}</td>
+    <td>{{ f.fecha | fecha }}</td><td class="num">{{ f.importe_cent | euros }}</td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+{% if grupos.proformas %}
+<h2>Proformas</h2>
+<div class="tabla"><table>
+  {% for p in grupos.proformas %}
+  <tr><td>{{ p.numero }}</td><td><a href="{{ url_for('expediente', id_expediente=p.expediente_id, bloque='presupuestos') }}#proformas">{{ p.codigo }}</a></td>
+    <td>{{ p.fecha | fecha }}</td><td class="num">{{ p.total_cent | euros }}</td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+{% endif %}
+{% endblock %}

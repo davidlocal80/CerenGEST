@@ -18,6 +18,12 @@
       <button type="submit" class="enlace">Salir</button>
     </form>
     {% endif %}
+    {% if usuario %}
+    <form class="buscador-general" method="get" action="{{ url_for('buscar') }}" role="search">
+      <input type="search" name="q" placeholder="Buscar expediente, cliente, factura…" aria-label="Buscar en CerenGEST"
+             value="{{ request.args.get('q', '') if request.endpoint == 'buscar' else '' }}">
+    </form>
+    {% endif %}
     <div class="areas">
       {% for area, opciones in menu %}
       {% set primera = (opciones | selectattr("1") | first) %}
