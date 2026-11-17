@@ -12,10 +12,11 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from flask import Flask, abort, flash, g, jsonify, redirect, render_template, request, url_for
+from werkzeug.exceptions import HTTPException
 
 from .. import categorias as cat
 from .. import contabilidad as cont
-from .. import copias, entidad
+from .. import copias, entidad, registro
 from .. import horas as horas_mod
 from .. import presupuestos as presupuestos_mod
 from .. import proformas as proformas_mod
@@ -177,6 +178,16 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             abort(403)
         if request.method == "POST" and request.form.get("_token") != token:
             abort(403)
+
+    @app.errorhandler(Exception)
+    def error_inesperado(exc):
+        # Los errores HTTP (403, 404…) siguen su camino; el resto se anota y se enseña sin detalles internos.
+        if isinstance(exc, HTTPException):
+            return exc
+        if con.in_transaction:
+            con.rollback()
+        hora = registro.anotar_error(request.method, request.path, exc)
+        return render_template("error.html", hora=hora), 500
 
     @app.context_processor
     def comunes():

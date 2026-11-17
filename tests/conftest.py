@@ -50,6 +50,20 @@ def _escrituras_sin_esperar_al_disco():
     entidad._conectar = original
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _registro_en_carpeta_temporal(tmp_path_factory):
+    """El registro de errores de las pruebas no va a %APPDATA%."""
+    import os
+
+    anterior = os.environ.get("CERENGEST_REGISTRO")
+    os.environ["CERENGEST_REGISTRO"] = str(tmp_path_factory.mktemp("registro") / "cerengest.log")
+    yield
+    if anterior is None:
+        os.environ.pop("CERENGEST_REGISTRO", None)
+    else:
+        os.environ["CERENGEST_REGISTRO"] = anterior
+
+
 @pytest.fixture(scope="session")
 def _plantillas(tmp_path_factory, _escrituras_sin_esperar_al_disco):
     """Entidad vacía ya migrada y demo completa, creadas una vez. {nombre: (ruta, clave, recuperación)}."""

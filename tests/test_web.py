@@ -751,3 +751,51 @@ def test_presupuesto_con_hitos_urgencia_y_visado(cliente):
     hitos = con.execute("SELECT nombre, pct FROM hitos_facturacion WHERE presupuesto_id = ? ORDER BY orden",
                         (id_p,)).fetchall()
     assert [(h[0], h[1]) for h in hitos] == [("Firma del encargo", 0.4), ("Entrega", 0.6)]
+
+
+def test_error_inesperado_se_anota_sin_datos(tmp_path, copia_demo, monkeypatch):
+    from cerengest import registro
+
+    monkeypatch.setenv("CERENGEST_REGISTRO", str(tmp_path / "registro" / "cerengest.log"))
+    con, _ = copia_demo(tmp_path / "datos")
+    app = crear_app(con)
+    app.testing = True
+
+    datos_de_la_base = "NIF 12345678Z, importe 1.234,56"
+
+    @app.get("/prueba-de-error")
+    def prueba_de_error():
+        raise RuntimeError(datos_de_la_base)
+
+    try:
+        r = app.test_client().get("/prueba-de-error?q=12345678Z", headers={"Host": "127.0.0.1"})
+        html = r.get_data(as_text=True)
+        assert r.status_code == 500
+        assert "Algo ha fallado" in html and "12345678Z" not in html and "Traceback" not in html
+        texto = registro.ruta_archivo().read_text(encoding="utf-8")
+        assert "GET /prueba-de-error" in texto and "RuntimeError" in texto and "prueba_de_error" in texto
+        assert "12345678Z" not in texto and "1.234,56" not in texto
+        # Un 404 sigue siendo un 404 y no se anota.
+        assert app.test_client().get("/no-existe", headers={"Host": "127.0.0.1"}).status_code == 404
+        assert texto == registro.ruta_archivo().read_text(encoding="utf-8")
+    finally:
+        for m in list(registro.registro().handlers):
+            m.close()
+        con.close()
+
+
+def test_registro_rota_en_cinco_archivos(tmp_path, monkeypatch):
+    from cerengest import registro
+
+    monkeypatch.setenv("CERENGEST_REGISTRO", str(tmp_path / "cerengest.log"))
+    r = registro.registro()
+    m = next(h for h in r.handlers if h.__class__.__name__ == "RotatingFileHandler")
+    assert m.maxBytes == 1024 * 1024 and m.backupCount == 4
+    monkeypatch.setattr(m, "maxBytes", 200)
+    try:
+        for _ in range(30):
+            registro.anotar_error("POST", "/x", ValueError("dato"))
+        assert sorted(p.name for p in tmp_path.iterdir()) == [
+            "cerengest.log", "cerengest.log.1", "cerengest.log.2", "cerengest.log.3", "cerengest.log.4"]
+    finally:
+        m.close()

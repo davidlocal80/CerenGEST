@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Algo ha fallado · CerenGEST</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+</head>
+<body>
+<main class="principal">
+  <h1>Algo ha fallado</h1>
+  <div class="panel">
+    <p>CerenGEST no ha podido terminar lo que estabas haciendo.</p>
+    <p>El fallo ha quedado anotado en el registro de este equipo a las <strong>{{ hora }}</strong>.
+       Si se repite, avisa indicando esa hora y qué estabas haciendo.</p>
+    <p><a href="{{ url_for('inicio') }}">Volver a Inicio</a></p>
+  </div>
+</main>
+</body>
+</html>
