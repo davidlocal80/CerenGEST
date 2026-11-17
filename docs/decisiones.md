@@ -750,6 +750,6 @@ Rama `p03b-expediente` desde `p03-calculadora`. Esquemas **M33** y **M34**. Un c
 - Comprobado en el navegador con la demo de pruebas: volver a la misma altura tras guardar la ficha, las tres
   pestañas del expediente, el expediente visto por «ana» (sin importes, documentos ni presupuestos), el alta de un
   proveedor desde «Gasto con factura» y editar un indirecto de 2027 (que heredaba de 2025).
-- **Pendiente de confirmar:** si el colaborador edita (2) o solo consulta (1) los datos generales (hoy, consulta).
+- **Confirmado por David (17/11/2026):** el colaborador solo consulta los datos generales (nivel 1).
 - **No verificado:** el enlace de VERI\*FACTU lleva a la página de la Sede con el acceso, no a la aplicación misma
   (pide certificado o Cl@ve): comprobar que David llega con un clic más.

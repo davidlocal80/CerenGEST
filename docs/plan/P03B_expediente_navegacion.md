@@ -119,7 +119,7 @@ Una migración (la siguiente libre): `ficha_versiones`, `campos_ficha.activo`, l
 
 ## Pendiente de confirmar
 
-- Si el colaborador ve los datos generales en consulta (1) o los edita (2).
+- Colaborador: datos generales solo en consulta (1). Confirmado por David el 17/11/2026.
 
 ## Fuera de alcance
 
