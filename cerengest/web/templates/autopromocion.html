@@ -23,6 +23,7 @@
       {% for k in claves %}
       {% if datos[k] is sameas true or datos[k] is sameas false %}
       <label class="check"><input type="checkbox" name="{{ k }}" value="1" {{ 'checked' if datos[k] }}> {{ ETIQUETAS[k] }}</label>
+      {% elif k == 'presupuesto' %}
       {% else %}
       <label>{{ ETIQUETAS[k] }}<input name="{{ k }}" value="{{ datos[k] | numero if datos[k] not in (none, '') else '' }}"></label>
       {% endif %}
@@ -40,19 +41,26 @@
       <div class="cifra"><div class="et">Total</div><div class="val">{{ r.total | eur }}</div>
         <div class="et">{{ 'con' if r.para_vender else 'sin' }} seguro decenal ni AJD de obra nueva</div></div>
       <div class="cifra"><div class="et">PEM «virtual»</div><div class="val">{{ r.pem_virtual | eur }}</div>
-        <div class="et">{{ r.superficie | numero }} m² × módulo para presupuesto</div></div>
+        <div class="et">(distribuida + {{ datos.no_distribuida_pct | numero }} % del resto) × {{ datos.modulo_virtual | numero }} €/m²</div></div>
     </div>
     {% for b in r.bloques %}
     <h3>{{ b.nombre }}</h3>
     <table>
       {% for l in b.lineas %}
-      <tr class="{{ '' if l.entra else 'anulado' }}"><td>{{ l.concepto }}{% if l.nota and l.nota != 'presupuesto' %} <span class="sub">{{ l.nota }}</span>{% endif %}
-        {% if l.nota == 'presupuesto' %} <span class="sub">(del presupuesto aceptado)</span>{% endif %}</td>
+      <tr class="{{ '' if l.entra else 'anulado' }}"><td>{{ l.concepto }}{% if l.nota and l.nota != 'presupuesto' %} <span class="sub">{{ l.nota }}</span>{% endif %}</td>
         <td class="num">{{ l.importe | eur }}</td></tr>
       {% endfor %}
       <tr><th>Total {{ b.nombre | lower }}</th><th class="num">{{ b.subtotal | eur }}</th></tr>
     </table>
     {% endfor %}
+    {% if r.fases_cobro %}
+    <h3>Fases de cobro del presupuesto {{ r.presupuesto }}</h3>
+    <table>
+      <tr><th>Fase</th><th class="num">%</th><th class="num">Base</th><th class="num">IVA</th><th class="num">Total</th></tr>
+      {% for f in r.fases_cobro %}<tr><td>{{ f.nombre }}</td><td class="num">{{ f.pct | pct }}</td><td class="num">{{ f.base | eur }}</td>
+        <td class="num">{{ f.iva | eur }}</td><td class="num">{{ f.total | eur }}</td></tr>{% endfor %}
+    </table>
+    {% endif %}
     {% for n in r.notas %}<p class="sub" style="margin:2px 0">{{ n }}</p>{% endfor %}
   </div>
   {% if cuadro and hay_plantilla %}

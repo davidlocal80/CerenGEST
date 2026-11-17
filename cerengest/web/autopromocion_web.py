@@ -17,8 +17,8 @@ ETIQUETAS = {
     "iva_parcela_pct": "IVA de la parcela (%)", "ajd_parcela_pct": "AJD de la parcela (%)",
     "notaria": "Notaría, registro y gestoría (€)",
     "pem": "PEM (€)", "iva_obra_pct": "IVA de la obra (%)",
-    "proyecto_importe": "Proyecto: importe (€; vacío = % del PEM virtual)",
-    "proyecto_con_do": "El importe incluye la dirección de obra", "proyecto_pct": "Proyecto (% del PEM virtual)",
+    "proyecto_importe": "Proyecto presupuestado (€; vacío = % del PEM virtual)",
+    "do_importe": "Dirección de obra presupuestada (€; vacío = %)", "proyecto_pct": "Proyecto (% del PEM virtual)",
     "do_pct": "Dirección de obra (%)", "de_pct": "Dirección de ejecución (%)", "css_pct": "Coordinación de SyS (%)",
     "geotecnico": "Estudio geotécnico (€)", "oct": "Organismo de control (€)", "iva_honorarios_pct": "IVA de honorarios (%)",
     "licencia_pct": "Licencia (% del PEM virtual)", "luz": "Enganche de luz (€)", "agua": "Enganche de agua (€)",
@@ -30,7 +30,7 @@ ETIQUETAS = {
 GRUPOS = [("Parcela", ["parcela_precio", "itp_pct", "vendedor_empresa", "iva_parcela_pct", "ajd_parcela_pct", "notaria"]),
           ("Ejecución", ["pem", "iva_obra_pct"]),
           ("PEM «virtual»", ["sup_distribuida", "sup_no_distribuida", "no_distribuida_pct", "modulo_virtual"]),
-          ("Honorarios", ["proyecto_importe", "proyecto_con_do", "proyecto_pct", "do_pct", "de_pct", "css_pct", "geotecnico", "oct",
+          ("Honorarios", ["proyecto_importe", "do_importe", "proyecto_pct", "do_pct", "de_pct", "css_pct", "geotecnico", "oct",
                           "iva_honorarios_pct"]),
           ("Tasas, licencias y gestiones", ["licencia_pct", "luz", "agua", "registro", "decenal_pct", "ajd_obra_pct",
                                             "para_vender"])]
@@ -41,8 +41,12 @@ def registrar(app, con, ejecutar, volver, carpeta_plantillas=None, carpeta_docum
         return con.execute("SELECT * FROM expedientes WHERE id = ?", (id_expediente,)).fetchone() or abort(404)
 
     def _del_formulario():
-        return {k: (request.form.get(k) == "1" if isinstance(v, bool) else request.form.get(k, ""))
-                for k, v in ap.PARTIDA.items()}
+        datos = {k: (request.form.get(k) == "1" if isinstance(v, bool) else request.form.get(k, ""))
+                 for k, v in ap.PARTIDA.items()}
+        # las fases de cobro y el presupuesto de origen se leen otra vez del expediente (no se escriben a mano)
+        presupuestado = ap.honorarios_presupuestados(con, request.view_args["id_expediente"])
+        datos.update(fases_cobro=presupuestado["fases_cobro"], presupuesto=presupuestado["presupuesto"])
+        return datos
 
     def _pantalla(e, datos, cuadro=None, sin_guardar=False):
         try:

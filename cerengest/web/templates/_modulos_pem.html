@@ -16,6 +16,15 @@
       <td class="num">{{ pem_mod.mediana.get(clase) | eur if pem_mod.mediana.get(clase) }}</td></tr>
     {% endfor %}
   </table></div>
+  <h3>PEM «virtual» en {{ anio }} <span class="sub">(el que se declara para la licencia y el visado)</span></h3>
+  <div class="campos">
+    {% for clave, (etiqueta, defecto) in SUP.VIRTUAL.items() %}
+    <label>{{ etiqueta }}<input name="virtual:{{ clave }}" value="{{ pem_mod.virtual[clave] | numero if pem_mod.colegios_escritos[clave] }}"
+      placeholder="{{ pem_mod.virtual[clave] | numero }}"></label>
+    {% endfor %}
+  </div>
+  <p class="sub">PEM virtual = (distribuida + no distribuida, garaje y porches × %) × módulo para presupuesto. Sale en el bloque del PEM de
+    los presupuestos y en el cuadro de autopromoción (base de la licencia y de los honorarios que no presupuesta el estudio).</p>
   <h3>Módulos de los colegios en {{ anio }} <span class="sub">(solo para comparar)</span></h3>
   <div class="campos">
     {% for clave, etiqueta in SUP.COLEGIOS.items() %}

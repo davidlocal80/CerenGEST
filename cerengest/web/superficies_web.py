@@ -45,7 +45,10 @@ def contexto_modulos(con, anio: int, factor) -> dict:
     origen = sup.anio_modulos(con, anio)
     escritos = {c: con.execute("SELECT 1 FROM pem_modulos WHERE clase = ? AND anio <= ?", (c, anio)).fetchone()
                 is not None for c in sup.COLEGIOS}
+    escritos.update({c: con.execute("SELECT 1 FROM pem_modulos WHERE clase = ? AND anio <= ?", (c, anio)).fetchone()
+                     is not None for c in sup.VIRTUAL})
     return {"modulos": sup.modulos(con, anio), "anio_origen": origen, "factor": factor, "mediana": mediana,
+            "virtual": sup.modulos_virtual(con, anio),
             "tipologias": sup.tipologias(con, todas=True), "colegios": sup.modulos_colegio(con, anio),
             "colegios_escritos": escritos}
 
@@ -68,8 +71,11 @@ def registrar(app, con, ejecutar, volver):
         _, ok = ejecutar(sup.guardar_modulos, con, anio,
                          {c: request.form.get(f"modulo:{c}", "") for c in sup.MODULOS_INICIALES})
         if ok:
-            ejecutar(sup.guardar_modulos_colegio, con, anio,
-                     {c: request.form.get(f"colegio:{c}", "") for c in sup.COLEGIOS},
+            _, ok = ejecutar(sup.guardar_modulos_colegio, con, anio,
+                             {c: request.form.get(f"colegio:{c}", "") for c in sup.COLEGIOS})
+        if ok:
+            ejecutar(sup.guardar_modulos_virtual, con, anio,
+                     {c: request.form.get(f"virtual:{c}", "") for c in sup.VIRTUAL},
                      ok=f"Módulos de {anio} guardados.")
         return volver()
 

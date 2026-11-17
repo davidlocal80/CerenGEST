@@ -234,6 +234,11 @@
       <th class="num">{{ pem_est.pem | eur }}</th><th></th><th></th></tr>
   </table></div>
   {% endif %}
+  {% if pem_virtual %}
+  <p class="sub">PEM «virtual» (el que se declara para la licencia y el visado): <strong>{{ pem_virtual.importe | eur }}</strong>
+    = ({{ pem_virtual.distribuida | numero }} m² distribuidos + {{ pem_virtual.resto | numero }} m² de no distribuida, garaje y porches
+    × {{ pem_virtual.pct_resto | numero }} %) × {{ pem_virtual.modulo | numero }} €/m² del módulo para presupuesto.</p>
+  {% endif %}
   <div class="campos" style="margin-top:8px">
     <label>Calidad<select name="calidad">{% for k, v in SUP.CALIDADES.items() %}<option value="{{ k }}" {{ 'selected' if entrada.calidad == k }}>{{ v }}</option>{% endfor %}</select></label>
     <label>PEM que se usa (€)<input name="pem" value="{{ entrada.pem | numero if entrada.pem and pem_est and entrada.pem != pem_est.pem }}"

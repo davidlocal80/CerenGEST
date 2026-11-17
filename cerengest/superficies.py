@@ -613,3 +613,58 @@ def comparar_colegio(lista: list[Fila], pem_estudio: Decimal, calidad: str, muni
             ref["dentro_tolerancia"] = abs(ref["desviacion"]) <= ref["tolerancia"]
     refs.sort(key=lambda r: not r["del_obra"])
     return refs
+
+
+# --- PEM «virtual» (el que se declara para la licencia y el visado) ------------------------------------
+# Como en los cuadros de autopromoción del estudio: superficie distribuida × «módulo para presupuesto» y la no
+# distribuida (con garaje y porches ya medidos) al 50 %. Los dos valores se cambian por año en la calculadora.
+VIRTUAL = {"virtual_modulo": ("Módulo para presupuesto (€/m²)", D(1000)),
+           "virtual_no_dist_pct": ("La no distribuida, el garaje y los porches cuentan al (%)", D(50))}
+
+
+def modulos_virtual(con, anio: int) -> dict[str, Decimal]:
+    resultado = {k: v for k, (_, v) in VIRTUAL.items()}
+    for clave in VIRTUAL:
+        fila = con.execute("SELECT modulo_cent FROM pem_modulos WHERE clase = ? AND anio <= ? ORDER BY anio DESC"
+                           " LIMIT 1", (clave, anio)).fetchone()
+        if fila is not None:
+            resultado[clave] = D(fila[0]) / 100
+    return resultado
+
+
+def guardar_modulos_virtual(con, anio: int, valores: dict[str, str]) -> None:
+    from .contabilidad import a_centimos
+
+    with transaccion(con):
+        for clave, (etiqueta, _) in VIRTUAL.items():
+            texto = (valores.get(clave) or "").strip()
+            if not texto:
+                con.execute("DELETE FROM pem_modulos WHERE anio = ? AND clase = ?", (int(anio), clave))
+                continue
+            try:
+                cent = a_centimos(texto.replace("%", ""))
+            except Exception as exc:
+                raise DatoInvalido(f"{etiqueta}: «{texto}» no es un número.", campo=f"virtual:{clave}") from exc
+            if cent < 0 or (clave == "virtual_no_dist_pct" and cent > 10000):
+                raise DatoInvalido(f"{etiqueta}: valor fuera de rango.", campo=f"virtual:{clave}")
+            con.execute("INSERT INTO pem_modulos (anio, clase, modulo_cent) VALUES (?, ?, ?)"
+                        " ON CONFLICT(anio, clase) DO UPDATE SET modulo_cent = excluded.modulo_cent",
+                        (int(anio), clave, cent))
+
+
+def superficies_virtual(lista: list[Fila]) -> tuple[Decimal, Decimal]:
+    """(distribuida, no distribuida + garaje + porches medidos) de las filas, sin piscina ni urbanización."""
+    distribuida = sum((f.m2 for f in lista if f.clase == "distribuida" and f.intervencion != "demolicion"), CERO)
+    resto = sum((f.m2_computables for f in lista if f.clase in ("no_distribuida", "porches", "garaje")
+                 and f.intervencion != "demolicion"), CERO)
+    return distribuida, resto
+
+
+def pem_virtual(con, lista: list[Fila], anio: int) -> dict:
+    """PEM «virtual»: distribuida × módulo + resto × módulo × % (los dos del año)."""
+    m = modulos_virtual(con, anio)
+    distribuida, resto = superficies_virtual(lista)
+    importe = _r2((distribuida + resto * m["virtual_no_dist_pct"] / 100) * m["virtual_modulo"])
+    return {"importe": importe, "distribuida": distribuida, "resto": resto, "modulo": m["virtual_modulo"],
+            "pct_resto": m["virtual_no_dist_pct"]}
+

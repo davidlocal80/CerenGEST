@@ -324,6 +324,12 @@ def crear_autopromocion(destino: Path, logo: Path | None = None) -> None:
     _p(doc, "{%p endfor %}")
     _p(doc, "Total {{ b.nombre | lower }}: {{ b.subtotal }}", negrita=True, justificado=False)
     _p(doc, "{%p endfor %}")
+    _p(doc, "{%p if autopromocion.fases_cobro %}")
+    _apartado(doc, "FASES DE COBRO DE LOS HONORARIOS")
+    _p(doc, "{%p for f in autopromocion.fases_cobro %}")
+    _p(doc, "{{ f.nombre }}: {{ f.base }} + IVA {{ f.iva }} = {{ f.total }}", justificado=False)
+    _p(doc, "{%p endfor %}")
+    _p(doc, "{%p endif %}")
     _p(doc, antes=6)
     _p(doc, "TOTAL: {{ autopromocion.total }}", negrita=True, justificado=False)
     _p(doc, "PEM: {{ autopromocion.pem }} · PEM «virtual» (base de la licencia y de los honorarios): "

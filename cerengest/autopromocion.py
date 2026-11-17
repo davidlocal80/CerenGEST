@@ -35,7 +35,7 @@ PARTIDA = {
     "parcela_precio": "0", "itp_pct": "8", "vendedor_empresa": False, "iva_parcela_pct": "21", "ajd_parcela_pct": "1.5",
     "notaria": "2200",
     "pem": "0", "iva_obra_pct": "10",
-    "proyecto_importe": "", "proyecto_con_do": False, "proyecto_pct": "5.60", "do_pct": "2.40", "de_pct": "2.40", "css_pct": "0.70",
+    "proyecto_importe": "", "do_importe": "", "presupuesto": "", "proyecto_pct": "5.60", "do_pct": "2.40", "de_pct": "2.40", "css_pct": "0.70",
     "geotecnico": "1000", "oct": "0", "iva_honorarios_pct": "21",
     "licencia_pct": "4", "luz": "500", "agua": "1500",
     "registro": "800", "decenal_pct": "0.5", "ajd_obra_pct": "1.5", "para_vender": False,
@@ -73,7 +73,7 @@ def _r2(x: Decimal) -> Decimal:
 def calcular(datos: dict) -> dict:
     """Bloques con sus líneas (concepto, importe, nota) y el total. Función pura."""
     v = {**PARTIDA, **datos}
-    num = {k: _d(x, k) for k, x in v.items() if not isinstance(x, bool)}
+    num = {k: _d(x, k) for k, x in v.items() if not isinstance(x, (bool, list)) and k != "presupuesto"}
     pct = lambda clave: num[clave] / 100  # noqa: E731
     pem_virtual = _r2((num["sup_distribuida"] + num["sup_no_distribuida"] * pct("no_distribuida_pct"))
                       * num["modulo_virtual"])
@@ -90,13 +90,16 @@ def calcular(datos: dict) -> dict:
     ejecucion = [("PEM (ejecución material)", pem, "*4"),
                  (f"IVA ({_txt(num['iva_obra_pct'])} %)", pem * pct("iva_obra_pct"), "*5")]
 
-    if str(v.get("proyecto_importe") or "").strip():
-        proyecto = ("Proyecto y dirección de obra (arquitecto)" if v.get("proyecto_con_do") else "Proyecto (arquitecto)",
-                    num["proyecto_importe"], "presupuesto")
-    else:
-        proyecto = (f"Proyecto ({_txt(num['proyecto_pct'])} % del PEM virtual)", pem_virtual * pct("proyecto_pct"), "")
-    honorarios = [proyecto,
-                  (f"Dirección de obra ({_txt(num['do_pct'])} % del PEM virtual)", pem_virtual * pct("do_pct"), ""),
+    def presupuestado(nombre, clave_importe, clave_pct):
+        """Lo presupuestado por el estudio (importe y su % del PEM virtual) o, si no hay, el % escrito."""
+        if str(v.get(clave_importe) or "").strip():
+            importe = num[clave_importe]
+            sobre = f"{_txt(_r2(importe / pem_virtual * 100))} % del PEM virtual; " if pem_virtual else ""
+            return (f"{nombre} ({sobre}presupuestado)", importe, "presupuesto")
+        return (f"{nombre} ({_txt(num[clave_pct])} % del PEM virtual)", pem_virtual * pct(clave_pct), "")
+
+    honorarios = [presupuestado("Proyecto", "proyecto_importe", "proyecto_pct"),
+                  presupuestado("Dirección de obra", "do_importe", "do_pct"),
                   (f"Dirección de ejecución ({_txt(num['de_pct'])} % del PEM virtual)", pem_virtual * pct("de_pct"), ""),
                   (f"Coordinación de seguridad y salud ({_txt(num['css_pct'])} % del PEM virtual)",
                    pem_virtual * pct("css_pct"), ""),
@@ -124,9 +127,14 @@ def calcular(datos: dict) -> dict:
         total += subtotal
         bloques.append({"nombre": nombre, "subtotal": subtotal,
                         "lineas": [{"concepto": c, "importe": i, "nota": n, "entra": entra} for c, i, n, entra in cuentan]})
+    # Fases de cobro del presupuesto (como la tabla del lado de los Excel): importe, IVA y total de cada hito.
+    iva_h = pct("iva_honorarios_pct")
+    fases = [{"nombre": f["nombre"], "pct": _d(f.get("pct") or 0), "base": _r2(_d(f["importe"])),
+              "iva": _r2(_d(f["importe"]) * iva_h), "total": _r2(_d(f["importe"])) + _r2(_d(f["importe"]) * iva_h)}
+             for f in (v.get("fases_cobro") or [])]
     return {"bloques": bloques, "total": total, "pem_virtual": pem_virtual, "pem": pem,
             "superficie": num["sup_distribuida"] + num["sup_no_distribuida"], "notas": NOTAS,
-            "para_vender": bool(v["para_vender"])}
+            "para_vender": bool(v["para_vender"]), "fases_cobro": fases, "presupuesto": v.get("presupuesto") or ""}
 
 
 def _txt(x: Decimal) -> str:
@@ -143,10 +151,11 @@ def propuesta(con, id_expediente: str) -> dict:
     anterior = ultima(con, id_expediente)
     datos = dict(PARTIDA) if anterior is None else {**PARTIDA, **json.loads(anterior["datos"])}
     filas = sup.filas(con, id_expediente)
+    virtual = sup.modulos_virtual(con, date.today().year)
+    datos.update(modulo_virtual=str(virtual["virtual_modulo"]), no_distribuida_pct=str(virtual["virtual_no_dist_pct"]))
     if filas:
-        distribuida = sum((f.m2 for f in filas if f.clase == "distribuida"), CERO)
-        no_dist = sum((f.m2_computables for f in filas if f.clase in ("no_distribuida", "porches", "garaje")), CERO)
-        datos.update(sup_distribuida=str(distribuida), sup_no_distribuida=str(no_dist))
+        distribuida, resto = sup.superficies_virtual(filas)
+        datos.update(sup_distribuida=str(distribuida), sup_no_distribuida=str(resto))
         try:
             datos["pem"] = str(sup.estimar_pem(con, filas, date.today().year,
                                                exp.ficha(con, id_expediente).get("obra.calidad") or "media").pem)
@@ -154,15 +163,29 @@ def propuesta(con, id_expediente: str) -> dict:
             pass
     if D(str(datos.get("pem") or 0)) == 0 and exp.ficha(con, id_expediente).get("obra.pem"):
         datos["pem"] = exp.ficha(con, id_expediente)["obra.pem"]
-    aceptado = con.execute("SELECT base_cent, entrada FROM presupuestos WHERE expediente_id = ? AND estado = 'aceptado'"
-                           " ORDER BY version DESC LIMIT 1", (id_expediente,)).fetchone()
-    if aceptado and not str(datos.get("proyecto_importe") or "").strip():
-        datos["proyecto_importe"] = str(D(aceptado["base_cent"]) / 100)
-        tipo = (json.loads(aceptado["entrada"]).get("tipo") or "").upper()
-        if tipo.endswith("_DO") or "DIRECCION" in tipo:
-            # el presupuesto ya incluye la dirección de obra del arquitecto: no se cuenta dos veces
-            datos.update(proyecto_con_do=True, do_pct="0")
+    datos.update(honorarios_presupuestados(con, id_expediente))
     return datos
+
+
+def honorarios_presupuestados(con, id_expediente: str) -> dict:
+    """Proyecto y dirección de obra tal como se presupuestaron: el presupuesto aceptado o, si no hay, el último que
+    no esté rechazado ni sustituido, repartido por sus fases de facturación (las que dependen del estudio son el
+    proyecto; las de la obra, la dirección de obra). Sin presupuesto, se dejan los porcentajes."""
+    from .hitos import depende_del_estudio
+
+    p = con.execute("""SELECT id, version, estado, resultado FROM presupuestos WHERE expediente_id = ?
+                       AND estado NOT IN ('rechazado', 'sustituido')
+                       ORDER BY estado = 'aceptado' DESC, version DESC LIMIT 1""", (id_expediente,)).fetchone()
+    if p is None:
+        return {"proyecto_importe": "", "do_importe": "", "presupuesto": "", "fases_cobro": []}
+    fases = json.loads(p["resultado"]).get("fases") or []
+    proyecto = sum((_d(f["importe"]) for f in fases if depende_del_estudio(f["nombre"])), CERO)
+    obra = sum((_d(f["importe"]) for f in fases if not depende_del_estudio(f["nombre"])), CERO)
+    return {"proyecto_importe": str(_r2(proyecto)) if proyecto else "",
+            "do_importe": str(_r2(obra)) if obra else "",
+            "presupuesto": f"v{p['version']} ({p['estado']})",
+            "fases_cobro": [{"nombre": f["nombre"], "pct": str(f["pct"]), "importe": str(_r2(_d(f["importe"])))}
+                            for f in fases]}
 
 
 def versiones(con, id_expediente: str):
@@ -188,6 +211,8 @@ def guardar(con, id_expediente: str, datos: dict) -> str:
         raise DatoInvalido("Ese expediente no existe.")
     limpios = {k: (bool(datos.get(k)) if isinstance(PARTIDA[k], bool) else str(datos.get(k, PARTIDA[k]) or ""))
                for k in PARTIDA}
+    limpios["fases_cobro"] = [{"nombre": str(f["nombre"]), "pct": str(f.get("pct") or "0"), "importe": str(f["importe"])}
+                              for f in (datos.get("fases_cobro") or [])]
     calcular(limpios)                       # valida los números antes de guardar
     with transaccion(con):
         n = con.execute("SELECT COALESCE(MAX(version), 0) + 1 FROM autopromocion WHERE expediente_id = ?",
@@ -205,7 +230,9 @@ def datos_plantilla(fila) -> dict:
     r = calcular(json.loads(fila["datos"]))
     return {"version": fila["version"], "fecha": fila["fecha"], "total": euros(r["total"]),
             "pem": euros(r["pem"]), "pem_virtual": euros(r["pem_virtual"]), "notas": r["notas"],
-            "para_vender": r["para_vender"],
+            "para_vender": r["para_vender"], "presupuesto": r["presupuesto"],
+            "fases_cobro": [{"nombre": f["nombre"], "base": euros(f["base"]), "iva": euros(f["iva"]),
+                             "total": euros(f["total"])} for f in r["fases_cobro"]],
             "bloques": [{"nombre": b["nombre"], "subtotal": euros(b["subtotal"]),
                          "lineas": [{"concepto": l["concepto"], "importe": euros(l["importe"]),
                                      "nota": l["nota"] if l["nota"] not in ("presupuesto",) else "",

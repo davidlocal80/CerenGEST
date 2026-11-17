@@ -74,7 +74,17 @@ def test_pantalla_y_documento(tmp_path, copia_demo, entrar):
     c = entrar(crear_app(con, rec, carpeta_plantillas=tmp_path / "plantillas", carpeta_documentos=tmp_path / "docs"))
     e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_004'").fetchone()[0]
     datos_e = ap.propuesta(con, e)                                # E26_004: presupuesto aceptado de proyecto y DO
-    assert datos_e["proyecto_con_do"] and datos_e["do_pct"] == "0" and D(datos_e["proyecto_importe"]) > 0
+    fases = json.loads(con.execute("SELECT resultado FROM presupuestos WHERE expediente_id = ? AND estado = 'aceptado'",
+                                   (e,)).fetchone()[0])["fases"]
+    from cerengest.hitos import depende_del_estudio
+    assert D(datos_e["proyecto_importe"]) == sum(D(f["importe"]) for f in fases if depende_del_estudio(f["nombre"])).quantize(D("0.01"))
+    assert D(datos_e["do_importe"]) == sum(D(f["importe"]) for f in fases if not depende_del_estudio(f["nombre"])).quantize(D("0.01"))
+    assert len(datos_e["fases_cobro"]) == len(fases) and "aceptado" in datos_e["presupuesto"]
+    r = ap.calcular(datos_e)
+    hon = {x["nombre"]: x for x in r["bloques"]}["Honorarios"]["lineas"]
+    assert "presupuestado" in hon[0]["concepto"] and "% del PEM virtual" in hon[0]["concepto"]
+    assert hon[0]["importe"] == D(datos_e["proyecto_importe"]) and hon[1]["importe"] == D(datos_e["do_importe"])
+    assert sum(f["base"] for f in r["fases_cobro"]) == hon[0]["importe"] + hon[1]["importe"]
     assert "Cuadro de costes de autopromoción" in c.get(f"/expedientes/{e}?bloque=presupuestos", headers=H).get_data(as_text=True)
     html = c.get(f"/expedientes/{e}/autopromocion", headers=H).get_data(as_text=True)
     assert "Análisis de costes de autopromoción" in html and "PEM «virtual»" in html
@@ -89,3 +99,20 @@ def test_pantalla_y_documento(tmp_path, copia_demo, entrar):
     r = c.post(f"/autopromocion/{cuadro['id']}/documento", headers=H, data={"_token": token})
     assert r.status_code == 302
     assert list((tmp_path / "docs" / "E26_004").glob("E26_004_autopromocion_v1_*.docx"))
+
+
+def test_pem_virtual_de_las_superficies_y_del_anio(con):
+    from cerengest import superficies as sup
+
+    filas = [sup.Fila("VIV_UNI_AISLADA", "distribuida", "obra_nueva", D(287)),
+             sup.Fila("VIV_UNI_AISLADA", "garaje", "obra_nueva", D(40)),
+             sup.Fila("VIV_UNI_AISLADA", "porches", "obra_nueva", D(76)),       # cuentan 38
+             sup.Fila("VIV_UNI_AISLADA", "piscina", "obra_nueva", D(32))]       # no cuenta
+    # E25_009: 287 × 1.000 + (40 + 38) × 1.000 / 2 = 326.000
+    assert sup.pem_virtual(con, filas, 2026)["importe"] == 326000
+    sup.guardar_modulos_virtual(con, 2027, {"virtual_modulo": "1.100", "virtual_no_dist_pct": "80"})
+    assert sup.pem_virtual(con, filas, 2028)["importe"] == D("384340.00")        # (287 + 78 × 0,8) × 1.100
+    assert sup.pem_virtual(con, filas, 2026)["importe"] == 326000
+    with pytest.raises(DatoInvalido):
+        sup.guardar_modulos_virtual(con, 2027, {"virtual_no_dist_pct": "150"})
+

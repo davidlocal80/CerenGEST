@@ -855,6 +855,14 @@ y 4 del archivo de la fase se hicieron en P3B y P3C.
   1.000 €/m², como en E20_089, E25_009 y E25_067 (en E25_075 la no distribuida iba al 80 %: el porcentaje es
   editable). Comprobado al céntimo con el Excel de Villacastín. Versiones (`autopromocion`) y documento Word/PDF con
   la plantilla nueva `autopromocion.docx` (no sale en «Documentos» del expediente).
+- **Corrección de David (17/11/2026): honorarios presupuestados y PEM virtual.** En el cuadro, proyecto y dirección de
+  obra toman los importes del presupuesto (el aceptado o, si no hay, el último no rechazado), repartidos por sus fases:
+  las que dependen del estudio son el proyecto; las de la obra, la dirección de obra. Su porcentaje se calcula sobre el
+  PEM virtual. Debajo, las fases de cobro del presupuesto con su IVA (la tabla del lado de los Excel). Dirección de
+  ejecución, coordinación de SyS y licencia siguen en % del PEM virtual. El **PEM virtual** sale de «Superficies y
+  usos» y de la calculadora: (distribuida + no distribuida, garaje y porches medidos × 50 %) × módulo para presupuesto
+  (1.000 €/m²), los dos editables por año en «Módulos de PEM» (`pem_modulos`, claves `virtual_modulo` y
+  `virtual_no_dist_pct`), y se enseña también en el bloque del PEM del presupuesto.
 - **Varios IAE y CNAE** (`actividades_estudio.py`) en «Datos del estudio», uno principal por clase; `metadatos.iae`
   vale siempre el IAE principal (lo usan los modelos) y ya no se escribe en el formulario de datos del estudio. M37
   pasa a la lista el IAE que hubiera.

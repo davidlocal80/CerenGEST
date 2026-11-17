@@ -179,6 +179,7 @@ def bloque_pem(con, e, entrada: calc.Entrada, anio: int) -> dict:
     except Exception:
         viviendas = 1
     datos["tipologia_alta"] = sup.tipologia_alta(filas, viviendas)
+    datos["pem_virtual"] = sup.pem_virtual(con, filas, anio)
     from .. import costes
 
     datos.update(pem_est=est, colegio=sup.comparar_colegio(
