@@ -119,7 +119,6 @@
       <label>Distancia de ida (km)<input name="km_ida" value="{{ entrada.km_ida | numero if entrada.km_ida }}"></label>
       <label>Nº de viajes<input name="viajes" value="{{ entrada.viajes | numero if entrada.viajes is not none }}"
         placeholder="por defecto: {{ (tipo.viajes_defecto | numero) if tipo else '' }} + visitas"></label>
-      <label>Plazo de entrega (semanas)<input name="plazo_semanas" value="{{ entrada.plazo_semanas | numero if entrada.plazo_semanas }}"></label>
       <label>Suplidos: tasas, visado (€)<input name="suplidos" value="{{ entrada.suplidos | numero if entrada.suplidos }}"></label>
       <label>Externalizado: coste (€)<input name="externalizado" value="{{ entrada.externalizado | numero if entrada.externalizado }}"></label>
       <label>Descuento comercial (%)<input name="descuento" value="{{ (entrada.descuento_pct * 100) | numero if entrada.descuento_pct }}"></label>
@@ -337,13 +336,20 @@
 <div class="panel">
   <h2 style="margin-top:0">Hitos de facturación</h2>
   <p class="sub" style="margin-top:-4px">Cuándo se factura y qué parte. Salen los del tipo de encargo; cámbialos, quita alguno
-    (deja la fila vacía) o añade otros. Tienen que sumar el 100 %. Al aceptar el presupuesto se crean estos hitos.</p>
+    (deja la fila vacía) o añade otros. Tienen que sumar el 100 %. Al aceptar el presupuesto se crean estos hitos.
+    El plazo se da en semanas solo en los que dependen del estudio (desde la aceptación o desde el hito anterior); los de la
+    obra se facturan cuando ocurran.</p>
   <table class="compacta" data-campo="hitos">
-    <tr><th>Hito</th><th class="num">%</th></tr>
+    <tr><th>Hito</th><th class="num">%</th><th>Depende del estudio</th><th class="num">Semanas</th></tr>
     {% for i in range(10) %}{% set h = hitos_e[i] if i < hitos_e | length else none %}
     {% if h or i < hitos_e | length + 3 %}
+    {% set estudio = h.estudio if h and h.estudio is defined else (DEPENDE_DEL_ESTUDIO(h.nombre) if h else true) %}
     <tr><td><input name="hito_nombre:{{ i }}" value="{{ h.nombre if h }}" style="width:100%"></td>
-      <td class="num"><input name="hito_pct:{{ i }}" value="{{ (h.pct * 100) | numero if h }}" size="6"></td></tr>
+      <td class="num"><input name="hito_pct:{{ i }}" value="{{ (h.pct * 100) | numero if h }}" size="6"></td>
+      <td><input type="hidden" name="hito_estudio_puesto:{{ i }}" value="1">
+        <input type="checkbox" name="hito_estudio:{{ i }}" value="1" {{ 'checked' if estudio }} aria-label="Hito {{ i + 1 }} depende del estudio"></td>
+      <td class="num"><input name="hito_semanas:{{ i }}" value="{{ h.semanas | numero if h and h.semanas is defined and h.semanas is not none }}" size="4"
+        aria-label="Semanas del hito {{ i + 1 }}" placeholder="{{ '—' if not estudio else '' }}"></td></tr>
     {% endif %}{% endfor %}
   </table>
 </div>

@@ -356,7 +356,10 @@ class Entrada:
             descuento_pct=dec("descuento_pct"), plazo_semanas=num(d.get("plazo_semanas")),
             importe_definitivo=num(d.get("importe_definitivo")), unidades=dec("unidades"),
             urgencia_pct=dec("urgencia_pct"), visado_provincia=d.get("visado_provincia"),
-            hitos=[{"nombre": h["nombre"], "pct": D(h["pct"])} for h in d["hitos"]] if d.get("hitos") else None,
+            hitos=[{"nombre": h["nombre"], "pct": D(h["pct"]),
+                    **({"semanas": D(h["semanas"])} if h.get("semanas") not in (None, "") else {}),
+                    **({"estudio": bool(h["estudio"])} if "estudio" in h else {})}
+                   for h in d["hitos"]] if d.get("hitos") else None,
             impresion=bool(d.get("impresion")),
             otro_precio=num(d.get("otro_precio")),
             usos=[{**u, "superficie": D(u["superficie"])} for u in d.get("usos", [])],

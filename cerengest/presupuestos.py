@@ -128,18 +128,24 @@ def aceptar(con, id_presupuesto: str, fecha: str | None = None) -> None:
         con.execute(
             "UPDATE expedientes SET estado = 'encargo', importe_cent = ?, modificado = ? WHERE id = ?",
             (p["total_cent"], ahora(), p["expediente_id"]))
-        from .carga_trabajo import proponer_al_aceptar
-
-        proponer_al_aceptar(con, id_presupuesto)      # responsable y fecha de entrega, si no los tiene (P3)
         # Hitos: los anteriores pendientes se anulan; el último hito absorbe el redondeo.
         con.execute("UPDATE hitos_facturacion SET estado = 'anulado' WHERE expediente_id = ? AND estado = 'pendiente'",
                     (p["expediente_id"],))
         fases = resultado.get("fases") or [{"nombre": "Encargo completo", "pct": "1"}]
-        for i, (f, importe) in enumerate(zip(fases, repartir_por_fases(p["base_cent"], fases)), start=1):
+        from . import hitos as hitos_mod
+
+        entrada = json.loads(p["entrada"])
+        plan = hitos_mod.plan_al_aceptar(resultado, entrada.get("hitos"), date.fromisoformat(fecha))
+        for i, (f, importe, h) in enumerate(zip(fases, repartir_por_fases(p["base_cent"], fases), plan), start=1):
             con.execute(
-                "INSERT INTO hitos_facturacion (id, expediente_id, presupuesto_id, orden, nombre, pct, importe_cent)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (nuevo_id(), p["expediente_id"], id_presupuesto, i, f["nombre"], str(Decimal(str(f["pct"]))), importe))
+                "INSERT INTO hitos_facturacion (id, expediente_id, presupuesto_id, orden, nombre, pct, importe_cent,"
+                " depende_estudio, semanas, fecha_prevista, horas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (nuevo_id(), p["expediente_id"], id_presupuesto, i, f["nombre"], str(Decimal(str(f["pct"]))), importe,
+                 int(h["estudio"]), float(h["semanas"]) if h["semanas"] is not None else None, h["fecha_prevista"],
+                 float(h["horas"])))
+        from .carga_trabajo import proponer_al_aceptar
+
+        proponer_al_aceptar(con, id_presupuesto)      # responsable y entrega (la del próximo hito), si no los tiene
 
 
 def repartir_por_fases(base_cent: int, fases: list[dict]) -> list[int]:

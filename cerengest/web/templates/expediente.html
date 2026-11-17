@@ -250,13 +250,41 @@
 </table></div>
 {% if puede('honorarios') %}<p><a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button class="primario">Nuevo presupuesto</button></a></p>{% endif %}
 {% if hitos %}
-<h2>Hitos de facturación</h2>
+<h2 id="hitos">Hitos de facturación</h2>
+<p class="sub" style="margin-top:-6px">Los pendientes se pueden corregir. La fecha prevista solo en los que dependen del estudio; los de
+  la obra se facturan cuando ocurran. Los facturados no se tocan.</p>
+<form method="post" action="{{ url_for('presupuesto_hitos', id_expediente=e.id) }}">
+<input type="hidden" name="_token" value="{{ token }}">
 <div class="tabla"><table>
-  <tr><th>Hito</th><th class="num">%</th><th class="num">Importe (base)</th><th>Estado</th><th></th></tr>
-  {% for h in hitos %}<tr><td>{{ h.nombre }}</td><td class="num">{{ h.pct | pct }}</td><td class="num">{{ h.importe_cent | euros }}</td>
-    <td>{{ h.estado }}{% if h.factura_ref %} ({{ h.factura_ref }}){% endif %}</td>
-    <td></td></tr>{% endfor %}
+  <tr><th>Hito</th><th class="num">%</th><th class="num">Importe (base, €)</th><th>Depende del estudio</th><th>Fecha prevista</th>
+    <th class="num">Horas</th><th>Estado</th><th></th></tr>
+  {% for h in hitos %}
+  {% if h.estado == 'pendiente' %}
+  <tr><td><input type="hidden" name="h_id:{{ loop.index0 }}" value="{{ h.id }}">
+      <input name="h_nombre:{{ loop.index0 }}" value="{{ h.nombre }}" size="22" aria-label="Nombre del hito"></td>
+    <td class="num"><input name="h_pct:{{ loop.index0 }}" value="{{ (h.pct * 100) | numero }}" size="4" aria-label="Porcentaje de {{ h.nombre }}"></td>
+    <td class="num"><input name="h_importe:{{ loop.index0 }}" value="{{ (h.importe_cent / 100) | numero }}" size="9" aria-label="Importe de {{ h.nombre }}"></td>
+    <td><input type="checkbox" name="h_estudio:{{ loop.index0 }}" value="1" {{ 'checked' if h.depende_estudio }} aria-label="{{ h.nombre }} depende del estudio"></td>
+    <td><input type="date" name="h_fecha:{{ loop.index0 }}" value="{{ h.fecha_prevista or '' }}" aria-label="Fecha prevista de {{ h.nombre }}"></td>
+    <td class="num">{{ h.horas | horas if h.horas }}</td><td>pendiente</td>
+    <td><label class="check"><input type="checkbox" name="h_quitar:{{ loop.index0 }}" value="1"> quitar</label></td></tr>
+  {% else %}
+  <tr><td>{{ h.nombre }}</td><td class="num">{{ h.pct | pct }}</td><td class="num">{{ h.importe_cent | euros }}</td>
+    <td>{{ 'sí' if h.depende_estudio else 'no' }}</td><td>{{ h.fecha_prevista | fecha if h.fecha_prevista }}</td>
+    <td class="num">{{ h.horas | horas if h.horas }}</td>
+    <td>{{ h.estado }}{% if h.factura_ref %} ({{ h.factura_ref }}){% endif %}</td><td></td></tr>
+  {% endif %}
+  {% endfor %}
+  {% set n = hitos | length %}
+  <tr><td><input name="h_nombre:{{ n }}" placeholder="Nuevo hito" size="22" aria-label="Nombre del nuevo hito"></td>
+    <td class="num"><input name="h_pct:{{ n }}" size="4" aria-label="Porcentaje del nuevo hito"></td>
+    <td class="num"><input name="h_importe:{{ n }}" size="9" aria-label="Importe del nuevo hito"></td>
+    <td><input type="checkbox" name="h_estudio:{{ n }}" value="1" checked aria-label="El nuevo hito depende del estudio"></td>
+    <td><input type="date" name="h_fecha:{{ n }}" aria-label="Fecha prevista del nuevo hito"></td><td></td><td></td><td></td></tr>
 </table></div>
+<input type="hidden" name="h_n" value="{{ n + 1 }}">
+<p><button class="primario">Guardar hitos</button></p>
+</form>
 {% endif %}
 
 <h2 id="proformas">Facturas proforma</h2>

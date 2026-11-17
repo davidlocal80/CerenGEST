@@ -78,15 +78,28 @@ def entrada_desde_formulario(form, cfg: calc.Config, anterior: calc.Entrada | No
             tareas.append({"id": None, "nombre": nombre, "unidad": "", "cantidad": None,
                            "horas_fijas": horas, "horas_unidad": Decimal(0), "horas": None})
 
+    from .. import hitos as hitos_mod
+
     hitos = []
     for i in range(10):
         nombre, pct = (form.get(f"hito_nombre:{i}") or "").strip(), _n(form, f"hito_pct:{i}")
         if nombre or pct:
             if not (nombre and pct):
                 raise DatoInvalido(f"Hito {i + 1}: escribe el nombre y el porcentaje.", "hitos")
-            hitos.append({"nombre": nombre, "pct": pct / 100})
-    # si son los de un grupo de fases tal cual (p. ej. al cambiar de tipo), se usan los del tipo
-    if [(h["nombre"], h["pct"]) for h in hitos] in [list(v) for v in cfg.fases.values()]:
+            h = {"nombre": nombre, "pct": pct / 100}
+            semanas = _n(form, f"hito_semanas:{i}")
+            if semanas is not None:
+                if semanas < 0:
+                    raise DatoInvalido(f"Hito {i + 1}: las semanas no pueden ser negativas.", "hitos")
+                h["semanas"] = semanas
+            if f"hito_estudio_puesto:{i}" in form:
+                estudio = form.get(f"hito_estudio:{i}") == "1"
+                if estudio != hitos_mod.depende_del_estudio(nombre):
+                    h["estudio"] = estudio
+            hitos.append(h)
+    # si son los de un grupo de fases tal cual (p. ej. al cambiar de tipo) y sin plazos, se usan los del tipo
+    if (all(len(h) == 2 for h in hitos)
+            and [(h["nombre"], h["pct"]) for h in hitos] in [list(v) for v in cfg.fases.values()]):
         hitos = []
 
     return calc.Entrada(
@@ -231,7 +244,9 @@ def registrar(app, con, ejecutar, volver):
 
     coste_hora_web.registrar(app, con, ejecutar, volver)
 
-    app.jinja_env.globals.update(PROVINCIAS_VISADO=visado.PROVINCIAS)
+    from .. import hitos as hitos_mod
+
+    app.jinja_env.globals.update(PROVINCIAS_VISADO=visado.PROVINCIAS, DEPENDE_DEL_ESTUDIO=hitos_mod.depende_del_estudio)
     app.jinja_env.globals.update(BAJA=baja, ALTA=alta, URB=urbanismo, FUENTES_HORAS=calc.FUENTES_HORAS,
                                  METODOS=calc.METODOS, ETIQUETAS_PRESUPUESTO=ETIQUETAS_PRESUPUESTO)
     app.jinja_env.filters["horas"] = lambda v: "" if v in (None, "") else f"{Decimal(str(v)):.1f}".replace(".", ",")
@@ -354,6 +369,36 @@ def registrar(app, con, ejecutar, volver):
         _, ok = ejecutar(pres.recalcular, con, id_presupuesto, entrada, request.form.get("notas") or None,
                          ok="Cambios guardados.")
         return redirect(url_for("presupuesto", id_presupuesto=id_presupuesto)) if ok else volver()
+
+    @app.post("/expedientes/<id_expediente>/hitos")
+    def presupuesto_hitos(id_expediente):
+        """Corregir, añadir o quitar hitos pendientes desde el expediente (P3C)."""
+        from .. import contabilidad as cont
+        from .. import hitos as hitos_mod
+
+        f = request.form
+
+        def filas():
+            resultado = []
+            for i in range(int(f.get("h_n") or 0)):
+                nombre = (f.get(f"h_nombre:{i}") or "").strip()
+                if not nombre and not f.get(f"h_id:{i}"):
+                    continue
+                importe = (f.get(f"h_importe:{i}") or "").strip()
+                pct = _n(f, f"h_pct:{i}")
+                resultado.append({"id": f.get(f"h_id:{i}") or None, "nombre": nombre,
+                                  "pct": pct / 100 if pct is not None else None,
+                                  "importe_cent": cont.a_centimos(importe) if importe else None,
+                                  "fecha_prevista": f.get(f"h_fecha:{i}") or None,
+                                  "estudio": f.get(f"h_estudio:{i}") == "1", "quitar": f.get(f"h_quitar:{i}") == "1"})
+            return resultado
+
+        lista, ok = ejecutar(filas)
+        if ok:
+            avisos, ok = ejecutar(hitos_mod.editar, con, id_expediente, lista, ok="Hitos guardados.")
+            for a in avisos or []:
+                flash(a, "importante")
+        return volver()
 
     @app.post("/presupuestos/<id_presupuesto>/<accion>")
     def presupuesto_accion(id_presupuesto, accion):

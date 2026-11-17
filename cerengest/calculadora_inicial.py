@@ -49,7 +49,8 @@ TIPOS = [
 
 # Fases de facturación: grupo → [(fase, parte)]
 FASES_FACTURACION = {
-    'EDIF': [('Estudio previo', 0.05), ('Anteproyecto', 0.2), ('Proyecto básico', 0.15), ('Proyecto de ejecución', 0.3), ('Dirección de obra', 0.25), ('Liquidación de obra', 0.05)],
+    # David, 17/11/2026: provisión de fondos 15 % como mínimo (sale del básico) y liquidación 10 % (sale de ejecución)
+    'EDIF': [('Provisión de fondos', 0.15), ('Proyecto básico', 0.25), ('Proyecto de ejecución', 0.25), ('Dirección de obra', 0.25), ('Liquidación de obra', 0.10)],
     'URB_PLAN': [('Metodología y diagnóstico', 0.1), ('Avance', 0.4), ('Documento para aprobación inicial', 0.35), ('Informe técnico de alegaciones', 0.05), ('Documento para aprobación provisional / definitiva', 0.1)],
     'URB_PROY': [('Documentación previa y topografía', 0.1), ('Proyecto para aprobación', 0.55), ('Subsanaciones y aprobación definitiva', 0.1), ('Dirección de obra', 0.2), ('Recepción', 0.05)],
     'TRABAJO': [('Aceptación del encargo (provisión de fondos)', 0.3), ('Entrega del trabajo', 0.7)],

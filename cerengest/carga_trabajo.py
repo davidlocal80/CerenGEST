@@ -120,9 +120,13 @@ def proponer_al_aceptar(con, id_presupuesto: str) -> None:
     cambios = {}
     if not e["responsable_id"] and p["responsable_id"]:
         cambios["responsable_id"] = p["responsable_id"]
+    from .hitos import proxima_entrega
+
     plazo = json.loads(p["entrada"]).get("plazo_semanas")
-    if not e["fecha_entrega"] and plazo and p["fecha_respuesta"]:
+    entrega = proxima_entrega(con, p["expediente_id"])
+    if not entrega and plazo and p["fecha_respuesta"]:          # presupuestos anteriores a P3C
         entrega = (date.fromisoformat(p["fecha_respuesta"]) + timedelta(weeks=float(plazo))).isoformat()
+    if not e["fecha_entrega"] and entrega:
         cambios["fecha_entrega"] = cambios["fecha_entrega_inicial"] = entrega
     if cambios:
         con.execute(f"UPDATE expedientes SET {', '.join(f'{c} = ?' for c in cambios)} WHERE id = ?",

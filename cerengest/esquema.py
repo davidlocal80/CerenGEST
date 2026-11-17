@@ -1183,6 +1183,33 @@ def _semillas_m35(con) -> None:
     migrar(con)
 
 
+# P3C: hitos con plazo, fecha prevista y horas; fases de edificación nuevas.
+_M36 = """
+ALTER TABLE hitos_facturacion ADD COLUMN depende_estudio INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE hitos_facturacion ADD COLUMN semanas REAL;
+ALTER TABLE hitos_facturacion ADD COLUMN fecha_prevista TEXT;
+ALTER TABLE hitos_facturacion ADD COLUMN horas REAL;
+"""
+_EDIF_ANTES_DE_P3C = [("Estudio previo", 0.05), ("Anteproyecto", 0.2), ("Proyecto básico", 0.15),
+                      ("Proyecto de ejecución", 0.3), ("Dirección de obra", 0.25), ("Liquidación de obra", 0.05)]
+
+
+def _semillas_m36(con) -> None:
+    from . import calculadora_inicial as ini
+    from .hitos import depende_del_estudio
+
+    for id_h, nombre in con.execute("SELECT id, nombre FROM hitos_facturacion").fetchall():
+        if not depende_del_estudio(nombre):
+            con.execute("UPDATE hitos_facturacion SET depende_estudio = 0 WHERE id = ?", (id_h,))
+    # Fases de edificación: solo si siguen las de partida (como M30).
+    actuales = [(n, round(p, 6)) for n, p in con.execute(
+        "SELECT nombre, pct FROM fases_facturacion WHERE grupo = 'EDIF' ORDER BY orden")]
+    if actuales == [(n, round(p, 6)) for n, p in _EDIF_ANTES_DE_P3C]:
+        con.execute("DELETE FROM fases_facturacion WHERE grupo = 'EDIF'")
+        for i, (nombre, pct) in enumerate(ini.FASES_FACTURACION["EDIF"], start=1):
+            con.execute("INSERT INTO fases_facturacion VALUES ('EDIF', ?, ?, ?)", (i, nombre, pct))
+
+
 def _semillas_m27(con) -> None:
     from . import calculadora, calculadora_inicial, urbanismo
 
@@ -1248,6 +1275,7 @@ MIGRACIONES = [
     (_M33, _semillas_m33),
     ("", _semillas_m34),
     (_M35, _semillas_m35),
+    (_M36, _semillas_m36),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
