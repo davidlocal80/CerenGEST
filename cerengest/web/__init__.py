@@ -1017,6 +1017,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     fase2.registrar_pem(app, con, ejecutar, volver)
     fase2.registrar_costes_obras(app, con, ejecutar, volver)
     fase2.registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
+    fase2.registrar_actividades(app, con, ejecutar, volver)
     from . import autopromocion_web
 
     autopromocion_web.registrar(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)

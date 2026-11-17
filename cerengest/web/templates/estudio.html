@@ -14,8 +14,8 @@
   </div>
   <h2>Para los modelos de la AEAT</h2>
   <div class="campos">
-    <label>Epígrafe del IAE<input name="iae" value="{{ estudio.iae or '' }}" placeholder="301">
-      <small class="sub">grupo o epígrafe de la actividad principal (modelo 184)</small></label>
+    <label>Epígrafe del IAE principal<input value="{{ estudio.iae or '' }}" disabled>
+      <small class="sub">el de la lista «Actividades» de abajo (modelo 184)</small></label>
     <label>Persona de contacto<input name="contacto_fiscal" value="{{ estudio.contacto_fiscal or '' }}" placeholder="Apellido1 Apellido2 Nombre">
       <small class="sub">la «persona con quien relacionarse» de las declaraciones informativas</small></label>
     <label>NIF del representante<input name="representante_nif" value="{{ estudio.representante_nif or '' }}"></label>
@@ -24,6 +24,35 @@
       placeholder="vacío = la página de la AEAT de la aplicación gratuita VERI*FACTU"></label>
   </div>
   <p><button class="primario">Guardar</button></p>
+</form>
+
+<h2 id="actividades">Actividades (IAE y CNAE)</h2>
+<p class="sub">Todos los epígrafes del IAE y códigos CNAE del estudio. El principal de cada clase es el que usan los modelos
+  (el IAE principal, en el 184).</p>
+<div class="tabla"><table>
+  <tr><th>Clase</th><th>Código</th><th>Descripción</th><th></th></tr>
+  {% for a in actividades %}
+  <tr><td>{{ CLASES_ACTIVIDAD[a.clase] }}{% if a.principal %} <span class="etiqueta encargo">principal</span>{% endif %}</td>
+    <td>{{ a.codigo }}</td>
+    <td><form method="post" action="{{ url_for('estudio_actividades') }}" class="fila">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="id" value="{{ a.id }}">
+        <input name="descripcion" value="{{ a.descripcion or '' }}" size="34" aria-label="Descripción de {{ a.codigo }}">
+        <button name="accion" value="descripcion">Guardar</button></form></td>
+    <td style="white-space:nowrap"><form method="post" action="{{ url_for('estudio_actividades') }}" style="display:inline">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="id" value="{{ a.id }}">
+        {% if not a.principal %}<button class="enlace" name="accion" value="principal">hacerla principal</button>{% endif %}
+        <button class="enlace" name="accion" value="quitar" data-confirmar="¿Quitar {{ a.codigo }}?" title="Quitar">×</button></form></td></tr>
+  {% else %}
+  <tr><td colspan="4" class="sub">Ninguna todavía.</td></tr>
+  {% endfor %}
+</table></div>
+<form method="post" action="{{ url_for('estudio_actividades') }}" class="fila" style="margin-top:8px">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Clase<select name="clase">{% for k, v in CLASES_ACTIVIDAD.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+  <label>Código<input name="codigo" size="8" placeholder="843.1 / 7111" required></label>
+  <label>Descripción<input name="descripcion" size="30" placeholder="Servicios técnicos de arquitectura"></label>
+  <label class="check"><input type="checkbox" name="principal" value="1"> principal</label>
+  <button>Añadir</button>
 </form>
 
 <h2 id="categorias">Tipos de encargo</h2>

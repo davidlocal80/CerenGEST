@@ -557,6 +557,26 @@ def registrar_horas(app, con, ejecutar, volver):
         return volver()
 
 
+def registrar_actividades(app, con, ejecutar, volver):
+    """Varios epígrafes del IAE y códigos CNAE del estudio (P4)."""
+    from .. import actividades_estudio as act
+
+    @app.post("/estudio/actividades")
+    def estudio_actividades():
+        f = request.form
+        accion, id_a = f.get("accion", ""), f.get("id", "")
+        if accion == "principal":
+            ejecutar(act.hacer_principal, con, id_a, ok="Cambiada la actividad principal.")
+        elif accion == "quitar":
+            ejecutar(act.quitar, con, id_a, ok="Actividad quitada.")
+        elif accion == "descripcion":
+            ejecutar(act.cambiar_descripcion, con, id_a, f.get("descripcion"), ok="Guardado.")
+        else:
+            ejecutar(act.anadir, con, f.get("clase", ""), f.get("codigo", ""), f.get("descripcion"),
+                     principal=f.get("principal") == "1", ok="Actividad añadida.")
+        return volver()
+
+
 def registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas=None, carpeta_documentos=None):
     """Datos del estudio y generación de documentos desde plantillas Word."""
     import os
@@ -654,13 +674,17 @@ def registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas=None, ca
     @app.route("/estudio", methods=["GET", "POST"])
     def estudio():
         if request.method == "POST":
-            datos = {k: request.form.get(k, "") for k in docs.DATOS_ESTUDIO}
+            # el IAE se lleva en la lista de actividades (P4): aquí no se toca
+            datos = {k: request.form.get(k, "") for k in docs.DATOS_ESTUDIO if k != "iae"}
             ejecutar(docs.guardar_datos_estudio, con, ok="Datos del estudio guardados.", **datos)
             return volver()
         from .. import categorias as cat
 
         uso = dict(con.execute("SELECT categoria, count(*) FROM expedientes GROUP BY categoria").fetchall())
+        from .. import actividades_estudio as act
+
         return render_template("estudio.html", estudio=docs.datos_estudio(con), carpeta_plantillas=carpeta_plantillas,
+                               actividades=act.lista(con), CLASES_ACTIVIDAD=act.CLASES,
                                categorias=cat.lista(con, todas=True), uso_categorias=uso,
                                uso_procedencias=dict(con.execute(
                                    "SELECT procedencia, COUNT(*) FROM expedientes WHERE procedencia IS NOT NULL"
