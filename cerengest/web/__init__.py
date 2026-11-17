@@ -122,12 +122,13 @@ AREAS = [
         ("Modelos de impuestos", "modelos_pantalla", ("modelo",), ""),
     ]),
     ("Configuración", [
-        ("Datos del estudio", "estudio", ("estudio", "categorias", "procedencias", "copia", "exportar"), ""),
+        ("Datos del estudio", "estudio", ("estudio", "categorias", "procedencias"), ""),
         ("Calculadora y tarifas anuales", "calculadora_config", ("calculadora",), ""),
         ("Bancos y socios", "contabilidad_bolsas", ("contabilidad_bolsas",), ""),
         ("Personas del estudio", "personas_estudio", ("personas", "tecnico", "equipo"), ""),
         ("Costes de obras", "costes_obras", ("costes_obras",), ""),
         ("Este equipo (carpetas)", "este_equipo", ("este_equipo",), ""),
+        ("Copias y claves", "copias_pantalla", ("copia", "exportar", "clave_de"), ""),
         ("Usuarios y permisos", "usuarios_pantalla", ("usuario",), ""),
         ("Actividad (historial)", "actividad", ("actividad",), ""),
         ("Personal y nóminas", None, (), "fase 10"),
@@ -351,35 +352,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         socio = us.es_socio(con, usuario)
         if socio:
             resumen["cambios_sin_enviar"] = con.execute("SELECT count(*) FROM sync_cambios").fetchone()[0]
-        lista_copias = copias.listar(carpeta_copias, entidad.info(con).id) if (carpeta_copias and socio) else []
         return render_template("inicio.html", resumen=resumen, recientes=recientes,
                                recuperacion=bool(estado.get("recuperacion")) and socio,
-                               copias=lista_copias, carpeta_copias=carpeta_copias,
                                avisos_copias=copias.avisos(con, carpeta_copias, carpeta_copias2) if socio else [])
-
-    @app.post("/copias/ahora")
-    def copia_ahora():
-        if not (clave and carpeta_copias):
-            abort(404)
-        copia, ok = ejecutar(copias.hacer_copia, con, carpeta_copias, clave)
-        if ok:
-            copias.rotar(carpeta_copias, entidad.info(con).id)
-            flash(f"Copia hecha y verificada: {copia.ruta.name}", "ok")
-            aviso = copias.duplicar_ultima(carpeta_copias, carpeta_copias2, entidad.info(con).id)
-            if aviso:
-                flash(aviso, "error")
-        return volver()
-
-    @app.post("/exportar/excel")
-    def exportar_excel():
-        if not carpeta_exportaciones:
-            abort(404)
-        from datetime import datetime
-
-        destino = carpeta_exportaciones / f"{entidad.info(con).id}_{datetime.now():%Y-%m-%d_%H%M%S}.xlsx"
-        ejecutar(copias.exportar_excel, con, destino,
-                 ok=f"Exportado sin cifrar a {destino}. Guárdalo con cuidado.")
-        return volver()
 
     # --- Terceros ---
     @app.get("/terceros")
@@ -1070,4 +1045,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import modelos_web
 
     modelos_web.registrar(app, con, ejecutar, volver)
+
+    from . import copias_web
+
+    copias_web.registrar(app, con, ejecutar, volver, clave=clave, carpeta_copias=carpeta_copias,
+                         carpeta_copias2=carpeta_copias2, carpeta_exportaciones=carpeta_exportaciones)
     return app

@@ -12,9 +12,11 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
+import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -45,10 +47,11 @@ def _clave_sql(clave: bytes) -> str:
     return f"\"x'{clave.hex()}'\""
 
 
-def _verificar(ruta: Path, clave_sql: str) -> None:
+def _verificar(ruta: Path, clave_sql: str | None) -> None:
     con = sqlcipher3.connect(str(ruta))
     try:
-        con.execute(f"PRAGMA key = {clave_sql}")
+        if clave_sql is not None:   # None: archivo sin cifrar
+            con.execute(f"PRAGMA key = {clave_sql}")
         resultado = con.execute("PRAGMA quick_check").fetchone()[0]
         if resultado != "ok":
             raise ErrorCopia(f"La copia {ruta.name} no supera la verificación: {resultado}")
@@ -232,6 +235,123 @@ def avisos(con, carpeta_copias: Path | str | None, carpeta2: Path | str | None =
     return resultado
 
 
+# --- Probar una copia (P5) --------------------------------------------------------------
+
+def probar(ruta_copia: Path | str, clave: bytes, carpeta_temporal: Path | str) -> dict:
+    """Restaura la copia en una carpeta temporal y la comprueba: se abre con la clave maestra, pasa `quick_check` y
+    `foreign_key_check`, y todos los asientos cuadran. Cuenta expedientes, clientes y asientos. Borra la carpeta al
+    terminar. No toca la base en uso."""
+    from . import esquema
+
+    ruta_copia = Path(ruta_copia)
+    if not ruta_copia.exists():
+        raise ErrorCopia(f"No existe la copia {ruta_copia.name}.")
+    temporal = Path(carpeta_temporal) / f".probando-copia-{uuid.uuid4().hex[:8]}"
+    temporal.mkdir(parents=True)
+    try:
+        destino = temporal / ruta_copia.name
+        shutil.copy2(ruta_copia, destino)
+        try:
+            prueba = entidad._conectar(destino, clave)
+        except entidad.ClaveIncorrecta as exc:
+            raise ErrorCopia(f"La copia {ruta_copia.name} no se abre con la clave de la entidad.") from exc
+        try:
+            def n(sql):
+                return prueba.execute(sql).fetchone()[0]
+
+            resultado = {
+                "copia": ruta_copia.name,
+                "quick_check": n("PRAGMA quick_check"),
+                "claves_ajenas": len(prueba.execute("PRAGMA foreign_key_check").fetchall()),
+                "version": esquema.version(prueba),
+                "expedientes": n("SELECT count(*) FROM expedientes"),
+                "clientes": n("SELECT count(*) FROM terceros WHERE es_cliente = 1"),
+                "asientos": n("SELECT count(*) FROM asientos"),
+                "descuadrados": n("SELECT count(*) FROM (SELECT asiento_id FROM apuntes GROUP BY asiento_id"
+                                  " HAVING sum(debe_cent) <> sum(haber_cent))"),
+            }
+        finally:
+            prueba.close()
+    finally:
+        shutil.rmtree(temporal, ignore_errors=True)
+    resultado["bien"] = (resultado["quick_check"] == "ok" and not resultado["claves_ajenas"]
+                         and not resultado["descuadrados"])
+    return resultado
+
+
+def texto_prueba(r: dict) -> str:
+    if r["bien"]:
+        return (f"La copia {r['copia']} se restaura bien: {r['expedientes']} expedientes, {r['clientes']} clientes y "
+                f"{r['asientos']} asientos, todos cuadrados.")
+    problemas = []
+    if r["quick_check"] != "ok":
+        problemas.append(f"la comprobación del archivo dice «{r['quick_check']}»")
+    if r["claves_ajenas"]:
+        problemas.append(f"{r['claves_ajenas']} referencias rotas entre tablas")
+    if r["descuadrados"]:
+        problemas.append(f"{r['descuadrados']} asientos descuadrados")
+    return f"La copia {r['copia']} tiene problemas: {'; '.join(problemas)}. Prueba con otra más antigua."
+
+
+def marcar_probada(con, hoy: date | None = None) -> None:
+    from .bd import transaccion
+
+    with transaccion(con):
+        con.execute("INSERT OR REPLACE INTO metadatos (clave, valor) VALUES (?, ?)",
+                    (CLAVE_PROBADA, (hoy or date.today()).isoformat()))
+
+
+# --- Restaurar en el siguiente arranque (P5) ----------------------------------------------
+# Con la entidad abierta no se puede sustituir su archivo: se deja anotado y `web/__main__.py` lo hace antes de
+# abrirla la próxima vez.
+
+def _archivo_pendiente(id_entidad: str) -> Path:
+    from . import equipo
+
+    return equipo.archivo().parent / f"pendiente-{id_entidad}.json"
+
+
+def dejar_pendiente(id_entidad: str, copia: Path | str) -> None:
+    copia = Path(copia)
+    m = _NOMBRE_COPIA.match(copia.name)
+    if not m or m["id"] != id_entidad or not copia.exists():
+        raise ErrorCopia("Esa copia no es de esta entidad.")
+    destino = _archivo_pendiente(id_entidad)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_text(json.dumps({"restaurar": str(copia), "pedida": datetime.now().isoformat(timespec="seconds")},
+                                  ensure_ascii=False), encoding="utf-8")
+
+
+def pendiente(id_entidad: str) -> dict | None:
+    ruta = _archivo_pendiente(id_entidad)
+    try:
+        return json.loads(ruta.read_text(encoding="utf-8")) if ruta.exists() else None
+    except (OSError, ValueError):
+        return None
+
+
+def anular_pendiente(id_entidad: str) -> None:
+    _archivo_pendiente(id_entidad).unlink(missing_ok=True)
+
+
+def ejecutar_pendiente(id_entidad: str, carpeta_datos: Path | str) -> str | None:
+    """Si hay una restauración pedida para esta entidad, la hace (con la entidad aún cerrada). Devuelve el texto
+    para la persona, o None si no había nada. Se intenta una sola vez: si falla, se dice y no se repite."""
+    p = pendiente(id_entidad)
+    if not p:
+        return None
+    anular_pendiente(id_entidad)
+    clave = claves.leer_de_almacen(id_entidad)
+    try:
+        if clave is None:
+            raise ErrorCopia("este equipo no tiene la clave maestra de la entidad")
+        restaurar(p["restaurar"], carpeta_datos, clave)
+    except Exception as exc:  # se informa y se abre lo que haya
+        return f"No se ha podido restaurar la copia {Path(p['restaurar']).name}: {exc}"
+    return (f"Restaurada la copia {Path(p['restaurar']).name}. La base anterior queda apartada en la carpeta de "
+            "datos (…antes-de-restaurar-…).")
+
+
 # --- Exportación con contraseña ----------------------------------------------------
 
 def _texto_sql(texto: str) -> str:
@@ -257,11 +377,12 @@ def exportar_con_contrasena(con, destino: Path | str, contrasena: str) -> Path:
     return destino
 
 
-def _limpiar_estado_local(ruta: Path, clave_sql: str) -> None:
-    """Quita lo que es propio de un equipo: carpeta de Dropbox, diarios leídos..."""
+def _limpiar_estado_local(ruta: Path, clave_sql: str | None) -> None:
+    """Quita lo que es propio de un equipo: carpeta de Dropbox, diarios leídos... (`clave_sql` None: sin cifrar)"""
     exp = sqlcipher3.connect(str(ruta), isolation_level=None)
     try:
-        exp.execute(f"PRAGMA key = {clave_sql}")
+        if clave_sql is not None:
+            exp.execute(f"PRAGMA key = {clave_sql}")
         exp.execute("BEGIN")
         exp.execute("UPDATE sync_control SET aplicando = 1")  # no capturar estos borrados
         exp.execute("DELETE FROM metadatos WHERE clave LIKE 'sync\\_%' ESCAPE '\\'")
@@ -308,6 +429,23 @@ def importar_exportacion(origen: Path | str, contrasena: str, carpeta_local: Pat
 
 
 # --- Exportación en abierto -----------------------------------------------------------
+
+def exportar_sin_cifrar(con, destino: Path | str) -> Path:
+    """La entidad entera en un archivo SQLite sin cifrar (legible con cualquier programa de SQLite), sin la
+    configuración de sincronización de este equipo. ¡Guárdalo con cuidado!"""
+    destino = Path(destino)
+    if destino.exists():
+        raise ErrorCopia(f"Ya existe {destino}.")
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    con.execute("ATTACH DATABASE ? AS abierto KEY ''", (str(destino),))
+    try:
+        con.execute("SELECT sqlcipher_export('abierto')")
+    finally:
+        con.execute("DETACH DATABASE abierto")
+    _limpiar_estado_local(destino, None)
+    _verificar(destino, None)
+    return destino
+
 
 def exportar_excel(con, destino: Path | str) -> Path:
     """Todas las tablas de negocio en un Excel, sin cifrar. ¡Guárdalo con cuidado!"""

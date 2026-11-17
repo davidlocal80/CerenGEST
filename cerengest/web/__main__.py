@@ -44,6 +44,9 @@ def main() -> None:
             webbrowser.open(url)
         return
 
+    aviso_restaurar = copias.ejecutar_pendiente(args.entidad, CARPETA_DATOS)
+    if aviso_restaurar:
+        print(aviso_restaurar)
     ruta = entidad.ruta_entidad(CARPETA_DATOS, args.entidad)
     recuperacion = None
     if ruta.exists():

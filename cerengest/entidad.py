@@ -24,8 +24,8 @@ TIPOS_ENTIDAD = ("comunidad_bienes", "persona_fisica")
 _ID_VALIDO = re.compile(r"^[a-z0-9][a-z0-9_-]{1,39}$")
 
 
-class ErrorEntidad(Exception):
-    pass
+class ErrorEntidad(ValueError):
+    """Errores de la entidad que se enseñan a la persona tal cual (por eso es ValueError: `ejecutar` los recoge)."""
 
 
 class ClaveIncorrecta(ErrorEntidad):
@@ -325,6 +325,11 @@ def rotar_clave_local(con: sqlcipher3.Connection, ruta: Path | str) -> None:
     prueba.close()
     claves.guardar_local(id_entidad, nueva, sustituir=True)
     claves.borrar_local_provisional(id_entidad)
+
+
+def ruta_de(con: sqlcipher3.Connection) -> Path:
+    """Archivo de la base abierta."""
+    return Path(con.execute("PRAGMA database_list").fetchone()[2])
 
 
 def info(con: sqlcipher3.Connection) -> InfoEntidad:

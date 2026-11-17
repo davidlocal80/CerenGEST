@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}Clave de recuperación{% endblock %}
+{% block contenido %}
+<h1>Clave de recuperación de «{{ info.nombre }}»</h1>
+<div class="panel">
+  <p>Con esta clave se restaura una copia de seguridad de la entidad «{{ info.nombre }}» (identificador «{{ info.id }}») en
+    cualquier equipo. Imprímela y guárdala <strong>fuera del ordenador</strong>, en un lugar seguro. Quien la tenga
+    y tenga una copia puede leer todos los datos.</p>
+  <p><code style="font-size:18px">{{ recuperacion }}</code></p>
+  <p class="sub">Vista el {{ fecha.strftime('%d/%m/%Y a las %H:%M') }}. Esta página no se guarda en el navegador.</p>
+  <p class="no-imprimir"><a href="{{ url_for('copias_pantalla') }}">Volver a Copias y claves</a></p>
+</div>
+{% endblock %}

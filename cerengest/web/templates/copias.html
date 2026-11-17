@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block titulo %}Copias y claves{% endblock %}
+{% block contenido %}
+<h1>Copias y claves</h1>
+<p class="sub">Copias de seguridad de «{{ info.nombre }}», exportaciones y claves. Solo lo ven los socios.</p>
+
+{% for a in avisos %}<p class="aviso importante">{{ a }}</p>{% endfor %}
+{% if pendiente %}
+<div class="aviso importante">
+  <strong>Restauración preparada:</strong> la copia {{ pendiente.restaurar.replace('\\', '/').split('/')[-1] }} se restaurará
+  al cerrar y volver a abrir CerenGEST.
+  <form method="post" action="{{ url_for('copias_restaurar_anular') }}" style="display:inline">
+    <input type="hidden" name="_token" value="{{ token }}"><button class="enlace">Anular</button></form>
+</div>
+{% endif %}
+
+<h2>Copias de seguridad</h2>
+<div class="panel">
+  <p style="margin-top:0" class="sub">Cifradas con la clave de recuperación: se pueden restaurar en cualquier equipo con ella.
+    Una al día al abrir CerenGEST; se conservan 7 diarias, 4 semanales y 12 mensuales.
+    En <code>{{ carpeta_copias or '(sin carpeta)' }}</code>{% if carpeta_copias2 %} y también en <code>{{ carpeta_copias2 }}</code>{% endif %}.
+    {% if probada %}Última prueba de restauración: {{ probada | fecha }}.{% endif %}</p>
+  {% if hay_clave and carpeta_copias %}
+  <form method="post" action="{{ url_for('copia_ahora') }}"><input type="hidden" name="_token" value="{{ token }}">
+    <button class="primario">Hacer copia ahora</button></form>
+  {% else %}
+  <p class="sub">Este equipo no tiene la clave de recuperación de la entidad o no tiene carpeta de copias: no puede hacer ni restaurar copias.</p>
+  {% endif %}
+  {% if copias %}
+  <div class="tabla"><table>
+    <tr><th>Fecha</th><th class="num">Tamaño</th><th>Dónde</th><th></th></tr>
+    {% for c in copias %}
+    <tr><td>{{ c.momento.strftime('%d/%m/%Y %H:%M') }}</td>
+      <td class="num">{{ '%.1f' % (c.tamano / 1048576) }} MB</td>
+      <td class="sub">{{ 'las dos carpetas' if c.ruta.name in segunda else 'carpeta de copias' }}</td>
+      <td>
+        {% if hay_clave %}
+        <form method="post" action="{{ url_for('copias_probar') }}" style="display:inline">
+          <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="copia" value="{{ c.ruta.name }}">
+          <button title="La restaura en una carpeta temporal y la comprueba, sin tocar los datos">Probar</button></form>
+        <details style="display:inline-block"><summary class="enlace">Restaurar…</summary>
+          <form method="post" action="{{ url_for('copias_restaurar') }}" class="fila">
+            <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="copia" value="{{ c.ruta.name }}">
+            <label>Escribe «{{ info.nombre }}» para confirmar <input name="confirmacion" autocomplete="off"></label>
+            <button>Restaurar al volver a abrir</button></form></details>
+        {% endif %}
+      </td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}
+  <p class="sub">Todavía no hay copias.</p>
+  {% endif %}
+</div>
+
+<h2>Exportar la entidad</h2>
+<div class="panel">
+  <p style="margin-top:0">Para llevarla a otro sitio o entregarla. Los archivos van a <code>{{ carpeta_exportaciones or '(sin carpeta)' }}</code>.</p>
+  {% if carpeta_exportaciones %}
+  <form method="post" action="{{ url_for('exportar_contrasena') }}" class="fila">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>Contraseña (10 caracteres o más) <input type="password" name="contrasena" autocomplete="new-password"></label>
+    <label>Repítela <input type="password" name="repetida" autocomplete="new-password"></label>
+    <button>Exportar con contraseña</button>
+  </form>
+  <p class="sub">Sin la contraseña no se puede abrir. Va sin la configuración de sincronización de este equipo.</p>
+  <div class="fila">
+    <form method="post" action="{{ url_for('exportar_excel') }}"
+          data-confirmar="El Excel sale sin cifrar: cualquiera que lo tenga puede leer todos los datos. ¿Seguir?">
+      <input type="hidden" name="_token" value="{{ token }}"><button>Exportar en abierto: Excel</button></form>
+    <form method="post" action="{{ url_for('exportar_sqlite') }}"
+          data-confirmar="El archivo SQLite sale sin cifrar: cualquiera que lo tenga puede leer todos los datos. ¿Seguir?">
+      <input type="hidden" name="_token" value="{{ token }}"><button>Exportar en abierto: SQLite</button></form>
+  </div>
+  <p class="sub">En abierto los archivos salen <strong>sin la protección del programa</strong>: guárdalos con cuidado y bórralos cuando no hagan falta.</p>
+  {% endif %}
+</div>
+
+<h2>Claves</h2>
+<div class="panel">
+  <p style="margin-top:0"><strong>Clave de recuperación.</strong> Con ella se restaura una copia en cualquier equipo. Debe estar impresa y
+    guardada fuera del ordenador.</p>
+  {% if hay_clave %}
+  <form method="post" action="{{ url_for('copias_recuperacion') }}" class="fila">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>Tu contraseña <input type="password" name="contrasena" autocomplete="current-password"></label>
+    <button>Ver la clave de recuperación para imprimirla</button>
+  </form>
+  {% else %}
+  <p class="sub">Este equipo no tiene la clave de recuperación de esta entidad.</p>
+  {% endif %}
+  <p><strong>Clave de este equipo.</strong> Cifra la base en este ordenador; no se imprime ni sale de él. Cambiarla no cambia la
+    clave de recuperación.</p>
+  <form method="post" action="{{ url_for('copias_clave_local') }}"
+        data-confirmar="Se vuelve a cifrar la base de este equipo con una clave nueva. ¿Seguir?">
+    <input type="hidden" name="_token" value="{{ token }}"><button>Cambiar la clave de este equipo</button></form>
+</div>
+{% endblock %}

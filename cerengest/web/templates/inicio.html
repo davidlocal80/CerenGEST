@@ -27,7 +27,7 @@
 {% if avisos_copias %}
 <div class="aviso importante" style="margin-top:12px">
   {% for a in avisos_copias %}{{ a }}{{ ' ' if not loop.last }}{% endfor %}
-  <a href="{{ url_for('este_equipo') }}">Copias de este equipo</a></div>
+  <a href="{{ url_for('copias_pantalla') }}">Copias y claves</a></div>
 {% endif %}
 {% if resumen.sin_respuesta %}
 <div class="aviso importante" style="margin-top:12px">{{ resumen.sin_respuesta }} presupuesto{{ 's' if resumen.sin_respuesta > 1 }} enviado{{ 's' if resumen.sin_respuesta > 1 }} hace más de 15 días sin respuesta.
@@ -46,22 +46,6 @@
 {% endif %}
 
 {% if es_socio %}
-<h2>Copias de seguridad</h2>
-<div class="panel">
-  {% if copias %}
-  <p style="margin-top:0">Última copia: <strong>{{ copias[0].momento.strftime('%d/%m/%Y %H:%M') }}</strong>
-    · {{ copias | length }} conservadas (7 diarias, 4 semanales y 12 mensuales) · cifradas · en <code>{{ carpeta_copias }}</code></p>
-  {% else %}
-  <p style="margin-top:0" class="sub">Todavía no hay copias.</p>
-  {% endif %}
-  <div style="display:flex;gap:8px;flex-wrap:wrap">
-    <form method="post" action="{{ url_for('copia_ahora') }}"><input type="hidden" name="_token" value="{{ token }}">
-      <button>Hacer copia ahora</button></form>
-    <form method="post" action="{{ url_for('exportar_excel') }}"><input type="hidden" name="_token" value="{{ token }}">
-      <button title="Excel sin cifrar con todas las tablas">Exportar todo a Excel (sin cifrar)</button></form>
-  </div>
-</div>
-
 <h2>Sincronización</h2>
 <p class="sub">Esta entidad de prueba no está conectada a Dropbox. Cambios registrados pendientes de enviar: {{ resumen.cambios_sin_enviar }}.</p>
 {% endif %}
