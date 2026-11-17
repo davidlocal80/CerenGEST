@@ -42,7 +42,7 @@
 </div>
 
 <form class="fila" method="get"><h2 style="margin:0">Año</h2>
-  <select name="anio" onchange="this.form.submit()">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>
+  <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>
 <div class="tabla"><table>
   <tr><th>Socio</th><th class="num">Suministros</th><th class="num">Gastos del inmueble</th><th class="num">Deducible en su IRPF</th></tr>
   {% for r in resumen %}<tr><td>{{ socios.get(r.socio, r.socio) }}</td><td class="num">{{ r.suministro | euros }}</td>

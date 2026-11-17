@@ -10,7 +10,7 @@
 <div class="panel">
   <form class="fila" method="get" style="margin-bottom:8px">
     <h2 style="margin:0">Amortizaciones de</h2>
-    <select name="anio" onchange="this.form.submit()">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select>
+    <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select>
   </form>
   {% for a in plan.avisos %}<p class="aviso error">{{ a }}</p>{% endfor %}
   {% if plan.filas %}

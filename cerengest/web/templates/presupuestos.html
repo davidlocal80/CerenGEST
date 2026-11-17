@@ -13,7 +13,7 @@
 {% endif %}
 
 <form class="fila" method="get" style="margin-bottom:12px">
-  <label>Estado<select name="estado" onchange="this.form.submit()">
+  <label>Estado<select name="estado" data-enviar-al-cambiar>
     <option value="">Todos</option>
     {% for k, v in ETIQUETAS_PRESUPUESTO.items() %}<option value="{{ k }}" {{ 'selected' if filtro == k }}>{{ v }}</option>{% endfor %}
   </select></label>

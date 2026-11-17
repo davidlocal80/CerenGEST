@@ -5,7 +5,7 @@
 <p class="sub">El IVA de las facturas apuntadas, separado como lo piden el 303 (cada trimestre) y el 390 (resumen del año):
   el cobrado a clientes por tipo y el pagado a proveedores en gastos corrientes y bienes de inversión.</p>
 <form class="fila" method="get" style="margin-bottom:12px">
-  <label>Año<select name="anio" onchange="this.form.submit()">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></label>
+  <label>Año<select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></label>
   {% if libro %}<input type="hidden" name="libro" value="{{ libro }}">{% endif %}
 </form>
 

@@ -48,10 +48,10 @@
 
 <h2>Movimientos</h2>
 <form class="fila" method="get" style="margin-bottom:8px">
-  <label>Estado<select name="estado" onchange="this.form.submit()">
+  <label>Estado<select name="estado" data-enviar-al-cambiar>
     {% for k, n in [('pendiente', 'Por apuntar'), ('apuntado', 'Apuntados'), ('ignorado', 'Ignorados'), ('', 'Todos')] %}
     <option value="{{ k }}" {{ 'selected' if f.get('estado', 'pendiente') == k }}>{{ n }}</option>{% endfor %}</select></label>
-  <label>Banco<select name="banco" onchange="this.form.submit()"><option value="">Todos</option>
+  <label>Banco<select name="banco" data-enviar-al-cambiar><option value="">Todos</option>
     {% for b in bancos_lista %}<option value="{{ b.codigo }}" {{ 'selected' if f.get('banco') == b.codigo }}>{{ b.nombre }}</option>{% endfor %}</select></label>
 </form>
 

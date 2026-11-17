@@ -6,7 +6,7 @@
   autorízalo. Solo entonces se genera el fichero para la sede de la AEAT. Cuando lo presentes, anota el justificante:
   se apunta el pago y lo declarado queda cerrado, ya no se puede cambiar.</p>
 <form class="fila" method="get" style="margin-bottom:12px">
-  <label>Año<select name="anio" onchange="this.form.submit()">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></label>
+  <label>Año<select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></label>
 </form>
 {% set etiquetas = {'sin preparar': '', 'autorizado': 'autorizado', 'cambiado': 'han cambiado los datos', 'presentado': 'presentado',
                     'rectificando': 'abierto para rectificar'} %}

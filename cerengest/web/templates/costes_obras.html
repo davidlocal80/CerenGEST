@@ -32,7 +32,7 @@
     <td>{{ PEM.TIPOLOGIAS[o.tipologia].etiqueta }} · {{ COSTES.CALIDADES[o.calidad] }}{% if o.origen %}<br><span class="heredado">{{ o.origen }}{% if o.notas %} · {{ o.notas }}{% endif %}</span>{% endif %}</td>
     <td class="num">{{ o.superficie | numero }}</td><td class="num">{{ o.importe_cent | euros }}<br><span class="heredado">{{ o.tipo_importe }}</span></td>
     <td class="num">{{ o.pem_m2 | eur }}</td>
-    <td><form method="post" action="{{ url_for('costes_obras_borrar', id_obra=o.id) }}" onsubmit="return confirm('¿Borrar este coste?')">
+    <td><form method="post" action="{{ url_for('costes_obras_borrar', id_obra=o.id) }}" data-confirmar="¿Borrar este coste?">
       <input type="hidden" name="_token" value="{{ token }}"><button class="enlace" title="Borrar">×</button></form></td></tr>
   {% else %}
   <tr><td colspan="8" class="sub">Todavía no hay costes de obras. Empieza por las adjudicaciones de los últimos años.</td></tr>

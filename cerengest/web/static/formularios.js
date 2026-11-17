@@ -64,6 +64,22 @@
     const f = e.target;
     if ((f.method || '').toLowerCase() === 'post') guardar(f);
   }, true);
+
+  // Sin JavaScript en las plantillas (la política de seguridad lo prohíbe): las acciones se piden con atributos.
+  // data-enviar-al-cambiar: el formulario se envía al cambiar la casilla (filtros por año, estado…).
+  document.addEventListener('change', function (e) {
+    const el = e.target;
+    if (el.matches && el.matches('[data-enviar-al-cambiar]') && el.form) el.form.submit();
+  });
+  // data-confirmar="pregunta": en un formulario o en un botón, pide confirmación antes de seguir.
+  document.addEventListener('submit', function (e) {
+    const f = e.target;
+    if (f.dataset && f.dataset.confirmar && !confirm(f.dataset.confirmar)) e.preventDefault();
+  });
+  document.addEventListener('click', function (e) {
+    const el = e.target.closest ? e.target.closest('[data-confirmar]') : null;
+    if (el && el.tagName !== 'FORM' && !confirm(el.dataset.confirmar)) e.preventDefault();
+  });
   reponer();
   marcar();
 })();

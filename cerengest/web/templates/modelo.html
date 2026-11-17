@@ -99,7 +99,7 @@
         y se presenta la {{ 'rectificativa' if modelo == '303' else ('complementaria' if modelo == '111' else 'sustitutiva') }}.</p>
       <label class="ancho">Motivo<input name="motivo" required placeholder="Factura F26_041 olvidada…"></label>
       <p><button name="accion" value="abrir_rectificacion"
-        onclick="return confirm('Se desbloquea lo declarado en este periodo para corregirlo. ¿Seguir?')">Abrir para rectificar</button></p>
+        data-confirmar="Se desbloquea lo declarado en este periodo para corregirlo. ¿Seguir?">Abrir para rectificar</button></p>
     </form>
     {% else %}
     {% if not p or cambiado or abierta %}
@@ -116,7 +116,7 @@
       <label>u otro IBAN<input name="iban" placeholder="ES00 0000 0000 0000 0000 0000" size="30"></label>
       {% endif %}
       <p><button name="accion" value="autorizar" class="primario"
-        onclick="return confirm('¿Autorizas el modelo {{ modelo }} de {{ periodo }} {{ anio }} tal como se ve?')">He revisado el borrador y lo autorizo</button></p>
+        data-confirmar="¿Autorizas el modelo {{ modelo }} de {{ periodo }} {{ anio }} tal como se ve?">He revisado el borrador y lo autorizo</button></p>
       {% endif %}
     </form>
     {% else %}
@@ -133,7 +133,7 @@
           {% if m.pago %}<label>Pagado desde<select name="banco">{% for x in bancos %}<option value="{{ x.codigo }}">{{ x.nombre }}</option>{% endfor %}</select></label>{% endif %}
         </div>
         <p><button name="accion" value="presentado"
-          onclick="return confirm('Al registrarlo, lo declarado queda cerrado y no se podrá cambiar. ¿Seguir?')">Registrar la presentación</button></p>
+          data-confirmar="Al registrarlo, lo declarado queda cerrado y no se podrá cambiar. ¿Seguir?">Registrar la presentación</button></p>
       </form>
     </div>
     {% endif %}

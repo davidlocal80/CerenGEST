@@ -19,7 +19,7 @@
 <div class="panel">
   <form class="fila" method="get" style="margin-bottom:8px">
     <h2 style="margin:0">Facturas de</h2>
-    <select name="anio" onchange="this.form.submit()">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select>
+    <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select>
     <span class="sub">{{ r.facturas | length }} facturas · {{ r.total | euros }} · pendiente de cobro {{ r.pendiente | euros }}</span>
     <a href="{{ url_for('contabilidad_operacion', tipo='factura_emitida') }}" style="margin-left:auto">Apuntar una factura</a>
   </form>

@@ -29,7 +29,7 @@
   <div class="panel">
     <h2 style="margin-top:0">Modelo 349 · {{ r349.trimestre }}</h2>
     <form class="fila" method="get">
-      <label>Trimestre<select name="trimestre" onchange="this.form.submit()">{% for q in trimestres %}<option {{ 'selected' if q == trimestre }}>{{ q }}</option>{% endfor %}</select></label>
+      <label>Trimestre<select name="trimestre" data-enviar-al-cambiar>{% for q in trimestres %}<option {{ 'selected' if q == trimestre }}>{{ q }}</option>{% endfor %}</select></label>
       <input type="hidden" name="anio" value="{{ anio }}">
     </form>
     <p class="sub">Declaración recapitulativa: cada proveedor de la UE con su NIF-IVA, la clave (A: bienes; I: servicios) y la base.
@@ -64,7 +64,7 @@
 
 <h2>Apuntadas en {{ anio }}</h2>
 <form class="fila" method="get" style="margin-bottom:8px">
-  <label>Año<select name="anio" onchange="this.form.submit()">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></label>
+  <label>Año<select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></label>
 </form>
 <div class="tabla"><table>
   <tr><th>Fecha</th><th>Qué</th><th>Proveedor</th><th>Concepto</th><th class="num">Importe</th><th></th></tr>

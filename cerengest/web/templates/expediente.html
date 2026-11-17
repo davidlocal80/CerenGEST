@@ -15,7 +15,7 @@
   <a href="{{ url_for('presupuesto_nuevo', id_expediente=e.id) }}"><button class="primario" title="Abre la calculadora de honorarios">Nuevo presupuesto</button></a>
   <form class="fila" method="post" action="{{ url_for('expediente_categoria', id_expediente=e.id) }}">
     <input type="hidden" name="_token" value="{{ token }}">
-    <label>Tipo de encargo<select name="categoria" onchange="this.form.submit()">
+    <label>Tipo de encargo<select name="categoria" data-enviar-al-cambiar>
       <option value="">—</option>
       {% for k in CATEGORIAS(todas=True) if k.activa or k.codigo == e.categoria %}
       <option value="{{ k.codigo }}" {{ 'selected' if e.categoria == k.codigo }}>{{ k.nombre }}</option>{% endfor %}
@@ -23,7 +23,7 @@
   </form>
   <form class="fila" method="post" action="{{ url_for('expediente_estado', id_expediente=e.id) }}">
     <input type="hidden" name="_token" value="{{ token }}">
-    <label>Estado<select name="estado" onchange="this.form.submit()">
+    <label>Estado<select name="estado" data-enviar-al-cambiar>
       {% for k, v in ETIQUETAS_ESTADO.items() %}<option value="{{ k }}" {{ 'selected' if e.estado == k }}>{{ v }}</option>{% endfor %}
     </select></label>
   </form>

@@ -17,7 +17,7 @@
   {% if p %}
   <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start">
     {% if p.estado == 'borrador' %}
-    <button class="primario" type="button" onclick="const d=document.getElementById('envio'); d.open=true; d.scrollIntoView({behavior:'smooth'})">Marcar como enviado…</button>
+    <button class="primario" type="button" data-abrir-envio>Marcar como enviado…</button>
     {% endif %}
     {% if p.estado in ('borrador', 'enviado') %}
     <form method="post" action="{{ url_for('presupuesto_accion', id_presupuesto=p.id, accion='aceptar') }}">
@@ -99,7 +99,7 @@
   <div style="display:flex;gap:20px;flex-wrap:wrap">
     {% set opciones = [modo_tipo] + (['tareas'] if modo_tipo != 'tareas' else []) + ['horas'] %}
     {% for m in opciones + ([modo] if modo not in opciones else []) %}
-    <label class="check"><input type="radio" name="modo" value="{{ m }}" {{ 'checked' if modo == m }} onchange="cgModo(this.value)">
+    <label class="check"><input type="radio" name="modo" value="{{ m }}" {{ 'checked' if modo == m }}>
       {{ NOMBRE_MODO[m] }}{% if m == modo_tipo %} <span class="sub">(la de este tipo)</span>{% endif %}</label>
     {% endfor %}
   </div>
@@ -110,7 +110,7 @@
     <h2 style="margin-top:0">Datos del encargo</h2>
     <div class="campos">
       <label class="ancho">Tipo de encargo (viajes por defecto y fases de facturación)
-        <select name="tipo" {% if not p %}onchange="location.search='?tipo='+this.value"{% endif %}>
+        <select name="tipo" {% if not p %}data-recargar-con-tipo{% endif %}>
           {% for t in (tipos or cfg.tipos).values() %}<option value="{{ t.codigo }}" {{ 'selected' if t.codigo == entrada.tipo }}>{{ t.codigo }} · {{ t.descripcion }}</option>{% endfor %}
         </select>{% if tipos and tipos | length < cfg.tipos | length %}<small class="sub">solo los tipos de la categoría del expediente</small>{% endif %}</label>
       <label data-modo="tareas horas">Superficie (m²)<input name="superficie" value="{{ entrada.superficie | numero if entrada.superficie }}"></label>
@@ -228,7 +228,7 @@
   <div class="campos">
     <label>PEM (€)<input name="pem" id="campo-pem" value="{{ entrada.pem | numero if entrada.pem }}">
       <small class="sub"><a href="{{ url_for('pem_pantalla', id_expediente=e.id) }}" target="_blank" rel="noopener">Calcular el PEM</a>
-        (se abre aparte) · <a href="#" id="traer-pem">usar el de la ficha</a> <span id="aviso-pem"></span></small></label>
+        (se abre aparte) · <a href="#" id="traer-pem" data-url="{{ url_for('pem_de_la_ficha', id_expediente=e.id) }}">usar el de la ficha</a> <span id="aviso-pem"></span></small></label>
     <label>Tipología<select name="tipologia_alta"><option value="">—</option>
       {% for s in ALTA.TIPOLOGIAS %}<option {{ 'selected' if s == entrada.tipologia_alta }}>{{ s }}</option>{% endfor %}</select></label>
   </div>
@@ -256,15 +256,6 @@
     </div>
   </div>
 </div>
-<script>
-document.getElementById('traer-pem').addEventListener('click', async function (ev) {
-  ev.preventDefault();
-  const r = await fetch('{{ url_for('pem_de_la_ficha', id_expediente=e.id) }}', {headers: {'Accept': 'application/json'}});
-  const d = await r.json();
-  if (d.pem) { document.getElementById('campo-pem').value = d.pem; }
-  document.getElementById('aviso-pem').textContent = d.pem ? '' : '· la ficha aún no tiene PEM: calcúlalo y pulsa «Usar este PEM»';
-});
-</script>
 
 <div class="panel" data-modo="superficie">
   <h2 style="margin-top:0">Horas: elige</h2>
@@ -354,16 +345,6 @@ document.getElementById('traer-pem').addEventListener('click', async function (e
 </p>{% endif %}
 </fieldset>
 </form>
-<script>
-function cgModo(m) {
-  document.querySelectorAll('[data-modo]').forEach(function (el) {
-    el.style.display = el.dataset.modo.split(' ').indexOf(m) >= 0 ? '' : 'none';
-  });
-  // los campos de horas de otra forma de cálculo no se envían
-  document.querySelectorAll('[data-modo-campo]').forEach(function (el) { el.disabled = el.dataset.modoCampo !== m; });
-}
-cgModo('{{ entrada.modo }}');
-</script>
 
 {% if r %}
 <div class="dos">
@@ -437,4 +418,6 @@ cgModo('{{ entrada.modo }}');
   </div>
 </div>
 {% endif %}
+<span hidden data-modo-inicial="{{ entrada.modo }}"></span>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='calculadora.js') }}"></script>{% endblock %}

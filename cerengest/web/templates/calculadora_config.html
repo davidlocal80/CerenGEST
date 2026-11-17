@@ -107,16 +107,6 @@
     </details>
     {% endif %}
     <p><button>Guardar tipo</button></p>
-    <script>
-    (function () {
-      const sel = document.getElementById('metodo-tipo');
-      const ver = () => {
-        document.querySelectorAll('[data-urbanismo]').forEach(el => el.hidden = sel.value !== 'urbanismo');
-        document.querySelectorAll('[data-superficie]').forEach(el => el.hidden = sel.value !== 'superficie');
-      };
-      sel.addEventListener('change', ver); ver();
-    })();
-    </script>
   </form>
   {% if t %}<p class="sub">Para crear otro tipo, cambia el código y guarda.</p>{% endif %}
 </details>
@@ -126,7 +116,7 @@
   Horas = horas fijas + horas por unidad × cantidad. La unidad es lo que se cuenta: m², vivienda, visita, plano… (vacía = tarea fija).</p>
 <form method="get" action="{{ url_for('calculadora_config') }}#catalogo" class="fila" style="margin-bottom:8px">
   <input type="hidden" name="anio" value="{{ anio }}">
-  <label>Ver<select name="categoria" onchange="this.form.submit()">
+  <label>Ver<select name="categoria" data-enviar-al-cambiar>
     <option value="" {{ 'selected' if not cat_sel }}>Todas</option>
     <option value="-" {{ 'selected' if cat_sel == '-' }}>Comunes a todos los encargos</option>
     {% for k in categorias %}<option value="{{ k.codigo }}" {{ 'selected' if cat_sel == k.codigo }}>{{ k.nombre }}</option>{% endfor %}
@@ -173,3 +163,4 @@
   <span class="sub">tipos de encargo (edificación, urbanismo, CEE, ITE…) y, si el catálogo está vacío, sus tareas. No cambia nada de lo que ya hay.</span>
 </form>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='calculadora_config.js') }}"></script>{% endblock %}

@@ -22,7 +22,7 @@
   {% if doc.estado == 'pendiente' %}
     <form method="post" class="fila" style="margin-bottom:8px">
       <input type="hidden" name="_token" value="{{ token }}">
-      <label>Es<select name="tipo" onchange="this.form.submit()">{% for k, t in TIPOS_RECIBIDO.items() %}<option value="{{ k }}" {{ 'selected' if doc.tipo == k }}>{{ t }}</option>{% endfor %}</select></label>
+      <label>Es<select name="tipo" data-enviar-al-cambiar>{% for k, t in TIPOS_RECIBIDO.items() %}<option value="{{ k }}" {{ 'selected' if doc.tipo == k }}>{{ t }}</option>{% endfor %}</select></label>
       <input type="hidden" name="accion" value="tipo">
     </form>
 
@@ -49,7 +49,7 @@
       <button name="accion" value="releer" class="enlace">Leer de nuevo</button>
       {% if doc.estado == 'pendiente' %}{% set motivo = claude_no_disponible() %}
       {% if not motivo %}· <button name="accion" value="claude" class="enlace"
-        onclick="return confirm('El documento se enviará a Claude (Anthropic) para leerlo. ¿Seguir?')">Leer con Claude</button>
+        data-confirmar="El documento se enviará a Claude (Anthropic) para leerlo. ¿Seguir?">Leer con Claude</button>
         <span class="sub">(el documento sale del ordenador)</span>
       {% else %}<span class="sub">· {{ motivo }}</span>{% endif %}{% endif %}</form>
     {% for a in datos._avisos %}<p class="aviso importante">{{ a }}</p>{% endfor %}

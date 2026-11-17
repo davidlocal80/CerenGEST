@@ -29,8 +29,27 @@ def _get(c, url):
     return r.get_data(as_text=True)
 
 
+SCRIPT_EN_LINEA = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>", re.I)
+MANEJADOR_EN_LINEA = re.compile(r"<[^>]*\son[a-z]+\s*=[^>]*>", re.I)
+
+
+def _get_seguro(c, url):
+    """Como _get, y además comprueba las cabeceras de seguridad y que no haya JavaScript en la página."""
+    r = c.get(url, headers={"Host": "127.0.0.1"})
+    assert r.status_code == 200, (url, r.status_code)
+    csp = r.headers.get("Content-Security-Policy", "")
+    assert "script-src 'self'" in csp and "frame-ancestors 'none'" in csp and "object-src 'none'" in csp, url
+    assert r.headers["X-Content-Type-Options"] == "nosniff" and r.headers["X-Frame-Options"] == "DENY", url
+    assert r.headers["Referrer-Policy"] == "same-origin" and r.headers["Cache-Control"] == "no-store", url
+    html = r.get_data(as_text=True)
+    assert not SCRIPT_EN_LINEA.search(html), (url, SCRIPT_EN_LINEA.search(html).group(0))
+    assert not MANEJADOR_EN_LINEA.search(html), (url, MANEJADOR_EN_LINEA.search(html).group(0)[:200])
+    return html
+
+
 def test_todas_las_pantallas(cliente):
     c, con = cliente
+    _get = _get_seguro
     for url in ["/", "/terceros", "/tecnicos", "/expedientes", "/contabilidad", "/presupuestos",
                 "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/equipo", "/estudio", "/costes-obras", "/contabilidad/diario",
                 "/contabilidad/internacional", "/contabilidad/bancos", "/contabilidad/bancos?estado=",
@@ -42,6 +61,10 @@ def test_todas_las_pantallas(cliente):
         _get(c, f"/expedientes/{id_e}/presupuesto/nuevo")
     for (id_p,) in con.execute("SELECT id FROM presupuestos"):
         _get(c, f"/presupuestos/{id_p}")
+    # Lo estático sí se guarda en caché, pero lleva igualmente las demás cabeceras.
+    r = c.get("/static/formularios.js", headers={"Host": "127.0.0.1"})
+    assert r.status_code == 200 and "no-store" not in r.headers.get("Cache-Control", "")
+    assert r.headers["X-Content-Type-Options"] == "nosniff"
 
 
 def test_modelos_con_comuneros_y_perceptores(cliente):

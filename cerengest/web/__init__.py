@@ -158,13 +158,14 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
               carpeta_plantillas: Path | None = None, carpeta_documentos: Path | None = None,
               carpeta_recibidos: Path | None = None, exigir_sesion: bool = True) -> Flask:
     from ..demo import ID_DEMO
-    from . import sesion
+    from . import seguridad, sesion
 
     if not exigir_sesion and entidad.info(con).id != ID_DEMO:
         raise ValueError("Solo la demo se puede abrir sin sesión (exigir_sesion=False).")
     app = Flask(__name__)
     app.secret_key = secrets.token_bytes(32)
     sesion.instalar(app, exigir_sesion)
+    seguridad.instalar_cabeceras(app)
     app.config["CARPETA_RECIBIDOS"] = carpeta_recibidos
     token = secrets.token_urlsafe(32)
     estado = {"recuperacion": recuperacion_nueva}

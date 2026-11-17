@@ -41,7 +41,7 @@
   <tr><td>{{ p.fecha | fecha }}</td><td>{{ p.persona }}</td>
     <td>{% if p.expediente_id %}<a href="{{ url_for('expediente', id_expediente=p.expediente_id) }}">{{ p.codigo }}</a> {{ p.titulo }}{% else %}{{ p.actividad | opcion }}{% endif %}</td>
     <td>{{ ETIQUETAS_TIPO_HORA[p.tipo] }}</td><td class="num">{{ p.horas | horas }}</td><td>{{ p.nota or '' }}</td>
-    <td><form method="post" action="{{ url_for('horas_borrar', id_parte=p.id) }}" onsubmit="return confirm('¿Borrar este parte?')">
+    <td><form method="post" action="{{ url_for('horas_borrar', id_parte=p.id) }}" data-confirmar="¿Borrar este parte?">
       <input type="hidden" name="_token" value="{{ token }}"><button class="enlace" title="Borrar">×</button></form></td></tr>
   {% else %}
   <tr><td colspan="7" class="sub">No hay horas en este mes.</td></tr>
