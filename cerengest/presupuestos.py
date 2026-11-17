@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from . import calculadora as calc
 from . import categorias
@@ -131,15 +132,24 @@ def aceptar(con, id_presupuesto: str, fecha: str | None = None) -> None:
         con.execute("UPDATE hitos_facturacion SET estado = 'anulado' WHERE expediente_id = ? AND estado = 'pendiente'",
                     (p["expediente_id"],))
         fases = resultado.get("fases") or [{"nombre": "Encargo completo", "pct": "1"}]
-        repartido = 0
-        for i, f in enumerate(fases, start=1):
-            pct = float(f["pct"])
-            importe = p["base_cent"] - repartido if i == len(fases) else round(p["base_cent"] * pct)
-            repartido += importe
+        for i, (f, importe) in enumerate(zip(fases, repartir_por_fases(p["base_cent"], fases)), start=1):
             con.execute(
                 "INSERT INTO hitos_facturacion (id, expediente_id, presupuesto_id, orden, nombre, pct, importe_cent)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (nuevo_id(), p["expediente_id"], id_presupuesto, i, f["nombre"], pct, importe))
+                (nuevo_id(), p["expediente_id"], id_presupuesto, i, f["nombre"], str(Decimal(str(f["pct"]))), importe))
+
+
+def repartir_por_fases(base_cent: int, fases: list[dict]) -> list[int]:
+    """Importe de cada fase (pct en tanto por uno), redondeado al céntimo; la última absorbe el redondeo."""
+    importes, repartido = [], 0
+    for i, f in enumerate(fases, start=1):
+        if i == len(fases):
+            importe = base_cent - repartido
+        else:
+            importe = int((Decimal(base_cent) * Decimal(str(f["pct"]))).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+        importes.append(importe)
+        repartido += importe
+    return importes
 
 
 def rechazar(con, id_presupuesto: str, fecha: str | None = None, motivo: str | None = None) -> None:

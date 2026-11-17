@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 
 from .bd import ahora, nuevo_id, transaccion
 from .expedientes import leer_numero
@@ -28,6 +29,15 @@ def _numero(texto, campo: str) -> float:
         raise DatoInvalido(f"{campo}: «{texto}» no es un número.") from exc
 
 
+def _centimos(texto, campo: str) -> int:
+    """Importe en euros escrito por el usuario → céntimos, redondeando al céntimo hacia arriba en el medio."""
+    try:
+        valor = leer_numero(str(texto))
+    except Exception as exc:
+        raise DatoInvalido(f"{campo}: «{texto}» no es un número.") from exc
+    return int((valor * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
 # --- Equipo ---------------------------------------------------------------------------
 
 def crear_persona(con, nombre: str, rol: str | None = None, horas_semana=40, coste_hora=None,
@@ -36,7 +46,7 @@ def crear_persona(con, nombre: str, rol: str | None = None, horas_semana=40, cos
         raise DatoInvalido("El nombre es obligatorio.")
     coste = None
     if coste_hora not in (None, ""):
-        coste = round(_numero(coste_hora, "Coste por hora") * 100)
+        coste = _centimos(coste_hora, "Coste por hora")
     id_p = nuevo_id()
     with transaccion(con):
         con.execute(
@@ -54,7 +64,7 @@ def modificar_persona(con, id_persona: str, *, rol=None, horas_semana=None, cost
     if horas_semana not in (None, ""):
         cambios["horas_semana"] = _numero(horas_semana, "Horas por semana")
     if coste_hora is not None:
-        cambios["coste_hora_cent"] = round(_numero(coste_hora, "Coste por hora") * 100) if coste_hora != "" else None
+        cambios["coste_hora_cent"] = _centimos(coste_hora, "Coste por hora") if coste_hora != "" else None
     if activo is not None:
         cambios["activo"] = 1 if activo else 0
     if not cambios:
@@ -173,7 +183,7 @@ def de_expediente(con, id_expediente: str) -> dict:
            FROM partes_horas ph JOIN personas_equipo pe ON pe.id = ph.persona_id
            WHERE ph.expediente_id = ? GROUP BY ph.tipo""", (id_expediente,)):
         reales[f["tipo"]] = f["h"]
-        coste_cent += round(f["c"])
+        coste_cent += int(Decimal(str(f["c"])).quantize(Decimal(1), rounding=ROUND_HALF_UP))
     presup = _presupuestadas(con, id_expediente)
     total_real = sum(reales.values())
     total_presup = sum(presup.values()) if presup else None

@@ -160,8 +160,8 @@ def crear(con, id_expediente: str, *, concepto: str, base_cent: int, iva_pct=IVA
             "INSERT INTO proformas (id, expediente_id, hito_id, numero, fecha, concepto, base_cent, iva_pct, iva_cent,"
             " suplidos_cent, total_cent, notas, creado, modificado, ret_pct, ret_cent, pedido, lineas)"
             " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (id_p, id_expediente, hito_id, numero, fecha, concepto, base_cent, float(iva_pct), iva, suplidos_cent,
-             base_cent + iva - ret + suplidos_cent, notas, ahora(), ahora(), float(ret_pct), ret, pedido,
+            (id_p, id_expediente, hito_id, numero, fecha, concepto, base_cent, str(iva_pct), iva, suplidos_cent,
+             base_cent + iva - ret + suplidos_cent, notas, ahora(), ahora(), str(ret_pct), ret, pedido,
              json.dumps([{"descripcion": d, "base_cent": b} for d, b in lineas], ensure_ascii=False) if lineas else None))
     return id_p
 

@@ -180,13 +180,14 @@ def registrar_obra(con, *, fecha: str, tipologia: str, calidad: str, superficie,
     sup, imp = D(str(superficie)), D(str(importe))
     if sup <= 0 or imp <= 0:
         raise DatoInvalido("La superficie y el importe deben ser mayores que cero.")
+    importe_cent = int((imp * 100).quantize(D(1), rounding=ROUND_HALF_UP))
     id_o = nuevo_id()
     with transaccion(con):
         con.execute(
             "INSERT INTO obras_coste (id, expediente_id, fecha, codigo_ine, tipologia, calidad, superficie,"
             " importe_cent, tipo_importe, iva_pct, origen, notas, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (id_o, expediente_id, f"{anio:04d}-{mes:02d}", codigo_ine, tipologia, calidad, float(sup),
-             int(imp * 100), tipo_importe, float(iva_pct), origen, notas, ahora()))
+             importe_cent, tipo_importe, str(D(str(iva_pct))), origen, notas, ahora()))
     return id_o
 
 

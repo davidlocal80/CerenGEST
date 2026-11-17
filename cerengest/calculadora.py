@@ -920,7 +920,7 @@ def guardar_precio(con, anio: int, tipo: str, fijo, por_unidad=0) -> None:
         con.execute(
             "INSERT INTO calc_precios (anio, tipo, fijo, por_unidad) VALUES (?, ?, ?, ?)"
             " ON CONFLICT (anio, tipo) DO UPDATE SET fijo = excluded.fijo, por_unidad = excluded.por_unidad",
-            (anio, tipo, float(fijo_d), float(unidad_d)),
+            (anio, tipo, str(fijo_d), str(unidad_d)),
         )
 
 

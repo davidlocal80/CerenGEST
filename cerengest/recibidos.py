@@ -407,7 +407,7 @@ def afectar_vivienda(con, socio: str, m2_total, m2_afectos, desde: str, notas: s
                     (desde, socio))
         id_v = nuevo_id()
         con.execute("INSERT INTO viviendas_afectas (id, socio, m2_total, m2_afectos, desde, notas, creado)"
-                    " VALUES (?,?,?,?,?,?,?)", (id_v, socio, float(total), float(afectos), desde, notas, ahora()))
+                    " VALUES (?,?,?,?,?,?,?)", (id_v, socio, str(total), str(afectos), desde, notas, ahora()))
     return id_v
 
 

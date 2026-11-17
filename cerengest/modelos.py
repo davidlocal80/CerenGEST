@@ -24,6 +24,7 @@ import re
 import unicodedata
 from dataclasses import asdict, dataclass, field
 from datetime import date
+from decimal import ROUND_HALF_UP
 
 from . import operaciones as op
 from .bd import ahora, nuevo_id, transaccion
@@ -973,9 +974,10 @@ def _signo(cent: int, n: int) -> str:
 
 
 def _pct184(texto: str) -> str:
-    v = op.D(str(texto).replace(",", "."))
+    """Porcentaje con 3 enteros y 4 decimales (p. ej. 33,3333 → «0333333»), redondeado a la cuarta cifra."""
+    v = op.D(str(texto).replace(",", ".")).quantize(op.D("0.0001"), rounding=ROUND_HALF_UP)
     entero = int(v)
-    return f"{entero:03d}{int(round((v - entero) * 10000)):04d}"
+    return f"{entero:03d}{int((v - entero) * 10000):04d}"
 
 
 def _fichero_184(d: dict) -> str:
