@@ -1,8 +1,10 @@
 {# Buscador de terceros. Uso: {% from "_buscador.html" import buscador_tercero %}{{ buscador_tercero('cliente_id') }} #}
-{% macro buscador_tercero(nombre, valor='', texto='', tipo='', nuevo=False, requerido=False,
+{# alta=True (con tipo): si no existe, «Dar de alta…» lo crea al momento (P3B) #}
+{% macro buscador_tercero(nombre, valor='', texto='', tipo='', nuevo=False, requerido=False, alta=False,
                           placeholder='Escribe nombre, NIF o población…') %}
 <span class="buscador{{ ' elegido' if valor }}" data-url="{{ url_for('terceros_buscar') }}" data-tipo="{{ tipo }}"
-      {% if nuevo %}data-nuevo="1"{% endif %} {% if requerido %}data-requerido="1"{% endif %}>
+      {% if nuevo or alta %}data-nuevo="1"{% endif %} {% if requerido %}data-requerido="1"{% endif %}
+      {% if alta %}data-alta="{{ url_for('tercero_alta_rapida') }}"{% endif %}>
   <input type="hidden" name="{{ nombre }}" value="{{ valor or '' }}">
   <input type="search" class="buscador-texto" value="{{ texto or '' }}" placeholder="{{ placeholder }}" autocomplete="off">
   <ul class="buscador-lista" hidden></ul>

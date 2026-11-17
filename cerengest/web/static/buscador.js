@@ -18,7 +18,23 @@
       cerrar();
       caja.dispatchEvent(new CustomEvent('buscador:elegido', {bubbles: true, detail: r}));
     }
-    function nuevo() {
+    async function nuevo() {
+      if (caja.dataset.alta) {         // alta al momento (proveedores, P3B): queda elegido sin salir de la pantalla
+        const datos = new FormData();
+        const token = (caja.closest('form') || document).querySelector('input[name=_token]')
+          || document.querySelector('input[name=_token]');
+        datos.append('_token', token ? token.value : '');
+        datos.append('nombre', texto.value.trim());
+        datos.append('tipo', caja.dataset.tipo || '');
+        try {
+          const r = await fetch(caja.dataset.alta, {method: 'POST', body: datos, headers: {'Accept': 'application/json'}});
+          const j = await r.json();
+          if (r.ok && j.id) { elegir(j); return; }
+          texto.setCustomValidity(j.error || 'No se ha podido dar de alta.');
+          texto.reportValidity();
+        } catch (e) { /* sin conexión con CerenGEST: no se hace nada */ }
+        return;
+      }
       oculto.value = '';
       caja.classList.remove('elegido');
       cerrar();
@@ -38,7 +54,8 @@
       if (caja.dataset.nuevo && texto.value.trim()) {
         const li = document.createElement('li');
         li.className = 'nuevo' + (activo === resultados.length ? ' activo' : '');
-        li.textContent = '+ Cliente nuevo: «' + texto.value.trim() + '»';
+        const quien = caja.dataset.tipo === 'proveedores' ? 'proveedor' : 'cliente';
+        li.textContent = (caja.dataset.alta ? '+ Dar de alta el ' + quien + ' «' : '+ Cliente nuevo: «') + texto.value.trim() + '»';
         li.addEventListener('mousedown', e => { e.preventDefault(); nuevo(); });
         lista.appendChild(li);
       } else if (!resultados.length) {

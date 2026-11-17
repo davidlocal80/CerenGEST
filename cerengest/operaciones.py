@@ -324,6 +324,7 @@ class Campo:
     defecto: str = ""
     ayuda: str = ""
     opciones: dict | None = None   # clase «lista»: valor → texto
+    tercero_tipo: str = ""         # clase «tercero»: «clientes» o «proveedores» (qué sale en el desplegable, P3B)
 
 
 FECHA = Campo("fecha", "Fecha", "fecha")
@@ -335,7 +336,7 @@ TIPOS = {
         ayuda="Una factura que hemos hecho a un cliente (hasta que se importen solas de la AEAT).",
         campos=[FECHA, Campo("numero", "Número de factura", "texto", defecto=""),
                 Campo("expediente", "Expediente", "expediente", True),
-                Campo("tercero", "Cliente", "tercero", True, ayuda="vacío = el cliente del expediente"),
+                Campo("tercero", "Cliente", "tercero", True, tercero_tipo="clientes", ayuda="vacío = el cliente del expediente"),
                 CONCEPTO, Campo("base", "Base imponible (honorarios sin IVA)", "importe"),
                 Campo("iva_pct", "IVA %", "pct", defecto="21", ayuda="0 en docencia u otras exentas"),
                 Campo("ret_pct", "Retención IRPF %", "pct", defecto="0",
@@ -360,17 +361,17 @@ TIPOS = {
         nombre="Dinero del cliente para tasas", grupo="Ingresos",
         ayuda="El cliente nos adelanta el dinero de tasas o visados (sin IVA). Si adelanta honorarios, "
               "hay que emitir la factura: el IVA se devenga al cobrar.",
-        campos=[FECHA, Campo("expediente", "Expediente", "expediente"), Campo("tercero", "Cliente", "tercero", True),
+        campos=[FECHA, Campo("expediente", "Expediente", "expediente"), Campo("tercero", "Cliente", "tercero", True, tercero_tipo="clientes"),
                 CONCEPTO, Campo("importe", "Importe", "importe"), Campo("banco", "Dónde entra", "cobrador")]),
     "pago_tasa_cliente": dict(
         nombre="Tasa pagada por cuenta del cliente", grupo="Gastos",
         ayuda="Pagamos una tasa, visado o registro que es del cliente (se le repercute como suplido).",
-        campos=[FECHA, Campo("expediente", "Expediente", "expediente"), Campo("tercero", "Cliente", "tercero", True),
+        campos=[FECHA, Campo("expediente", "Expediente", "expediente"), Campo("tercero", "Cliente", "tercero", True, tercero_tipo="clientes"),
                 CONCEPTO, Campo("importe", "Importe", "importe"), Campo("banco", "De dónde sale", "pagador")]),
     "gasto_factura": dict(
         nombre="Gasto con factura", grupo="Gastos",
         ayuda="Una factura de un proveedor o colaborador.",
-        campos=[FECHA, Campo("tercero", "Proveedor", "tercero", True), Campo("numero", "Nº de su factura", "texto", True),
+        campos=[FECHA, Campo("tercero", "Proveedor", "tercero", True, tercero_tipo="proveedores"), Campo("numero", "Nº de su factura", "texto", True),
                 CONCEPTO, Campo("total", "Total a pagar (el total de la factura)", "importe",
                                 ayuda="con varios tipos de IVA puedes dejarlo vacío: se calcula con las bases"),
                 Campo("iva_pct", "IVA %", "pct", defecto="21"),
@@ -460,7 +461,7 @@ TIPOS.update({
         ayuda="Factura sin IVA de un proveedor de otro país de la UE con NIF-IVA (software, suscripciones, "
               "material...). CerenGEST se aplica el IVA español y lo deduce a la vez (inversión del sujeto "
               "pasivo): casillas 10-11 y 36-39 del 303, y modelo 349.",
-        campos=[FECHA, Campo("tercero", "Proveedor", "tercero"), Campo("numero", "Nº de su factura", "texto", True),
+        campos=[FECHA, Campo("tercero", "Proveedor", "tercero", tercero_tipo="proveedores"), Campo("numero", "Nº de su factura", "texto", True),
                 CONCEPTO, Campo("clase", "Qué se compra", "lista", defecto="servicios",
                                 opciones={"servicios": "Servicios (software, suscripciones, publicidad...)",
                                           "bienes": "Bienes (material, equipos...)"}),
@@ -471,7 +472,7 @@ TIPOS.update({
         nombre="Servicio de fuera de la UE", grupo="Internacional", pantalla="internacional",
         ayuda="Un servicio de un proveedor de fuera de la UE (Reino Unido, Japón, EE. UU....): software, "
               "suscripciones, licencias. Inversión del sujeto pasivo: casillas 12-13 y 28-31 del 303; no va al 349.",
-        campos=[FECHA, Campo("tercero", "Proveedor", "tercero"), Campo("numero", "Nº de su factura", "texto", True),
+        campos=[FECHA, Campo("tercero", "Proveedor", "tercero", tercero_tipo="proveedores"), Campo("numero", "Nº de su factura", "texto", True),
                 CONCEPTO, *_MONEDA, Campo("base", "Base en euros", "importe", True,
                                           ayuda="vacío = se calcula con el cambio"),
                 Campo("iva_pct", "IVA español que corresponde %", "pct", defecto="21"),
@@ -480,7 +481,7 @@ TIPOS.update({
         nombre="Importación: factura del vendedor", grupo="Internacional", pantalla="internacional",
         ayuda="Bienes comprados fuera de la UE (Reino Unido, Japón...). Primer paso: la factura del vendedor, "
               "sin IVA. El IVA se paga en la aduana: apúntalo después en «Despacho de aduana» con el DUA.",
-        campos=[FECHA, Campo("tercero", "Proveedor (vendedor)", "tercero"),
+        campos=[FECHA, Campo("tercero", "Proveedor (vendedor)", "tercero", tercero_tipo="proveedores"),
                 Campo("numero", "Nº de su factura", "texto", True), CONCEPTO, *_MONEDA,
                 Campo("base", "Precio en euros", "importe", True,
                       ayuda="vacío = se calcula con el cambio; si el banco cargó otra cosa, escribe lo cargado"),
@@ -498,7 +499,8 @@ TIPOS.update({
                 Campo("iva_pct", "IVA %", "pct", defecto="21"),
                 Campo("cuota_iva", "IVA del DUA", "importe", True, ayuda="vacío = base × IVA %"),
                 Campo("aranceles", "Aranceles", "importe", True),
-                Campo("tercero", "Proveedor (transportista o agente de aduanas)", "tercero", True),
+                Campo("tercero", "Proveedor (transportista o agente de aduanas)", "tercero", True,
+                      tercero_tipo="proveedores"),
                 Campo("numero", "Nº de la factura del transportista", "texto", True),
                 Campo("comision", "Comisión del transportista sin IVA", "importe", True),
                 Campo("comision_iva_pct", "IVA de la comisión %", "pct", defecto="21"),

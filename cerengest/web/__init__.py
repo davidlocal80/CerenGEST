@@ -397,6 +397,13 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     def terceros_buscar():
         return jsonify(ter.buscar(con, request.args.get("q", ""), tipo=request.args.get("tipo", "")))
 
+    @app.post("/terceros/alta-rapida")
+    def tercero_alta_rapida():
+        try:
+            return jsonify(ter.alta_rapida(con, request.form.get("nombre", ""), request.form.get("tipo", "")))
+        except DatoInvalido as exc:
+            return jsonify({"error": str(exc)}), 400
+
     _CAMPOS_TERCERO_FORM = ("codigo", "nombre", "nif", "tipo_identificador", "pais", "direccion", "cp", "municipio",
                             "provincia", "telefono", "email", "notas")
 

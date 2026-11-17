@@ -142,8 +142,8 @@ def _plano(texto: str | None) -> str:
 def buscar(con, texto: str, *, tipo: str = "", limite: int = 15) -> list[dict]:
     """Terceros cuyo nombre, NIF, código o población contienen todas las palabras escritas.
 
-    Primero los que empiezan por lo escrito. tipo = «clientes» o «proveedores» los pone delante
-    (no excluye a los demás: un proveedor puede ser cliente de un encargo nuevo).
+    Primero los que empiezan por lo escrito. tipo = «clientes» o «proveedores» deja solo esos (P3B: David quiere
+    los desplegables separados; un tercero que es las dos cosas sale en los dos).
     """
     palabras = _plano(texto).split()
     if not palabras:
@@ -154,13 +154,31 @@ def buscar(con, texto: str, *, tipo: str = "", limite: int = 15) -> list[dict]:
     for f in filas:
         nombre = _plano(f["nombre"])
         texto_fila = " ".join(_plano(x) for x in (f["nombre"], f["nif"], f["codigo"], f["municipio"]) if x)
+        if (tipo == "clientes" and not f["es_cliente"]) or (tipo == "proveedores" and not f["es_proveedor"]):
+            continue
         if all(p in texto_fila for p in palabras):
-            preferido = (tipo == "clientes" and f["es_cliente"]) or (tipo == "proveedores" and f["es_proveedor"])
-            orden = (not nombre.startswith(palabras[0]), not preferido, nombre)
-            encontrados.append((orden, f))
+            encontrados.append(((not nombre.startswith(palabras[0]), nombre), f))
     encontrados.sort(key=lambda x: x[0])
     return [{"id": f["id"], "nombre": f["nombre"], "nif": f["nif"] or "", "municipio": f["municipio"] or ""}
             for _, f in encontrados[:limite]]
+
+
+def alta_rapida(con, nombre: str, tipo: str) -> dict:
+    """Alta desde un desplegable (P3B): el proveedor o cliente con ese nombre; si ya existe con otro papel (un
+    cliente que ahora es proveedor), se le añade el papel en vez de duplicarlo."""
+    if tipo not in ("clientes", "proveedores"):
+        raise DatoInvalido("Tipo de tercero no válido.")
+    nombre = " ".join((nombre or "").split())
+    if not nombre:
+        raise DatoInvalido("Escribe el nombre.", campo="nombre")
+    columna = "es_cliente" if tipo == "clientes" else "es_proveedor"
+    for f in con.execute("SELECT id, nombre FROM terceros WHERE baja = 0").fetchall():
+        if " ".join(_plano(f["nombre"]).split()) == _plano(nombre):
+            with transaccion(con):
+                con.execute(f"UPDATE terceros SET {columna} = 1, modificado = ? WHERE id = ?", (ahora(), f["id"]))
+            return {"id": f["id"], "nombre": f["nombre"], "nuevo": False}
+    id_t = crear_tercero(con, nombre=nombre, pais="ES", **{columna: 1})
+    return {"id": id_t, "nombre": nombre, "nuevo": True}
 
 
 def por_nif(con, nif: str):

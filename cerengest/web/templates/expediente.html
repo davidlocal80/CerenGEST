@@ -91,7 +91,7 @@
     {% if puede('expedientes') and puede('clientes', 1) %}
     <form class="fila" method="post" action="{{ url_for('expediente_persona', id_expediente=e.id) }}">
       <input type="hidden" name="_token" value="{{ token }}">
-      <span style="flex:1; min-width:220px">{{ buscador_tercero('tercero_id', requerido=True, placeholder='Añadir: nombre, NIF o población…') }}</span>
+      <span style="flex:1; min-width:220px">{{ buscador_tercero('tercero_id', tipo='clientes', requerido=True, placeholder='Añadir: nombre, NIF o población…') }}</span>
       <select name="papel"><option value="promotor">Promotor</option><option value="representante">Representante</option></select>
       <button>Añadir</button>
     </form>
@@ -239,13 +239,13 @@
   <tr><th>Hito</th><th class="num">%</th><th class="num">Importe (base)</th><th>Estado</th><th></th></tr>
   {% for h in hitos %}<tr><td>{{ h.nombre }}</td><td class="num">{{ h.pct | pct }}</td><td class="num">{{ h.importe_cent | euros }}</td>
     <td>{{ h.estado }}{% if h.factura_ref %} ({{ h.factura_ref }}){% endif %}</td>
-    <td>{% if h.estado == 'pendiente' %}<a href="{{ url_for('proforma_nueva', id_expediente=e.id, hito=h.id) }}">Proforma</a>{% endif %}</td></tr>{% endfor %}
+    <td></td></tr>{% endfor %}
 </table></div>
 {% endif %}
 
 <h2 id="proformas">Facturas proforma</h2>
 <p class="sub">Sin validez fiscal: piden el pago antes de emitir la factura en la AEAT.
-  <a href="{{ url_for('proforma_nueva', id_expediente=e.id) }}">Nueva proforma sin hito</a></p>
+  {% if puede('contabilidad', 1) %}Se hacen desde <a href="{{ url_for('contabilidad_facturas') }}">Facturación</a>.{% endif %}</p>
 {% if proformas %}
 <div class="tabla"><table>
   <tr><th>Número</th><th>Fecha</th><th>Concepto</th><th class="num">Total</th><th class="num">Cobrado</th><th>Estado</th><th></th></tr>

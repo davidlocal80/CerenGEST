@@ -68,7 +68,7 @@
         <a href="{{ url_for('contabilidad_operacion', tipo=k, documento=doc.id, tercero=datos.get('tercero', '')) }}"><button type="button">{{ TIPOS_OPERACION[k].nombre }}</button></a>{% endfor %}</p>
     </details>
     <form method="get" class="fila" style="margin-bottom:8px">
-      <label>Proveedor {{ buscador_tercero('tercero', datos.get('tercero', ''), nombre_tercero(datos.get('tercero', '')), tipo='proveedores', nuevo=True) }}</label>
+      <label>Proveedor {{ buscador_tercero('tercero', datos.get('tercero', ''), nombre_tercero(datos.get('tercero', '')), tipo='proveedores', alta=True) }}</label>
       <button>Proponer como la última vez</button>
       <span class="sub">Rellena el tipo de gasto, quién lo paga, el socio... como en el último gasto de ese proveedor.</span>
     </form>

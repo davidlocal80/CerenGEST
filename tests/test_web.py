@@ -320,12 +320,15 @@ def test_proforma_desde_hito(cliente):
     h = con.execute("SELECT id FROM hitos_facturacion WHERE expediente_id = ? AND estado = 'pendiente' ORDER BY orden",
                     (id_e,)).fetchone()[0]
     html = _get(c, f"/expedientes/{id_e}?bloque=presupuestos")
-    assert "Facturas proforma" in html and f"hito={h}" in html
+    assert "Facturas proforma" in html and "proforma/nueva" not in html      # P3B: solo desde Facturación
+    html = _get(c, f"/expedientes/{id_e}/proforma/nueva")
+    assert f'value="{h}"' in html                                          # se elige el hito ahí
     html = _get(c, f"/expedientes/{id_e}/proforma/nueva?hito={h}")
     assert "P26_001" in html
-    c.post(f"/expedientes/{id_e}/proforma", headers={"Host": "127.0.0.1"}, data={
+    r = c.post(f"/expedientes/{id_e}/proforma", headers={"Host": "127.0.0.1"}, data={
         "_token": _token(html), "hito_id": h, "fecha": "2026-11-13", "concepto": "Estudio previo",
         "base": "87,00", "iva_pct": "21", "suplidos": ""})
+    assert r.headers["Location"].endswith("/contabilidad/facturas")
     p = con.execute("SELECT * FROM proformas").fetchone()
     assert p["total_cent"] == 8700 + 1827
     html = _get(c, f"/expedientes/{id_e}")
