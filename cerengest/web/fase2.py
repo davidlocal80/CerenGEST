@@ -14,7 +14,10 @@ from .. import estimacion_baja as baja
 from .. import presupuestos as pres
 from ..expedientes import leer_numero
 from ..terceros import DatoInvalido
-from .. import urbanismo
+from .. import rutas, urbanismo
+
+# Lo que se puede abrir en este equipo desde la lista de documentos de un expediente.
+EXTENSIONES_QUE_SE_ABREN = frozenset({".docx", ".doc", ".odt", ".pdf", ".xlsx"})
 
 ETIQUETAS_PRESUPUESTO = {"borrador": "Borrador", "enviado": "Enviado", "aceptado": "Aceptado",
                          "rechazado": "Rechazado", "sustituido": "Sustituido"}
@@ -457,8 +460,9 @@ def registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas=None, ca
     from .. import documentos as docs
 
     def carpeta_de(id_expediente):
+        # El código llega de la base (y, sincronizando, de otro equipo): la carpeta no puede salirse de su sitio.
         codigo = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_expediente,)).fetchone()[0]
-        return Path(carpeta_documentos) / codigo
+        return rutas.dentro_de(carpeta_documentos, codigo)
 
     @app.context_processor
     def plantillas_ctx():
@@ -526,7 +530,15 @@ def registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas=None, ca
         d = con.execute("SELECT * FROM documentos WHERE id = ?", (id_documento,)).fetchone() or abort(404)
         if not carpeta_documentos:
             abort(404)
-        ruta = carpeta_de(d["expediente_id"]) / d["archivo"]
+
+        def ruta_segura():
+            nombre = rutas.nombre_simple(d["archivo"], EXTENSIONES_QUE_SE_ABREN)
+            carpeta = carpeta_de(d["expediente_id"])
+            return rutas.dentro_de(carpeta, nombre)
+
+        ruta, ok = ejecutar(ruta_segura)
+        if not ok:
+            return volver()
         if not ruta.exists():
             flash(f"No se encuentra {ruta}: puede que se haya movido o borrado.", "error")
         else:

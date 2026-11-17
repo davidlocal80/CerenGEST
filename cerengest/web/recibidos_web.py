@@ -18,6 +18,10 @@ from .. import recurrentes
 from ..terceros import DatoInvalido
 
 
+# Archivos de la bandeja que se enseñan dentro de la página; el resto se descarga.
+SE_VEN_EN_LINEA = frozenset({".pdf", ".jpg", ".jpeg", ".png", ".webp"})
+
+
 def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
     app.jinja_env.globals.update(TIPOS_RECIBIDO=rec.TIPOS, ESTADOS_RECIBIDO=rec.ESTADOS)
 
@@ -106,7 +110,12 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
             abort(404)
         if not ruta.exists():
             abort(404)
-        return send_file(ruta, mimetype=mimetypes.guess_type(ruta.name)[0] or "application/octet-stream")
+        # En el visor solo PDF e imágenes; lo demás (XML, HEIC…) se descarga para que el navegador no lo interprete.
+        en_linea = ruta.suffix.lower() in SE_VEN_EN_LINEA
+        respuesta = send_file(ruta, mimetype=mimetypes.guess_type(ruta.name)[0] or "application/octet-stream",
+                              as_attachment=not en_linea, download_name=ruta.name)
+        respuesta.headers["Content-Security-Policy"] = "sandbox"
+        return respuesta
 
     @app.route("/recibidos/<id_doc>", methods=["GET", "POST"])
     def recibido(id_doc):

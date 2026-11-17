@@ -177,8 +177,10 @@ def _archivar(raiz, banco: str, nombre: str, contenido: bytes) -> str | None:
     from .recibidos import _seguro
 
     h = hashlib.sha256(contenido).hexdigest()[:8]
+    from .rutas import dentro_de
+
     relativa = Path("Extractos") / banco / f"{date.today():%Y-%m-%d}_{h}_{_seguro(nombre)}"
-    destino = Path(raiz) / relativa
+    destino = dentro_de(raiz, relativa)     # el código del banco no puede sacar el archivo de su carpeta
     destino.parent.mkdir(parents=True, exist_ok=True)
     if not destino.exists():
         destino.write_bytes(contenido)

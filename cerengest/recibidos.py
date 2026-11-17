@@ -200,11 +200,9 @@ def obtener(con, id_doc: str):
 
 def archivo_de(raiz: Path | str, doc) -> Path:
     """Ruta del archivo en este equipo, sin salir de la carpeta de recibidos."""
-    raiz = Path(raiz).resolve()
-    ruta = (raiz / doc["ruta"]).resolve()
-    if raiz not in ruta.parents:
-        raise DatoInvalido("Ruta de documento no válida.")
-    return ruta
+    from .rutas import dentro_de
+
+    return dentro_de(raiz, doc["ruta"] or "")
 
 
 def lista(con, estado: str | None = "pendiente"):
