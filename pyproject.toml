@@ -16,6 +16,11 @@ dependencies = [
     "zxing-cpp>=2.2",
     # Lector con Claude (último recurso, a petición): API de Anthropic
     "anthropic>=2",
+    # Documentos: plantillas Word rellenadas y guardadas en PDF con Word
+    "docxtpl>=0.20",
+    "pywin32>=311; sys_platform == 'win32'",
+    # Lectura segura de XML que llega de fuera
+    "defusedxml>=0.7",
 ]
 
 [project.optional-dependencies]
@@ -30,7 +35,7 @@ include = ["cerengest*"]
 
 [tool.setuptools.package-data]
 "cerengest.web" = ["templates/*.html", "static/*"]
-"cerengest" = ["referencias/*.csv"]
+"cerengest" = ["referencias/*.csv", "referencias/*.json", "disenos/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

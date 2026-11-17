@@ -19,6 +19,11 @@ propia.
 ## Entorno
 
 - Windows 11, Python 3.14 en `.venv` (`.venv\Scripts\python.exe`). Sin compilación ni frameworks de JavaScript.
+- Dependencias: se declaran en `pyproject.toml` (con versión mínima). Las versiones exactas probadas están en
+  `requisitos-fijados.txt`; tras instalar o actualizar un paquete, regenerarlo con
+  `.venv\Scripts\python.exe -m pip freeze | findstr /v /i cerengest > requisitos-fijados.txt`
+  (sin la línea del propio proyecto). Para montar un entorno nuevo idéntico:
+  `pip install -r requisitos-fijados.txt` y después `pip install -e .[dev]`.
 - Pruebas completas: `.venv\Scripts\python.exe -m pytest -q` (unos 5 minutos; P0 las separa en rápidas y lentas).
 - Durante una tarea, ejecutar solo los archivos de prueba del módulo tocado y `tests/test_web.py`.
 - Demo para el navegador: configuración «cerengest-pruebas» de `.claude/launch.json` (puerto 8768). Usa un almacén
