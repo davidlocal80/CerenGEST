@@ -16,7 +16,7 @@ from werkzeug.exceptions import HTTPException
 
 from .. import categorias as cat
 from .. import contabilidad as cont
-from .. import copias, entidad, historial, registro
+from .. import copias, salud, entidad, historial, registro
 from .. import horas as horas_mod
 from .. import personas as personas_mod
 from .. import presupuestos as presupuestos_mod
@@ -355,7 +355,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             resumen["cambios_sin_enviar"] = con.execute("SELECT count(*) FROM sync_cambios").fetchone()[0]
         return render_template("inicio.html", resumen=resumen, recientes=recientes,
                                recuperacion=bool(estado.get("recuperacion")) and socio,
-                               avisos_copias=copias.avisos(con, carpeta_copias, carpeta_copias2) if socio else [])
+                               avisos_copias=copias.avisos(con, carpeta_copias, carpeta_copias2) if socio else [],
+                               avisos_salud=salud.avisos(con) if socio else [])
 
     # --- Terceros ---
     @app.get("/terceros")

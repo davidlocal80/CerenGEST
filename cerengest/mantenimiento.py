@@ -93,7 +93,27 @@ def main(argumentos: list[str] | None = None) -> int:
     tareas = p.add_subparsers(dest="tarea", required=True)
     t = tareas.add_parser("copia-codigo", help="copia de todo el historial del código en la carpeta de copias")
     t.add_argument("--destino", help="carpeta de copias (por defecto, la de «Este equipo»)")
+    s = tareas.add_parser("comprobar", help="comprobación de salud de una entidad (solo informa, no arregla)")
+    s.add_argument("--entidad", required=True, help="identificador de la entidad")
     args = p.parse_args(argumentos)
+
+    if args.tarea == "comprobar":
+        from . import entidad, equipo, salud
+
+        rutas = equipo.leer()
+        try:
+            con = entidad.abrir_entidad(entidad.ruta_entidad(rutas["datos"], args.entidad))
+        except entidad.ErrorEntidad as exc:
+            print(exc)
+            return 2
+        try:
+            problemas = salud.comprobar_y_anotar(con, rutas["expedientes"], rutas["recibidos"])
+        finally:
+            con.close()
+        for problema in problemas:
+            print(f"- {problema}")
+        print("Todo en orden." if not problemas else f"{len(problemas)} aviso(s). No se ha cambiado nada.")
+        return 1 if problemas else 0
 
     if args.tarea == "copia-codigo":
         from . import equipo

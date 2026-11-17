@@ -24,6 +24,11 @@
   {% if resumen.facturas_faltan %}Faltan {{ resumen.facturas_faltan }} factura(s) de proveedores que facturan cada mes o trimestre. {% endif %}
   <a href="{{ url_for('recibidos') }}">Ver facturas y tickets recibidos</a></div>
 {% endif %}
+{% if avisos_salud %}
+<div class="aviso importante" style="margin-top:12px">
+  <strong>La comprobación semanal ha encontrado algo</strong> (no se ha cambiado nada):
+  <ul style="margin:4px 0 0">{% for a in avisos_salud %}<li>{{ a }}</li>{% endfor %}</ul></div>
+{% endif %}
 {% if avisos_copias %}
 <div class="aviso importante" style="margin-top:12px">
   {% for a in avisos_copias %}{{ a }}{{ ' ' if not loop.last }}{% endfor %}

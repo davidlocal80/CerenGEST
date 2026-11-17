@@ -72,6 +72,11 @@ class Lanzador:
                     self.avisar(f"Aviso: {aviso}")
             if self.rutas.get("plantillas"):
                 crear_si_faltan(self.rutas["plantillas"])
+            from .. import salud
+
+            problemas = salud.comprobar_si_toca(con, self.rutas.get("expedientes"), self.rutas.get("recibidos"))
+            if problemas:
+                self.avisar(f"Comprobación semanal: {len(problemas)} aviso(s); se ven en Inicio.")
             app = crear_app(con, recuperacion, clave=clave, carpeta_copias=self.rutas.get("copias"),
                             carpeta_copias2=self.rutas.get("copias2"),
                             carpeta_exportaciones=self.rutas.get("exportaciones"),
