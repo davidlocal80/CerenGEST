@@ -13,7 +13,7 @@
     <label>Fecha del precio (mes)<input type="month" name="fecha" value="{{ hoy }}" required></label>
     <label>Municipio<input name="municipio" placeholder="Villares de la Reina"></label>
     <label>Provincia<input name="provincia"></label>
-    <label>Tipología<select name="tipologia">{% for k, t in PEM.TIPOLOGIAS.items() %}<option value="{{ k }}">{{ t.etiqueta }}</option>{% endfor %}</select></label>
+    <label>Tipología<select name="tipologia">{% for t in tipologias_sup %}<option value="{{ t.codigo }}">{{ t.nombre }}</option>{% endfor %}</select></label>
     <label>Calidad<select name="calidad">{% for k, et in COSTES.CALIDADES.items() %}<option value="{{ k }}" {{ 'selected' if k == 'media' }}>{{ et }}</option>{% endfor %}</select></label>
     <label>Superficie construida (m²)<input name="superficie" required></label>
     <label>Importe (€)<input name="importe" required></label>

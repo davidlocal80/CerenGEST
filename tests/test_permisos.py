@@ -313,7 +313,7 @@ def test_cada_perfil_en_cada_pantalla(cuatro, entrar, perfil, usuario):
 POST_POR_MODULO = {
     "expedientes": ("/expedientes/{id_expediente}/estado", {"estado": "encargo"}),
     "clientes": ("/terceros/nuevo", {"nombre": "Cliente de la prueba de permisos"}),
-    "honorarios": ("/expedientes/{id_expediente}/pem", {}),
+    "honorarios": ("/expedientes/{id_expediente}/presupuesto", {"tipo": "NO_EXISTE"}),
     "horas": ("/horas", {"fecha": "2026-01-02", "horas": "1", "destino": "e:{id_expediente}"}),
     "documentos": ("/expedientes/{id_expediente}/documento", {"plantilla": "no-existe.docx"}),
     "contabilidad": ("/contabilidad/asiento", {"fecha": "2026-01-02", "concepto": "x"}),

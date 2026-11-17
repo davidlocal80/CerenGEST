@@ -309,6 +309,11 @@ class Entrada:
     fases: dict[str, Decimal] | None = None                 # None = todas
     pem: Decimal | None = None
     tipologia_alta: str | None = None
+    # P3C: copia de «Superficies y usos» del expediente que se usó (de ahí salen usos, tipología alta y PEM),
+    # módulos de PEM escritos para este presupuesto (nº de fila → €/m²) y calidad.
+    superficies: list[dict] = field(default_factory=list)
+    pem_modulos: dict[str, Decimal] = field(default_factory=dict)
+    calidad: str = "media"
     fuente_horas: str = "baja"                              # baja / alta / media / propias / urbanismo
     horas_propias: Decimal | None = None
     # Por horas (automático): horas totales escritas a mano (None = las de las tareas del tipo)
@@ -358,6 +363,8 @@ class Entrada:
             factores=d.get("factores", d.get("factores_baja", {})),
             fases={k: D(v) for k, v in d["fases"].items()} if d.get("fases") else None,
             pem=num(d.get("pem")), tipologia_alta=d.get("tipologia_alta"),
+            superficies=list(d.get("superficies", [])), calidad=d.get("calidad", "media"),
+            pem_modulos={k: D(v) for k, v in (d.get("pem_modulos") or {}).items()},
             fuente_horas=d.get("fuente_horas", "baja"), horas_propias=num(d.get("horas_propias")),
             horas_totales=horas_totales,
             tareas=[{**t, "cantidad": num(t.get("cantidad")), "horas_fijas": D(t["horas_fijas"]),
@@ -618,8 +625,11 @@ def niveles_alta(factores: dict[str, str]) -> dict[str, str]:
 
 
 def estimar_alta(e: Entrada) -> dict | None:
-    """Estimación alta del encargo, si hay superficie, PEM y tipología."""
-    superficie = sum((D(u["superficie"]) for u in e.usos), CERO)
+    """Estimación alta del encargo, si hay superficie, PEM y tipología (superficie construida, sin piscina ni
+    urbanización, cuando viene de «Superficies y usos»)."""
+    superficie = (sum((D(s["m2"]) for s in e.superficies if s["clase"] in ("distribuida", "no_distribuida", "porches",
+                                                                              "garaje")), CERO)
+                  if e.superficies else sum((D(u["superficie"]) for u in e.usos), CERO))
     if not (superficie and e.pem and e.tipologia_alta):
         return None
     try:

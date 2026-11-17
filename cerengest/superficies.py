@@ -316,6 +316,12 @@ def _r2(x: Decimal) -> Decimal:
     return x.quantize(D("0.01"), rounding=ROUND_HALF_UP)
 
 
+def _es(x: Decimal) -> str:
+    """Número para leer: «1.700», «0,85», «1,02»."""
+    t = f"{_r2(D(x)):,.2f}".replace(",", " ").replace(".", ",").replace(" ", ".")
+    return t[:-3] if t.endswith(",00") else t
+
+
 @dataclass
 class EstimacionPEM:
     lineas: list[dict]
@@ -340,22 +346,24 @@ def estimar_pem(con, lista: list[Fila], anio: int, calidad: str = "media",
     lineas, total = [], CERO
     for i, f in enumerate(lista):
         if f.intervencion == "demolicion":
-            modulo, nota = base["demolicion"] * factor, "demolición"
+            modulo, nota = base["demolicion"] * factor, f"demolición {_es(base['demolicion'])}"
         else:
             modulo = base[f.clase] * factor
-            partes = [f"{CLASES[f.clase].split(' (')[0].lower()} {_r2(base[f.clase])} × {factor}"]
+            partes = [f"{CLASES[f.clase].split(' (')[0].lower()} {_es(base[f.clase])}"]
+            if factor != 1:
+                partes.append(f"factor del año {_es(factor)}")
             if f.clase in CON_COEFICIENTE and coef.get(f.tipologia, D(1)) != 1:
                 modulo *= coef[f.tipologia]
-                partes.append(f"tipología {coef[f.tipologia]}")
+                partes.append(f"tipología {_es(coef[f.tipologia])}")
             if f.intervencion == "rehabilitacion":
                 modulo *= FACTOR_GRADO.get(f.grado or "completa", D(1))
-                partes.append(f"rehabilitación {FACTOR_GRADO.get(f.grado or 'completa')}")
+                partes.append(f"rehabilitación {_es(FACTOR_GRADO.get(f.grado or 'completa'))}")
             elif f.intervencion in FACTOR_INTERVENCION and FACTOR_INTERVENCION[f.intervencion] != 1:
                 modulo *= FACTOR_INTERVENCION[f.intervencion]
-                partes.append(f"reforma {FACTOR_INTERVENCION[f.intervencion]}")
+                partes.append(f"reforma {_es(FACTOR_INTERVENCION[f.intervencion])}")
             if f.clase in CON_COEFICIENTE and f_cal != 1:
                 modulo *= f_cal
-                partes.append(f"calidad {f_cal}")
+                partes.append(f"calidad {_es(f_cal)}")
             nota = " × ".join(partes)
         escrito = (modulos_escritos or {}).get(i)
         if escrito is not None:
@@ -484,3 +492,40 @@ def para_revisar(con):
     """Filas que la migración no supo clasificar: se enseñan en el expediente hasta que se guarden."""
     return con.execute("""SELECT s.*, e.codigo FROM expediente_superficies s JOIN expedientes e ON e.id = s.expediente_id
                           WHERE s.revisar = 1 ORDER BY e.codigo, s.orden""").fetchall()
+
+
+# --- En el presupuesto (P3C, tarea 3) -------------------------------------------------------------
+
+def a_dicts(lista: list[Fila]) -> list[dict]:
+    """Copia de las filas que guarda el presupuesto (no cambia aunque luego cambien las del expediente)."""
+    return [{"tipologia": f.tipologia, "clase": f.clase, "intervencion": f.intervencion, "grado": f.grado,
+             "m2": str(f.m2), "concepto": f.concepto, "cerrado_tres_lados": f.cerrado_tres_lados} for f in lista]
+
+
+def de_dicts(filas_: list[dict]) -> list[Fila]:
+    return [Fila(d["tipologia"], d["clase"], d["intervencion"], D(str(d["m2"])), d.get("grado"),
+                 d.get("concepto") or "", bool(d.get("cerrado_tres_lados"))) for d in filas_]
+
+
+def comparar_colegio(lista: list[Fila], pem_estudio: Decimal, calidad: str, municipio: str | None,
+                     provincia: str | None, plantas: int, fecha) -> list[dict]:
+    """Costes de referencia del colegio de la obra (solo para comparar) y desviación del PEM del estudio."""
+    from . import pem
+
+    m = pem.buscar_municipio(municipio or "", provincia) if municipio else None
+    colegio = pem.colegio_de(m) if m else (pem.COLEGIO_POR_PROVINCIA.get(pem.normalizar(provincia or "")) or None)
+    if not colegio:
+        return []
+    e = entrada_colegio(lista, calidad, plantas, m["codigo_ine"] if m else None)
+    if colegio == "COACYLE":
+        if not m:
+            return []
+        ref = pem.referencia_coacyle(e, m)
+    else:
+        ref = pem.referencia_coal(e, fecha)
+    sup = superficie_construida(lista)
+    ref["por_m2"] = _r2(ref["total"] / sup) if sup else CERO
+    ref["desviacion"] = ((pem_estudio / ref["total"]) - 1) if ref["total"] else None
+    if ref["tolerancia"] is not None and ref["desviacion"] is not None:
+        ref["dentro_tolerancia"] = abs(ref["desviacion"]) <= ref["tolerancia"]
+    return [ref]

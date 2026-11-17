@@ -13,15 +13,6 @@
     el.addEventListener('change', function () { cgModo(el.value); });
   });
 
-  const traer = document.getElementById('traer-pem');
-  if (traer) traer.addEventListener('click', async function (ev) {
-    ev.preventDefault();
-    const r = await fetch(traer.dataset.url, {headers: {'Accept': 'application/json'}});
-    const d = await r.json();
-    if (d.pem) { document.getElementById('campo-pem').value = d.pem; }
-    document.getElementById('aviso-pem').textContent = d.pem ? '' : '· la ficha aún no tiene PEM: calcúlalo y pulsa «Usar este PEM»';
-  });
-
   const tipo = document.querySelector('select[data-recargar-con-tipo]');
   if (tipo) tipo.addEventListener('change', function () { location.search = '?tipo=' + encodeURIComponent(tipo.value); });
 

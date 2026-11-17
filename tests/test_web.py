@@ -237,20 +237,37 @@ def test_generar_documento_desde_el_expediente(tmp_path, copia_demo, entrar):
     con.close()
 
 
+def _filas(*filas):
+    """Campos del formulario de «Superficies y usos» (P3C)."""
+    datos = {"s_n": str(len(filas))}
+    for i, (tipologia, clase, m2) in enumerate(filas):
+        datos.update({f"s_tipologia:{i}": tipologia, f"s_clase:{i}": clase, f"s_intervencion:{i}": "obra_nueva",
+                      f"s_m2:{i}": m2})
+    return datos
+
+
 def test_presupuesto_por_superficie_con_importe_definitivo(cliente):
+    from cerengest import superficies as sup
+
     c, con = cliente
     id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
     html = _get(c, f"/expedientes/{id_e}/presupuesto/nuevo")
-    assert "Estimación por PEM y superficies" in html and "Residencial · Unifamiliar" in html
+    assert "Estimación por PEM y superficies" in html and "Superficies y usos" in html and "Estimación del PEM" in html
+    assert "uso_tip:0" not in html and "tipologia_alta" not in html          # ya no se piden aquí
     token = _token(html)
-    datos = {"_token": token, "modo": "superficie", "tipo": "PROYECTO_DO", "km_ida": "15",
-             "uso_sup:0": "186,4", "uso_tip:0": "Residencial|Unifamiliar", "uso_int:0": "Nueva planta",
-             "pem": "245.000", "tipologia_alta": "Unifamiliar aislada", "fuente_horas": "baja"}
+    datos = {"_token": token, "modo": "superficie", "tipo": "PROYECTO_DO", "km_ida": "15", "fuente_horas": "baja",
+             **_filas(("VIV_UNI_AISLADA", "distribuida", "176,4"), ("VIV_UNI_AISLADA", "garaje", "20"))}
     r = c.post(f"/expedientes/{id_e}/presupuesto", headers={"Host": "127.0.0.1"}, data=datos)
     assert r.status_code == 302
+    # las superficies cambiadas en el presupuesto quedan en el expediente
+    assert [(f.clase, f.m2) for f in sup.filas(con, id_e)] == [("distribuida", D("176.4")), ("garaje", 20)]
     id_p = r.headers["Location"].rsplit("/", 1)[1]
+    entrada = json.loads(con.execute("SELECT entrada FROM presupuestos WHERE id = ?", (id_p,)).fetchone()[0])
+    assert entrada["tipologia_alta"] == "Unifamiliar aislada" and entrada["usos"][1]["uso"] == "Aparcamiento"
+    from cerengest import expedientes as exp
+    assert D(exp.ficha(con, id_e)["obra.pem"]) == D(entrada["pem"])   # PEM estimado, en la ficha
     html = _get(c, f"/presupuestos/{id_p}")
-    assert "Estimación alta" in html and "Estimación baja" in html
+    assert "Estimación alta" in html and "Estimación baja" in html and "PEM estimado" in html
     c.post(f"/presupuestos/{id_p}/recalcular", headers={"Host": "127.0.0.1"},
            data={**datos, "fuente_horas": "propias", "horas_propias": "300", "importe_definitivo": "16.500"})
     p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_p,)).fetchone()
@@ -258,41 +275,46 @@ def test_presupuesto_por_superficie_con_importe_definitivo(cliente):
     assert "Ajuste al importe definitivo" in _get(c, f"/presupuestos/{id_p}")
 
 
-def test_estimar_pem_y_usarlo(cliente):
+def test_pem_dentro_del_presupuesto_y_comparacion_con_el_colegio(cliente):
+    from cerengest import expedientes as exp
+    from cerengest import superficies as sup
+
     c, con = cliente
     id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
-    html = _get(c, f"/expedientes/{id_e}/pem")
-    assert "Estimación del PEM" in html
-    datos = {"_token": _token(html), "tipo:0": "distribuida", "sup:0": "182,30", "modulo:0": "1.700",
-             "tipo:1": "no_distribuida", "sup:1": "92,04", "modulo:1": "1000", "municipio": "Villacastín",
-             "provincia": "Segovia", "tipologia": "unifamiliar_aislada", "plantas": "2"}
-    assert c.post(f"/expedientes/{id_e}/pem", headers={"Host": "127.0.0.1"}, data=datos).status_code == 302
-    html = _get(c, f"/expedientes/{id_e}/pem")
-    assert "401.950,00 €" in html and "Referencia COACYLE" in html and "172.620,60 €" in html
-    c.post(f"/expedientes/{id_e}/pem/usar", headers={"Host": "127.0.0.1"}, data={"_token": _token(html)})
-    from cerengest import expedientes as exp
-    assert exp.ficha(con, id_e)["obra.pem"] == "401950"
-    nuevo = _get(c, f"/expedientes/{id_e}/presupuesto/nuevo")
-    assert 'value="401.950"' in nuevo  # el presupuesto nuevo toma el PEM de la ficha
+    exp.fijar_dato(con, id_e, "emplazamiento.municipio", "Villacastín")
+    exp.fijar_dato(con, id_e, "emplazamiento.provincia", "Segovia")
+    html = _get(c, f"/expedientes/{id_e}/presupuesto/nuevo")
+    datos = {"_token": _token(html), "modo": "superficie", "tipo": "PROYECTO_DO", "fuente_horas": "baja",
+             "accion": "calcular", "calidad": "media", "pem_modulo:0": "1.700",
+             **_filas(("VIV_UNI_AISLADA", "distribuida", "182,30"), ("VIV_UNI_AISLADA", "porches", "40"))}
+    r = c.post(f"/expedientes/{id_e}/presupuesto", headers={"Host": "127.0.0.1"}, data=datos)
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and "Comparar con el colegio (COACYLE)" in html
+    est = sup.estimar_pem(con, sup.filas(con, id_e), date.today().year, "media", {0: D(1700)})
+    assert est.lineas[0]["importe"] == D("309910.00") and est.lineas[0]["escrito"]   # 182,30 × 1.700
+    assert docs_euros(est.pem) in html
+    # la pantalla antigua del PEM lleva a las superficies del expediente
+    r = c.get(f"/expedientes/{id_e}/pem", headers={"Host": "127.0.0.1"})
+    assert r.status_code == 302 and "#superficies" in r.headers["Location"]
 
 
-def test_apuntar_coste_de_obra_y_horquilla(cliente):
+def docs_euros(valor):
+    from cerengest import documentos
+
+    return documentos.euros(valor)
+
+
+def test_apuntar_coste_de_obra(cliente):
     c, con = cliente
     id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
     html = _get(c, f"/costes-obras?expediente={id_e}")
     assert "Costes reales de obras" in html
     c.post("/costes-obras", headers={"Host": "127.0.0.1"}, data={
         "_token": _token(html), "expediente_id": id_e, "fecha": "2025-09", "municipio": "Villacastín",
-        "provincia": "Segovia", "tipologia": "unifamiliar_aislada", "calidad": "media", "superficie": "200",
+        "provincia": "Segovia", "tipologia": "VIV_UNI_AISLADA", "calidad": "media", "superficie": "200",
         "importe": "380.800", "tipo_importe": "PEC", "iva_pct": "10", "origen": "adjudicación"})
     assert con.execute("SELECT count(*) FROM obras_coste").fetchone()[0] == 1
     assert "1.600,00 €" in _get(c, "/costes-obras")   # 380.800 / 1,19 / 200
-    html = _get(c, f"/expedientes/{id_e}/pem")
-    c.post(f"/expedientes/{id_e}/pem", headers={"Host": "127.0.0.1"}, data={
-        "_token": _token(html), "tipo:0": "distribuida", "sup:0": "200", "tipologia": "unifamiliar_aislada",
-        "calidad": "media", "plantas": "2"})
-    html = _get(c, f"/expedientes/{id_e}/pem")
-    assert "Horquilla razonable" in html and "Obra del estudio" in html
 
 
 def test_tipo_de_encargo_desplegable(cliente):

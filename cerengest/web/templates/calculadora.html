@@ -136,19 +136,11 @@
   <div>
     {% if modo_tipo == 'superficie' or modo == 'superficie' %}
     <div class="panel" data-modo="superficie">
-      <h2 style="margin-top:0">Superficie y usos</h2>
-      <p class="sub" style="margin-top:-4px">Una fila por uso o por tipo de intervención (nueva planta, reforma…).</p>
-      {% for i in range(4) %}{% set u = entrada.usos[i] if entrada.usos | length > i else none %}
-      <div class="campos" style="grid-template-columns: 90px minmax(0,1fr) minmax(0,1fr); margin-bottom:6px">
-        <input name="uso_sup:{{ i }}" value="{{ u.superficie | numero if u else '' }}" placeholder="m²" aria-label="Superficie {{ i + 1 }}">
-        <select name="uso_tip:{{ i }}" aria-label="Uso y tipología {{ i + 1 }}"><option value="">Uso y tipología…</option>
-          {% for uso, tips in BAJA.TIPOLOGIAS.items() %}<optgroup label="{{ uso }}">
-            {% for t in tips %}<option value="{{ uso }}|{{ t }}" {{ 'selected' if u and u.uso == uso and u.tipologia == t }}>{{ uso }} · {{ t }}</option>{% endfor %}
-          </optgroup>{% endfor %}</select>
-        <select name="uso_int:{{ i }}" aria-label="Intervención {{ i + 1 }}">
-          {% for n, k in BAJA.INTERVENCIONES.items() %}<option {{ 'selected' if u and u.intervencion == n }}>{{ n }}</option>{% endfor %}</select>
-      </div>
-      {% endfor %}
+      <h2 style="margin-top:0">Superficies y usos</h2>
+      <p class="sub" style="margin-top:-4px">Las del expediente. Si las cambias aquí, al calcular o guardar se guardan también en el
+        expediente (es el mismo dato); el presupuesto guarda una copia de las que usó.</p>
+      {% set filas_sup = filas_presupuesto or [] %}{% set prefijo = 's_' %}{% set form_id = none %}
+      {% if tipologias_sup %}{% include "_superficies.html" %}{% endif %}
     </div>
     {% endif %}
     <div class="panel" data-modo="horas">
@@ -223,16 +215,47 @@
 </div>
 
 {% if modo_tipo == 'superficie' or modo == 'superficie' %}
-<div class="panel" data-modo="superficie">
-  <h2 style="margin-top:0">PEM y tipología</h2>
-  <div class="campos">
-    <label>PEM (€)<input name="pem" id="campo-pem" value="{{ entrada.pem | numero if entrada.pem }}">
-      <small class="sub"><a href="{{ url_for('pem_pantalla', id_expediente=e.id) }}" target="_blank" rel="noopener">Calcular el PEM</a>
-        (se abre aparte) · <a href="#" id="traer-pem" data-url="{{ url_for('pem_de_la_ficha', id_expediente=e.id) }}">usar el de la ficha</a> <span id="aviso-pem"></span></small></label>
-    <label>Tipología<select name="tipologia_alta"><option value="">—</option>
-      {% for s in ALTA.TIPOLOGIAS %}<option {{ 'selected' if s == entrada.tipologia_alta }}>{{ s }}</option>{% endfor %}</select></label>
+<div class="panel" data-modo="superficie" id="estimacion-pem">
+  <h2 style="margin-top:0">Estimación del PEM</h2>
+  {% if pem_error %}<p class="sub">{{ pem_error }}</p>{% endif %}
+  {% if pem_est %}
+  <div class="tabla"><table>
+    <tr><th>Superficie</th><th class="num">m²</th><th class="num">€/m²</th><th class="num">Importe</th><th>Cómo sale el €/m²</th></tr>
+    {% for l in pem_est.lineas %}
+    <tr><td>{{ l.concepto }}</td>
+      <td class="num">{{ l.m2 | numero }}{% if l.m2_computables != l.m2 %}<br><span class="sub">cuenta {{ l.m2_computables | numero }}</span>{% endif %}</td>
+      <td class="num"><input name="pem_modulo:{{ l.fila }}" value="{{ l.modulo | numero if l.escrito }}" placeholder="{{ l.modulo | numero }}" size="7"
+        style="text-align:right" aria-label="€/m² de {{ l.concepto }}" title="Escribe otro €/m² solo para este presupuesto"></td>
+      <td class="num">{{ l.importe | eur }}</td><td class="sub">{{ l.nota }}</td></tr>
+    {% endfor %}
+    <tr><th>PEM estimado</th><th class="num">{{ pem_est.superficie | numero }} m²</th><th class="num">{{ pem_est.pem_m2 | eur }}/m²</th>
+      <th class="num">{{ pem_est.pem | eur }}</th><th></th></tr>
+  </table></div>
+  {% endif %}
+  <div class="campos" style="margin-top:8px">
+    <label>Calidad<select name="calidad">{% for k, v in SUP.CALIDADES.items() %}<option value="{{ k }}" {{ 'selected' if entrada.calidad == k }}>{{ v }}</option>{% endfor %}</select></label>
+    <label>PEM que se usa (€)<input name="pem" value="{{ entrada.pem | numero if entrada.pem and pem_est and entrada.pem != pem_est.pem }}"
+      placeholder="{{ (pem_est.pem | numero) ~ ' (el estimado)' if pem_est else '' }}">
+      <small class="sub">vacío = el estimado; se guarda en la ficha al guardar el presupuesto</small></label>
+    <label>Tipología de la estimación alta<input value="{{ tipologia_alta or 'sin equivalente: solo la estimación baja' }}" disabled>
+      <small class="sub">sale de la tipología principal y del nº de viviendas de la ficha</small></label>
   </div>
-  <p class="sub">Con el PEM y la tipología se calcula también la estimación alta; sin ellos, solo la baja.</p>
+  {% if colegio %}
+  <details class="panel"><summary>Comparar con el colegio ({{ colegio[0].colegio }})</summary>
+    {% for c in colegio %}
+    <p class="sub">{{ c.metodo }}</p>
+    <div class="tabla"><table>
+      <tr><th>Partida</th><th class="num">m²</th><th class="num">€/m²</th><th class="num">Importe</th><th>Cálculo</th></tr>
+      {% for l in c.lineas %}<tr><td>{{ l.concepto }}</td><td class="num">{{ l.superficie | numero }}</td>
+        <td class="num">{{ l.pr | eur if l.pr is not none }}</td><td class="num">{{ l.importe | eur }}</td><td class="sub">{{ l.nota }}</td></tr>{% endfor %}
+      <tr><th>Coste de referencia</th><th></th><th class="num">{{ c.por_m2 | eur }}/m²</th><th class="num">{{ c.total | eur }}</th>
+        <th>{% if c.desviacion is not none %}el PEM del estudio va {{ '+' if c.desviacion > 0 }}{{ c.desviacion | pct }}{% if c.dentro_tolerancia is defined %} · {{ 'dentro' if c.dentro_tolerancia else 'fuera' }} del ±10 % de visado{% endif %}{% endif %}</th></tr>
+    </table></div>
+    {% endfor %}
+  </details>
+  {% endif %}
+  <p class="sub">Pulsa «Calcular» para rehacer la estimación con lo que cambies. Los módulos por clase y los coeficientes de cada
+    tipología se cambian en <a href="{{ url_for('calculadora_config') }}#modulos-pem">la configuración de la calculadora</a>.</p>
 </div>
 
 <div class="dos" data-modo="superficie">
@@ -421,4 +444,5 @@
 <span hidden data-modo-inicial="{{ entrada.modo }}"></span>
 {% if cambios is defined %}{% from "_historial.html" import bloque_historial %}{{ bloque_historial(cambios) }}{% endif %}
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='calculadora.js') }}"></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='calculadora.js') }}"></script>
+<script src="{{ url_for('static', filename='superficies.js') }}"></script>{% endblock %}

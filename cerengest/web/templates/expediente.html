@@ -232,7 +232,7 @@
 {% if puede('honorarios', 1) %}
 <h2>Presupuestos</h2>
 <p class="sub">PEM de la ficha: <strong>{{ (datos_plantilla.get('obra.pem') | numero ~ ' €') if datos_plantilla.get('obra.pem') else 'sin estimar' }}</strong>
-  · <a href="{{ url_for('pem_pantalla', id_expediente=e.id) }}">Estimar el PEM y compararlo con el colegio</a>
+  · se estima en el presupuesto «por PEM y superficies» con las <a href="{{ url_for('expediente', id_expediente=e.id, bloque='datos') }}#superficies">superficies del expediente</a>
   · <a href="{{ url_for('costes_obras', expediente=e.id) }}">Apuntar el coste real de la obra</a></p>
 <div class="tabla"><table>
   <tr><th>Versión</th><th>Fecha</th><th>Tipo</th><th class="num">Horas</th><th class="num">Base</th><th class="num">Total</th><th>Estado</th><th>Enviado</th></tr>

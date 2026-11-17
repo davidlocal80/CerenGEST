@@ -12,6 +12,7 @@ from .. import calculadora as calc
 from .. import estimacion_alta as alta
 from .. import estimacion_baja as baja
 from .. import presupuestos as pres
+from .. import expedientes as exp
 from ..expedientes import leer_numero
 from ..terceros import DatoInvalido
 from .. import bd, historial, rutas, urbanismo
@@ -53,15 +54,7 @@ def entrada_desde_formulario(form, cfg: calc.Config, anterior: calc.Entrada | No
 
     `anterior`: la entrada ya guardada; sus tareas conservan las horas que tenían en el catálogo.
     """
-    usos = []
-    for i in range(4):
-        sup, tip = _n(form, f"uso_sup:{i}"), form.get(f"uso_tip:{i}", "")
-        if sup and tip:
-            uso, tipologia = tip.split("|", 1)
-            usos.append({"superficie": sup, "uso": uso, "tipologia": tipologia,
-                         "intervencion": form.get(f"uso_int:{i}", "Nueva planta")})
-        elif sup and not tip:
-            raise DatoInvalido(f"Fila {i + 1} de usos: elige el uso y la tipología.")
+    usos: list[dict] = []          # P3C: salen de «Superficies y usos» (ver con_superficies)
     factores = {f: form.get(f"fb:{f}") for f in baja.FACTORES_COMPLEJIDAD + baja.FACTORES_RENDIMIENTO
                      if form.get(f"fb:{f}") not in (None, "", "Medio")}
 
@@ -107,7 +100,9 @@ def entrada_desde_formulario(form, cfg: calc.Config, anterior: calc.Entrada | No
         impresion=form.get("impresion") == "1", hitos=hitos or None,
         unidades=_n(form, "unidades", Decimal(0)), otro_precio=_n(form, "otro_precio"),
         usos=usos, factores=factores, fases=_fases_del_formulario(form, "fase:", baja.FASES_DEFECTO),
-        pem=_n(form, "pem"), tipologia_alta=form.get("tipologia_alta") or None,
+        pem=_n(form, "pem"), calidad=form.get("calidad") or "media",
+        pem_modulos={k.split(":", 1)[1]: v for k in form if k.startswith("pem_modulo:")
+                     if (v := _n(form, k)) is not None},
         fuente_horas=form.get("fuente_horas") or "baja", horas_propias=_n(form, "horas_propias"),
         horas_totales=_n(form, "horas_totales"),
         tareas=tareas,
@@ -116,6 +111,65 @@ def entrada_desde_formulario(form, cfg: calc.Config, anterior: calc.Entrada | No
         urb_fases=_fases_del_formulario(form, "urb_fase:", urbanismo.FASES_DEFECTO),
         urb_innovacion=_n(form, "urb_innovacion", Decimal(100)) / 100,
     )
+
+
+def con_superficies(con, e, entrada: calc.Entrada, form, guardar: bool) -> calc.Entrada:
+    """Presupuesto «por PEM y superficies» (P3C): las filas escritas se guardan en el expediente (es el mismo dato) y
+    de ellas salen los usos de la estimación baja, la tipología de la alta y el PEM (el escrito o el estimado)."""
+    from .. import superficies as sup
+    from .superficies_web import filas_del_formulario
+
+    escritas = filas_del_formulario(form)
+    if guardar and int(form.get("s_n") or 0):
+        sup.guardar_filas(con, e["id"], escritas)
+        filas = sup.filas(con, e["id"])
+    else:
+        filas = escritas or sup.de_dicts(entrada.superficies)
+    if not filas:
+        return entrada
+    ficha = exp.ficha(con, e["id"])
+    try:
+        viviendas = int(Decimal(ficha.get("obra.num_viviendas") or "1"))
+    except Exception:
+        viviendas = 1
+    anio = date.today().year
+    est = sup.estimar_pem(con, filas, anio, entrada.calidad,
+                          {int(k): v for k, v in entrada.pem_modulos.items()})
+    entrada.superficies = sup.a_dicts(filas)
+    entrada.usos = sup.usos_baja(filas)
+    entrada.tipologia_alta = sup.tipologia_alta(filas, viviendas)
+    entrada.pem = entrada.pem if entrada.pem else est.pem
+    return entrada
+
+
+def bloque_pem(con, e, entrada: calc.Entrada, anio: int) -> dict:
+    """Lo que enseña el bloque «Estimación del PEM» del presupuesto."""
+    from .. import superficies as sup
+
+    filas = sup.de_dicts(entrada.superficies) if entrada.superficies else sup.filas(con, e["id"])
+    datos = {"filas_presupuesto": filas, "tipologias_sup": sup.tipologias(con, todas=True), "pem_est": None,
+             "colegio": [], "pem_error": None}
+    if not filas:
+        return datos
+    try:
+        est = sup.estimar_pem(con, filas, anio, entrada.calidad, {int(k): v for k, v in entrada.pem_modulos.items()})
+    except DatoInvalido as exc:
+        datos["pem_error"] = str(exc)
+        return datos
+    ficha = exp.ficha(con, e["id"])
+    try:
+        plantas = int(Decimal(ficha.get("obra.plantas_sobre_rasante") or "2"))
+    except Exception:
+        plantas = 2
+    try:
+        viviendas = int(Decimal(ficha.get("obra.num_viviendas") or "1"))
+    except Exception:
+        viviendas = 1
+    datos["tipologia_alta"] = sup.tipologia_alta(filas, viviendas)
+    datos.update(pem_est=est, colegio=sup.comparar_colegio(
+        filas, entrada.pem or est.pem, entrada.calidad, ficha.get("emplazamiento.municipio"),
+        ficha.get("emplazamiento.provincia"), plantas, date(anio, 1, 1) if anio != date.today().year else date.today()))
+    return datos
 
 
 def filas_tareas(con, cfg: calc.Config, categoria: str | None, entrada: calc.Entrada, nuevo: bool) -> tuple[list, list]:
@@ -198,6 +252,8 @@ def registrar(app, con, ejecutar, volver):
         automaticas = calc.lineas_de_tareas(
             [calc.tarea_de_catalogo(cfg.catalogo[i]) for i in (tipo.sugeridas if tipo else []) if i in cfg.catalogo],
             entrada, cfg.tarifa)
+        if entrada.modo == "superficie" or (tipo and tipo.modo == "superficie"):
+            extra = {**bloque_pem(con, e, entrada, cfg.anio), **extra}
         return render_template("calculadora.html", e=e, cfg=cfg, entrada=entrada, p=p, r=r, tipos=tipos,
                                filas_tareas=filas, libres=libres, automaticas=automaticas, **extra)
 
@@ -214,14 +270,18 @@ def registrar(app, con, ejecutar, volver):
                 or (e["tipo_encargo"] if e["tipo_encargo"] in tipos else None) or next(iter(tipos)))
         from .. import expedientes as exp
 
-        pem_ficha = exp.ficha(con, id_expediente).get("obra.pem")
         modo = request.args.get("modo") if request.args.get("modo") in calc.MODOS else cfg.tipos[tipo].modo
         from .. import visado
 
         t = cfg.tipos[tipo]
         clase = visado.clase_de(tipo, t.categoria)
         provincia = _provincia_de_visado(exp.ficha(con, id_expediente).get("emplazamiento.provincia"))
-        entrada = calc.Entrada(tipo=tipo, modo=modo, pem=Decimal(pem_ficha) if pem_ficha else None, fases=t.fases,
+        from .. import superficies as sup
+
+        filas_e = sup.filas(con, id_expediente)
+        construida = sup.superficie_construida(filas_e)
+        entrada = calc.Entrada(tipo=tipo, modo=modo, fases=t.fases, superficie=construida,
+                               calidad=exp.ficha(con, id_expediente).get("obra.calidad") or "media",
                                visado_provincia=provincia if t.categoria in ("EDIFICACION", "URBANISMO") else None,
                                impresion=clase in ("proyecto", "proyecto_cfo", "basico", "derribo", "urbanizacion"))
         return pantalla(e, cfg, entrada, editable=True)
@@ -248,6 +308,8 @@ def registrar(app, con, ejecutar, volver):
         cfg = config()
         try:
             entrada = entrada_desde_formulario(request.form, cfg)
+            if entrada.modo == "superficie":
+                entrada = con_superficies(con, e, entrada, request.form, guardar=True)
         except DatoInvalido as exc:
             avisar(exc)
             return volver()
@@ -255,6 +317,8 @@ def registrar(app, con, ejecutar, volver):
             return solo_calcular(e, cfg, entrada)
         id_p, ok = ejecutar(pres.crear, con, id_expediente, entrada, notas=request.form.get("notas") or None,
                             ok="Presupuesto guardado como borrador.")
+        if ok and entrada.modo == "superficie" and entrada.pem:
+            exp.fijar_dato(con, id_expediente, "obra.pem", str(entrada.pem))
         return redirect(url_for("presupuesto", id_presupuesto=id_p)) if ok else volver()
 
     @app.get("/presupuestos/<id_presupuesto>")
@@ -276,13 +340,15 @@ def registrar(app, con, ejecutar, volver):
     def presupuesto_recalcular(id_presupuesto):
         p = con.execute("SELECT * FROM presupuestos WHERE id = ?", (id_presupuesto,)).fetchone() or abort(404)
         cfg = calc.cargar_config(con, int(p["fecha"][:4]))
+        e = con.execute("SELECT * FROM expedientes WHERE id = ?", (p["expediente_id"],)).fetchone()
         try:
             entrada = entrada_desde_formulario(request.form, cfg, calc.Entrada.desde_json(p["entrada"]))
+            if entrada.modo == "superficie":
+                entrada = con_superficies(con, e, entrada, request.form, guardar=p["estado"] == "borrador")
         except DatoInvalido as exc:
             avisar(exc)
             return volver()
         if request.form.get("accion") == "calcular":
-            e = con.execute("SELECT * FROM expedientes WHERE id = ?", (p["expediente_id"],)).fetchone()
             return solo_calcular(e, cfg, entrada, p=p, hitos=[], docs_presupuesto=[], doc_enviado=None,
                                  hoy_iso=date.today().isoformat())
         _, ok = ejecutar(pres.recalcular, con, id_presupuesto, entrada, request.form.get("notas") or None,
@@ -559,74 +625,18 @@ def registrar_pem(app, con, ejecutar, volver):
     def _expediente(id_expediente):
         return con.execute("SELECT * FROM expedientes WHERE id = ?", (id_expediente,)).fetchone() or abort(404)
 
+    # P3C: el PEM se estima dentro del presupuesto de edificación con las superficies del expediente.
     @app.get("/expedientes/<id_expediente>/pem")
     def pem_pantalla(id_expediente):
-        e = _expediente(id_expediente)
-        fila = pem.ultima(con, id_expediente)
-        ficha = exp.ficha(con, id_expediente)
-        if fila:
-            entrada, resultado = pem.entrada_desde_json(fila["entrada"]), json.loads(fila["resultado"])
-        else:
-            muni = pem.buscar_municipio(ficha.get("emplazamiento.municipio", ""), ficha.get("emplazamiento.provincia"))
-            sup = ficha.get("obra.sup_construida")
-            entrada = pem.EntradaPEM([pem.Partida("distribuida", Decimal(sup))] if sup else [],
-                                     codigo_ine=muni["codigo_ine"] if muni else None)
-            resultado = None
-        municipio = pem.municipios().get(entrada.codigo_ine) if entrada.codigo_ine else None
-        from .. import costes
-
-        obras = costes.obras_como_fuentes(con)
-        recomendados = {t: costes.partida(t, entrada.tipologia, entrada.calidad, obras=obras).valor
-                        for t in pem.TIPOS_PARTIDA}
-        return render_template("pem.html", e=e, entrada=entrada, r=resultado, municipio=municipio, COSTES=costes,
-                               modulos={t: (v if v is not None else pem.MODULOS_DEFECTO[t]) for t, v in recomendados.items()},
-                               pem_ficha=ficha.get("obra.pem"), fila=fila)
-
-    @app.post("/expedientes/<id_expediente>/pem")
-    def pem_calcular(id_expediente):
         _expediente(id_expediente)
-        f = request.form
-        try:
-            partidas = []
-            for i in range(8):
-                sup = _n(f, f"sup:{i}")
-                if not sup:
-                    continue
-                partidas.append(pem.Partida(f.get(f"tipo:{i}", "distribuida"), sup, _n(f, f"modulo:{i}"),
-                                            (f.get(f"concepto:{i}") or "").strip(),
-                                            f.get(f"grado:{i}", "completa")))
-            muni = pem.buscar_municipio(f.get("municipio", ""), f.get("provincia") or None)
-            if f.get("municipio") and not muni:
-                flash(f"No encuentro el municipio «{f.get('municipio')}» en el Catastro: se calcula sin comparar con el colegio.",
-                      "error")
-            entrada = pem.EntradaPEM(partidas, f.get("tipologia", "unifamiliar_aislada"),
-                                     int(f.get("plantas") or 2), muni["codigo_ine"] if muni else None,
-                                     f.get("calidad", "media"))
-        except DatoInvalido as exc:
-            flash(str(exc), "error")
-            return volver()
-        ejecutar(pem.guardar, con, id_expediente, entrada, ok="PEM estimado.")
-        return redirect(url_for("pem_pantalla", id_expediente=id_expediente))
-
-    @app.get("/expedientes/<id_expediente>/pem/ficha")
-    def pem_de_la_ficha(id_expediente):
-        """PEM guardado en la ficha del expediente (para traerlo al presupuesto sin salir)."""
-        from flask import jsonify
-
-        valor = exp.ficha(con, id_expediente).get("obra.pem")
-        return jsonify({"pem": str(valor).replace(".", ",") if valor else None})
-
-    @app.post("/expedientes/<id_expediente>/pem/usar")
-    def pem_usar(id_expediente):
-        fila = pem.ultima(con, id_expediente) or abort(404)
-        valor = Decimal(fila["pem_cent"]) / 100
-        ejecutar(exp.fijar_dato, con, id_expediente, "obra.pem", str(valor),
-                 ok=f"PEM de {valor} € guardado en la ficha del expediente.")
-        return volver()
+        flash("El PEM se estima ahora dentro del presupuesto «por PEM y superficies», con las superficies de aquí.",
+              "importante")
+        return redirect(url_for("expediente", id_expediente=id_expediente, bloque="datos") + "#superficies")
 
 
 def registrar_costes_obras(app, con, ejecutar, volver):
     from .. import costes, pem
+    from .. import superficies as sup_m
 
     @app.get("/costes-obras")
     def costes_obras():
@@ -641,7 +651,8 @@ def registrar_costes_obras(app, con, ejecutar, volver):
         sql_alcance, params = us.filtro_expedientes(con, bd.usuario_actual.get())
         expedientes = con.execute("SELECT e.id, e.codigo, e.titulo FROM expedientes e WHERE 1 = 1" + sql_alcance
                                   + " ORDER BY e.codigo DESC", params).fetchall()
-        return render_template("costes_obras.html", obras=filas, expedientes=expedientes, exp_sel=exp_sel,
+        return render_template("costes_obras.html", obras=filas, tipologias_sup=sup_m.tipologias(con),
+                               expedientes=expedientes, exp_sel=exp_sel,
                                hoy=date.today().strftime("%Y-%m"), COSTES=costes, PEM=pem)
 
     @app.post("/costes-obras")
@@ -655,7 +666,11 @@ def registrar_costes_obras(app, con, ejecutar, volver):
         except DatoInvalido as exc:
             flash(str(exc), "error")
             return volver()
-        ejecutar(costes.registrar_obra, con, fecha=f.get("fecha", ""), tipologia=f.get("tipologia", ""),
+        from .. import superficies as sup
+
+        # P3C: la misma tipología que «Superficies y usos»; se guarda con su equivalente de las fuentes de costes
+        tipologia = sup._PEM_DE_TIPOLOGIA.get(f.get("tipologia", ""), f.get("tipologia", ""))
+        ejecutar(costes.registrar_obra, con, fecha=f.get("fecha", ""), tipologia=tipologia,
                  calidad=f.get("calidad", "media"), superficie=superficie or 0, importe=importe or 0,
                  tipo_importe=f.get("tipo_importe", "PEC"), iva_pct=_n(f, "iva_pct", Decimal(10)),
                  expediente_id=f.get("expediente_id") or None, codigo_ine=muni["codigo_ine"] if muni else None,
