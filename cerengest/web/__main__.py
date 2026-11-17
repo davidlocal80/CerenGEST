@@ -47,6 +47,17 @@ def main() -> None:
     copia = copias.copia_si_toca(con, CARPETA_COPIAS, clave)
     if copia:
         print(f"Copia de seguridad del día: {copia.ruta}")
+    from ..mantenimiento import ErrorMantenimiento, copia_codigo_si_toca
+
+    try:
+        copia_codigo = copia_codigo_si_toca(CARPETA_COPIAS)
+    except ErrorMantenimiento as exc:
+        print(f"Aviso: {exc}")
+    else:
+        if copia_codigo:
+            print(f"Copia semanal del código: {copia_codigo.ruta}")
+            if copia_codigo.aviso:
+                print(f"Aviso: {copia_codigo.aviso}")
 
     from ..plantillas_ejemplo import crear_si_faltan
 
