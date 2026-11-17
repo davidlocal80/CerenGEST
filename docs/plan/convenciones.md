@@ -106,6 +106,9 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
   value="{{ token }}">`. **Un `GET` nunca escribe en la base ni mueve archivos.**
 - Rutas y funciones en español (`/expedientes/<id>/ficha`). Acciones con `ejecutar(funcion, ..., ok="Mensaje.")`
   y después `volver()` o `redirect`. Tras un error, la pantalla se repinta con lo escrito.
+- **Tras un `POST`, `volver()` a la misma pantalla y bloque** (P3B): `formularios.js` devuelve a la misma altura y
+  los avisos salen fijos arriba. Solo se lleva a otra pantalla cuando la acción crea algo con pantalla propia (un
+  presupuesto, un usuario) o lo borra. Nada de `#ancla` en la vuelta: impide volver a la altura en que se estaba.
 - Nunca `|safe` ni HTML construido a mano con datos. En JavaScript, `textContent`; si hay que montar HTML, escapar.
 - **Ningún JavaScript en las plantillas** (desde P1 la política de seguridad lo bloquea): ni `<script>` sin `src`
   ni `onclick`/`onchange`/`onsubmit`. El código de una pantalla va en `static/<pantalla>.js`, cargado con

@@ -34,10 +34,15 @@
     </div>
   </nav>
   <main class="principal">
-    {% for categoria, mensaje in get_flashed_messages(with_categories=true) %}
-      {% if categoria == 'campo' %}<span hidden data-campo-error="{{ mensaje }}"></span>
-      {% else %}<div class="aviso {{ categoria }}">{{ mensaje }}</div>{% endif %}
-    {% endfor %}
+    {% set mensajes = get_flashed_messages(with_categories=true) %}
+    {% for categoria, mensaje in mensajes if categoria == 'campo' %}<span hidden data-campo-error="{{ mensaje }}"></span>{% endfor %}
+    {% if mensajes | rejectattr(0, 'equalto', 'campo') | list %}
+    <div class="avisos-arriba" role="status">
+      {% for categoria, mensaje in mensajes if categoria != 'campo' %}
+      <div class="aviso {{ categoria }}"><span>{{ mensaje }}</span><button type="button" class="enlace cerrar-aviso" aria-label="Cerrar aviso">×</button></div>
+      {% endfor %}
+    </div>
+    {% endif %}
     {% if campo_error %}<span hidden data-campo-error="{{ campo_error }}"></span>{% endif %}
     {% block contenido %}{% endblock %}
   </main>

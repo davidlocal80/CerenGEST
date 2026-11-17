@@ -148,3 +148,9 @@ fieldset.consulta button, fieldset.consulta input[type="submit"] { display: none
 .gantt .gantt-llena { background: var(--aviso-fondo); color: var(--aviso); }
 .gantt .gantt-libre { color: var(--suave); }
 .gantt .gantt-editar td > form { position: sticky; left: 0; max-width: 760px; }
+
+/* Avisos de éxito o error: siempre a la vista arriba, también al volver a media página (P3B) */
+.avisos-arriba { position: sticky; top: 0; z-index: 20; padding-top: 4px; }
+.avisos-arriba .aviso { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .15); }
+.avisos-arriba .cerrar-aviso { color: inherit; font-size: 16px; line-height: 1; }

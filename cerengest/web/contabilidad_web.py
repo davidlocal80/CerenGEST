@@ -110,7 +110,10 @@ def registrar(app, con, ejecutar, volver):
             if ok:
                 if documento:
                     return redirect(url_for("recibidos"))
-                return redirect(request.form.get("_volver") or url_for(t.get("pantalla") or "contabilidad"))
+                destino = request.form.get("_volver") or ""
+                if not destino.startswith("/") or destino.startswith("//"):
+                    destino = url_for(t.get("pantalla") or "contabilidad")
+                return redirect(destino)
         plan, queda = None, None
         try:
             plan = op.preparar(con, tipo, datos)

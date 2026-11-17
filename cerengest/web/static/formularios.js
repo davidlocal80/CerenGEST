@@ -60,16 +60,40 @@
     });
   }
 
+  // Tras una acción, volver a la misma altura de la misma pantalla (P3B): se guarda dónde se estaba al enviar y,
+  // si la respuesta es esa misma pantalla, se vuelve allí. Si hay un error, manda la casilla que hay que corregir.
+  const POSICION = 'cerengest:posicion';
+  function guardarPosicion() {
+    try {
+      sessionStorage.setItem(POSICION, JSON.stringify({pagina: location.pathname + location.search, y: window.scrollY}));
+    } catch (e) { /* nada */ }
+  }
+  function volverAPosicion() {
+    let datos = null;
+    try { datos = JSON.parse(sessionStorage.getItem(POSICION) || 'null'); sessionStorage.removeItem(POSICION); }
+    catch (e) { datos = null; }
+    if (!datos || datos.pagina !== location.pathname + location.search || location.hash) return;
+    if (document.querySelector('[data-campo-error]')) return;
+    window.scrollTo(0, datos.y);
+  }
+
   document.addEventListener('submit', function (e) {
     const f = e.target;
-    if ((f.method || '').toLowerCase() === 'post') guardar(f);
+    if ((f.method || '').toLowerCase() === 'post') { guardar(f); guardarPosicion(); }
   }, true);
+  document.addEventListener('click', function (e) {
+    const b = e.target.closest ? e.target.closest('.cerrar-aviso') : null;
+    if (b) b.closest('.aviso').remove();
+  });
 
   // Sin JavaScript en las plantillas (la política de seguridad lo prohíbe): las acciones se piden con atributos.
   // data-enviar-al-cambiar: el formulario se envía al cambiar la casilla (filtros por año, estado…).
   document.addEventListener('change', function (e) {
     const el = e.target;
-    if (el.matches && el.matches('[data-enviar-al-cambiar]') && el.form) el.form.submit();
+    if (el.matches && el.matches('[data-enviar-al-cambiar]') && el.form) {
+      if ((el.form.method || '').toLowerCase() === 'post') guardarPosicion();
+      el.form.submit();
+    }
   });
   // data-confirmar="pregunta": en un formulario o en un botón, pide confirmación antes de seguir.
   document.addEventListener('submit', function (e) {
@@ -82,4 +106,5 @@
   });
   reponer();
   marcar();
+  volverAPosicion();
 })();

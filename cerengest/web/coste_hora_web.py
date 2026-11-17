@@ -38,6 +38,9 @@ def registrar(app, con, ejecutar, volver):
             return date.today().year
 
     def _a_coste(anio, **extra):
+        # Se vuelve a la misma pantalla y altura (P3B); sin `Referer`, al bloque del año.
+        if request.referrer:
+            return volver()
         return redirect(url_for("calculadora_config", anio=anio, **extra) + "#coste-hora")
 
     @app.post("/calculadora/coste/copiar")

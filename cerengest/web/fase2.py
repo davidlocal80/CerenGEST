@@ -380,6 +380,8 @@ def registrar(app, con, ejecutar, volver):
             ejecutar(calc.guardar_tarea, con, f.get("id") or None, f.get("categoria") or None, f.get("nombre"),
                      f.get("unidad"), f.get("horas_fijas"), f.get("horas_unidad"), f.get("nota") or None,
                      ok="Tarea guardada." if f.get("id") else "Tarea añadida al catálogo.")
+        if request.referrer:
+            return volver()
         return redirect(url_for("calculadora_config", anio=f.get("anio") or None, categoria=f.get("ver") or None)
                         + "#catalogo")
 
