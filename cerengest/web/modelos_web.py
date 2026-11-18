@@ -48,6 +48,11 @@ def registrar(app, con, ejecutar, volver):
             elif accion == "cancelar_rectificacion":
                 ejecutar(md.cancelar_rectificacion, con, request.form.get("presentacion", ""),
                          ok="Rectificación cancelada: vuelve a estar cerrado.")
+            elif accion == "anterior":      # P7: presentado fuera de CerenGEST
+                ejecutar(md.registrar_anterior, con, modelo, anio, periodo, request.form.get("justificante", ""),
+                         request.form.get("fecha", ""), request.form.get("resultado", ""),
+                         request.form.get("a_compensar") or None, None,
+                         ok="Presentación anterior registrada: el periodo queda cerrado para este modelo.")
             elif accion == "presentado":
                 ejecutar(md.registrar_presentacion, con, request.form.get("presentacion", ""),
                          request.form.get("justificante", ""), request.form.get("fecha", ""),

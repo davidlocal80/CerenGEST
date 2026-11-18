@@ -108,6 +108,9 @@ def abrir_rectificacion(con, id_p: str, motivo: str, usuario: str | None = None)
     p = obtener(con, id_p)
     if p["estado"] != "presentado":
         raise DatoInvalido("Solo se rectifica una declaración presentada.")
+    if json.loads(p["datos"]).get("anterior"):
+        raise DatoInvalido("Se presentó fuera de CerenGEST: rectifícala en la sede de la AEAT y, si cambia lo "
+                           "pendiente de compensar, anótalo en el 303 siguiente.")
     if p["abierta"]:
         raise DatoInvalido("Ya está abierta para rectificar.")
     if not (motivo or "").strip():
@@ -237,6 +240,53 @@ def registrar_presentacion(con, id_p: str, justificante: str, fecha: str, banco:
         con.execute("UPDATE presentaciones SET estado = 'presentado', justificante = ?, presentado_en = ?,"
                     " operacion_id = ? WHERE id = ?", (justificante, fecha, id_op, id_p))
     return id_op
+
+
+def registrar_anterior(con, modelo: str, ejercicio, periodo: str, justificante: str, fecha: str, resultado: str,
+                       a_compensar: str | None = None, usuario: str | None = None) -> str:
+    """P7: un modelo presentado fuera de CerenGEST (los de 2025 y los de 2026 hasta la puesta en marcha).
+
+    Queda como «presentado»: bloquea sus cuentas en ese periodo y, en el 303, lo que quedó a compensar alimenta
+    el 303 siguiente y el 390. No genera fichero ni asiento de pago (ya están en la contabilidad migrada).
+    """
+    ejercicio, periodo = _periodo(modelo, ejercicio, periodo)
+    previa = vigente(con, modelo, ejercicio, periodo)
+    if previa is not None and previa["estado"] == "presentado":
+        raise DatoInvalido("Ese modelo ya está registrado como presentado.")
+    justificante = re.sub(r"\s", "", justificante or "")
+    if not re.fullmatch(r"\d{13}", justificante):
+        raise DatoInvalido("El número de justificante de la AEAT tiene 13 cifras.", campo="justificante")
+    b = _modelo(modelo)["borrador"](con, ejercicio, periodo)
+    try:
+        date.fromisoformat(fecha)
+    except (TypeError, ValueError) as exc:
+        raise DatoInvalido("Fecha de presentación no válida.", campo="fecha") from exc
+    if fecha <= b.hasta:
+        raise DatoInvalido("La fecha de presentación es anterior al final del periodo declarado.", campo="fecha")
+    from ..contabilidad import a_centimos
+
+    importe = a_centimos(resultado or "0")
+    compensar = a_centimos(a_compensar or "0") if modelo == "303" else 0
+    if compensar < 0:
+        raise DatoInvalido("Lo pendiente de compensar no puede ser negativo.", campo="a_compensar")
+    filas = [("", "Resultado de la declaración", importe)]
+    if modelo == "303":
+        filas.append(("87", "Cuotas a compensar pendientes para periodos posteriores", compensar))
+    datos = {**asdict(b), "anterior": True, "casillas": {"resultado": importe, "87": compensar},
+             "registros": [], "comprobaciones": [],
+             "secciones": [{"titulo": "Presentado fuera de CerenGEST", "filas": filas}],
+             "opciones": {"tipo": "C" if compensar else ("I" if importe > 0 else "N")}}
+    id_p = nuevo_id()
+    with transaccion(con):
+        con.execute("UPDATE presentaciones SET estado = 'sustituido' WHERE modelo = ? AND ejercicio = ? AND periodo = ?"
+                    " AND estado = 'autorizado'", (modelo, ejercicio, periodo))
+        con.execute("INSERT INTO presentaciones (id, modelo, ejercicio, periodo, desde, hasta, cuentas, estado, datos,"
+                    " huella, autorizado_por, autorizado_en, justificante, presentado_en, notas)"
+                    " VALUES (?,?,?,?,?,?,?,'presentado',?,?,?,?,?,?,?)",
+                    (id_p, modelo, ejercicio, periodo, b.desde, b.hasta, b.cuentas, json.dumps(datos, ensure_ascii=False),
+                     "anterior", usuario or usuario_actual.get(), ahora(), justificante, fecha,
+                     "Presentado fuera de CerenGEST"))
+    return id_p
 
 
 def _primer_banco(con) -> str:

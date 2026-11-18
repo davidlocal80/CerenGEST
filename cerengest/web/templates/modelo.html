@@ -11,7 +11,10 @@
 
 {% for a in anteriores | default([]) %}<p class="sub">Sustituida: presentada el {{ a.presentado_en | fecha }} con justificante
   {{ a.justificante }}{% if a.motivo_rectificacion %} · motivo de la corrección: {{ a.motivo_rectificacion }}{% endif %}.</p>{% endfor %}
-{% if presentado %}
+{% if presentado and guardado.anterior %}
+<p class="aviso ok">Presentado fuera de CerenGEST el {{ p.presentado_en | fecha }} · justificante <strong>{{ p.justificante }}</strong>.
+  Queda cerrado para este modelo. CerenGEST no tiene su fichero ni apunta su pago (ya están en la contabilidad).</p>
+{% elif presentado %}
 <p class="aviso ok">Presentado el {{ p.presentado_en | fecha }} · justificante <strong>{{ p.justificante }}</strong>.
   Lo declarado ya no se puede cambiar: las correcciones van en el periodo abierto o, si hay que corregir este,
   se abre para rectificar.</p>
@@ -90,7 +93,8 @@
       <button name="accion" value="cancelar_rectificacion" class="enlace">Cancelar la rectificación</button>
     </form>
     {% endif %}
-    {% if presentado %}
+    {% if presentado and guardado.anterior %}
+    {% elif presentado %}
     <form method="post" class="panel">
       <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="presentacion" value="{{ p.id }}">
       <h2 style="margin-top:0">¿Hay que corregirlo?</h2>
@@ -102,6 +106,25 @@
         data-confirmar="Se desbloquea lo declarado en este periodo para corregirlo. ¿Seguir?">Abrir para rectificar</button></p>
     </form>
     {% else %}
+    {% if not p and not abierta %}
+    <details class="panel" style="margin-bottom:12px" {{ 'open' if campo_error in ('justificante', 'fecha', 'a_compensar') }}>
+      <summary>¿Se presentó fuera de CerenGEST?</summary>
+      <form method="post">
+        <input type="hidden" name="_token" value="{{ token }}">
+        <p class="sub">Para los modelos de antes de usar CerenGEST: queda registrado como presentado y su periodo se
+          cierra. No genera fichero ni apunta el pago.</p>
+        <div class="campos">
+          <label>Nº de justificante<input name="justificante" inputmode="numeric" maxlength="13" placeholder="13 cifras" required></label>
+          <label>Fecha de presentación<input type="date" name="fecha" required></label>
+          <label>Resultado (€)<input name="resultado" inputmode="decimal" placeholder="0,00"><small class="sub">a pagar, en positivo; a compensar o devolver, en negativo</small></label>
+          {% if modelo == '303' %}<label>Cuota a compensar pendiente (€)<input name="a_compensar" inputmode="decimal" placeholder="0,00">
+            <small class="sub">casilla 87: pasa al 303 siguiente</small></label>{% endif %}
+        </div>
+        <p><button name="accion" value="anterior"
+          data-confirmar="Se registra como presentado y el periodo queda cerrado. ¿Seguir?">Registrar la presentación anterior</button></p>
+      </form>
+    </details>
+    {% endif %}
     {% if not p or cambiado or abierta %}
     <form method="post" class="panel">
       <input type="hidden" name="_token" value="{{ token }}">

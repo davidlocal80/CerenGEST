@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from datetime import date
@@ -19,6 +20,15 @@ def pendiente_compensar(con, trimestre: str) -> int:
     vienen de un 303 (saldos iniciales, migración).
     """
     desde, _ = trimestre_fechas(trimestre)
+    # P7: si el último 303 presentado antes se presentó fuera de CerenGEST, manda lo que se declaró a compensar.
+    anterior = con.execute(
+        """SELECT datos FROM presentaciones WHERE modelo = '303' AND estado = 'presentado'
+           AND (ejercicio || '-' || periodo) < ? ORDER BY ejercicio DESC, periodo DESC LIMIT 1""",
+        (trimestre,)).fetchone()
+    if anterior is not None:
+        datos = json.loads(anterior["datos"])
+        if datos.get("anterior"):
+            return int(datos["casillas"].get("87") or 0)
     de_303 = con.execute(
         """SELECT COALESCE(SUM(ap.debe_cent - ap.haber_cent), 0) FROM apuntes ap JOIN asientos a ON a.id = ap.asiento_id
            JOIN operaciones o ON o.asiento_id IN (a.id, a.anula_a)
