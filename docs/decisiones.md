@@ -1450,3 +1450,65 @@ Rama `p13-personal` (desde `p11-tesoreria`), sin subir ni fusionar. Esquema **M5
 - Pruebas nuevas: `test_personal` (fichas, becarios, carpeta, nómina con su asiento, 111, 190 y balance, coste real,
   fichar, corregir y no borrar, informe y exportación, quién ficha, plazos, anonimizar y acceso, cláusula y registro,
   M50, M51, pantallas y permisos). Suite completa: 852 pruebas.
+
+
+## P13B: cálculo de nóminas (18/11/2026)
+
+Petición de David (es autorizado RED). Ronda: convenios = estatal de ingeniería y oficinas de estudios técnicos,
+oficinas y despachos de Salamanca y de Valladolid, y construcción de Salamanca y de Valladolid (sobre el VII Convenio
+general); pagas «lo que diga el convenio»; tablas «búscalas tú» (boletines oficiales, con fuente, editables y para
+revisar); SILTRA: estudiar el fichero CRA. Rama `p13b-nominas`, migración **M52**.
+
+- **Tablas por año, nunca en el código** (`nominas_tablas.py`, Personal → «Tablas de nóminas»). CerenGEST trae
+  `referencias/nominas_tablas.json` y lo carga sin pisar lo cambiado a mano. Cada dato con **fuente** y **estado**:
+  vigente (leído en el boletín), a revisar (fuente secundaria o deducido) o pendiente (no publicado: el cálculo se
+  para y lo pide; no se inventa). «Copiar un año al siguiente» deja la copia «a revisar» (ultraactividad).
+  - Cotización 2026: Orden PJC/297/2026 (tope 5.101,20; bases mínimas por grupo; CC 23,60/4,70; desempleo 5,50/1,55
+    indefinido y 6,70/1,60 temporal; FOGASA 0,20; FP 0,60/0,10; MEI 0,75/0,15; horas extra; solidaridad en tres
+    tramos; prácticas no remuneradas). AT/EP: tarifa de la DA 61.ª LGSS, cuadro II «a» (trabajos exclusivos de
+    oficina, 0,80 + 0,70); para quien vaya a obra, CNAE 71 (0,65 + 1,00), se cambia en la tabla. SMI 2026: 1.221 € ×14.
+  - IRPF 2026: el algoritmo de la AEAT (versión 10/09/2026), con sus cifras como parámetros.
+  - Convenios: ingeniería, tablas de 2024 (BOE-A-2024-5873) también en 2025 y 2026 por ultraactividad, «a revisar»
+    (no hay tablas nuevas a 18/11/2026; los niveles 6 a 8 quedan bajo el SMI y el cálculo completa hasta él).
+    Oficinas de Salamanca 2025 (BOP 221/2023) y 2026 (BOP 144/2026), vigentes. Oficinas de Valladolid 2025 vigente
+    (BOP 72/2026, art. 11) y 2026 «a revisar» (en el boletín es imagen; leída de una copia). Construcción de Salamanca
+    y de Valladolid 2025-2026 «a revisar» (copias de las resoluciones; rótulos de columnas deducidos del cómputo anual).
+  - Datos fijos del estudio (año 0): código de cuenta de cotización y número de autorizado RED.
+- **Ficha** (M52 en `empleados`): convenio y nivel de las tablas, salario por días (construcción), pagas prorrateadas,
+  contrato temporal, complemento fijo al mes (mejora, antigüedad, vinculación…) y **datos del modelo 145** en JSON
+  con su fecha (cónyuge, discapacidad, movilidad, préstamo de vivienda, pensión compensatoria, anualidades, hasta seis
+  descendientes y cuatro ascendientes).
+- **Cálculo** (`nominas_calculo.py`, propuesta que se ve con GET y se apunta con POST): días (mes entero = 30; alta o
+  baja a mitad de mes, días naturales; días sin sueldo), coeficiente de parcialidad (horas de la ficha ÷ jornada
+  completa del convenio), salario base, plus de convenio (anual en 12 meses, o % del salario anual), pluses al mes o
+  por día trabajado, complemento de la ficha, complemento hasta el SMI, pagas (prorrateadas o en su mes,
+  proporcionales al semestre natural o a los doce meses anteriores; partes de las pagas pendientes en el mes de la
+  baja) y conceptos del mes (horas extra, atrasos, dietas, kilometraje, teletrabajo). Base de CC = cotizable sin horas
+  extra ni pagas + prorrata, entre mínima y tope; base de AT = la anterior + horas extra. Becarios: no remunerados,
+  cuota por día con la reducción del 95 %; remunerados, sin desempleo, FOGASA, FP ni MEI (aviso de comprobar en
+  SILTRA).
+- **Retención** (`irpf_retencion.py`, variables con el nombre del algoritmo): retribuciones del año = lo cobrado en
+  CerenGEST + este mes + lo previsible hasta diciembre o la baja (y los meses ya trabajados sin nómina en CerenGEST,
+  como mes ordinario, con aviso). Si el tipo cambia respecto al del mes anterior, **regulariza**:
+  (cuota − retenido − minoración) ÷ (retribuciones − percibido), con el máximo del 47 % y el mínimo del 2 % de los
+  contratos de menos de un año. Sin Ceuta, Melilla, La Palma, pensionistas, desempleados ni rendimientos irregulares.
+- «Nómina del mes» (P13) acepta el cálculo entero (`datos.calculo`) y guarda también lo que tributa.
+- **Recibo individual de salarios** (`nominas_documentos.recibo`): modelo de la Orden ESS/2098/2014 en Word (el PDF
+  con Word), con devengos, deducciones y la determinación de bases y aportación de la empresa.
+- **Fichero CRA** (conceptos retributivos abonados, art. 147.3 LGSS) para importar en SILTRA: registros de 70
+  caracteres ETI/DDE/TRB/CRE (instrucciones técnicas del Sistema RED, versión 1.2; manual de la TGSS a 1/7/2026).
+  Conceptos: 0001 salario, 0002/0003 horas extra, 0004 prorrata de pagas **todos los meses** (aunque la paga se cobre
+  en junio o julio y diciembre, como pide el manual), 0009 atrasos, 0032 pluses por día, 0045 dietas, 0050
+  kilometraje, 0062 teletrabajo; las nóminas apuntadas a mano, todo en 0001.
+- **190, clave A**: ahora con el 145 (NIF del cónyuge, discapacidad, movilidad, pensión, anualidades, descendientes
+  por edad y discapacidad, ascendientes, cómputo de los tres primeros hijos, préstamo de vivienda); la percepción es
+  lo que tributa y las dietas exentas quedan fuera con un aviso (van en la clave L.01).
+- **Fuera:** incapacidad temporal, finiquito con vacaciones no disfrutadas, antigüedad automática (se escribe como
+  complemento), embargos, el mes de vacaciones de construcción (se escribe como complemento) y presentar nada
+  (lo hace David).
+- **No verificado:** el fichero CRA en SILTRA (los campos del programa que procesa, posiciones 9-13, van en blanco);
+  las cifras «a revisar» de las tablas; el recibo en PDF (necesita Word).
+- Pruebas nuevas: `test_nominas_calculo` (tablas y edición, escala y retención a mano, exentos y mínimo del 2 %,
+  nómina de enero de ingeniería nivel 1 al céntimo, paga de julio y regularización, alta a mitad de mes y parcial,
+  SMI, prorrata y horas extra, faltan datos, becaria no remunerada, 145, meses sin nómina, recibo y CRA, 190 con el
+  145, pantallas y permisos). Suite completa: 869 pruebas.
