@@ -68,6 +68,7 @@ def crear_demo(carpeta: Path | str):
     ampliar_demo(con, c1, c2, c3, t1, t2)
     completar_demo_planificacion(con)
     completar_demo_superficies(con)
+    completar_demo_agenda(con)
 
     # Contabilidad con operaciones guiadas (como la haría alguien sin formación contable)
     from . import operaciones as op
@@ -254,6 +255,53 @@ def completar_demo_planificacion(con) -> None:
         if fila:
             exp.cambiar_planificacion(con, fila[0], responsable_id=yo,
                                       fecha_entrega=(lunes + timedelta(weeks=semanas, days=4)).isoformat())
+
+
+def completar_demo_agenda(con) -> None:
+    """P17: reuniones, una visita, una llamada, una reunión semanal, dos festivos locales y fechas de hitos, para que
+    la agenda no salga vacía. Las anotaciones las apunta «david» (el socio que crea la web)."""
+    from datetime import date, timedelta
+
+    from . import agenda
+    from . import agenda_anotaciones as an
+    from . import personas
+
+    hoy = date.today()
+    lunes = hoy - timedelta(days=hoy.weekday())
+    yo = con.execute("SELECT id FROM personas_equipo WHERE nombre = 'Arquitecto del estudio'").fetchone()[0]
+    ctx = agenda.Contexto("david", hoy, {"agenda": 2}, None, True, yo)
+
+    def exp_id(codigo):
+        fila = con.execute("SELECT id FROM expedientes WHERE codigo = ?", (codigo,)).fetchone()
+        return fila[0] if fila else ""
+
+    for datos in (
+        {"titulo": "Reunión con la clienta: distribución de planta baja", "fecha": lunes + timedelta(days=3),
+         "hora_inicio": "10:00", "hora_fin": "11:00", "expediente_id": exp_id("E26_001"), "lugar": "Estudio",
+         "con_quien": "María López"},
+        {"titulo": "Visita de obra: replanteo", "clase": "visita", "fecha": lunes + timedelta(days=8),
+         "hora_inicio": "09:30", "expediente_id": exp_id("E26_001"), "lugar": "C/ Olivo 12"},
+        {"titulo": "Llamar al Ayuntamiento por la licencia", "clase": "llamada", "fecha": hoy + timedelta(days=1),
+         "expediente_id": exp_id("E26_004"), "aviso_dias": "1"},
+        {"titulo": "Reunión semanal del estudio", "fecha": lunes, "hora_inicio": "09:00", "hora_fin": "09:30",
+         "repeticion": "semanal"},
+        {"titulo": "Revisar el seguro de responsabilidad civil", "clase": "recordatorio",
+         "fecha": hoy + timedelta(days=12), "aviso_dias": "7", "visibilidad": "privado"},
+    ):
+        datos = {**datos, "fecha": datos["fecha"].isoformat(), "participantes": [yo]}
+        an.guardar(con, datos, ctx)
+    for dias, nombre in ((6, "Fiesta local (inventada)"), (20, "Feria (inventada)")):
+        fecha = (hoy + timedelta(days=dias)).isoformat()
+        if not con.execute("SELECT 1 FROM festivos WHERE fecha = ?", (fecha,)).fetchone():
+            personas.anadir_festivo(con, fecha, nombre)
+    if e3 := exp_id("E26_003"):
+        exp.cambiar_visita(con, e3, (hoy + timedelta(days=2)).isoformat())
+    # Fechas previstas de los hitos pendientes que no la tengan: uno cada tres semanas.
+    from . import hitos
+
+    for n, (id_h,) in enumerate(con.execute("SELECT id FROM hitos_facturacion WHERE estado = 'pendiente'"
+                                            " AND fecha_prevista IS NULL ORDER BY expediente_id, orden LIMIT 4").fetchall()):
+        hitos.cambiar_fecha(con, id_h, (hoy + timedelta(days=5 + 21 * n)).isoformat())
 
 
 def completar_demo_superficies(con) -> None:

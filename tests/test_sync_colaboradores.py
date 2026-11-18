@@ -405,3 +405,35 @@ def test_migracion_m40(tmp_path, monkeypatch):
     # la captura de cambios ignora las tablas locales nuevas
     assert con.execute("SELECT count(*) FROM sync_cambios WHERE tabla LIKE 'sync_%'").fetchone()[0] == 0
     con.close()
+
+
+def test_agenda_en_la_copia_del_colaborador(esc):
+    """P17: a C le llegan las anotaciones de su expediente y los festivos; no las generales ni las de E2."""
+    from datetime import date
+
+    from cerengest import agenda
+    from cerengest import agenda_anotaciones as an
+    from cerengest import personas
+
+    socio = agenda.contexto(esc.a, "david")
+    an.guardar(esc.a, {"titulo": "Visita con Carla", "fecha": "2026-06-10", "expediente_id": esc.e1,
+                       "participantes": [esc.persona]}, socio)
+    an.guardar(esc.a, {"titulo": "Reunión del estudio", "fecha": "2026-06-10"}, socio)
+    an.guardar(esc.a, {"titulo": "Obra de E2", "fecha": "2026-06-10", "expediente_id": esc.e2}, socio)
+    personas.anadir_festivo(esc.a, "2026-06-11", "Fiesta local")
+    exp.cambiar_planificacion(esc.a, esc.e1, fecha_entrega="2026-06-12")
+    esc.sinc(esc.a)
+    c = esc.aprobar_y_crear()
+    esc.todos()
+    assert [f[0] for f in c.execute("SELECT titulo FROM agenda_eventos")] == ["Visita con Carla"]
+    assert _cuenta(c, "agenda_participantes") == 1
+    lista = agenda.eventos(c, date(2026, 6, 1), date(2026, 6, 30), "carla")
+    assert [(ev.fecha, ev.clase) for ev in lista] == [("2026-06-10", "reunion"), ("2026-06-11", "festivo"),
+                                                       ("2026-06-12", "entrega")]
+    # los socios cambian la anotación y a C le llega el cambio
+    id_a = esc.a.execute("SELECT id FROM agenda_eventos WHERE titulo = 'Visita con Carla'").fetchone()[0]
+    an.guardar(esc.a, {"titulo": "Visita con Carla (cambiada)", "fecha": "2026-06-15", "expediente_id": esc.e1,
+                       "participantes": [esc.persona]}, socio, id_a)
+    esc.todos()
+    assert c.execute("SELECT titulo, fecha FROM agenda_eventos").fetchone()[:] == ("Visita con Carla (cambiada)",
+                                                                                   "2026-06-15")

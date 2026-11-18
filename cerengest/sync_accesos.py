@@ -38,8 +38,14 @@ def _modulos_por_expediente() -> set[str]:
     return {s.modulo for s in mapa.MAPA.values() if s.expediente is not None}
 
 
+# Módulos cuya parte sin expediente (`mod:<módulo>`) no recibe un usuario limitado aunque tenga el módulo.
+# P17: de la agenda solo recibe lo ligado a sus expedientes; las anotaciones generales del estudio, las notas del día y
+# los filtros de los demás van en `mod:agenda` y no le llegan (decisión del diseño de la agenda, 16/11/2026).
+SOLO_POR_EXPEDIENTE = {"agenda"}
+
+
 def _modulos_sin_expediente_opcional() -> set[str]:
-    return {s.modulo for s in mapa.MAPA.values() if s.opcional}
+    return {s.modulo for s in mapa.MAPA.values() if s.opcional and s.modulo not in SOLO_POR_EXPEDIENTE}
 
 
 def compartimentos_de(con, usuario: str) -> set[str]:

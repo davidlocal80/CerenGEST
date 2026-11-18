@@ -100,7 +100,7 @@ def test_pantallas_del_colaborador_en_su_copia(esc, entrar, tmp_path):
     c = como(app, entrar, "carla")
     valores = {"id_expediente": esc.e1, "id_usuario": "carla", "id_presupuesto": "x", "id_tercero": "x",
                "id_op": "x", "id_doc": "x", "id_p": "x", "id_adjunto": "x", "modelo": "303", "anio": 2026,
-               "periodo": "2T", "tipo": "gasto_factura"}
+               "periodo": "2T", "tipo": "gasto_factura", "id_evento": "x"}
     abiertas = 0
     for endpoint, url in _gets(app, valores):
         r = c.get(url)
@@ -108,7 +108,7 @@ def test_pantallas_del_colaborador_en_su_copia(esc, entrar, tmp_path):
         if r.status_code == 200:
             abiertas += 1
     assert abiertas >= 5
-    for url in ("/", "/expedientes", f"/expedientes/{esc.e1}", "/horas"):
+    for url in ("/", "/expedientes", f"/expedientes/{esc.e1}", "/horas", "/agenda", "/agenda?vista=lista"):
         assert c.get(url).status_code == 200, url
     ficha = c.get(f"/expedientes/{esc.e1}").get_data(as_text=True)
     assert "Contactos" in ficha and "958000001" in ficha
