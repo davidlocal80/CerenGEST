@@ -143,7 +143,41 @@ def test_calendario_fiscal_de_partida(estudio):
     personas.anadir_festivo(con, "2026-04-20", "Festivo inventado")
     lista = [ev for ev in agenda.eventos(con, date(2026, 4, 1), date(2026, 4, 30), "david", hoy=HOY)
              if ev.clase == "impuesto"]
-    assert {ev.fecha for ev in lista} == {"2026-04-21"}
+    assert {ev.fecha for ev in lista if ev.origen == "impuesto"} == {"2026-04-21"}
+    assert sorted(ev.titulo for ev in lista if ev.origen == "impuesto_domiciliacion") == [
+        "Último día para domiciliar el 111 del 1T de 2026", "Último día para domiciliar el 303 del 1T de 2026"]
+    assert {ev.fecha for ev in lista if ev.origen == "impuesto_domiciliacion"} == {"2026-04-15"}
+    # 4T: el 303 hasta el 25 de enero y el 111 hasta el 15
+    assert cf.domiciliaciones(con, 2026)[("303", "4T")] == "2027-01-25"
+    assert cf.domiciliaciones(con, 2026)[("111", "4T")] == "2027-01-15"
+    assert cf.domiciliaciones(con, 2026)[("390", "0A")] is None
+
+
+def test_fechas_de_partida_de_2026_como_en_la_sede_de_la_aeat(estudio):
+    """Calendario del contribuyente de 2026 (sede de la AEAT, consultado el 18/11/2026)."""
+    con = estudio["con"]
+    lista = agenda.eventos(con, date(2026, 1, 1), date(2026, 12, 31), "david", hoy=HOY)
+    fechas = {ev.titulo: ev.fecha for ev in lista if ev.origen == "impuesto"}
+    assert fechas["Presentar 303 del 4T de 2025"] == "2026-01-30"
+    assert fechas["Presentar 111 del 4T de 2025"] == "2026-01-20"
+    assert fechas["Presentar 390 de 2025"] == "2026-01-30"
+    assert fechas["Presentar 190 de 2025"] == "2026-02-02"
+    assert fechas["Presentar 184 de 2025"] == "2026-02-02"
+    assert fechas["Presentar 347 de 2025"] == "2026-03-02"
+    for t, dia in (("1T", "2026-04-20"), ("2T", "2026-07-20"), ("3T", "2026-10-20")):
+        assert fechas[f"Presentar 303 del {t} de 2026"] == fechas[f"Presentar 111 del {t} de 2026"] == dia
+
+
+def test_calendario_con_domiciliacion_escrita_a_mano(estudio):
+    con = estudio["con"]
+    cf.guardar(con, 2025, [{"modelo": "303", "periodo": "4T", "fecha": "2026-01-30", "domiciliacion": "2026-01-27"},
+                           {"modelo": "111", "periodo": "4T", "fecha": "2026-01-20", "domiciliacion": ""}])
+    lista = [ev for ev in agenda.eventos(con, date(2026, 1, 1), date(2026, 1, 31), "david", hoy=HOY)
+             if ev.origen == "impuesto_domiciliacion"]
+    assert [(ev.fecha, ev.titulo) for ev in lista] == [("2026-01-27", "Último día para domiciliar el 303 del 4T de 2025")]
+    with pytest.raises(Exception):
+        cf.guardar(con, 2025, [{"modelo": "303", "periodo": "4T", "fecha": "2026-01-30",
+                                "domiciliacion": "2026-02-05"}])
     with pytest.raises(Exception):
         cf.guardar(con, 2026, [{"modelo": "999", "periodo": "1T", "fecha": "2026-04-20"}])
 

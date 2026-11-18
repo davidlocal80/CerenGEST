@@ -256,12 +256,22 @@ def _impuestos(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
     no_habiles = cf.festivos(con, desde - timedelta(days=10), hasta + timedelta(days=10))
     eventos = []
     for anio in range(desde.year - 1, hasta.year + 1):
+        domiciliar = cf.domiciliaciones(con, anio)
         for modelo, periodo, fecha in cf.del_ejercicio(con, anio):
+            hecho = (modelo, anio, periodo) in presentados
+            cuando = f"del {periodo} de {anio}" if periodo != "0A" else f"de {anio}"
+            if domiciliar.get((modelo, periodo)):
+                dia_d = date.fromisoformat(domiciliar[(modelo, periodo)])
+                if desde <= dia_d <= hasta:
+                    eventos.append(Evento(
+                        _iso(dia_d), f"Último día para domiciliar el {modelo} {cuando}", "impuesto",
+                        "impuesto_domiciliacion", f"{anio}-{modelo}-{periodo}", "impuestos", tachado=hecho,
+                        estado="hecha" if hecho else "pendiente",
+                        destino=("modelo_pantalla", {"modelo": modelo, "anio": anio, "periodo": periodo}),
+                        detalle="Si se paga por domiciliación; si no, vale hasta el último día del plazo."))
             dia = cf.habil(date.fromisoformat(fecha), no_habiles)
             if not desde <= dia <= hasta:
                 continue
-            hecho = (modelo, anio, periodo) in presentados
-            cuando = f"del {periodo} de {anio}" if periodo != "0A" else f"de {anio}"
             eventos.append(Evento(_iso(dia), f"Presentar {modelo} {cuando}", "impuesto", "impuesto",
                                   f"{anio}-{modelo}-{periodo}", "impuestos", tachado=hecho,
                                   estado="hecha" if hecho else "pendiente",

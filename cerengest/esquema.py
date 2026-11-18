@@ -1533,9 +1533,11 @@ CREATE TABLE agenda_calendario_fiscal (
 """
 
 
-# P17 (David, 18/11/2026): la nota del día es personal, pero se puede compartir con el resto del estudio.
+# P17 (David, 18/11/2026): la nota del día es personal, pero se puede compartir con el resto del estudio; y el último
+# día para domiciliar el pago de cada modelo (vacío = no se domicilia).
 _M42 = """
 ALTER TABLE agenda_notas_dia ADD COLUMN compartida INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE agenda_calendario_fiscal ADD COLUMN domiciliacion TEXT;
 """
 
 

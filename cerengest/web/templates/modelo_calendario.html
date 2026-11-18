@@ -4,18 +4,20 @@
 <p class="sub"><a href="{{ url_for('agenda_pantalla') }}">← Agenda</a> · <a href="{{ url_for('modelos_pantalla') }}">Modelos de impuestos</a></p>
 <h1>Calendario de impuestos del ejercicio {{ anio }}</h1>
 <p class="sub">Último día para presentar cada modelo. Si cae en sábado, domingo o festivo, la agenda enseña el siguiente
-  día hábil. {% if not guardado %}<strong>Es el calendario de partida</strong>: al guardarlo, lo que se quite deja de salir
+  día hábil. Las fechas de partida salen del calendario del contribuyente de la sede de la AEAT; si la AEAT publica
+  otras para un año, cámbialas aquí. {% if not guardado %}<strong>Es el calendario de partida</strong>: al guardarlo, lo que se quite deja de salir
   en la agenda (la entidad no lo presenta).{% else %}Guardado para este ejercicio.{% endif %}</p>
 <p class="fila"><a href="{{ url_for('modelo_calendario', anio=anio - 1) }}">← {{ anio - 1 }}</a>
   <a href="{{ url_for('modelo_calendario', anio=anio + 1) }}">{{ anio + 1 }} →</a></p>
 <form method="post" action="{{ url_for('modelo_calendario', anio=anio) }}">
   <input type="hidden" name="_token" value="{{ token }}">
   <div class="tabla"><table>
-    <tr><th>Modelo</th><th>Periodo</th><th>Fecha límite</th><th>¿Se presenta?</th></tr>
+    <tr><th>Modelo</th><th>Periodo</th><th>Fecha límite</th><th>Domiciliar el pago hasta (vacío = no se domicilia)</th><th>¿Se presenta?</th></tr>
     {% for modelo, periodo, fecha in filas %}
     <tr><td>{{ modelo }} · {{ NOMBRES[modelo] }}<input type="hidden" name="modelo" value="{{ modelo }}"></td>
       <td>{{ 'Anual' if periodo == '0A' else periodo }}<input type="hidden" name="periodo" value="{{ periodo }}"></td>
       <td><input type="date" name="fecha" value="{{ fecha }}" aria-label="Fecha límite del {{ modelo }} {{ periodo }}"></td>
+      <td><input type="date" name="domiciliacion" value="{{ domiciliar.get((modelo, periodo)) or '' }}" aria-label="Domiciliación del {{ modelo }} {{ periodo }}"></td>
       <td><select name="quitar_flag" aria-label="¿Se presenta el {{ modelo }} {{ periodo }}?"><option value="0">Sí</option><option value="1">No, quitarlo</option></select></td></tr>
     {% endfor %}
   </table></div>

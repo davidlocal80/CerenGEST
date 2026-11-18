@@ -248,8 +248,12 @@ def test_calendario_de_impuestos_en_la_web(web, entrar):
     filas = re.findall(r'name="modelo" value="(\d+)"', html)
     periodos = re.findall(r'name="periodo" value="(\w+)"', html)
     fechas = re.findall(r'name="fecha" value="([\d-]+)"', html)
+    domiciliar = re.findall(r'name="domiciliacion" value="([\d-]*)"', html)
     quitar = ["1" if m == "347" else "0" for m in filas]
     c.post("/contabilidad/modelos/calendario/2026", data={"_token": _token(c, "/agenda"), "modelo": filas,
-                                                          "periodo": periodos, "fecha": fechas, "quitar_flag": quitar})
+                                                          "periodo": periodos, "fecha": fechas,
+                                                          "domiciliacion": domiciliar, "quitar_flag": quitar})
     guardadas = {m for (m,) in con.execute("SELECT modelo FROM agenda_calendario_fiscal WHERE anio = 2026")}
     assert "347" not in guardadas and "303" in guardadas
+    assert con.execute("SELECT domiciliacion FROM agenda_calendario_fiscal WHERE anio = 2026 AND modelo = '303'"
+                       " AND periodo = '2T'").fetchone()[0] == "2026-07-15"

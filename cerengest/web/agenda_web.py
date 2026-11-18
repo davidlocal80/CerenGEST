@@ -337,9 +337,9 @@ def registrar(app, con, ejecutar, volver, carpeta_exportaciones=None):
     def modelo_calendario(anio):
         if request.method == "POST":
             f = request.form
-            filas = [{"modelo": m, "periodo": p, "fecha": fe, "quitar": q == "1"}
-                     for m, p, fe, q in zip(f.getlist("modelo"), f.getlist("periodo"), f.getlist("fecha"),
-                                            f.getlist("quitar_flag"))]
+            filas = [{"modelo": m, "periodo": p, "fecha": fe, "domiciliacion": dm, "quitar": q == "1"}
+                     for m, p, fe, dm, q in zip(f.getlist("modelo"), f.getlist("periodo"), f.getlist("fecha"),
+                                                f.getlist("domiciliacion"), f.getlist("quitar_flag"))]
             if f.get("nuevo_modelo"):
                 filas.append({"modelo": f.get("nuevo_modelo"), "periodo": f.get("nuevo_periodo", ""),
                               "fecha": f.get("nueva_fecha", "")})
@@ -347,4 +347,5 @@ def registrar(app, con, ejecutar, volver, carpeta_exportaciones=None):
             return volver()
         return render_template("modelo_calendario.html", anio=anio, filas=cf.del_ejercicio(con, anio),
                                guardado=cf.guardado(con, anio), NOMBRES=cf.NOMBRES,
+                               domiciliar=cf.domiciliaciones(con, anio),
                                PERIODOS=(*cf.TRIMESTRES, "0A"))

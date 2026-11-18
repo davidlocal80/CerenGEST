@@ -3,6 +3,12 @@
 Cada fila es (ejercicio, modelo, periodo, fecha límite). Un ejercicio sin filas guardadas usa el calendario de
 partida, calculado sin escribir nada; al guardarlo, las filas guardadas mandan (quitar un modelo = no se presenta).
 Si el día cae en sábado, domingo o festivo, la agenda enseña el siguiente día hábil.
+
+Fechas de partida comprobadas en el calendario del contribuyente de 2026 de la sede de la AEAT (18/11/2026): 303, 111
+y 349 hasta el 20 de abril, julio y octubre; 4T del 303 y del 349 hasta el 30 de enero y del 111 hasta el 20; 390
+hasta el 30 de enero; 190 y 184 hasta el 31 de enero (2 de febrero en 2026, por caer en sábado); 347 hasta el último
+día de febrero (2 de marzo en 2026). Domiciliación del pago (303 y 111): hasta el 15 del mes; en el 4T, el 15 de enero
+el 111 y el 25 de enero el 303 (regla general de la sede; en 2026 la sede dio el 27, que se puede escribir a mano).
 """
 
 from __future__ import annotations
@@ -42,6 +48,26 @@ def de_partida(con, anio: int) -> list[tuple[str, str, str]]:
     return sorted(((m, p, f.isoformat()) for m, p, f in filas), key=lambda x: (x[2], x[0]))
 
 
+CON_DOMICILIACION = ("303", "111")
+
+
+def domiciliacion_de_partida(modelo: str, periodo: str, anio: int) -> str | None:
+    if modelo not in CON_DOMICILIACION:
+        return None
+    if periodo == "4T":
+        return date(anio + 1, 1, 25 if modelo == "303" else 15).isoformat()
+    mes = {"1T": 4, "2T": 7, "3T": 10}.get(periodo)
+    return date(anio, mes, 15).isoformat() if mes else None
+
+
+def domiciliaciones(con, anio: int) -> dict[tuple[str, str], str | None]:
+    """Último día para domiciliar el pago de cada modelo del ejercicio (None = no se domicilia)."""
+    if guardado(con, anio):
+        return {(m, p): d for m, p, d in con.execute(
+            "SELECT modelo, periodo, domiciliacion FROM agenda_calendario_fiscal WHERE anio = ?", (anio,))}
+    return {(m, p): domiciliacion_de_partida(m, p, anio) for m, p, _ in de_partida(con, anio)}
+
+
 def guardado(con, anio: int) -> bool:
     return con.execute("SELECT 1 FROM agenda_calendario_fiscal WHERE anio = ? LIMIT 1", (anio,)).fetchone() is not None
 
@@ -69,18 +95,29 @@ def guardar(con, anio, filas: list[dict]) -> None:
             fecha = date.fromisoformat(f.get("fecha") or "").isoformat()
         except ValueError as exc:
             raise DatoInvalido(f"Modelo {modelo} {periodo}: la fecha no es válida.", campo="calendario") from exc
-        limpias.append((anio, modelo, periodo, fecha))
+        domiciliacion = None
+        if (f.get("domiciliacion") or "").strip():
+            try:
+                domiciliacion = date.fromisoformat(f["domiciliacion"].strip()).isoformat()
+            except ValueError as exc:
+                raise DatoInvalido(f"Modelo {modelo} {periodo}: la fecha de domiciliación no es válida.",
+                                   campo="calendario") from exc
+            if domiciliacion > fecha:
+                raise DatoInvalido(f"Modelo {modelo} {periodo}: la domiciliación acaba después del plazo.",
+                                   campo="calendario")
+        limpias.append((anio, modelo, periodo, fecha, domiciliacion))
     with transaccion(con):
         actuales = {(m, p) for m, p in con.execute(
             "SELECT modelo, periodo FROM agenda_calendario_fiscal WHERE anio = ?", (anio,))}
-        nuevas = {(m, p) for _, m, p, _ in limpias}
+        nuevas = {(m, p) for _, m, p, _, _ in limpias}
         for m, p in actuales - nuevas:
             con.execute("DELETE FROM agenda_calendario_fiscal WHERE anio = ? AND modelo = ? AND periodo = ?",
                         (anio, m, p))
         for fila in limpias:
-            con.execute("INSERT INTO agenda_calendario_fiscal (anio, modelo, periodo, fecha) VALUES (?, ?, ?, ?)"
-                        " ON CONFLICT (anio, modelo, periodo) DO UPDATE SET fecha = excluded.fecha"
-                        " WHERE fecha <> excluded.fecha", fila)
+            con.execute("INSERT INTO agenda_calendario_fiscal (anio, modelo, periodo, fecha, domiciliacion)"
+                        " VALUES (?, ?, ?, ?, ?) ON CONFLICT (anio, modelo, periodo) DO UPDATE SET"
+                        " fecha = excluded.fecha, domiciliacion = excluded.domiciliacion"
+                        " WHERE fecha <> excluded.fecha OR domiciliacion IS NOT excluded.domiciliacion", fila)
 
 
 def festivos(con, desde: date, hasta: date) -> set[date]:
