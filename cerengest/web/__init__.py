@@ -168,6 +168,7 @@ AREAS = [
         ("Usuarios y permisos", "usuarios_pantalla", ("usuario",), ""),
         ("Actividad (historial)", "actividad", ("actividad",), ""),
         ("Personal", "personal_pantalla", ("personal",), ""),
+        ("Tablas de nóminas", "personal_tablas", ("personal_tablas",), ""),
         ("Protección de datos", "proteccion_datos", ("proteccion_datos",), ""),
     ]),
 ]

@@ -44,8 +44,9 @@ def _borrador_190(con, ejercicio: int, periodo: str) -> Borrador:
     for f in filas:
         if f["tipo"] == "nomina":
             d = json.loads(f["datos"])
-            r = trabajo.setdefault(d["empleado"], {"percepcion": 0, "retencion": 0, "gastos": 0})
-            r["percepcion"] += int(d["bruto_cent"])
+            r = trabajo.setdefault(d["empleado"], {"percepcion": 0, "retencion": 0, "gastos": 0, "exento": 0})
+            r["percepcion"] += int(d.get("tributable_cent", d["bruto_cent"]))
+            r["exento"] += int(d["bruto_cent"]) - int(d.get("tributable_cent", d["bruto_cent"]))
             r["retencion"] += f["ret"]
             r["gastos"] += int(d.get("ss_trabajador_cent") or 0)
     # también las nóminas sin retención (con retención 0 no entran en la consulta de 4751)
@@ -53,8 +54,9 @@ def _borrador_190(con, ejercicio: int, periodo: str) -> Borrador:
                              AND fecha BETWEEN ? AND ? AND COALESCE(json_extract(datos, '$.irpf_cent'), 0) = 0""",
                          (desde, hasta)):
         d = json.loads(o["datos"])
-        r = trabajo.setdefault(d["empleado"], {"percepcion": 0, "retencion": 0, "gastos": 0})
-        r["percepcion"] += int(d["bruto_cent"])
+        r = trabajo.setdefault(d["empleado"], {"percepcion": 0, "retencion": 0, "gastos": 0, "exento": 0})
+        r["percepcion"] += int(d.get("tributable_cent", d["bruto_cent"]))
+        r["exento"] += int(d["bruto_cent"]) - int(d.get("tributable_cent", d["bruto_cent"]))
         r["gastos"] += int(d.get("ss_trabajador_cent") or 0)
     for id_e, r in sorted(trabajo.items()):
         e = con.execute("""SELECT e.*, p.nombre FROM empleados e JOIN personas_equipo p ON p.id = e.persona_id
@@ -70,11 +72,14 @@ def _borrador_190(con, ejercicio: int, periodo: str) -> Borrador:
                             "provincia": provincia or "00", "clave": "A", "subclave": "  ",
                             "percepcion": r["percepcion"], "retencion": r["retencion"],
                             "anio_nacimiento": e["anio_nacimiento"] or 0, "situacion": e["situacion_familiar"],
-                            "contrato": e["contrato"], "gastos": r["gastos"]})
-    if trabajo:
-        b._c("aviso", "Clave A: CerenGEST rellena año de nacimiento, situación familiar, contrato y Seguridad Social "
-                      "del trabajador; los hijos, ascendientes, discapacidad y reducciones (modelo 145) van a cero "
-                      "hasta P13B. Revísalos en el formulario de la AEAT si alguno tiene.")
+                            "contrato": e["contrato"], "gastos": r["gastos"], "ejercicio": b.ejercicio,
+                            "d145": json.loads(e["datos_145"] or "{}")})
+        if not e["datos_145"]:
+            b._c("aviso", f"{e['nombre']}: sin datos del modelo 145 en su ficha; hijos, ascendientes y discapacidad "
+                          "van a cero.")
+        if r["exento"]:
+            b._c("aviso", f"{e['nombre']}: {r['exento'] / 100:.2f} € de dietas o kilometraje exentos no entran en la "
+                          "clave A; van en la clave L.01 (añádelos en el formulario de la AEAT).")
     for f in filas:
         if f["tipo"] == "nomina":
             continue
@@ -123,14 +128,60 @@ def _borrador_190(con, ejercicio: int, periodo: str) -> Borrador:
     return b
 
 
+def _familia(d145: dict, ejercicio: int) -> str:
+    """Posiciones 223 a 253: descendientes, ascendientes y cómputo de los tres primeros hijos (P13B, del modelo 145).
+    Edades a 31 de diciembre del ejercicio; «por entero» si no se comparte (descendientes) o si solo convive con
+    este descendiente (ascendientes)."""
+    des = sorted((x for x in d145.get("descendientes") or []
+                  if ejercicio - int(x["anio"]) < 25 or int(x.get("discapacidad") or 0)), key=lambda x: int(x["anio"]))
+
+    def menor3(x):
+        adop = int(x.get("adopcion") or 0)
+        return int(x["anio"]) > ejercicio - 3 or (adop >= int(x["anio"]) and adop > ejercicio - 3)
+
+    def cuenta(lista, cond):
+        sel = [x for x in lista if cond(x)]
+        return len(sel), len([x for x in sel if x.get("entero", True)])
+
+    m3, m3e = cuenta(des, menor3)
+    resto, restoe = cuenta(des, lambda x: not menor3(x))
+    d33, d33e = cuenta(des, lambda x: int(x.get("discapacidad") or 0) in (1, 2))
+    dmov, dmove = cuenta(des, lambda x: int(x.get("discapacidad") or 0) == 2)
+    d65, d65e = cuenta(des, lambda x: int(x.get("discapacidad") or 0) == 3)
+    asc = [dict(x, entero=int(x.get("convivencia") or 1) == 1) for x in d145.get("ascendientes") or []
+           if ejercicio - int(x["anio"]) >= 65 or int(x.get("discapacidad") or 0)]
+    a75m, a75me = cuenta(asc, lambda x: ejercicio - int(x["anio"]) < 75)
+    a75, a75e = cuenta(asc, lambda x: ejercicio - int(x["anio"]) >= 75)
+    a33, a33e = cuenta(asc, lambda x: int(x.get("discapacidad") or 0) in (1, 2))
+    amov, amove = cuenta(asc, lambda x: int(x.get("discapacidad") or 0) == 2)
+    a65, a65e = cuenta(asc, lambda x: int(x.get("discapacidad") or 0) == 3)
+    tres = "".join(("1" if x.get("entero", True) else "2") for x in des[:3]).ljust(3, "0")
+    return (num(min(m3, 9), 1) + num(min(m3e, 9), 1) + num(resto, 2) + num(restoe, 2)
+            + num(d33, 2) + num(d33e, 2) + num(dmov, 2) + num(dmove, 2) + num(d65, 2) + num(d65e, 2)
+            + num(min(a75m, 9), 1) + num(min(a75me, 9), 1) + num(min(a75, 9), 1) + num(min(a75e, 9), 1)
+            + num(min(a33, 9), 1) + num(min(a33e, 9), 1) + num(min(amov, 9), 1) + num(min(amove, 9), 1)
+            + num(min(a65, 9), 1) + num(min(a65e, 9), 1) + tres)
+
+
 def _datos_adicionales(r: dict) -> str:
-    """Posiciones 153 a 254. Clave A (P13): año de nacimiento, situación familiar, contrato (168) y gastos deducibles
-    (184-196, la Seguridad Social del trabajador); lo demás a cero (diseño de registro del 190 de 2025)."""
+    """Posiciones 153 a 254 (diseño de registro del 190 de 2025). Clave A: año de nacimiento, situación familiar, NIF
+    del cónyuge (situación 2), discapacidad, contrato, movilidad geográfica, gastos deducibles (la Seguridad Social del
+    trabajador), pensión compensatoria, anualidades, descendientes, ascendientes y préstamo de vivienda (P13B, con los
+    datos del modelo 145 de la ficha)."""
     if r.get("clave") != "A":
         return "0" * 4 + "0" + " " * 9 + "0" * 88
-    return (num(int(r.get("anio_nacimiento") or 0), 4) + str(r.get("situacion") or 3) + " " * 9
-            + "0" + str(r.get("contrato") or 1) + "0" + "0" + "0" * 13 + num(int(r.get("gastos") or 0), 13)
-            + "0" * 58)
+    d145 = r.get("d145") or {}
+    situacion = int(r.get("situacion") or 3)
+    conyuge = nif9(d145["nif_conyuge"]) if situacion == 2 and d145.get("nif_conyuge") else " " * 9
+
+    def cent(clave):
+        return int(round(float(d145.get(clave) or 0) * 100))
+
+    return (num(int(r.get("anio_nacimiento") or 0), 4) + str(situacion) + conyuge
+            + str(int(d145.get("discapacidad") or 0)) + str(r.get("contrato") or 1) + "0"
+            + ("1" if d145.get("movilidad") else "0") + "0" * 13 + num(int(r.get("gastos") or 0), 13)
+            + num(cent("pension_compensatoria"), 13) + num(cent("anualidades"), 13)
+            + _familia(d145, int(r.get("ejercicio") or 0)) + ("1" if d145.get("vivienda") else "0"))
 
 
 def _fichero_190(d: dict) -> str:

@@ -1,4 +1,5 @@
-"""Pantallas de P13: personal (solo socios) y protección de datos. El registro de jornada está en jornada_web."""
+"""Pantallas de P13: personal (solo socios) y protección de datos. El registro de jornada está en jornada_web.
+P13B: tablas de nóminas, cálculo de la nómina del mes, recibo de salarios y fichero CRA."""
 
 from __future__ import annotations
 
@@ -6,6 +7,10 @@ from datetime import date
 
 from flask import abort, flash, redirect, render_template, request, url_for
 
+from .. import nominas_calculo as nc
+from .. import nominas_documentos as nd
+from .. import nominas_tablas as nt
+from .. import operaciones as op
 from .. import personal as pers
 from .. import proteccion_datos as rgpd
 from ..terceros import DatoInvalido
@@ -23,6 +28,11 @@ def registrar(app, con, ejecutar, volver):
     def personal_pantalla():
         mes = request.args.get("mes") or date.today().strftime("%Y-%m")
         if request.method == "POST":
+            if request.form.get("accion") == "cra":
+                ruta, ok = ejecutar(nd.cra, con, request.form.get("mes", ""), _carpeta("CARPETA_EXPORTACIONES"))
+                if ok:
+                    flash(f"Fichero CRA: {ruta}. Se importa en SILTRA, que lo valida y lo envía.", "ok")
+                return volver()
             id_e, ok = ejecutar(pers.guardar, con, request.form.get("persona", ""), request.form.to_dict(),
                                 ok="Ficha de personal creada.")
             return redirect(url_for("personal_ficha", id_e=id_e)) if ok else volver()
@@ -48,6 +58,12 @@ def registrar(app, con, ejecutar, volver):
             accion = request.form.get("accion")
             if accion == "ficha":
                 ejecutar(pers.guardar, con, e["persona_id"], request.form.to_dict(), id_e, ok="Ficha guardada.")
+            elif accion == "145":
+                ejecutar(pers.guardar_145, con, id_e, request.form.to_dict(), ok="Datos para la retención guardados.")
+            elif accion == "recibo":
+                ruta, ok = ejecutar(nd.recibo, con, request.form.get("nomina", ""), _carpeta("CARPETA_EXPORTACIONES"))
+                if ok:
+                    flash(f"Recibo de salarios: {ruta} (el PDF se saca con Word).", "ok")
             elif accion == "dias":
                 ejecutar(pers.guardar_dias, con, id_e, request.form.get("mes", ""), request.form.get("dias"),
                          ok="Días de prácticas guardados.")
@@ -66,7 +82,86 @@ def registrar(app, con, ejecutar, volver):
         return render_template("personal_ficha.html", e=e, mes=mes, anio=anio, ficha_jornada=ficha,
                                nominas=pers.nominas(con, id_e), coste=pers.coste_real(con, id_e, anio),
                                CLASES=pers.CLASES, SITUACIONES=pers.SITUACIONES, CONTRATOS=pers.CONTRATOS,
-                               CONVENIO=pers.CONVENIO)
+                               CONVENIO=pers.CONVENIO, convenios=nt.convenios(con),
+                               niveles={c["id"]: nt.niveles(con, c["id"], (nt.anios_convenio(con, c["id"]) or [anio])[0])
+                                        for c in nt.convenios(con)},
+                               d145=nc.datos_145(e), DISCAPACIDADES=pers.DISCAPACIDADES, EXTRAS=nc.EXTRAS)
+
+    @app.route("/personal/<id_e>/nomina", methods=["GET", "POST"])
+    def personal_nomina(id_e):
+        """El cálculo se ve con GET (no escribe nada); se apunta con POST, recalculado con los mismos datos."""
+        import calendar
+
+        try:
+            e = pers.obtener(con, id_e)
+        except DatoInvalido:
+            abort(404)
+        fuente = request.form if request.method == "POST" else request.args
+        mes = fuente.get("mes") or date.today().strftime("%Y-%m")
+        entradas = {k: fuente.get(k, "") for k in ("dias_sin_sueldo", "dias_trabajados", *nc.EXTRAS)}
+        calculo, ok = ejecutar(nc.calcular, con, id_e, mes, entradas)
+        if not ok:
+            return redirect(url_for("personal_ficha", id_e=id_e, mes=mes))
+        if request.method == "POST":
+            fin = f"{mes}-{calendar.monthrange(int(mes[:4]), int(mes[5:]))[1]:02d}"
+            _, ok = ejecutar(op.apuntar, con, "nomina", {"fecha": fin, "empleado": id_e, "mes": mes, "calculo": calculo},
+                             ok=f"Nómina de {mes} apuntada (asiento, 111 y 190). El recibo, en la lista de nóminas.")
+            return redirect(url_for("personal_ficha", id_e=id_e)) if ok else volver()
+        return render_template("personal_nomina.html", e=e, c=calculo, mes=mes, entradas=entradas, EXTRAS=nc.EXTRAS)
+
+    # --- Tablas de nóminas (P13B) ---
+    @app.route("/personal/tablas", methods=["GET", "POST"])
+    def personal_tablas():
+        hoy = date.today()
+        if request.method == "POST":
+            f = request.form
+            accion = f.get("accion")
+            try:
+                anio = int(f.get("anio") or 0)
+                a = int(f.get("a") or 0)
+            except ValueError:
+                abort(400)
+            if accion == "parametro":
+                ejecutar(nt.guardar_parametro, con, anio, f.get("clave", ""), f.get("valor", ""), f.get("fuente"),
+                         f.get("estado", "vigente"), ok="Guardado.")
+            elif accion == "fijos":
+                for clave in nt.FIJOS:
+                    _, ok = ejecutar(nt.guardar_parametro, con, 0, clave, f.get(clave, ""), None, "vigente")
+                    if not ok:
+                        break
+                else:
+                    flash("Datos de la Seguridad Social del estudio guardados.", "ok")
+            elif accion == "copiar_parametros":
+                n, ok = ejecutar(nt.copiar_parametros, con, anio, a)
+                if ok:
+                    flash(f"{n} datos copiados de {anio} a {a}, marcados «a revisar».", "ok")
+            elif accion == "convenio":
+                ejecutar(nt.guardar_convenio, con, f.get("convenio", ""), f.to_dict(), ok="Convenio guardado.")
+            elif accion == "nivel":
+                ejecutar(nt.guardar_nivel, con, f.get("convenio", ""), anio, f.to_dict(), ok="Nivel guardado.")
+            elif accion == "copiar_anio":
+                n, ok = ejecutar(nt.copiar_anio, con, f.get("convenio", ""), anio, a)
+                if ok:
+                    flash(f"{n} niveles copiados de {anio} a {a}, marcados «a revisar».", "ok")
+            elif accion == "cargar":
+                n, ok = ejecutar(nt.cargar_referencia, con)
+                if ok:
+                    flash(f"{n} datos nuevos cargados (lo ya cambiado aquí no se toca).", "ok")
+            return volver()
+        anios = nt.anios(con) or [hoy.year]
+        try:
+            anio = int(request.args.get("anio") or (hoy.year if hoy.year in anios else anios[0]))
+        except ValueError:
+            abort(404)
+        id_c = request.args.get("convenio") or ""
+        convenio = con.execute("SELECT * FROM convenios WHERE id = ?", (id_c,)).fetchone() if id_c else None
+        return render_template("personal_tablas.html", anio=anio, anios=anios, parametros=nt.parametros(con, anio),
+                               fijos={k: nt.fijo(con, k) for k in nt.FIJOS}, FIJOS=nt.FIJOS,
+                               convenios=nt.convenios(con), convenio=convenio,
+                               niveles=nt.niveles(con, id_c, anio) if convenio else [],
+                               anios_convenio=nt.anios_convenio(con, id_c) if convenio else [],
+                               ESTADOS=nt.ESTADOS, COLUMNAS=nt.COLUMNAS, ETIQUETAS=nt.ETIQUETAS_COLUMNAS,
+                               revisar=nt.por_revisar(con))
 
     # --- Protección de datos ---
     @app.route("/configuracion/proteccion-datos", methods=["GET", "POST"])

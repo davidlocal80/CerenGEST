@@ -55,7 +55,7 @@ button.primario { background: var(--acento); border-color: var(--acento); color:
 button.enlace { border: none; background: none; color: var(--error); padding: 0 4px; }
 .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 14px; }
 .campos .ancho { grid-column: 1 / -1; }
-.aviso { padding: 9px 12px; border-radius: var(--radio); margin-bottom: 12px; }
+.aviso { padding: 9px 12px; border-radius: var(--radio); margin-bottom: 12px; overflow-wrap: anywhere; }
 .aviso.ok { background: var(--ok-fondo); color: var(--ok); }
 .aviso.error { background: var(--error-fondo); color: var(--error); }
 .aviso.importante { background: var(--aviso-fondo); color: var(--aviso); }

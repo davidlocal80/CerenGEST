@@ -112,6 +112,9 @@ def guardar(con, persona_id: str, datos: dict, id_e: str | None = None) -> str:
     v["nombre_fiscal"] = (datos.get("nombre_fiscal") or "").strip() or None
     v["convenio"] = (datos.get("convenio") or "").strip() or CONVENIO
     # P13B: convenio y nivel de las tablas, pagas, contrato temporal y complemento fijo
+    if datos.get("convenio_nivel"):
+        datos = {**datos, "convenio_id": datos["convenio_nivel"].split("|", 1)[0],
+                 "nivel": datos["convenio_nivel"].split("|", 1)[-1]}
     id_c = (datos.get("convenio_id") or "").strip() or None
     if id_c:
         from . import nominas_tablas as nt

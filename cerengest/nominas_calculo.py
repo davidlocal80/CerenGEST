@@ -113,9 +113,10 @@ class _Contexto:
             raise DatoInvalido("Falta el grupo de cotización en la ficha de personal.", campo="grupo_cotizacion")
         self.convenio = nt.convenio(con, e["convenio_id"])
         self.nivel = nt.nivel(con, e["convenio_id"], self.anio, e["nivel"])
-        for cosa, fila in (("El convenio", self.convenio), (f"La tabla {self.anio} del nivel", self.nivel)):
+        for cosa, fila in (("El convenio", self.convenio), (f"La tabla de {self.anio} de este nivel", self.nivel)):
             if fila["estado"] == "revisar":
-                self.avisos.append(f"{cosa} está marcado «a revisar»: comprueba las cifras con el boletín.")
+                self.avisos.append(f"{cosa} está {'marcado' if cosa == 'El convenio' else 'marcada'} «a revisar»: comprueba "
+                                   "las cifras con el boletín.")
         horas = D(str(e["jornada_horas_semana"] or self.convenio["horas_semana"]))
         self.coef = min(horas / D(str(self.convenio["horas_semana"])), D(1))
         self.por_dias = bool(e["por_dias"] and self.nivel["base_dia_cent"]) or not self.nivel["base_mes_cent"]
@@ -374,8 +375,23 @@ def _retencion(ctx: _Contexto, tributable_mes: int, ss_mes: int, devengos: list[
         for mp in ctx.meses_pagas:
             if mp > ctx.ini.month and mp <= ultimo.month:
                 pagas_futuras += ctx.paga() * ctx.coef * ctx.fraccion_paga(mp)
-    retrib = eur(percibido + tributable_mes) + eur(ordinario) * meses_restantes + _r(pagas_futuras)
-    cotizaciones = eur(cot_previas + ss_mes) + eur(ss_ordinario) * meses_restantes
+    # meses de este año ya trabajados sin nómina en CerenGEST (empezó a usarse con el año avanzado): se cuentan como
+    # el mes ordinario, y sus pagas, para que la retención sea la del año entero
+    con_nomina = {n["mes"] for n in previas}
+    primero = max(ctx.alta, date(anio, 1, 1))
+    sin_nomina = [m for m in range(primero.month, ctx.ini.month) if f"{anio}-{m:02d}" not in con_nomina] \
+        if primero.year == anio else list(range(1, ctx.ini.month))
+    pagas_pasadas = CERO
+    if sin_nomina:
+        ctx.avisos.append(f"Faltan en CerenGEST las nóminas de {len(sin_nomina)} mes(es) de {anio} en que ya estaba "
+                          "de alta: para la retención se cuentan como el mes ordinario. Para que sea exacta, apúntalas.")
+        if not e["prorrata_pagas"]:
+            for mp in ctx.meses_pagas:
+                if mp in sin_nomina:
+                    pagas_pasadas += ctx.paga() * ctx.coef * ctx.fraccion_paga(mp)
+    retrib = (eur(percibido + tributable_mes) + eur(ordinario) * (meses_restantes + len(sin_nomina))
+              + _r(pagas_futuras + pagas_pasadas))
+    cotizaciones = eur(cot_previas + ss_mes) + eur(ss_ordinario) * (meses_restantes + len(sin_nomina))
     d145 = datos_145(e)
     datos = irpf.Datos(
         anio=anio, anio_nacimiento=int(e["anio_nacimiento"]), situacion=int(e["situacion_familiar"] or 3),

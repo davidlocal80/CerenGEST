@@ -17,11 +17,19 @@
     <label>Alta<input type="date" name="fecha_alta" value="{{ e.fecha_alta }}" required></label>
     <label>Baja<input type="date" name="fecha_baja" value="{{ e.fecha_baja or '' }}"></label>
     <label>Contrato (190)<select name="contrato">{% for k, t in CONTRATOS.items() %}<option value="{{ k }}" {{ 'selected' if e.contrato == k }}>{{ t }}</option>{% endfor %}</select></label>
-    <label class="ancho">Convenio<input name="convenio" value="{{ e.convenio or CONVENIO }}"></label>
+    <label class="ancho">Convenio y nivel (tablas de nóminas)<select name="convenio_nivel">
+      <option value="">— sin convenio de las tablas{{ ': ' ~ e.convenio if e.convenio and not e.convenio_id }} —</option>
+      {% for c in convenios %}<optgroup label="{{ c.nombre }}">{% for n in niveles[c.id] %}
+        <option value="{{ c.id }}|{{ n.nivel }}" {{ 'selected' if e.convenio_id == c.id and e.nivel == n.nivel }}>{{ n.descripcion or n.nivel }}</option>{% endfor %}</optgroup>{% endfor %}
+    </select></label>
     <label>Categoría<input name="categoria" value="{{ e.categoria or '' }}"></label>
     <label>Grupo de cotización<input name="grupo_cotizacion" value="{{ e.grupo_cotizacion or '' }}" size="3" inputmode="numeric"></label>
     <label>Horas a la semana<input name="jornada_horas_semana" value="{{ e.jornada_horas_semana | numero if e.jornada_horas_semana else '' }}" size="5" inputmode="decimal"></label>
     <label>Salario bruto anual (€)<input name="salario_anual" value="{{ (e.salario_anual_cent / 100) | numero if e.salario_anual_cent else '' }}" inputmode="decimal"></label>
+    <label>Complemento fijo al mes (€)<input name="complemento_mes" value="{{ (e.complemento_mes_cent / 100) | numero if e.complemento_mes_cent else '' }}" inputmode="decimal" title="Mejora voluntaria, antigüedad, plus de vinculación…"></label>
+    <label class="check"><input type="checkbox" name="prorrata_pagas" value="1" {{ 'checked' if e.prorrata_pagas }}> Pagas extra prorrateadas cada mes</label>
+    <label class="check"><input type="checkbox" name="temporal" value="1" {{ 'checked' if e.temporal }}> Contrato temporal</label>
+    <label class="check"><input type="checkbox" name="por_dias" value="1" {{ 'checked' if e.por_dias }}> Salario por días (construcción)</label>
     {% if e.clase == 'becario' %}<label class="check"><input type="checkbox" name="practicas_remuneradas" value="1" {{ 'checked' if e.practicas_remuneradas }}> Prácticas remuneradas</label>{% endif %}
     <label class="check"><input type="hidden" name="_ficha_en_formulario" value="1">
       <input type="checkbox" name="ficha_jornada" value="1" {{ 'checked' if ficha_jornada }}> Ficha la jornada (los empleados, sí)</label>
@@ -49,20 +57,66 @@
 </div>
 
 <h2>Nóminas</h2>
-<p class="sub">Se apuntan en Contabilidad con <a href="{{ url_for('contabilidad_operacion', tipo='nomina', empleado=e.id) }}">Nómina del mes</a>.</p>
+<form method="get" action="{{ url_for('personal_nomina', id_e=e.id) }}" class="fila">
+  <label>Mes<input type="month" name="mes" value="{{ mes }}"></label>
+  <button class="primario">Calcular la nómina</button>
+  <small class="sub">con el convenio y las <a href="{{ url_for('personal_tablas') }}">tablas de nóminas</a>; también se
+    puede apuntar a mano en Contabilidad con <a href="{{ url_for('contabilidad_operacion', tipo='nomina', empleado=e.id) }}">Nómina del mes</a></small>
+</form>
 <div class="tabla"><table>
-  <tr><th>Mes</th><th class="num">Bruto</th><th class="num">SS trabajador</th><th class="num">IRPF</th><th class="num">SS empresa</th><th class="num">Coste</th></tr>
+  <tr><th>Mes</th><th class="num">Bruto</th><th class="num">SS trabajador</th><th class="num">IRPF</th><th class="num">SS empresa</th><th class="num">Coste</th><th></th></tr>
   {% for n in nominas %}
   <tr><td>{{ n.mes }}</td><td class="num">{{ n.bruto_cent | euros }}</td><td class="num">{{ n.ss_trabajador_cent | euros }}</td>
     <td class="num">{{ n.irpf_cent | euros }}</td><td class="num">{{ n.ss_empresa_cent | euros }}</td>
-    <td class="num">{{ (n.bruto_cent + n.ss_empresa_cent) | euros }}</td></tr>
-  {% else %}<tr><td colspan="6" class="sub">Ninguna nómina apuntada.</td></tr>{% endfor %}
+    <td class="num">{{ (n.bruto_cent + n.ss_empresa_cent) | euros }}</td>
+    <td>{% if n.calculo %}<form method="post"><input type="hidden" name="_token" value="{{ token }}">
+      <input type="hidden" name="accion" value="recibo"><input type="hidden" name="nomina" value="{{ n.id }}">
+      <button class="enlace">Recibo de salarios</button></form>{% else %}<small class="sub">a mano</small>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="sub">Ninguna nómina apuntada.</td></tr>{% endfor %}
 </table></div>
 {% if coste %}
 <form method="post" class="fila">
   <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="coste"><input type="hidden" name="anio" value="{{ anio }}">
   <span>Coste real en {{ anio }}: {{ coste.total | euros }} en {{ coste.meses }} mes{{ 'es' if coste.meses > 1 }} → {{ coste.anual | euros }} al año.</span>
   <button>Usarlo para su coste hora</button>
+</form>
+{% endif %}
+
+{% if e.clase == 'empleado' or e.practicas_remuneradas %}
+<h2 id="m145">Datos para la retención (modelo 145)</h2>
+<form method="post" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="145">
+  <p class="sub">Lo que comunica la persona en el modelo 145 (la situación familiar y el año de nacimiento, arriba en la
+    ficha). Si cambia a mitad de año, se guarda con la fecha nueva y la nómina siguiente regulariza la retención.</p>
+  <div class="campos">
+    <label>Fecha de la comunicación<input type="date" name="fecha_145" value="{{ e.fecha_145 or '' }}" required></label>
+    <label>NIF del cónyuge (situación 2)<input name="nif_conyuge" value="{{ d145.nif_conyuge or '' }}"></label>
+    <label>Discapacidad<select name="discapacidad">{% for k, t in DISCAPACIDADES.items() %}<option value="{{ k }}" {{ 'selected' if (d145.discapacidad or 0) == k }}>{{ t }}</option>{% endfor %}</select></label>
+    <label class="check"><input type="checkbox" name="movilidad" value="1" {{ 'checked' if d145.movilidad }}> Movilidad geográfica</label>
+    <label class="check"><input type="checkbox" name="vivienda" value="1" {{ 'checked' if d145.vivienda }}> Préstamo de vivienda habitual (anterior a 2013)</label>
+    <label>Pensión compensatoria al cónyuge (€/año)<input name="pension_compensatoria" value="{{ d145.pension_compensatoria if d145.pension_compensatoria not in (None, '0') else '' }}" inputmode="decimal"></label>
+    <label>Anualidades por alimentos a hijos (€/año)<input name="anualidades" value="{{ d145.anualidades if d145.anualidades not in (None, '0') else '' }}" inputmode="decimal"></label>
+  </div>
+  <h3>Hijos y otros descendientes (menores de 25 años o con discapacidad)</h3>
+  <div class="tabla"><table>
+    <tr><th>Año de nacimiento</th><th>Año de adopción o acogida</th><th>Lo comparte con el otro progenitor</th><th>Discapacidad</th></tr>
+    {% for i in range(1, 7) %}{% set x = (d145.descendientes or [])[i - 1] if (d145.descendientes or []) | length >= i else {} %}
+    <tr><td><input name="desc_anio_{{ i }}" value="{{ x.anio or '' }}" size="5" inputmode="numeric"></td>
+      <td><input name="desc_adopcion_{{ i }}" value="{{ x.adopcion or '' }}" size="5" inputmode="numeric"></td>
+      <td><input type="checkbox" name="desc_mitad_{{ i }}" value="1" {{ 'checked' if x and not x.entero }}></td>
+      <td><select name="desc_disc_{{ i }}">{% for k, t in DISCAPACIDADES.items() %}<option value="{{ k }}" {{ 'selected' if (x.discapacidad or 0) == k }}>{{ t }}</option>{% endfor %}</select></td></tr>
+    {% endfor %}
+  </table></div>
+  <h3>Ascendientes (65 años o más, o con discapacidad, que conviven con la persona)</h3>
+  <div class="tabla"><table>
+    <tr><th>Año de nacimiento</th><th>Descendientes con los que convive</th><th>Discapacidad</th></tr>
+    {% for i in range(1, 5) %}{% set x = (d145.ascendientes or [])[i - 1] if (d145.ascendientes or []) | length >= i else {} %}
+    <tr><td><input name="asc_anio_{{ i }}" value="{{ x.anio or '' }}" size="5" inputmode="numeric"></td>
+      <td><input name="asc_conv_{{ i }}" value="{{ x.convivencia or '' }}" size="3" inputmode="numeric" placeholder="1"></td>
+      <td><select name="asc_disc_{{ i }}">{% for k, t in DISCAPACIDADES.items() %}<option value="{{ k }}" {{ 'selected' if (x.discapacidad or 0) == k }}>{{ t }}</option>{% endfor %}</select></td></tr>
+    {% endfor %}
+  </table></div>
+  <p><button>Guardar los datos del 145</button></p>
 </form>
 {% endif %}
 

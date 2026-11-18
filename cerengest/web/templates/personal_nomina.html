@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block titulo %}Nómina de {{ mes }} · {{ e.nombre }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('personal_ficha', id_e=e.id) }}">← {{ e.nombre }}</a></p>
+<h1>Nómina de {{ mes[5:] }}/{{ mes[:4] }} <small class="sub">{{ e.nombre }}</small></h1>
+<p class="sub">{{ c.convenio }}{% if c.nivel %} · nivel {{ c.nivel }}{% endif %}{% if c.grupo %} · grupo de cotización {{ c.grupo }}{% endif %}
+  · {{ c.dias }} días{% if c.coeficiente != '1' %} · jornada al {{ (c.coeficiente | float * 100) | round(2) | numero }} %{% endif %}.
+  Es una propuesta: revísala antes de apuntarla.</p>
+{% for a in c.avisos %}<div class="aviso">{{ a }}</div>{% endfor %}
+
+<div class="dos">
+  <div>
+    <h2>Devengos</h2>
+    <div class="tabla"><table>
+      {% for d in c.devengos %}
+      <tr><td>{{ d.concepto }}{% if not d.tributa %} <small class="sub">(no tributa)</small>{% endif %}{% if not d.cotiza and d.clase not in ('paga', 'prorrata') %} <small class="sub">(no cotiza)</small>{% endif %}</td>
+        <td class="num">{{ d.importe_cent | euros }}</td></tr>
+      {% else %}<tr><td class="sub">Sin devengos.</td><td></td></tr>{% endfor %}
+      <tr><th>Total devengado</th><th class="num">{{ c.bruto_cent | euros }}</th></tr>
+    </table></div>
+    <h2>Deducciones</h2>
+    <div class="tabla"><table>
+      {% for q in c.cuotas_trabajador %}<tr><td>{{ q.concepto }} ({{ q.tipo | replace('.', ',') }} %)</td><td class="num">{{ q.importe_cent | euros }}</td></tr>{% endfor %}
+      {% if c.irpf %}<tr><td>IRPF ({{ c.irpf.tipo | replace('.', ',') }} %{% if c.irpf.regularizado %}, regularizado{% endif %})</td><td class="num">{{ c.irpf_cent | euros }}</td></tr>{% endif %}
+      <tr><th>Líquido a percibir</th><th class="num">{{ c.liquido_cent | euros }}</th></tr>
+    </table></div>
+  </div>
+  <div>
+    {% if c.bases %}
+    <h2>Bases de cotización</h2>
+    <div class="tabla"><table>
+      <tr><td>Contingencias comunes</td><td class="num">{{ c.bases.cc_cent | euros }}</td></tr>
+      <tr><td>&nbsp;&nbsp;de ellas, prorrata de pagas</td><td class="num">{{ c.bases.prorrata_cent | euros }}</td></tr>
+      <tr><td>AT y EP, desempleo, FP y FOGASA</td><td class="num">{{ c.bases.at_cent | euros }}</td></tr>
+      <tr><td class="sub">Base mínima y máxima del mes</td><td class="num sub">{{ c.bases.minima_cent | euros }} · {{ c.bases.maxima_cent | euros }}</td></tr>
+    </table></div>
+    {% endif %}
+    <h2>A cargo de la empresa</h2>
+    <div class="tabla"><table>
+      {% for q in c.cuotas_empresa %}<tr><td>{{ q.concepto }}{% if q.tipo %} ({{ q.tipo | replace('.', ',') }} %){% endif %}</td><td class="num">{{ q.importe_cent | euros }}</td></tr>{% endfor %}
+      <tr><th>Seguridad Social de la empresa</th><th class="num">{{ c.ss_empresa_cent | euros }}</th></tr>
+      <tr><th>Coste total</th><th class="num">{{ c.coste_cent | euros }}</th></tr>
+    </table></div>
+    {% if c.irpf %}
+    <h2>Retención</h2>
+    <p class="sub">Retribuciones previstas en el año {{ c.irpf.retrib_cent | euros }}, cotizaciones {{ c.irpf.cotizaciones_cent | euros }},
+      cuota anual {{ c.irpf.cuota_cent | euros }} → tipo {{ c.irpf.tipo_anual | replace('.', ',') }} %.
+      {% if c.irpf.regularizado %}Ha cambiado respecto al mes anterior: regularizado con lo ya cobrado ({{ c.irpf.percibido_cent | euros }})
+      y lo ya retenido ({{ c.irpf.retenido_cent | euros }}) → {{ c.irpf.tipo | replace('.', ',') }} %.{% endif %}
+      {% if c.irpf.exento %}Por debajo del límite que excluye de retención.{% endif %}</p>
+    {% endif %}
+  </div>
+</div>
+
+<form method="get" class="panel">
+  <h2 style="margin-top:0">Cambiar los datos del mes</h2>
+  <input type="hidden" name="mes" value="{{ mes }}">
+  <div class="campos">
+    <label>Días sin sueldo<input name="dias_sin_sueldo" value="{{ entradas.dias_sin_sueldo }}" size="3" inputmode="numeric"></label>
+    <label>Días trabajados (pluses por día)<input name="dias_trabajados" value="{{ entradas.dias_trabajados }}" size="3" inputmode="numeric" placeholder="laborables"></label>
+    {% for k, x in EXTRAS.items() %}<label>{{ x[0] }} (€)<input name="{{ k }}" value="{{ entradas[k] }}" size="8" inputmode="decimal"></label>{% endfor %}
+  </div>
+  <p><button>Volver a calcular</button></p>
+</form>
+
+<form method="post">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="mes" value="{{ mes }}">
+  {% for k, v in entradas.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <p><button class="primario">Apuntar esta nómina</button>
+    <small class="sub">queda en Contabilidad como «Nómina del mes», con su asiento, y entra en el 111 y el 190</small></p>
+</form>
+{% endblock %}

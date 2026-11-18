@@ -224,3 +224,125 @@ def test_datos_145(base):
     n = nc.calcular(con, b["ana"], "2026-01")
     # 5.550 + 2.400 × 0,5 + 2.700 + 2.800 (menor de 3) + (1.150 + 1.400) / 2 (ascendiente de 76 años, con dos)
     assert n["irpf"]["pasos"]["MINPERFA"] == "13525.00"
+
+
+# --- Recibo y CRA -----------------------------------------------------------------------------------------------------
+
+def test_recibo_y_cra(base, tmp_path):
+    from datetime import datetime
+
+    from docx import Document
+
+    from cerengest import nominas_documentos as nd
+
+    con, b = base
+    _ficha(con, b, nss="281234567840")
+    n = nc.calcular(con, b["ana"], "2026-02", {"horas_extra": "100", "dietas": "50"})
+    id_op = op.apuntar(con, "nomina", {"fecha": "2026-02-28", "empleado": b["ana"], "mes": "2026-02",
+                                       "calculo": json.dumps(n)})
+    guardada = pers.nominas(con, b["ana"])[0]
+    assert (guardada["bruto_cent"], guardada["irpf_cent"], guardada["tributable_cent"]) == (
+        n["bruto_cent"], n["irpf_cent"], n["bruto_cent"] - 5000)
+    doc = Document(nd.recibo(con, id_op, tmp_path))
+    texto = "\n".join(c.text for t in doc.tables for f in t.rows for c in f.cells)
+    assert "TOTAL DEVENGADO" in texto and "Horas extraordinarias" in texto and "Dietas (exentas)" in texto
+    assert nc.cent(D(0)) == 0
+    with pytest.raises(DatoInvalido, match="cuenta de cotización"):
+        nd.cra(con, "2026-02", tmp_path)
+    nt.guardar_parametro(con, 0, "ccc", "37 1234567 89", None, "vigente")
+    nt.guardar_parametro(con, 0, "autorizacion_red", "12345", None, "vigente")
+    ruta = nd.cra(con, "2026-02", tmp_path, ahora=datetime(2026, 3, 5, 9, 30))
+    lineas = ruta.read_bytes().decode("ascii").split("\r\n")[:-1]
+    assert all(len(x) == 70 for x in lineas)
+    assert lineas[0][:8] == "ETICRA12" and lineas[0][13:21] == "00012345" and lineas[0][29:41] == "202603050930"
+    assert lineas[0][49:52] == "CRA"
+    assert lineas[1][:24] == "DDE0111" + "37123456789" + "202602"
+    assert lineas[2][:15] == "TRB281234567840"
+    cre = {x[3:8]: int(x[8:17]) for x in lineas[3:]}
+    assert cre == {"0001I": 207712, "0002I": 10000, "0004I": 31156, "0045E": 5000}
+
+
+def test_meses_sin_nomina_en_cerengest(base):
+    """Alta en enero pero la primera nómina calculada es la de noviembre: la retención cuenta el año entero."""
+    con, b = base
+    enero = nc.calcular(con, b["ana"], "2026-01")
+    noviembre = nc.calcular(con, b["ana"], "2026-11")
+    assert noviembre["irpf"]["retrib_cent"] == enero["irpf"]["retrib_cent"] == 2866410
+    assert noviembre["irpf"]["tipo"] == "15.87"
+    assert any("Faltan en CerenGEST las nóminas de 10 mes(es)" in a for a in noviembre["avisos"])
+
+
+def test_190_con_los_datos_del_145(base):
+    from cerengest import modelos as md
+
+    con, b = base
+    _ficha(con, b, situacion_familiar="2", cp="37001", nombre_fiscal="LOPEZ GARCIA ANA")
+    pers.guardar_145(con, b["ana"], {"fecha_145": "2026-01-10", "nif_conyuge": "00000000T", "discapacidad": "1",
+                                     "movilidad": "1", "desc_anio_1": "2010", "desc_disc_1": "2",
+                                     "desc_anio_2": "2025", "desc_mitad_2": "1", "asc_anio_1": "1948",
+                                     "asc_conv_1": "2", "anualidades": "1200"})
+    n = nc.calcular(con, b["ana"], "2026-01", {"dietas": "40"})
+    op.apuntar(con, "nomina", {"fecha": "2026-01-31", "empleado": b["ana"], "mes": "2026-01", "calculo": json.dumps(n)})
+    b190 = md.borrador(con, "190", 2026, "0A")
+    (r,) = b190.registros
+    assert r["percepcion"] == n["bruto_cent"] - 4000                   # las dietas exentas no van en la clave A
+    assert any("clave L.01" in c["texto"] for c in b190.comprobaciones)
+    linea = md.MODELOS["190"]["fichero"]({**b190.__dict__, "opciones": {"numero": "1900000000001"}})
+    reg2 = linea.split("\r\n")[1]
+    assert len(reg2) == 500
+    assert reg2[156] == "2" and reg2[157:166] == "00000000T"         # situación 2 y NIF del cónyuge (158-166)
+    assert reg2[166] == "1" and reg2[169] == "1"                      # discapacidad (167) y movilidad (170)
+    assert reg2[209:222] == "0000000120000"                           # anualidades (210-222)
+    # hijos: uno menor de 3 años (compartido) y otro de 16 con discapacidad y movilidad reducida, por entero
+    assert reg2[222:228] == "10" + "01" + "01"                        # 223-228
+    assert reg2[228:240] == "01" "01" "01" "01" "00" "00"             # 229-240
+    assert reg2[240:244] == "0010"                                    # ascendiente de 78 años, compartido (241-244)
+    assert reg2[250:253] == "120"                                     # el mayor por entero, el pequeño por mitad
+    assert reg2[253] == "0"
+
+
+# --- Pantallas --------------------------------------------------------------------------------------------------------
+
+def test_pantallas_de_nominas(base, entrar, tmp_path):
+    import re
+
+    from test_permisos import como
+
+    from cerengest import usuarios as us
+    from cerengest.web import crear_app
+
+    con, b = base
+    us.crear(con, "david", "David", "socio")
+    us.crear(con, "ana", "Ana", "empleado")
+    app = crear_app(con, carpeta_exportaciones=tmp_path / "exp", carpeta_personal=tmp_path / "personal")
+    socio = como(app, entrar, "david")
+    html = socio.get("/personal/tablas?convenio=oficinas_sa").get_data(as_text=True)
+    assert "Tablas de nóminas" in html and "1.876,53" in html and "tope_max_mes" in html
+    token = re.search(r'name="_token" value="([^"]+)"', html).group(1)
+    # la ficha: convenio y nivel en un desplegable
+    ficha = socio.get(f"/personal/{b['ana']}").get_data(as_text=True)
+    assert 'value="ingenieria|1" selected' in ficha and "Datos para la retención (modelo 145)" in ficha
+    # el cálculo se ve con GET y no escribe nada
+    calc = socio.get(f"/personal/{b['ana']}/nomina?mes=2026-01&horas_extra=50")
+    assert calc.status_code == 200 and "Apuntar esta nómina" in calc.get_data(as_text=True)
+    assert pers.nominas(con, b["ana"]) == []
+    socio.post(f"/personal/{b['ana']}/nomina", data={"_token": token, "mes": "2026-01", "horas_extra": "50"})
+    (n,) = pers.nominas(con, b["ana"])
+    assert n["calculo"]["entradas"] == {"horas_extra": "50"}
+    socio.post(f"/personal/{b['ana']}", data={"_token": token, "accion": "recibo", "nomina": n["id"]})
+    assert list((tmp_path / "exp").glob("recibo_salarios_*.docx"))
+    # datos fijos y fichero CRA
+    socio.post("/personal/tablas", data={"_token": token, "accion": "fijos", "ccc": "37123456789",
+                                         "autorizacion_red": "12345"})
+    _ficha(con, b, nss="281234567840")
+    socio.post("/personal", data={"_token": token, "accion": "cra", "mes": "2026-01"})
+    assert list((tmp_path / "exp").glob("*.CRA"))
+    # editar un nivel desde la pantalla
+    socio.post("/personal/tablas", data={"_token": token, "accion": "nivel", "convenio": "oficinas_sa",
+                                         "anio": "2026", "nivel": "ADM", "base_mes_cent": "1.406,20",
+                                         "estado": "vigente", "fuente": "BOP 144/2026"})
+    assert nt.nivel(con, "oficinas_sa", 2026, "ADM")["fuente"] == "BOP 144/2026"
+    # una empleada no entra en nada de esto
+    empleada = como(app, entrar, "ana")
+    assert empleada.get("/personal/tablas").status_code == 403
+    assert empleada.get(f"/personal/{b['ana']}/nomina?mes=2026-02").status_code == 403

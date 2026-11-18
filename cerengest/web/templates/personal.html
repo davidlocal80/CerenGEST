@@ -3,8 +3,9 @@
 {% block contenido %}
 <h1>Personal</h1>
 <p class="sub">Empleados y becarios del estudio. Solo lo ven los socios, y estos datos no llegan nunca a la copia de un
-  colaborador. Las vacaciones y ausencias son las de «Personas del estudio». Las nóminas se apuntan en Contabilidad
-  («Nómina del mes»); calcularlas llegará con la fase P13B.</p>
+  colaborador. Las vacaciones y ausencias son las de «Personas del estudio». Las nóminas se calculan en la ficha de cada persona
+  (con las <a href="{{ url_for('personal_tablas') }}">tablas de nóminas</a>) o se apuntan a mano en Contabilidad
+  («Nómina del mes»).</p>
 
 <div class="tabla"><table>
   <tr><th>Persona</th><th>Clase</th><th>Alta</th><th>Baja</th><th>Categoría</th><th></th></tr>
@@ -27,6 +28,15 @@
   <p><button class="primario">Crear la ficha</button> <small class="sub">el resto de datos, en la ficha</small></p>
   {% else %}<p class="sub">Todas las personas del estudio tienen ficha. Para una nueva, añádela antes en
     <a href="{{ url_for('personas_estudio') }}">Personas del estudio</a>.</p>{% endif %}
+</form>
+
+<h2>Fichero CRA para SILTRA</h2>
+<form method="post" class="fila">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="cra">
+  <label>Mes<input type="month" name="mes" value="{{ mes }}"></label>
+  <button>Preparar el fichero CRA</button>
+  <small class="sub">conceptos retributivos de las nóminas apuntadas del mes; se importa en SILTRA, que lo valida y lo
+    envía con el certificado del autorizado RED</small>
 </form>
 
 <h2>Becarios: días de prácticas</h2>

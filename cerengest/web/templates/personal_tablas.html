@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block titulo %}Tablas de nóminas{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('personal_pantalla') }}">← Personal</a></p>
+<h1>Tablas de nóminas</h1>
+<p class="sub">Lo que usa el cálculo de las nóminas, por año: cotización a la Seguridad Social, retención de IRPF y las
+  tablas de cada convenio. Cada dato lleva su fuente. <strong>Vigente</strong>: leído en el boletín oficial;
+  <strong>a revisar</strong>: de otra fuente o deducido, hay que comprobarlo; <strong>pendiente</strong>: no publicado,
+  el cálculo se para y lo pide.</p>
+{% if revisar.parametros or revisar.niveles or revisar.convenios %}
+<div class="aviso">Quedan por revisar: {{ revisar.parametros }} datos de cotización o IRPF, {{ revisar.convenios }}
+  convenios y {{ revisar.niveles }} niveles de las tablas de convenio.</div>
+{% endif %}
+
+<h2>Datos del estudio en la Seguridad Social</h2>
+<form method="post" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="fijos">
+  <div class="campos">
+    {% for k, t in FIJOS.items() %}<label>{{ t }}<input name="{{ k }}" value="{{ fijos[k] }}" inputmode="numeric"></label>{% endfor %}
+  </div>
+  <p><button>Guardar</button> <small class="sub">para el fichero CRA y el recibo de salarios</small></p>
+</form>
+
+<h2>Convenios</h2>
+<div class="tabla"><table>
+  <tr><th>Convenio</th><th>Ámbito</th><th>Pagas</th><th>Jornada completa</th><th>Estado</th></tr>
+  {% for c in convenios %}
+  <tr><td><a href="{{ url_for('personal_tablas', anio=anio, convenio=c.id) }}#convenio">{{ c.nombre }}</a></td><td>{{ c.ambito or '' }}</td>
+    <td>{{ c.pagas_extra }} ({{ c.meses_pagas }})</td><td>{{ c.horas_semana | numero }} h/semana</td>
+    <td>{{ ESTADOS[c.estado] }}</td></tr>
+  {% endfor %}
+</table></div>
+
+{% if convenio %}
+<h3 id="convenio">{{ convenio.nombre }}</h3>
+<p class="sub">Fuente: {{ convenio.fuente or '—' }}{% if convenio.codigo %} · código {{ convenio.codigo }}{% endif %}</p>
+<form method="post" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="convenio">
+  <input type="hidden" name="convenio" value="{{ convenio.id }}">
+  <div class="campos">
+    <label>Pagas extra<input name="pagas_extra" value="{{ convenio.pagas_extra }}" size="2" inputmode="numeric"></label>
+    <label>Meses de las pagas<input name="meses_pagas" value="{{ convenio.meses_pagas }}" size="8"></label>
+    <label>Devengo de las pagas<select name="devengo_pagas">
+      {% for k, t in (('semestral', 'Semestre natural'), ('anual', 'Doce meses anteriores')) %}<option value="{{ k }}" {{ 'selected' if convenio.devengo_pagas == k }}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Horas semanales a jornada completa<input name="horas_semana" value="{{ convenio.horas_semana | numero }}" size="4"></label>
+    <label>Plus de convenio (% del salario anual)<input name="plus_convenio_pct" value="{{ convenio.plus_convenio_pct | numero if convenio.plus_convenio_pct else '' }}" size="4"></label>
+    <label>Estado<select name="estado">{% for k, t in ESTADOS.items() %}<option value="{{ k }}" {{ 'selected' if convenio.estado == k }}>{{ t }}</option>{% endfor %}</select></label>
+    <label class="ancho">Notas<textarea name="notas" rows="3">{{ convenio.notas or '' }}</textarea></label>
+  </div>
+  <p><button>Guardar el convenio</button></p>
+</form>
+
+<form class="fila" method="get"><input type="hidden" name="convenio" value="{{ convenio.id }}">
+  <label>Tabla del año<select name="anio" data-enviar-al-cambiar>{% for a in (anios_convenio + [anio]) | unique | sort(reverse=true) %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></label>
+</form>
+<div class="tabla"><table>
+  <tr><th>Nivel</th><th>Descripción</th>{% for c in COLUMNAS %}<th class="num">{{ ETIQUETAS[c] }}</th>{% endfor %}<th>Estado y fuente</th><th></th></tr>
+  {% for n in niveles %}
+  {% set f = 'n-' ~ loop.index %}
+  <tr>
+    <td>{{ n.nivel }}<form method="post" id="{{ f }}"><input type="hidden" name="_token" value="{{ token }}">
+      <input type="hidden" name="accion" value="nivel"><input type="hidden" name="convenio" value="{{ convenio.id }}">
+      <input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="nivel" value="{{ n.nivel }}"></form></td>
+    <td><input form="{{ f }}" name="descripcion" value="{{ n.descripcion or '' }}"></td>
+    {% for c in COLUMNAS %}<td class="num"><input form="{{ f }}" name="{{ c }}" value="{{ (n[c] / 100) | numero if n[c] is not none else '' }}" size="8" inputmode="decimal"></td>{% endfor %}
+    <td><select form="{{ f }}" name="estado">{% for k, t in ESTADOS.items() %}<option value="{{ k }}" {{ 'selected' if n.estado == k }}>{{ t }}</option>{% endfor %}</select>
+      <input form="{{ f }}" name="fuente" value="{{ n.fuente or '' }}" title="{{ n.fuente or '' }}"></td>
+    <td><button form="{{ f }}">Guardar</button></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="{{ COLUMNAS | length + 4 }}" class="sub">Sin tabla de {{ anio }}.</td></tr>
+  {% endfor %}
+</table></div>
+{% if anios_convenio %}
+<form method="post" class="fila">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="copiar_anio">
+  <input type="hidden" name="convenio" value="{{ convenio.id }}">
+  <label>Copiar la tabla de<select name="anio">{% for a in anios_convenio %}<option>{{ a }}</option>{% endfor %}</select></label>
+  <label>al año<input name="a" value="{{ anios_convenio[0] + 1 }}" size="5" inputmode="numeric"></label>
+  <button>Copiar</button> <small class="sub">queda «a revisar»: para cuando no hay tablas nuevas publicadas</small>
+</form>
+{% endif %}
+{% endif %}
+
+<h2 id="parametros">Cotización e IRPF de {{ anio }}</h2>
+<form class="fila" method="get"><label>Año<select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></label></form>
+<div class="tabla"><table>
+  <tr><th>Dato</th><th>Valor</th><th>Estado</th><th>Fuente</th><th></th></tr>
+  {% for p in parametros %}
+  {% set f = 'p-' ~ loop.index %}
+  <tr>
+    <td><code>{{ p.clave }}</code><form method="post" id="{{ f }}"><input type="hidden" name="_token" value="{{ token }}">
+      <input type="hidden" name="accion" value="parametro"><input type="hidden" name="anio" value="{{ anio }}">
+      <input type="hidden" name="clave" value="{{ p.clave }}"></form></td>
+    <td><input form="{{ f }}" name="valor" value="{{ p.valor }}"></td>
+    <td><select form="{{ f }}" name="estado">{% for k, t in ESTADOS.items() %}<option value="{{ k }}" {{ 'selected' if p.estado == k }}>{{ t }}</option>{% endfor %}</select></td>
+    <td><input form="{{ f }}" name="fuente" value="{{ p.fuente or '' }}" title="{{ p.fuente or '' }}" size="50"></td>
+    <td><button form="{{ f }}">Guardar</button></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="5" class="sub">Sin datos de {{ anio }}.</td></tr>
+  {% endfor %}
+</table></div>
+<form method="post" class="fila">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="copiar_parametros">
+  <label>Copiar los datos de<select name="anio">{% for a in anios %}<option>{{ a }}</option>{% endfor %}</select></label>
+  <label>al año<input name="a" value="{{ anios[0] + 1 }}" size="5" inputmode="numeric"></label>
+  <button>Copiar</button> <small class="sub">quedan «a revisar» hasta que se comprueben con la orden de cotización y el algoritmo del año</small>
+</form>
+<form method="post" class="fila">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="cargar">
+  <button>Cargar las tablas que trae CerenGEST</button> <small class="sub">añade lo que falte; lo cambiado aquí se respeta</small>
+</form>
+{% endblock %}
