@@ -1,20 +1,22 @@
 {% extends "base.html" %}
 {% from "_agenda_evento.html" import evento, leyenda %}
-{% block titulo %}Agenda · {{ MESES[mes.month - 1] }} {{ mes.year }}{% endblock %}
+{# Rejilla de semanas: mes, 2 semanas, 4 semanas y trimestre. #}
+{% block titulo %}Agenda · {{ titulo }}{% endblock %}
 {% block contenido %}
-<h1>Agenda · {{ MESES[mes.month - 1] | capitalize }} de {{ mes.year }}</h1>
+<h1>Agenda · {{ titulo }}</h1>
 {% include "_agenda_cabecera.html" %}
-<div class="tabla"><table class="agenda-mes">
+<div class="tabla"><table class="agenda-mes{{ ' compacta' if limite < 4 }}">
   <tr>{% for d in DIAS %}<th>{{ d | capitalize }}</th>{% endfor %}</tr>
   {% for semana, ausentes in semanas %}
   {% if ausentes %}<tr class="ausentes"><td colspan="7">Ausentes esta semana: {{ ausentes | join(' · ') }}</td></tr>{% endif %}
   <tr>
     {% for d in semana %}{% set clave = d.isoformat() %}{% set evs = dias[clave] | rejectattr('clase', 'equalto', 'ausencia') | list %}
     {% set festivo = dias[clave] | selectattr('clase', 'equalto', 'festivo') | list %}
-    <td class="{{ 'otro-mes' if d.month != mes.month }}{{ ' festivo' if festivo }}{{ ' finde' if d.weekday() >= 5 }}{{ ' hoy' if d == hoy }}">
-      <a class="num-dia" href="{{ url_for('agenda_pantalla', vista='dia', fecha=clave) }}" aria-label="{{ dia_largo(d) }}">{{ d.day }}</a>
-      {% for ev in evs[:4] %}{{ evento(ev, corto=True, dia=clave) }}{% endfor %}
-      {% if evs | length > 4 %}<a class="mas" href="{{ url_for('agenda_pantalla', vista='dia', fecha=clave) }}">+{{ evs | length - 4 }} más</a>{% endif %}
+    {% set fuera = (mes and d.month != mes.month) or d < primero or d > ultimo %}
+    <td class="{{ 'otro-mes' if fuera }}{{ ' festivo' if festivo }}{{ ' finde' if d.weekday() >= 5 }}{{ ' hoy' if d == hoy }}">
+      <a class="num-dia" href="{{ url_for('agenda_pantalla', vista='dia', fecha=clave) }}" aria-label="{{ dia_largo(d) }}">{{ d.day }}{% if d.day == 1 and not mes %} {{ MESES[d.month - 1][:3] }}{% endif %}</a>
+      {% for ev in evs[:limite] %}{{ evento(ev, corto=True, dia=clave) }}{% endfor %}
+      {% if evs | length > limite %}<a class="mas" href="{{ url_for('agenda_pantalla', vista='dia', fecha=clave) }}">+{{ evs | length - limite }} más</a>{% endif %}
     </td>{% endfor %}
   </tr>
   {% endfor %}

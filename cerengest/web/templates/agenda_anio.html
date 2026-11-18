@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_agenda_evento.html" import leyenda %}
+{% block titulo %}Agenda · {{ anio }}{% endblock %}
+{% block contenido %}
+<h1>Agenda · {{ anio }}</h1>
+{% include "_agenda_cabecera.html" %}
+<p class="sub no-imprimir">Cada día dice cuántas cosas tiene (al pasar el ratón, cuáles); pulsa un día para verlo.</p>
+<div class="anio-agenda">
+  {% for primero, semanas in meses %}
+  <section class="mes-pequeno">
+    <h2><a href="{{ url_for('agenda_pantalla', vista='mes', fecha=primero.isoformat()) }}">{{ MESES[primero.month - 1] | capitalize }}</a></h2>
+    <table>
+      <tr>{% for d in DIAS %}<th>{{ d[:1] | upper }}</th>{% endfor %}</tr>
+      {% for semana in semanas %}
+      <tr>{% for d in semana %}
+        {% if d.month != primero.month %}<td></td>
+        {% else %}{% set evs = dias[d.isoformat()] %}{% set festivo = evs | selectattr('clase', 'equalto', 'festivo') | list %}
+        {% set otros = evs | rejectattr('clase', 'equalto', 'festivo') | list %}
+        <td class="{{ 'festivo' if festivo }}{{ ' finde' if d.weekday() >= 5 }}{{ ' hoy' if d == hoy }}{{ ' con-eventos' if otros }}">
+          <a href="{{ url_for('agenda_pantalla', vista='dia', fecha=d.isoformat()) }}"
+             title="{{ dia_largo(d) }}{% for ev in evs %} · {{ ev.titulo }}{% endfor %}">{{ d.day }}{% if otros %}<span class="cuenta">{{ otros | length }}</span>{% endif %}</a>
+        </td>{% endif %}
+      {% endfor %}</tr>
+      {% endfor %}
+    </table>
+  </section>
+  {% endfor %}
+</div>
+{{ leyenda() }}
+{% endblock %}

@@ -399,6 +399,7 @@ def _anotaciones(con, desde: date, hasta: date, ctx: Contexto, *, anuladas: bool
 
 # --- Consulta ------------------------------------------------------------------------------------------
 
+VISTAS = ("semana", "semanas2", "semanas4", "mes", "trimestre", "anio", "lista", "dia")
 FILTROS_VACIOS = {"persona": "", "expediente": "", "clases": [], "solo_mio": False, "vista": "mes"}
 
 
@@ -469,7 +470,7 @@ def guardar_preferencias(con, usuario: str, filtros: dict) -> None:
     limpias = {**FILTROS_VACIOS, **{k: v for k, v in filtros.items() if k in FILTROS_VACIOS}}
     limpias["clases"] = [c for c in limpias["clases"] if c in CLASES]
     limpias["solo_mio"] = bool(limpias["solo_mio"])
-    if limpias["vista"] not in ("mes", "semana", "lista", "dia"):
+    if limpias["vista"] not in VISTAS:
         limpias["vista"] = "mes"
     texto = json.dumps(limpias, sort_keys=True, ensure_ascii=False)
     with transaccion(con):

@@ -17,7 +17,8 @@ from .. import personas as personas_mod
 from .. import usuarios as us
 from . import seguridad
 
-VISTAS = {"mes": "Mes", "semana": "Semana", "lista": "Lista", "dia": "Día"}
+VISTAS = {"semana": "Semana", "semanas2": "2 semanas", "semanas4": "4 semanas", "mes": "Mes", "trimestre": "Trimestre",
+          "anio": "Año", "lista": "Lista", "dia": "Día"}
 HORAS_SEMANA = list(range(8, 20))           # filas de la vista de semana: de 8 a 20
 MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
          "noviembre", "diciembre")
@@ -33,6 +34,21 @@ def _leer_fecha(texto: str | None, defecto: date) -> date:
 
 def _dia_largo(d: date) -> str:
     return f"{DIAS[d.weekday()]} {d.day} de {MESES[d.month - 1]} de {d.year}"
+
+
+def _semanas(lista, desde: date, hasta: date) -> list:
+    """Semanas de la rejilla (lunes a domingo) con quién está ausente en cada una."""
+    semanas = []
+    d = desde
+    while d <= hasta:
+        semana = [d + timedelta(days=i) for i in range(7)]
+        ausentes = []
+        for ev in lista:
+            if ev.clase == "ausencia" and ev.fecha <= semana[-1].isoformat() and ev.ultimo_dia >= d.isoformat()                     and ev.titulo not in ausentes:
+                ausentes.append(ev.titulo)
+        semanas.append((semana, ausentes))
+        d += timedelta(days=7)
+    return semanas
 
 
 def registrar(app, con, ejecutar, volver, carpeta_exportaciones=None):
@@ -90,27 +106,50 @@ def registrar(app, con, ejecutar, volver, carpeta_exportaciones=None):
         comun = dict(vista=vista, VISTAS=VISTAS, ref=ref, hoy=c.hoy, filtros=filtros,
                      gente=personas_mod.del_estudio(con), expedientes=_expedientes_visibles(),
                      puede_editar=c.puede("agenda", 2), MESES=MESES, DIAS=DIAS)
-        if vista == "mes":
-            primero = ref.replace(day=1)
-            ultimo = primero.replace(day=calendar.monthrange(ref.year, ref.month)[1])
+        if vista in ("mes", "semanas2", "semanas4", "trimestre"):
+            lunes_ref = ref - timedelta(days=ref.weekday())
+            mes = None
+            if vista == "mes":
+                primero = ref.replace(day=1)
+                ultimo = primero.replace(day=calendar.monthrange(ref.year, ref.month)[1])
+                anterior, siguiente, mes = (primero - timedelta(days=1)).replace(day=1), ultimo + timedelta(days=1), primero
+                titulo = f"{MESES[ref.month - 1].capitalize()} de {ref.year}"
+            elif vista == "trimestre":
+                t = (ref.month - 1) // 3
+                primero = date(ref.year, 3 * t + 1, 1)
+                ultimo = date(ref.year, 3 * t + 3, calendar.monthrange(ref.year, 3 * t + 3)[1])
+                anterior, siguiente = (primero - timedelta(days=1)).replace(day=1), ultimo + timedelta(days=1)
+                titulo = f"{t + 1}.º trimestre de {ref.year}"
+            else:
+                n = 2 if vista == "semanas2" else 4
+                primero, ultimo = lunes_ref, lunes_ref + timedelta(days=7 * n - 1)
+                anterior, siguiente = lunes_ref - timedelta(weeks=n), lunes_ref + timedelta(weeks=n)
+                titulo = f"{n} semanas desde el {primero.day} de {MESES[primero.month - 1]}"
             desde = primero - timedelta(days=primero.weekday())
             hasta = ultimo + timedelta(days=6 - ultimo.weekday())
             lista = agenda.eventos(con, desde, hasta, u, filtros, ctx=c)
+            return render_template("agenda_mes.html", semanas=_semanas(lista, desde, hasta),
+                                   dias=agenda.por_dia(lista, desde, hasta), mes=mes, primero=primero, ultimo=ultimo,
+                                   titulo=titulo, limite=2 if vista == "trimestre" else 4,
+                                   anterior=anterior, siguiente=siguiente, sin_fecha=agenda.hitos_sin_fecha(con, c),
+                                   **comun)
+        if vista == "anio":
+            desde, hasta = date(ref.year, 1, 1), date(ref.year, 12, 31)
+            lista = agenda.eventos(con, desde, hasta, u, filtros, ctx=c)
             dias = agenda.por_dia(lista, desde, hasta)
-            semanas = []
-            d = desde
-            while d <= hasta:
-                semana = [d + timedelta(days=i) for i in range(7)]
-                ausentes = []
-                for ev in lista:
-                    if ev.clase == "ausencia" and ev.fecha <= semana[-1].isoformat() and ev.ultimo_dia >= d.isoformat() \
-                            and ev.titulo not in ausentes:
-                        ausentes.append(ev.titulo)
-                semanas.append((semana, ausentes))
-                d += timedelta(days=7)
-            return render_template("agenda_mes.html", semanas=semanas, dias=dias, mes=primero,
-                                   anterior=(primero - timedelta(days=1)).replace(day=1), siguiente=ultimo + timedelta(days=1),
-                                   sin_fecha=agenda.hitos_sin_fecha(con, c), **comun)
+            meses = []
+            for m in range(1, 13):
+                primero = date(ref.year, m, 1)
+                ultimo = primero.replace(day=calendar.monthrange(ref.year, m)[1])
+                inicio = primero - timedelta(days=primero.weekday())
+                semanas = []
+                d = inicio
+                while d <= ultimo:
+                    semanas.append([d + timedelta(days=i) for i in range(7)])
+                    d += timedelta(days=7)
+                meses.append((primero, semanas))
+            return render_template("agenda_anio.html", meses=meses, dias=dias, anio=ref.year,
+                                   anterior=date(ref.year - 1, 1, 1), siguiente=date(ref.year + 1, 1, 1), **comun)
         if vista == "semana":
             lunes = ref - timedelta(days=ref.weekday())
             domingo = lunes + timedelta(days=6)

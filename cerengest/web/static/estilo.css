@@ -232,6 +232,18 @@ table.superficies select[data-solo-rehabilitacion][hidden], table.superficies .c
 .dia-lista { font-size: 15px; margin: 14px 0 4px; }
 .cambiar-fecha { margin: 4px 0 2px; }
 a.boton { border: 1px solid var(--borde); border-radius: 6px; padding: 4px 10px; background: var(--panel); }
+.agenda-mes.compacta td { height: 58px; }
+.anio-agenda { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.mes-pequeno { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 8px; }
+.mes-pequeno h2 { font-size: 14px; margin: 0 0 4px; }
+.mes-pequeno table { background: none; }
+.mes-pequeno th, .mes-pequeno td { padding: 1px; text-align: center; border: none; font-size: 12px; }
+.mes-pequeno td a { display: block; border-radius: 4px; color: var(--texto); }
+.mes-pequeno td.finde { background: var(--lateral); }
+.mes-pequeno td.festivo { background: var(--aviso-fondo); }
+.mes-pequeno td.con-eventos a { background: var(--acento-fondo); font-weight: 600; }
+.mes-pequeno td.hoy a { outline: 2px solid var(--acento); }
+.mes-pequeno .cuenta { display: block; font-size: 9px; line-height: 1; color: var(--acento); }
 @media print {
   .lateral, .no-imprimir, .avisos-arriba, .banda-prueba { display: none !important; }
   .marco { display: block; }
