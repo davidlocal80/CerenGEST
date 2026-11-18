@@ -265,6 +265,40 @@ def registrar(app, con, ejecutar, volver):
         return Response(contenido, mimetype="message/rfc822", headers={
             "Content-Disposition": f'attachment; filename="{nombre}"', "Content-Security-Policy": "sandbox"})
 
+    # --- Previsión de tesorería e impuestos (P11) ---
+    @app.route("/contabilidad/prevision", methods=["GET", "POST"])
+    def contabilidad_prevision():
+        from .. import tesoreria
+
+        if request.method == "POST":
+            ejecutar(tesoreria.guardar_ajustes, con, request.form.get("colchon"), request.form.get("retiradas"),
+                     ok="Ajustes guardados.")
+            return volver()
+        hoy = date.today()
+        return render_template("prevision.html", p=tesoreria.prevision(con, hoy),
+                               impuestos=tesoreria.impuestos(con, hoy), socios=tesoreria.provision_socios(con, hoy),
+                               colchon_escrito=tesoreria.ajuste(con, "colchon_cent"))
+
+    # --- Presupuesto anual (P11) ---
+    @app.route("/contabilidad/presupuesto", methods=["GET", "POST"])
+    def contabilidad_presupuesto():
+        from .. import presupuesto_anual as pa
+
+        hoy = date.today()
+        try:
+            anio = int(request.values.get("anio") or hoy.year)
+        except ValueError:
+            abort(404)
+        if request.method == "POST":
+            if request.form.get("accion") == "proponer":
+                ejecutar(pa.proponer, con, anio, ok=f"Propuesto con lo real de {anio - 1}.")
+            else:
+                ejecutar(pa.guardar, con, anio, {k.split(":", 1)[1]: v for k, v in request.form.items()
+                                                 if k.startswith("importe:")}, ok="Presupuesto guardado.")
+            return volver()
+        return render_template("presupuesto_anual.html", r=pa.informe(con, anio, hoy), anio=anio,
+                               anios=range(hoy.year + 1, hoy.year - 5, -1))
+
     # --- Pagos a proveedores por transferencia (P11) ---
     @app.route("/contabilidad/pagos", methods=["GET", "POST"])
     def contabilidad_pagos():

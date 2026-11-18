@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block titulo %}Presupuesto {{ anio }}{% endblock %}
+{% block contenido %}
+<h1>Presupuesto anual</h1>
+<form class="fila" method="get" style="margin-bottom:8px">
+  <h2 style="margin:0">Año</h2>
+  <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select>
+  <span class="sub">{{ r.meses }} de 12 meses con datos. Proyección a fin de año: lo real más la media mensual por los meses que faltan.</span>
+</form>
+<form method="post" style="margin-bottom:12px"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="anio" value="{{ anio }}">
+  <button name="accion" value="proponer" data-confirmar="Se escribe como presupuesto de {{ anio }} lo real de {{ anio - 1 }} (lo que ya hubiera escrito se sustituye). ¿Seguir?">Proponer desde {{ anio - 1 }}</button>
+</form>
+
+<form method="post" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="anio" value="{{ anio }}">
+  {% for clase, titulo in (('ingresos', 'Ingresos'), ('gastos', 'Gastos')) %}
+  <h2 style="{{ 'margin-top:0' if loop.first }}">{{ titulo }}</h2>
+  <div class="tabla"><table>
+    <tr><th>Tipo</th><th class="num">Presupuesto</th><th class="num">Real a hoy</th><th class="num">Proyección</th><th class="num">Desviación</th></tr>
+    {% for f in r[clase] %}
+    <tr><td>{{ f.nombre }}</td>
+      <td class="num">{% if f.editable %}<input name="importe:{{ f.tipo }}" value="{{ (f.presupuesto / 100) | numero if f.presupuesto else '' }}" size="9" inputmode="decimal">{% endif %}</td>
+      <td class="num">{{ f.real | euros }}</td><td class="num">{{ f.proyeccion | euros }}</td>
+      <td class="num {{ 'sale' if (f.desviacion > 0 and clase == 'gastos') or (f.desviacion < 0 and clase == 'ingresos') }}">{{ f.desviacion | euros }}</td></tr>
+    {% else %}<tr><td colspan="5" class="sub">Nada todavía.</td></tr>{% endfor %}
+    {% set t = r.totales['gasto' if clase == 'gastos' else 'ingreso'] %}
+    <tr><th>Total</th><th class="num">{{ t.presupuesto | euros }}</th><th class="num">{{ t.real | euros }}</th>
+      <th class="num">{{ t.proyeccion | euros }}</th><th class="num">{{ t.desviacion | euros }}</th></tr>
+  </table></div>
+  {% endfor %}
+  <p class="sub">Resultado: presupuestado {{ r.resultado.presupuesto | euros }} · real a hoy {{ r.resultado.real | euros }}
+    · proyección {{ r.resultado.proyeccion | euros }}.</p>
+  {% if r.sin_presupuesto %}<details><summary>Añadir otros tipos ({{ r.sin_presupuesto | length }})</summary>
+    <div class="campos">{% for x in r.sin_presupuesto %}<label>{{ x.nombre }} <small class="sub">({{ 'ingreso' if x.clase == 'ingreso' else 'gasto' }})</small>
+      <input name="importe:{{ x.tipo }}" size="9" inputmode="decimal"></label>{% endfor %}</div></details>{% endif %}
+  <p><button class="primario">Guardar el presupuesto</button></p>
+</form>
+{% endblock %}

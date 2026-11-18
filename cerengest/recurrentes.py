@@ -78,11 +78,8 @@ def _periodicidad(meses: list[int]) -> int | None:
     return None
 
 
-def faltan(con, hoy: date | None = None) -> list[dict]:
-    """Facturas recurrentes que deberían haber llegado y no están apuntadas."""
-    hoy = hoy or date.today()
-    ignorados = {(f[0], f[1]) for f in con.execute("SELECT clave, periodo FROM avisos_ignorados")}
-    avisos = []
+def _series(con, hoy: date):
+    """Proveedores que facturan cada mes o trimestre: (clave, grupo, cada, día habitual, último mes, importe)."""
     for clave, g in _historial(con, hoy).items():
         recientes = [d for d in g["fechas"] if _mes(d) >= _mes(hoy) - VENTANA_MESES]
         cada = _periodicidad([_mes(d) for d in recientes])
@@ -93,9 +90,33 @@ def faltan(con, hoy: date | None = None) -> list[dict]:
         if estables < len(g["importes"]) * 0.7:
             continue           # importes muy distintos (visados, compras...): no es una factura periódica
         dia = int(median(d.day for d in recientes))
-        con_factura = {_mes(d) for d in g["fechas"]}
-        ultimo = max(con_factura)
-        importe = int(median(g["importes"]))
+        yield clave, g, cada, dia, max(_mes(d) for d in g["fechas"]), int(median(g["importes"]))
+
+
+def previstas(con, hoy: date, hasta: date) -> list[dict]:
+    """P11: las facturas periódicas que se esperan desde hoy hasta `hasta`, en su día habitual y por su importe
+    habitual (para la previsión de tesorería)."""
+    salida = []
+    for clave, g, cada, dia, ultimo, importe in _series(con, hoy):
+        n = ultimo + cada
+        while True:
+            anio, mes = _de_mes(n)
+            fecha = date(anio, mes, min(dia, 28))
+            if fecha > hasta:
+                break
+            if fecha >= hoy:
+                salida.append({"clave": clave, "proveedor": g["nombre"], "fecha": fecha, "importe": importe,
+                               "cada": "mensual" if cada == 1 else "trimestral"})
+            n += cada
+    return sorted(salida, key=lambda x: (x["fecha"], x["proveedor"]))
+
+
+def faltan(con, hoy: date | None = None) -> list[dict]:
+    """Facturas recurrentes que deberían haber llegado y no están apuntadas."""
+    hoy = hoy or date.today()
+    ignorados = {(f[0], f[1]) for f in con.execute("SELECT clave, periodo FROM avisos_ignorados")}
+    avisos = []
+    for clave, g, cada, dia, ultimo, importe in _series(con, hoy):
         # Periodos esperados después de la última factura, hasta hoy.
         n = ultimo + cada
         while n <= _mes(hoy):

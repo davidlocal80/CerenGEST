@@ -150,6 +150,8 @@ AREAS = [
         ("Bancos: importar y apuntar", "bancos_pantalla", ("bancos",), ""),
         ("Remesas de cobro", "contabilidad_remesas", ("contabilidad_remesas",), ""),
         ("Pagos pendientes", "contabilidad_pagos", ("contabilidad_pagos",), ""),
+        ("Previsión de tesorería", "contabilidad_prevision", ("contabilidad_prevision",), ""),
+        ("Presupuesto anual", "contabilidad_presupuesto", ("contabilidad_presupuesto",), ""),
         ("Modelos de impuestos", "modelos_pantalla", ("modelo",), ""),
     ]),
     ("Configuración", [
@@ -392,6 +394,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
             vencidas = [p for p in cobros.pendientes_con_vencimiento(con) if p["dias"] > 0]
             resumen.update(vencidas=len(vencidas), vencido=sum(p["pendiente"] for p in vencidas))
+            from .. import tesoreria    # P11: saldo previsto, impuestos cercanos y pagos vencidos
+
+            resumen["avisos_tesoreria"] = tesoreria.avisos(con)
         socio = us.es_socio(con, usuario)
         return render_template("inicio.html", resumen=resumen, recientes=recientes,
                                recuperacion=bool(estado.get("recuperacion")) and socio,

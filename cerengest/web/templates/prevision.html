@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block titulo %}Previsión de tesorería{% endblock %}
+{% block contenido %}
+<h1>Previsión de tesorería</h1>
+<p class="aviso">Es una estimación: cobros según el vencimiento de cada factura y la fecha prevista de los hitos; pagos
+  según su vencimiento, las facturas que llegan cada mes o trimestre, las retiradas habituales de los socios y los
+  impuestos calculados a hoy. Lo vencido sin cobrar o pagar cuenta en la semana actual y va marcado como dudoso.</p>
+
+<div class="rejilla" style="margin-bottom:12px">
+  <div class="cifra"><div class="et">Bancos hoy</div><div class="val">{{ p.saldo | euros }}</div></div>
+  <div class="cifra"><div class="et">Saldo mínimo previsto</div><div class="val {{ 'negativo' if p.bajo_colchon }}">{{ p.minimo | euros }}</div>
+    <div class="et">hacia el {{ p.fecha_minimo | fecha }}</div></div>
+  <div class="cifra"><div class="et">Colchón</div><div class="val">{{ p.colchon | euros }}</div>
+    <div class="et">{{ 'por debajo: ojo' if p.bajo_colchon else 'por encima' }}</div></div>
+</div>
+
+{% macro tabla(filas, titulo) %}
+<h2>{{ titulo }}</h2>
+<div class="tabla"><table>
+  <tr><th>Desde</th><th>Hasta</th><th class="num">Entra</th><th class="num">Sale</th><th class="num">Saldo previsto</th><th>Detalle</th></tr>
+  {% for f in filas %}
+  <tr><td>{{ f.desde | fecha }}</td><td>{{ f.hasta | fecha }}</td>
+    <td class="num">{{ f.entradas | euros if f.entradas }}</td><td class="num sale">{{ f.salidas | euros if f.salidas }}</td>
+    <td class="num {{ 'sale' if f.saldo < p.colchon }}"><strong>{{ f.saldo | euros }}</strong></td>
+    <td>{% if f.lineas %}<details><summary>{{ f.lineas | length }} movimiento{{ 's' if f.lineas | length > 1 }}</summary>
+      {% for l in f.lineas %}<div class="fila-pend sub"><span>{{ l.fecha | fecha }} · {{ l.grupo }}: {{ l.concepto }}{% if l.dudosa %} <em>(dudoso)</em>{% endif %}</span>
+        <span class="{{ 'sale' if l.clase == 'salida' }}">{{ '−' if l.clase == 'salida' }}{{ l.importe | euros }}</span></div>{% endfor %}
+    </details>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% endmacro %}
+{{ tabla(p.semanas, "Próximas 12 semanas") }}
+{{ tabla(p.meses, "Próximos 6 meses") }}
+
+<div class="dos" style="margin-top:12px">
+  <div class="panel">
+    <h2 style="margin-top:0">Impuestos</h2>
+    <div class="tabla"><table>
+      <tr><th>Modelo</th><th>Hasta el</th><th class="num">A pagar</th></tr>
+      {% for i in impuestos %}
+      <tr><td>{{ i.texto }}</td><td>{{ i.limite | fecha }}{% if i.vencido %} <span class="etiqueta rechazado">fuera de plazo</span>{% endif %}</td>
+        <td class="num">{{ i.importe | euros if not i.informativo else '—' }}</td></tr>
+      {% else %}<tr><td colspan="3" class="sub">Nada pendiente.</td></tr>{% endfor %}
+    </table></div>
+    <h3>Provisión de los socios (20 % del beneficio)</h3>
+    <p class="sub">Lo que CEREN les paga, por el acuerdo entre socios, a cuenta de lo que pagaría una sociedad. Solo
+      información: no genera asientos.</p>
+    <div class="tabla"><table>
+      <tr><th>Socio</th><th class="num">Rendimiento del año</th><th class="num">20 %</th><th class="num">Ya cobrado</th><th class="num">Falta</th></tr>
+      {% for s in socios %}<tr><td>{{ s.socio }}</td><td class="num">{{ s.rendimiento | euros }}</td><td class="num">{{ s.provision | euros }}</td>
+        <td class="num">{{ s.cobrado | euros }}</td><td class="num"><strong>{{ s.falta | euros }}</strong></td></tr>
+      {% else %}<tr><td colspan="5" class="sub">Sin socios.</td></tr>{% endfor %}
+    </table></div>
+  </div>
+  <form method="post" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h2 style="margin-top:0">Ajustes</h2>
+    <div class="campos">
+      <label>Colchón mínimo (€)<input name="colchon" value="{{ (colchon_escrito / 100) | numero if colchon_escrito is not none else '' }}" placeholder="3.000" inputmode="decimal">
+        <small class="sub">vacío: 3.000 €</small></label>
+      <label>Retiradas de los socios al mes (€)<input name="retiradas" value="{{ (p.retiradas_mes / 100) | numero if p.retiradas_escritas else '' }}" placeholder="{{ (p.retiradas_media / 100) | numero }}" inputmode="decimal">
+        <small class="sub">vacío: la media de los últimos 6 meses ({{ p.retiradas_media | euros }})</small></label>
+    </div>
+    <p><button>Guardar</button></p>
+  </form>
+</div>
+{% endblock %}

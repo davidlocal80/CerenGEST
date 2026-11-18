@@ -1652,6 +1652,25 @@ CREATE TABLE reclamacion_plantillas (
 """
 
 
+# P11: tesorería y presupuesto anual. Ajustes de la previsión (colchón, retiradas habituales de los socios) y el
+# presupuesto de cada año por tipo de gasto o de ingreso (id fijo «año:tipo», igual en todos los equipos).
+_M49 = """
+CREATE TABLE tesoreria_ajustes (
+    clave       TEXT PRIMARY KEY CHECK (clave IN ('colchon_cent', 'retiradas_mes_cent')),
+    valor       INTEGER,
+    modificado  TEXT NOT NULL
+);
+CREATE TABLE presupuesto_anual (
+    id            TEXT PRIMARY KEY,               -- «2027:628»
+    anio          INTEGER NOT NULL,
+    tipo          TEXT NOT NULL,                  -- cuenta del tipo de gasto o de ingreso (628, 705…)
+    importe_cent  INTEGER NOT NULL,
+    modificado    TEXT NOT NULL,
+    UNIQUE (anio, tipo)
+);
+"""
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1702,6 +1721,7 @@ MIGRACIONES = [
     (_M46, _semillas_m46),
     (_M47, None),
     (_M48, None),
+    (_M49, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
