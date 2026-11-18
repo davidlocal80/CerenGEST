@@ -1212,3 +1212,49 @@ anotaciones (3), pantallas, cambios de fecha, ausencias, avisos, impresión y `.
   estilos); la agenda en la copia de un colaborador con dos PC y Dropbox de verdad (probada con tres equipos en
   carpetas de prueba). La prueba de P6 `test_periodos_de_acceso` falló una vez por coincidir en el mismo milisegundo
   (no es de P17; anotada en «Ideas para después» de la fase).
+
+### P17: respuestas de David y cambios (18/11/2026, noche)
+
+- **Vacaciones:** sin visto bueno (como estaba).
+- **Vistas:** semana (con horas), 2 semanas, 4 semanas, mes, trimestre (rejilla de semanas, 2 líneas por día) y año
+  (12 meses pequeños con el número de cosas de cada día), además de lista y día.
+- **Nota del día:** personal, con «Compartirla con el resto del estudio»; las compartidas salen en el día de los
+  demás usuarios con agenda (no en la copia de un colaborador, porque van en `mod:agenda`). **M42:**
+  `agenda_notas_dia.compartida` y `agenda_calendario_fiscal.domiciliacion` (M42 se amplió en la misma sesión, antes
+  de usarse en ninguna base real; la siguiente libre es M43).
+- **Fechas de impuestos:** comprobadas en el calendario del contribuyente de 2026 de la sede de la AEAT (303, 111 y
+  349 el 20 de abril, julio y octubre; 4T de 2025: 303 y 349 el 30 de enero, 111 el 20; 390 el 30 de enero; 190 y 184
+  el 2 de febrero y 347 el 2 de marzo, por caer en sábado). Las de partida dan esas mismas fechas; una prueba las
+  fija. El calendario de 2027 aún no está publicado. Nuevo: **último día para domiciliar** el 303 y el 111 (el 15 del
+  mes; 4T: 25 de enero el 303 y 15 el 111, regla general de la sede; en 2026 la sede dio el 27 para el 303, que se
+  escribe a mano en «Calendario de impuestos»).
+- **Google Calendar (elegido por David: «Conexión con Google», en lugar de un archivo por enlace):**
+  `agenda_google.py` pone la agenda de cada usuario en un calendario «CerenGEST» de su cuenta, de un solo sentido.
+  - Servicio externo nuevo, aprobado por David. Permiso mínimo `calendar.app.created` (solo calendarios que crea
+    CerenGEST). OAuth de aplicación de escritorio con PKCE y vuelta a `http://127.0.0.1:<puerto>/agenda/google/vuelta`;
+    la vuelta (GET) no guarda nada: se termina con un botón.
+  - Cliente de Google (id y secreto) por equipo y permiso de cada usuario por entidad, en el almacén de Windows. Lo
+    enviado (huella por evento) y las opciones, en `equipo.json` (sección «google»): nada en la base ni en Dropbox.
+  - Qué sale: lo que el usuario ve (de partida «solo lo mío»), de hace 30 días a un año: título, fechas, horas, clase
+    y código del expediente; lugar y notas solo si se marca. Sale sin el cifrado de CerenGEST, con aviso al conectar.
+  - **Cuándo (excepción a «nada sale sin pedirlo en ese momento», por la elección de David):** «Enviar ahora» y, si
+    el usuario lo deja marcado (de partida sí), un hilo que cada 5 minutos, y tras cada cambio, manda solo lo
+    cambiado mientras CerenGEST está abierto en ese equipo.
+  - Recordatorios de Google por evento: 30 minutos antes (ajustable) en lo que tiene hora; el día anterior a las 9:00
+    en lo de todo el día; más los días de «avisar antes». Festivos, fin previsto, lo hecho y las ausencias de otros,
+    sin aviso. Lo que se quita de la agenda se borra de Google; lo pasado (más de 30 días) se deja.
+  - El archivo `.ics` sigue para quien no quiera conectar.
+- Pruebas nuevas: `test_agenda_google` (con un Google de mentira, sin red: conexión, estado de un solo uso, envío solo
+  de lo cambiado, borrado, privado y detalles, token renovado, calendario borrado en Google, envío automático,
+  desconectar, pantallas), fechas de la AEAT y domiciliación en `test_agenda_fuentes`, M42 y nota compartida en
+  `test_agenda`.
+- **No verificado:** la conexión con una cuenta de Google de verdad (hace falta el cliente del proyecto de Google
+  Cloud de David). Para probarlo: Agenda → Google Calendar, seguir los pasos de la pantalla, conectar, y ver el
+  calendario «CerenGEST» en Google y un recordatorio en el móvil.
+- **Arreglo de P6 encontrado al probar la agenda en la copia del colaborador:** el reenvío «desde el estado» partía
+  cada fila en un cambio por sello; si una fila se había cambiado después de crearla (un expediente: su
+  «modificado»), el primer cambio llegaba sin esa columna obligatoria y la copia del colaborador no podía crear la
+  fila (fallaba a veces, según el orden). Ahora el primer cambio de cada fila reenviada lleva la fila entera
+  (`sync_reenvio._eventos_fila`); los siguientes dejan cada campo con su sello. Prueba nueva
+  `test_expediente_cambiado_antes_de_darselo`.
+- Pruebas: 755 en la suite completa.

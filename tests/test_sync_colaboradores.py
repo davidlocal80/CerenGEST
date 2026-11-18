@@ -437,3 +437,13 @@ def test_agenda_en_la_copia_del_colaborador(esc):
     esc.todos()
     assert c.execute("SELECT titulo, fecha FROM agenda_eventos").fetchone()[:] == ("Visita con Carla (cambiada)",
                                                                                    "2026-06-15")
+
+
+def test_expediente_cambiado_antes_de_darselo(esc):
+    """P6 (encontrado en P17): el reenvío de una fila cuyos campos tienen sellos distintos la crea entera en C."""
+    exp.cambiar_planificacion(esc.a, esc.e1, fecha_entrega="2026-06-12")     # «modificado» con un sello más nuevo
+    esc.sinc(esc.a)
+    c = esc.aprobar_y_crear()
+    esc.todos()
+    fila = c.execute("SELECT codigo, fecha_entrega, modificado FROM expedientes").fetchone()
+    assert fila["codigo"] == "E26_001" and fila["fecha_entrega"] == "2026-06-12" and fila["modificado"]

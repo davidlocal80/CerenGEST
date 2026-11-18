@@ -55,8 +55,13 @@ def _eventos_fila(con, tabla: str, pk: dict, fila: dict | None, cache: dict) -> 
             sello = HLC_INICIAL
         por_sello.setdefault(sello, {})[columna] = valor
     eventos = []
-    for sello, valores in sorted(por_sello.items()):
+    for n, (sello, valores) in enumerate(sorted(por_sello.items())):
         disp, usr = _usuario_de(con, sello, cache)
+        if n == 0 and len(por_sello) > 1:
+            # El primero lleva la fila entera: si el destino aún no la tiene, la crea con todas sus columnas
+            # obligatorias (p. ej. un expediente cambiado después de crearlo: su «modificado» lleva un sello más
+            # nuevo). Los siguientes, con su sello, dejan cada campo con el suyo («gana el más reciente»).
+            valores = {c: v for c, v in fila.items() if c in versiones or not versiones}
         eventos.append({"tabla": tabla, "op": "upsert", "pk": pk, "valores": valores, "hlc": sello, "id": nuevo_id(),
                         "disp": disp, "usr": usr})
     return eventos

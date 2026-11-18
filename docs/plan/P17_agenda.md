@@ -271,6 +271,11 @@ aparte, no en el calendario. P11 usa esta misma fecha para la previsión de teso
 
 ## Pendiente de confirmar (valor por defecto entre paréntesis)
 
+Respondido por David el 18/11/2026 (ver `docs/decisiones.md`, «P17: respuestas de David y cambios»): vacaciones sin
+visto bueno; vistas de semana, 2 y 4 semanas, mes, trimestre y año; agenda en Google Calendar (que hace los
+recordatorios); nota del día personal que se puede compartir; fechas de impuestos de la sede de la AEAT.
+
+
 - ¿Las vacaciones necesitan visto bueno de un socio? (No: cada uno apunta las suyas y los socios las ven.)
 - ¿Horario de la vista de semana? (De 8 a 20, de lunes a domingo, con sábado y domingo estrechos.)
 - ¿Calendario «CerenGEST» en Outlook, además del archivo `.ics`? (No, hasta que David lo pida.)
@@ -292,7 +297,6 @@ Si la fuente es de un expediente, su tabla va en `exp:<id>:<módulo>` y la ve ta
 
 ## Ideas para después
 
-- Calendario «CerenGEST» en Outlook clásico (de un solo sentido), si David lo pide; hoy solo el archivo `.ics`.
-- Visto bueno de un socio a las vacaciones, si David lo quiere (hoy cada uno apunta las suyas).
+- Calendario «CerenGEST» en Outlook clásico, si David lo pide (hoy: Google Calendar y el archivo `.ics`).
 - Corregir la prueba de P6 `test_periodos_de_acceso`, que falla de vez en cuando si el cambio de permisos cae en el
   mismo milisegundo que el momento «antes» que toma la prueba (no es de P17; pasa sola y repetida).
