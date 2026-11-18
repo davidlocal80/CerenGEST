@@ -152,7 +152,7 @@ AREAS = [
     ("Configuración", [
         ("Datos del estudio", "estudio", ("estudio", "categorias", "procedencias"), ""),
         ("Calculadora y tarifas anuales", "calculadora_config", ("calculadora",), ""),
-        ("Bancos y socios", "contabilidad_bolsas", ("contabilidad_bolsas",), ""),
+        ("Plan de cuentas", "contabilidad_bolsas", ("contabilidad_bolsas",), ""),
         ("Personas del estudio", "personas_estudio", ("personas", "tecnico", "equipo"), ""),
         ("Costes de obras", "costes_obras", ("costes_obras",), ""),
         ("Este equipo (carpetas)", "este_equipo", ("este_equipo",), ""),

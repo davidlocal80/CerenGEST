@@ -1,0 +1,344 @@
+codigo;nombre;tipo
+100;Capital social;patrimonio
+101;Fondo social;patrimonio
+102;Capital;patrimonio
+103;Socios por desembolsos no exigidos;patrimonio
+104;Socios por aportaciones no dinerarias pendientes;patrimonio
+108;Acciones o participaciones propias en situaciones especiales;patrimonio
+109;Acciones o participaciones propias para reducción de capital;patrimonio
+110;Prima de emisión o asunción;patrimonio
+112;Reserva legal;patrimonio
+113;Reservas voluntarias;patrimonio
+114;Reservas especiales;patrimonio
+118;Aportaciones de socios o propietarios;patrimonio
+119;Diferencias por ajuste del capital a euros;patrimonio
+120;Remanente;patrimonio
+121;Resultados negativos de ejercicios anteriores;patrimonio
+129;Resultado del ejercicio;patrimonio
+130;Subvenciones oficiales de capital;patrimonio
+131;Donaciones y legados de capital;patrimonio
+132;Otras subvenciones, donaciones y legados;patrimonio
+141;Provisión para impuestos;pasivo
+142;Provisión para otras responsabilidades;pasivo
+143;Provisión por desmantelamiento, retiro o rehabilitación del inmovilizado;pasivo
+145;Provisión para actuaciones medioambientales;pasivo
+150;Acciones o participaciones a largo plazo consideradas como pasivos financieros;pasivo
+153;Desembolsos no exigidos por acciones o participaciones consideradas como pasivos financieros;pasivo
+154;Aportaciones no dinerarias pendientes por acciones o participaciones consideradas como pasivos financieros;pasivo
+160;Deudas a largo plazo con entidades de crédito vinculadas;pasivo
+161;Proveedores de inmovilizado a largo plazo, partes vinculadas;pasivo
+162;Acreedores por arrendamiento financiero a largo plazo, partes vinculadas;pasivo
+163;Otras deudas a largo plazo con partes vinculadas;pasivo
+170;Deudas a largo plazo con entidades de crédito;pasivo
+171;Deudas a largo plazo;pasivo
+172;Deudas a largo plazo transformables en subvenciones, donaciones y legados;pasivo
+173;Proveedores de inmovilizado a largo plazo;pasivo
+174;Acreedores por arrendamiento financiero a largo plazo;pasivo
+175;Efectos a pagar a largo plazo;pasivo
+176;Pasivos por derivados financieros a largo plazo;pasivo
+177;Obligaciones y bonos;pasivo
+179;Deudas representadas en otros valores negociables;pasivo
+180;Fianzas recibidas a largo plazo;pasivo
+181;Anticipos recibidos por ventas o prestaciones de servicios a largo plazo;pasivo
+185;Depósitos recibidos a largo plazo;pasivo
+190;Acciones o participaciones emitidas;patrimonio
+192;Suscriptores de acciones;patrimonio
+194;Capital emitido pendiente de inscripción;patrimonio
+195;Acciones o participaciones emitidas consideradas como pasivos financieros;pasivo
+197;Suscriptores de acciones consideradas como pasivos financieros;pasivo
+199;Acciones o participaciones emitidas consideradas como pasivos financieros pendientes de inscripción;pasivo
+200;Investigación;activo
+201;Desarrollo;activo
+202;Concesiones administrativas;activo
+203;Propiedad industrial;activo
+205;Derechos de traspaso;activo
+206;Aplicaciones informáticas;activo
+209;Anticipos para inmovilizaciones intangibles;activo
+210;Terrenos y bienes naturales;activo
+211;Construcciones;activo
+212;Instalaciones técnicas;activo
+213;Maquinaria;activo
+214;Utillaje;activo
+215;Otras instalaciones;activo
+216;Mobiliario;activo
+217;Equipos para procesos de información;activo
+218;Elementos de transporte;activo
+219;Otro inmovilizado material;activo
+220;Inversiones en terrenos y bienes naturales;activo
+221;Inversiones en construcciones;activo
+230;Adaptación de terrenos y bienes naturales;activo
+231;Construcciones en curso;activo
+232;Instalaciones técnicas en montaje;activo
+233;Maquinaria en montaje;activo
+237;Equipos para procesos de información en montaje;activo
+239;Anticipos para inmovilizaciones materiales;activo
+240;Participaciones a largo plazo en partes vinculadas;activo
+241;Valores representativos de deuda a largo plazo de partes vinculadas;activo
+242;Créditos a largo plazo a partes vinculadas;activo
+249;Desembolsos pendientes sobre participaciones a largo plazo en partes vinculadas;activo
+250;Inversiones financieras a largo plazo en instrumentos de patrimonio;activo
+251;Valores representativos de deuda a largo plazo;activo
+252;Créditos a largo plazo;activo
+253;Créditos a largo plazo por enajenación de inmovilizado;activo
+254;Créditos a largo plazo al personal;activo
+255;Activos por derivados financieros a largo plazo;activo
+258;Imposiciones a largo plazo;activo
+259;Desembolsos pendientes sobre participaciones en el patrimonio neto a largo plazo;activo
+260;Fianzas constituidas a largo plazo;activo
+265;Depósitos constituidos a largo plazo;activo
+280;Amortización acumulada del inmovilizado intangible;activo
+281;Amortización acumulada del inmovilizado material;activo
+282;Amortización acumulada de las inversiones inmobiliarias;activo
+290;Deterioro de valor del inmovilizado intangible;activo
+291;Deterioro de valor del inmovilizado material;activo
+292;Deterioro de valor de las inversiones inmobiliarias;activo
+293;Deterioro de valor de participaciones a largo plazo en partes vinculadas;activo
+294;Deterioro de valor de valores representativos de deuda a largo plazo de partes vinculadas;activo
+295;Deterioro de valor de créditos a largo plazo a partes vinculadas;activo
+297;Deterioro de valor de valores representativos de deuda a largo plazo;activo
+298;Deterioro de valor de créditos a largo plazo;activo
+300;Mercaderías;activo
+310;Materias primas;activo
+320;Otros aprovisionamientos;activo
+330;Productos en curso;activo
+340;Productos semiterminados;activo
+350;Productos terminados;activo
+360;Subproductos, residuos y materiales recuperados;activo
+390;Deterioro de valor de las mercaderías;activo
+391;Deterioro de valor de las materias primas;activo
+392;Deterioro de valor de otros aprovisionamientos;activo
+393;Deterioro de valor de los productos en curso;activo
+394;Deterioro de valor de los productos semiterminados;activo
+395;Deterioro de valor de los productos terminados;activo
+396;Deterioro de valor de los subproductos, residuos y materiales recuperados;activo
+400;Proveedores;pasivo
+401;Proveedores, efectos comerciales a pagar;pasivo
+403;Proveedores, empresas del grupo;pasivo
+404;Proveedores, empresas asociadas;pasivo
+405;Proveedores, otras partes vinculadas;pasivo
+406;Envases y embalajes a devolver a proveedores;pasivo
+407;Anticipos a proveedores;activo
+410;Acreedores por prestaciones de servicios;pasivo
+411;Acreedores, efectos comerciales a pagar;pasivo
+419;Acreedores por operaciones en común;pasivo
+430;Clientes;activo
+431;Clientes, efectos comerciales a cobrar;activo
+432;Clientes, operaciones de «factoring»;activo
+433;Clientes, empresas del grupo;activo
+434;Clientes, empresas asociadas;activo
+435;Clientes, otras partes vinculadas;activo
+436;Clientes de dudoso cobro;activo
+437;Envases y embalajes a devolver por clientes;activo
+438;Anticipos de clientes;pasivo
+440;Deudores;activo
+441;Deudores, efectos comerciales a cobrar;activo
+446;Deudores de dudoso cobro;activo
+449;Deudores por operaciones en común;activo
+460;Anticipos de remuneraciones;activo
+465;Remuneraciones pendientes de pago;pasivo
+466;Remuneraciones mediante sistemas de aportación definida pendientes de pago;pasivo
+470;Hacienda Pública, deudora por diversos conceptos;activo
+471;Organismos de la Seguridad Social, deudores;activo
+472;Hacienda Pública, IVA soportado;activo
+473;Hacienda Pública, retenciones y pagos a cuenta;activo
+474;Activos por impuesto diferido;activo
+475;Hacienda Pública, acreedora por conceptos fiscales;pasivo
+476;Organismos de la Seguridad Social, acreedores;pasivo
+477;Hacienda Pública, IVA repercutido;pasivo
+479;Pasivos por diferencias temporarias imponibles;pasivo
+480;Gastos anticipados;activo
+485;Ingresos anticipados;pasivo
+490;Deterioro de valor de créditos por operaciones comerciales;activo
+493;Deterioro de valor de créditos por operaciones comerciales con partes vinculadas;activo
+499;Provisiones por operaciones comerciales;pasivo
+500;Obligaciones y bonos a corto plazo;pasivo
+502;Acciones o participaciones a corto plazo consideradas como pasivos financieros;pasivo
+505;Deudas representadas en otros valores negociables a corto plazo;pasivo
+506;Intereses a corto plazo de empréstitos y otras emisiones análogas;pasivo
+507;Dividendos de acciones o participaciones consideradas como pasivos financieros;pasivo
+510;Deudas a corto plazo con entidades de crédito vinculadas;pasivo
+511;Proveedores de inmovilizado a corto plazo, partes vinculadas;pasivo
+512;Acreedores por arrendamiento financiero a corto plazo, partes vinculadas;pasivo
+513;Otras deudas a corto plazo con partes vinculadas;pasivo
+514;Intereses a corto plazo de deudas con partes vinculadas;pasivo
+520;Deudas a corto plazo con entidades de crédito;pasivo
+521;Deudas a corto plazo;pasivo
+522;Deudas a corto plazo transformables en subvenciones, donaciones y legados;pasivo
+523;Proveedores de inmovilizado a corto plazo;pasivo
+524;Acreedores por arrendamiento financiero a corto plazo;pasivo
+525;Efectos a pagar a corto plazo;pasivo
+526;Dividendo activo a pagar;pasivo
+527;Intereses a corto plazo de deudas con entidades de crédito;pasivo
+528;Intereses a corto plazo de deudas;pasivo
+529;Provisiones a corto plazo;pasivo
+530;Participaciones a corto plazo en partes vinculadas;activo
+531;Valores representativos de deuda a corto plazo de partes vinculadas;activo
+532;Créditos a corto plazo a partes vinculadas;activo
+533;Intereses a corto plazo de valores representativos de deuda de partes vinculadas;activo
+534;Intereses a corto plazo de créditos a partes vinculadas;activo
+535;Dividendo a cobrar de inversiones financieras en partes vinculadas;activo
+539;Desembolsos pendientes sobre participaciones a corto plazo en partes vinculadas;activo
+540;Inversiones financieras a corto plazo en instrumentos de patrimonio;activo
+541;Valores representativos de deuda a corto plazo;activo
+542;Créditos a corto plazo;activo
+543;Créditos a corto plazo por enajenación de inmovilizado;activo
+544;Créditos a corto plazo al personal;activo
+545;Dividendo a cobrar;activo
+546;Intereses a corto plazo de valores representativos de deudas;activo
+547;Intereses a corto plazo de créditos;activo
+548;Imposiciones a corto plazo;activo
+549;Desembolsos pendientes sobre participaciones en el patrimonio neto a corto plazo;activo
+550;Titular de la explotación;patrimonio
+551;Cuenta corriente con socios y administradores;activo
+552;Cuenta corriente con otras personas y entidades vinculadas;activo
+553;Cuentas corrientes en fusiones y escisiones;activo
+554;Cuenta corriente con uniones temporales de empresas y comunidades de bienes;activo
+555;Partidas pendientes de aplicación;activo
+556;Desembolsos exigidos sobre participaciones en el patrimonio neto;activo
+557;Dividendo activo a cuenta;patrimonio
+558;Socios por desembolsos exigidos;activo
+559;Derivados financieros a corto plazo;activo
+560;Fianzas recibidas a corto plazo;pasivo
+561;Depósitos recibidos a corto plazo;pasivo
+565;Fianzas constituidas a corto plazo;activo
+566;Depósitos constituidos a corto plazo;activo
+567;Intereses pagados por anticipado;activo
+568;Intereses cobrados por anticipado;pasivo
+569;Garantías financieras a corto plazo;pasivo
+570;Caja, euros;activo
+571;Caja, moneda extranjera;activo
+572;Bancos e instituciones de crédito c/c vista, euros;activo
+573;Bancos e instituciones de crédito c/c vista, moneda extranjera;activo
+574;Bancos e instituciones de crédito, cuentas de ahorro, euros;activo
+575;Bancos e instituciones de crédito, cuentas de ahorro, moneda extranjera;activo
+576;Inversiones a corto plazo de gran liquidez;activo
+580;Inmovilizado;activo
+581;Inversiones con personas y entidades vinculadas;activo
+582;Inversiones financieras;activo
+583;Existencias, deudores comerciales y otras cuentas a cobrar;activo
+584;Otros activos;activo
+585;Provisiones;pasivo
+586;Deudas con características especiales;pasivo
+587;Deudas con personas y entidades vinculadas;pasivo
+588;Acreedores comerciales y otras cuentas a pagar;pasivo
+589;Otros pasivos;pasivo
+593;Deterioro de valor de participaciones a corto plazo en partes vinculadas;activo
+594;Deterioro de valor de valores representativos de deuda a corto plazo de partes vinculadas;activo
+595;Deterioro de valor de créditos a corto plazo a partes vinculadas;activo
+597;Deterioro de valor de valores representativos de deuda a corto plazo;activo
+598;Deterioro de valor de créditos a corto plazo;activo
+599;Deterioro de valor de activos no corrientes mantenidos para la venta;activo
+600;Compras de mercaderías;gasto
+601;Compras de materias primas;gasto
+602;Compras de otros aprovisionamientos;gasto
+606;Descuentos sobre compras por pronto pago;gasto
+607;Trabajos realizados por otras empresas;gasto
+608;Devoluciones de compras y operaciones similares;gasto
+609;«Rappels» por compras;gasto
+610;Variación de existencias de mercaderías;gasto
+611;Variación de existencias de materias primas;gasto
+612;Variación de existencias de otros aprovisionamientos;gasto
+620;Gastos en investigación y desarrollo del ejercicio;gasto
+621;Arrendamientos y cánones;gasto
+622;Reparaciones y conservación;gasto
+623;Servicios de profesionales independientes;gasto
+624;Transportes;gasto
+625;Primas de seguros;gasto
+626;Servicios bancarios y similares;gasto
+627;Publicidad, propaganda y relaciones públicas;gasto
+628;Suministros;gasto
+629;Otros servicios;gasto
+630;Impuesto sobre beneficios;gasto
+631;Otros tributos;gasto
+633;Ajustes negativos en la imposición sobre beneficios;gasto
+634;Ajustes negativos en la imposición indirecta;gasto
+636;Devolución de impuestos;gasto
+638;Ajustes positivos en la imposición sobre beneficios;gasto
+639;Ajustes positivos en la imposición indirecta;gasto
+640;Sueldos y salarios;gasto
+641;Indemnizaciones;gasto
+642;Seguridad Social a cargo de la empresa;gasto
+643;Retribuciones a largo plazo mediante sistemas de aportación definida;gasto
+649;Otros gastos sociales;gasto
+650;Pérdidas de créditos comerciales incobrables;gasto
+651;Resultados de operaciones en común;gasto
+659;Otras pérdidas en gestión corriente;gasto
+660;Gastos financieros por actualización de provisiones;gasto
+661;Intereses de obligaciones y bonos;gasto
+662;Intereses de deudas;gasto
+663;Pérdidas por valoración de activos y pasivos financieros por su valor razonable;gasto
+664;Gastos por dividendos de acciones o participaciones consideradas como pasivos financieros;gasto
+665;Intereses por descuento de efectos y operaciones de «factoring»;gasto
+666;Pérdidas en participaciones y valores representativos de deuda;gasto
+667;Pérdidas de créditos no comerciales;gasto
+668;Diferencias negativas de cambio;gasto
+669;Otros gastos financieros;gasto
+670;Pérdidas procedentes del inmovilizado intangible;gasto
+671;Pérdidas procedentes del inmovilizado material;gasto
+672;Pérdidas procedentes de las inversiones inmobiliarias;gasto
+673;Pérdidas procedentes de participaciones a largo plazo en partes vinculadas;gasto
+675;Pérdidas por operaciones con obligaciones propias;gasto
+678;Gastos excepcionales;gasto
+680;Amortización del inmovilizado intangible;gasto
+681;Amortización del inmovilizado material;gasto
+682;Amortización de las inversiones inmobiliarias;gasto
+690;Pérdidas por deterioro del inmovilizado intangible;gasto
+691;Pérdidas por deterioro del inmovilizado material;gasto
+692;Pérdidas por deterioro de las inversiones inmobiliarias;gasto
+693;Pérdidas por deterioro de existencias;gasto
+694;Pérdidas por deterioro de créditos por operaciones comerciales;gasto
+695;Dotación a la provisión por operaciones comerciales;gasto
+696;Pérdidas por deterioro de participaciones y valores representativos de deuda a largo plazo;gasto
+697;Pérdidas por deterioro de créditos a largo plazo;gasto
+698;Pérdidas por deterioro de participaciones y valores representativos de deuda a corto plazo;gasto
+699;Pérdidas por deterioro de créditos a corto plazo;gasto
+700;Ventas de mercaderías;ingreso
+701;Ventas de productos terminados;ingreso
+702;Ventas de productos semiterminados;ingreso
+703;Ventas de subproductos y residuos;ingreso
+704;Ventas de envases y embalajes;ingreso
+705;Prestaciones de servicios;ingreso
+706;Descuentos sobre ventas por pronto pago;ingreso
+708;Devoluciones de ventas y operaciones similares;ingreso
+709;«Rappels» sobre ventas;ingreso
+710;Variación de existencias de productos en curso;ingreso
+711;Variación de existencias de productos semiterminados;ingreso
+712;Variación de existencias de productos terminados;ingreso
+713;Variación de existencias de subproductos, residuos y materiales recuperados;ingreso
+730;Trabajos realizados para el inmovilizado intangible;ingreso
+731;Trabajos realizados para el inmovilizado material;ingreso
+732;Trabajos realizados en inversiones inmobiliarias;ingreso
+733;Trabajos realizados para el inmovilizado material en curso;ingreso
+740;Subvenciones, donaciones y legados a la explotación;ingreso
+746;Subvenciones, donaciones y legados de capital transferidos al resultado del ejercicio;ingreso
+747;Otras subvenciones, donaciones y legados transferidos al resultado del ejercicio;ingreso
+751;Resultados de operaciones en común;ingreso
+752;Ingresos por arrendamientos;ingreso
+753;Ingresos de propiedad industrial cedida en explotación;ingreso
+754;Ingresos por comisiones;ingreso
+755;Ingresos por servicios al personal;ingreso
+759;Ingresos por servicios diversos;ingreso
+760;Ingresos de participaciones en instrumentos de patrimonio;ingreso
+761;Ingresos de valores representativos de deuda;ingreso
+762;Ingresos de créditos;ingreso
+763;Beneficios por valoración de activos y pasivos financieros por su valor razonable;ingreso
+766;Beneficios en participaciones y valores representativos de deuda;ingreso
+767;Ingresos de activos afectos y de derechos de reembolso relativos a retribuciones a largo plazo;ingreso
+768;Diferencias positivas de cambio;ingreso
+769;Otros ingresos financieros;ingreso
+770;Beneficios procedentes del inmovilizado intangible;ingreso
+771;Beneficios procedentes del inmovilizado material;ingreso
+772;Beneficios procedentes de las inversiones inmobiliarias;ingreso
+773;Beneficios procedentes de participaciones a largo plazo en partes vinculadas;ingreso
+775;Beneficios por operaciones con obligaciones propias;ingreso
+778;Ingresos excepcionales;ingreso
+790;Reversión del deterioro del inmovilizado intangible;ingreso
+791;Reversión del deterioro del inmovilizado material;ingreso
+792;Reversión del deterioro de las inversiones inmobiliarias;ingreso
+793;Reversión del deterioro de existencias;ingreso
+794;Reversión del deterioro de créditos por operaciones comerciales;ingreso
+795;Exceso de provisiones;ingreso
+796;Reversión del deterioro de participaciones y valores representativos de deuda a largo plazo;ingreso
+797;Reversión del deterioro de créditos a largo plazo;ingreso
+798;Reversión del deterioro de participaciones y valores representativos de deuda a corto plazo;ingreso
+799;Reversión del deterioro de créditos a corto plazo;ingreso

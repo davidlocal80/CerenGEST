@@ -1,9 +1,56 @@
 {% extends "base.html" %}
-{% block titulo %}Bancos y socios{% endblock %}
+{% block titulo %}Plan de cuentas{% endblock %}
 {% block contenido %}
-<h1>Bancos y socios</h1>
-<p class="sub">Las «bolsas» de la contabilidad. Cada banco y cada socio lleva su propia cuenta. Una bolsa desmarcada
-  deja de ofrecerse en los formularios, pero conserva sus movimientos.</p>
+<h1>Plan de cuentas</h1>
+<p class="sub">Las cuentas de la contabilidad en tres bloques: bancos y caja, socios y el resto, por grupos.
+  Los bancos y los socios son además «bolsas»: una bolsa desmarcada deja de ofrecerse en los formularios, pero conserva
+  sus movimientos.</p>
+<p class="aviso">Una comunidad de bienes en estimación directa simplificada no está obligada a llevar el Plan General
+  de Contabilidad. CerenGEST lo sigue (el de pymes) por decisión propia y porque es lo que espera la asesoría.</p>
+
+<form method="post" class="panel" id="bolsas">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <h2 style="margin-top:0">Bancos y caja</h2>
+  <div class="tabla"><table>
+    <tr><th>Nombre</th><th>Cuenta</th><th>En uso</th></tr>
+    {% for b in lista if b.clase == 'banco' %}
+    <tr><td><input name="nombre:{{ b.codigo }}" value="{{ b.nombre }}"></td><td class="sub">{{ b.cuentas | replace('|', ', ') }}</td>
+      <td><input type="checkbox" name="activa:{{ b.codigo }}" value="1" {{ 'checked' if b.activa }}></td></tr>
+    {% endfor %}
+  </table></div>
+
+  <h2>Socios</h2>
+  {% if participaciones.aviso %}<p class="aviso error">{{ participaciones.aviso }} La participación reparte entre los socios
+    los resultados, las retenciones y las amortizaciones.</p>{% endif %}
+  <div class="tabla"><table>
+    <tr><th>Nombre</th><th>Cuentas</th><th>Participación y datos fiscales</th><th>En uso</th></tr>
+    {% for b in lista if b.clase == 'socio' %}
+    <tr><td><input name="nombre:{{ b.codigo }}" value="{{ b.nombre }}"></td>
+      <td class="sub">{% for c in b.cuentas.split('|') %}{{ c }} · {{ 'cuenta corriente' if c.startswith('551') else 'resultado y retribución' }}<br>{% endfor %}
+        {% if b.cuenta_aportaciones %}{{ b.cuenta_aportaciones }} · aportaciones{% endif %}</td>
+      <td><input name="participacion:{{ b.codigo }}" value="{{ (b.participacion or '') | replace('.', ',') }}" size="5" inputmode="decimal"> %
+        <div class="fila" style="margin-top:4px"><input name="nif:{{ b.codigo }}" value="{{ b.nif or '' }}" placeholder="NIF" size="10">
+          <input name="nombre_fiscal:{{ b.codigo }}" value="{{ b.nombre_fiscal or '' }}" placeholder="Apellido1 Apellido2 Nombre" size="26"></div>
+        <div class="fila" style="margin-top:4px"><input name="domicilio:{{ b.codigo }}" value="{{ b.domicilio or '' }}" placeholder="Domicilio fiscal" size="26">
+          <input name="cp:{{ b.codigo }}" value="{{ b.cp or '' }}" placeholder="C.P." size="6" inputmode="numeric"></div>
+        <small class="sub">NIF, nombre completo y domicilio fiscal: para el 184 y los datos de su 130</small></td>
+      <td><input type="checkbox" name="activa:{{ b.codigo }}" value="1" {{ 'checked' if b.activa }}></td></tr>
+    {% else %}<tr><td colspan="4" class="sub">Sin socios.</td></tr>{% endfor %}
+  </table></div>
+
+  <details><summary>Nombres de las demás bolsas (clientes, proveedores, Hacienda, gastos, ingresos)</summary>
+    <div class="tabla"><table>
+      <tr><th>Nombre</th><th>Tipo</th><th>Cuentas</th><th>En uso</th></tr>
+      {% for b in lista if b.clase not in ('banco', 'socio') %}
+      <tr><td><input name="nombre:{{ b.codigo }}" value="{{ b.nombre }}"></td><td>{{ CLASES_BOLSA[b.clase] }}</td>
+        <td class="sub">{{ b.cuentas | replace('|', ', ') }}</td>
+        <td><input type="checkbox" name="activa:{{ b.codigo }}" value="1" {{ 'checked' if b.activa }}></td></tr>
+      {% endfor %}
+    </table></div>
+  </details>
+  <p><button class="primario">Guardar bancos y socios</button></p>
+</form>
+
 <div class="dos">
   <form method="post" class="panel fila">
     <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="banco">
@@ -15,24 +62,36 @@
     <label>Participación %<input name="participacion" inputmode="decimal" size="5" placeholder="50" required></label><button>Añadir</button>
   </form>
 </div>
-{% if participaciones.aviso %}<p class="aviso error">{{ participaciones.aviso }} La participación reparte entre los socios
-  los resultados, las retenciones y las amortizaciones.</p>{% endif %}
+
+<h2 id="cuentas">El resto de cuentas</h2>
+<form method="post" class="panel fila">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="subcuenta">
+  <label>Nueva subcuenta de<select name="padre" required><option value="">— elige la cuenta del plan —</option>
+    {% for g, nombre_g in GRUPOS_PGC.items() %}<optgroup label="{{ g }} · {{ nombre_g }}">
+      {% for codigo, c in PGC.items() if codigo[0] == g %}<option value="{{ codigo }}" {{ 'selected' if request.form.get('padre') == codigo }}>{{ codigo }} · {{ c.nombre }}</option>{% endfor %}
+    </optgroup>{% endfor %}</select></label>
+  <label>Nombre<input name="nombre_subcuenta" value="{{ request.form.get('nombre_subcuenta', '') }}" placeholder="Seguro del estudio, Préstamo ICO…" required></label>
+  <button>Añadir</button>
+  <small class="sub">Toma el siguiente código libre (6293, 6294…). Los bancos y los socios se añaden arriba.</small>
+</form>
+
 <form method="post" class="panel">
-  <input type="hidden" name="_token" value="{{ token }}">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="cuentas">
+  <p class="sub" style="margin-top:0">El nombre se puede cambiar siempre. Solo se puede dejar de usar una cuenta sin movimientos.</p>
+  {% for g in grupos %}
+  <h3>{{ g.grupo }} · {{ g.nombre }}</h3>
   <div class="tabla"><table>
-    <tr><th>Nombre</th><th>Tipo</th><th>Cuenta</th><th>Participación</th><th>En uso</th></tr>
-    {% for b in lista %}
-    <tr><td><input name="nombre:{{ b.codigo }}" value="{{ b.nombre }}"></td><td>{{ CLASES_BOLSA[b.clase] }}</td>
-      <td class="sub">{{ b.cuentas | replace('|', ', ') }}</td>
-      <td>{% if b.clase == 'socio' %}<input name="participacion:{{ b.codigo }}" value="{{ (b.participacion or '') | replace('.', ',') }}" size="5" inputmode="decimal"> %
-        <div class="fila" style="margin-top:4px"><input name="nif:{{ b.codigo }}" value="{{ b.nif or '' }}" placeholder="NIF" size="10">
-          <input name="nombre_fiscal:{{ b.codigo }}" value="{{ b.nombre_fiscal or '' }}" placeholder="Apellido1 Apellido2 Nombre" size="26"></div>
-        <div class="fila" style="margin-top:4px"><input name="domicilio:{{ b.codigo }}" value="{{ b.domicilio or '' }}" placeholder="Domicilio fiscal" size="26">
-          <input name="cp:{{ b.codigo }}" value="{{ b.cp or '' }}" placeholder="C.P." size="6" inputmode="numeric"></div>
-        <small class="sub">NIF, nombre completo y domicilio fiscal: para el 184 y los datos de su 130</small>{% endif %}</td>
-      <td><input type="checkbox" name="activa:{{ b.codigo }}" value="1" {{ 'checked' if b.activa }}></td></tr>
+    <tr><th>Cuenta</th><th>Nombre</th><th class="num">Movimientos</th><th class="num">Saldo</th><th>En uso</th></tr>
+    {% for c in g.cuentas %}
+    <tr><td>{{ c.codigo }}</td>
+      <td><input name="cuenta:{{ c.codigo }}" value="{{ c.nombre }}" size="40">
+        {% if c.pgc and c.codigo | length > 3 %}<br><small class="sub">dentro de {{ c.codigo[:3] }} · {{ c.pgc }}</small>{% endif %}</td>
+      <td class="num">{{ c.movimientos or '' }}</td><td class="num">{{ c.saldo | euros if c.movimientos }}</td>
+      <td>{% if c.movimientos and c.activa %}<input type="hidden" name="activa_cuenta:{{ c.codigo }}" value="1"><span class="sub">sí</span>
+        {% else %}<input type="checkbox" name="activa_cuenta:{{ c.codigo }}" value="1" {{ 'checked' if c.activa }}>{% endif %}</td></tr>
     {% endfor %}
   </table></div>
-  <p><button class="primario">Guardar cambios</button></p>
+  {% endfor %}
+  <p><button class="primario">Guardar las cuentas</button></p>
 </form>
 {% endblock %}

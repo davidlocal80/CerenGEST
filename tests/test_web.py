@@ -54,7 +54,7 @@ def test_todas_las_pantallas(cliente):
                 "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/calibracion", "/estudio", "/costes-obras", "/contabilidad/diario",
                 "/contabilidad/internacional", "/contabilidad/bancos", "/contabilidad/bancos?estado=",
                 "/contabilidad/iva?libro=recibidas", "/contabilidad/modelos", "/contabilidad/modelos/303/2026/2T",
-                "/contabilidad/modelos/111/2026/2T", "/contabilidad/modelos/349/2026/2T", "/contabilidad/modelos/390/2026/0A", "/contabilidad/modelos/190/2026/0A", "/contabilidad/modelos/184/2026/0A", "/contabilidad/modelos/347/2026/0A", "/contabilidad/bolsas",
+                "/contabilidad/modelos/111/2026/2T", "/contabilidad/modelos/349/2026/2T", "/contabilidad/modelos/390/2026/0A", "/contabilidad/modelos/190/2026/0A", "/contabilidad/modelos/184/2026/0A", "/contabilidad/modelos/347/2026/0A", "/contabilidad/bolsas", "/configuracion/plan-de-cuentas",
                 "/usuarios", "/usuarios/david", "/actividad", "/actividad?usuario=david&tabla=terceros", "/mi-contrasena",
                 "/sincronizacion", "/usuarios/equipos", "/copias", "/agenda", "/agenda?vista=semana",
                 "/agenda?vista=lista", "/agenda?vista=dia", "/agenda?vista=semanas2", "/agenda?vista=semanas4",

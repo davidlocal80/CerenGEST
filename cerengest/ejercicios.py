@@ -128,7 +128,7 @@ def preparar_cierre(con, anio: int, hoy: date | None = None) -> dict:
         aviso_part = op.participaciones(con)["aviso"]
         if aviso_part:
             bloqueos.append(f"No se puede repartir el resultado entre los socios. {aviso_part} "
-                            "Corrígelo en Configuración → Bancos y socios.")
+                            "Corrígelo en Configuración → Plan de cuentas.")
 
     # Lo que suele olvidarse antes de cerrar (no impide cerrar, pero hay que confirmarlo).
     amort = op.plan_amortizacion(con, anio)

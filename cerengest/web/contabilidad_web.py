@@ -11,6 +11,7 @@ from .. import ejercicios as ej
 from .. import facturas as fac
 from .. import informes_contables as inf
 from .. import operaciones as op
+from .. import plan_cuentas
 from .. import proformas as pf
 from ..documentos import MESES
 from ..terceros import DatoInvalido
@@ -177,7 +178,9 @@ def registrar(app, con, ejecutar, volver):
             expedientes=con.execute("SELECT id, codigo, titulo FROM expedientes ORDER BY codigo DESC").fetchall())
 
     @app.route("/contabilidad/bolsas", methods=["GET", "POST"])
+    @app.route("/configuracion/plan-de-cuentas", methods=["GET", "POST"])
     def contabilidad_bolsas():
+        """Plan de cuentas (P7): bancos y caja, socios y el resto de cuentas por grupos."""
         if request.method == "POST":
             accion = request.form.get("accion")
             if accion == "banco":
@@ -185,6 +188,15 @@ def registrar(app, con, ejecutar, volver):
             elif accion == "socio":
                 ejecutar(op.nuevo_socio, con, request.form.get("nombre", ""), request.form.get("participacion", ""),
                          ok="Socio añadido.")
+            elif accion == "subcuenta":
+                codigo, ok = ejecutar(plan_cuentas.alta_subcuenta, con, request.form.get("padre", ""),
+                                      request.form.get("nombre_subcuenta", ""), ok="Subcuenta añadida.")
+                if not ok:
+                    return _pantalla_plan()
+            elif accion == "cuentas":
+                cambios = {k.split(":", 1)[1]: (v, bool(request.form.get("activa_cuenta:" + k.split(":", 1)[1])))
+                           for k, v in request.form.items() if k.startswith("cuenta:")}
+                ejecutar(plan_cuentas.guardar, con, cambios, ok="Cuentas guardadas.")
             else:
                 def guardar():
                     for b in op.bolsas(con, todas=True):
@@ -199,7 +211,12 @@ def registrar(app, con, ejecutar, volver):
                                              cp=request.form.get(f"cp:{b['codigo']}"))
                 ejecutar(guardar, ok="Cambios guardados.")
             return volver()
-        return render_template("bolsas.html", lista=op.bolsas(con, todas=True), participaciones=op.participaciones(con))
+        return _pantalla_plan()
+
+    def _pantalla_plan():
+        return render_template("bolsas.html", lista=op.bolsas(con, todas=True), participaciones=op.participaciones(con),
+                               grupos=plan_cuentas.cuentas_por_grupos(con), PGC=plan_cuentas.pgc(),
+                               GRUPOS_PGC=plan_cuentas.GRUPOS)
 
     @app.get("/contabilidad/iva")
     def contabilidad_iva():

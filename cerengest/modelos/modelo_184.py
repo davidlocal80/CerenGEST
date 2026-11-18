@@ -107,14 +107,14 @@ def _borrador_184(con, ejercicio: int, periodo: str) -> Borrador:
                       "actividad y CerenGEST aún no los declara como capital mobiliario.")
     suma_part = sum(op.D(s["participacion"]) for s in a["socios"])
     if not a["socios"] or suma_part != 100:
-        b._c("error", "Las participaciones de los socios deben sumar el 100 % (Bancos y socios).")
+        b._c("error", "Las participaciones de los socios deben sumar el 100 % (Configuración → Plan de cuentas).")
     socios = []
     for s in a["socios"]:
         x = s["socio"]
         if not (x["nif"] and x["nombre_fiscal"]):
-            b._c("error", f"Falta el NIF o el nombre completo de {x['nombre']} (Bancos y socios).")
+            b._c("error", f"Falta el NIF o el nombre completo de {x['nombre']} (Configuración → Plan de cuentas).")
         if not (x["domicilio"] and _provincia(x["cp"])):
-            b._c("error", f"Falta el domicilio fiscal o el código postal de {x['nombre']} (Bancos y socios).")
+            b._c("error", f"Falta el domicilio fiscal o el código postal de {x['nombre']} (Configuración → Plan de cuentas).")
         socios.append({"nif": x["nif"] or "", "nombre": texto_aeat(x["nombre_fiscal"] or x["nombre"]),
                        "provincia": _provincia(x["cp"]) or "00", "domicilio": texto_aeat(x["domicilio"] or ""),
                        "participacion": str(s["participacion"]), "rendimiento": s["rendimiento"],
