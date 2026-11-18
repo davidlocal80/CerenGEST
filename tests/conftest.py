@@ -37,8 +37,16 @@ class AlmacenMemoria(KeyringBackend):
 def equipo_nuevo():
     """Desde aquí, el almacén de claves es el de otro equipo (vacío). La fixture `almacen_memoria` deja el de
     antes al terminar la prueba. Desde P5 cada equipo tiene su clave local: dos «equipos» de una prueba no
-    pueden compartir almacén."""
-    keyring.set_keyring(AlmacenMemoria())
+    pueden compartir almacén.
+
+    Excepción (P6): las claves de firma de la sincronización (`firma:<entidad>:<equipo>`, una por equipo y sin
+    choques) se conservan, porque una prueba sigue sincronizando con los «equipos» anteriores."""
+    nuevo = AlmacenMemoria()
+    anterior = keyring.get_keyring()
+    for (servicio, nombre), valor in getattr(anterior, "datos", {}).items():
+        if nombre.startswith("firma:"):
+            nuevo.datos[(servicio, nombre)] = valor
+    keyring.set_keyring(nuevo)
 
 
 @pytest.fixture(scope="session", autouse=True)

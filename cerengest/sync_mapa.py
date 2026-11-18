@@ -43,7 +43,7 @@ _EXP = "expediente_id"
 MAPA: dict[str, Sitio] = {
     # admin
     "usuarios": Sitio(ADMIN), "usuario_permisos": Sitio(ADMIN), "usuario_expedientes": Sitio(ADMIN),
-    "dispositivos": Sitio(ADMIN), "metadatos": Sitio(ADMIN),
+    "dispositivos": Sitio(ADMIN), "metadatos": Sitio(ADMIN), "compartimento_epocas": Sitio(ADMIN),
     # configuración (datos comunes del estudio)
     "categorias_encargo": Sitio("configuracion"), "campos_ficha": Sitio("configuracion"),
     "tipos_encargo": Sitio("configuracion"), "fases_facturacion": Sitio("configuracion"),
@@ -139,8 +139,11 @@ def sitio(tabla: str) -> Sitio:
         raise SinCompartimento(f"La tabla {tabla} no tiene compartimento en sync_mapa.MAPA.") from None
 
 
-def expediente_de(con, tabla: str, fila: dict) -> tuple[bool, str | None]:
-    """(se sabe, id del expediente) de una fila completa. Sin expediente en el mapa: (True, None)."""
+def expediente_de(con, tabla: str, fila: dict, borrados: dict | None = None) -> tuple[bool, str | None]:
+    """(se sabe, id del expediente) de una fila completa. Sin expediente en el mapa: (True, None).
+
+    `borrados`: {(tabla, id): fila} de registros padre que ya no están en la base (borrados en el mismo lote).
+    """
     s = sitio(tabla)
     if s.expediente is None:
         return True, None
@@ -150,17 +153,20 @@ def expediente_de(con, tabla: str, fila: dict) -> tuple[bool, str | None]:
         if valor is None:
             return False, None
         dato = con.execute(f"SELECT expediente_id FROM {padre} WHERE id = ?", (valor,)).fetchone()
-        return (True, dato[0]) if dato else (False, None)
+        if dato:
+            return True, dato[0]
+        fila_padre = (borrados or {}).get((padre, valor))
+        return (True, fila_padre["expediente_id"]) if fila_padre else (False, None)
     valor = fila.get(s.expediente)
     if valor is None and not s.opcional:
         return False, None
     return True, valor
 
 
-def compartimento_de(con, tabla: str, fila: dict) -> str | None:
+def compartimento_de(con, tabla: str, fila: dict, borrados: dict | None = None) -> str | None:
     """Compartimento de una fila completa, o None si no se puede saber (falta el registro padre)."""
     s = sitio(tabla)
-    sabido, expediente = expediente_de(con, tabla, fila)
+    sabido, expediente = expediente_de(con, tabla, fila, borrados)
     if not sabido:
         return None
     return nombre(s.modulo, expediente)

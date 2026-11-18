@@ -167,9 +167,10 @@ def test_linea_a_medio_descargar_se_espera(entorno):
 
 def test_copias_en_conflicto_se_ignoran(entorno):
     a, dropbox = entorno["a"], entorno["dropbox"]
-    (dropbox / "ceren" / "david" / "PC (copia en conflicto de Dropbox).cglog").write_text("basura\n")
-    (dropbox / "ceren" / "notas.txt").write_text("hola")
-    sinc(a)
+    carpeta = sync.configuracion(a).diario_propio.parent
+    (carpeta / "PC (copia en conflicto de Dropbox).cglog").write_text("basura\n")
+    (dropbox / "ceren" / "g1" / "notas.txt").write_text("hola")
+    assert sinc(a).avisos == []
 
 
 def test_diario_manipulado_se_detecta(entorno):
@@ -178,11 +179,13 @@ def test_diario_manipulado_se_detecta(entorno):
     sinc(a)
     diario = sync.configuracion(a).diario_propio
     lineas = diario.read_text().splitlines()
-    v, k, cuerpo = lineas[-1].split(":", 2)
-    lineas[-1] = f"{v}:{k}:{cuerpo[:-6]}AAAA=="
+    partes = lineas[-1].split(":")
+    partes[4] = partes[4][:-8] + "AAAAAA=="
+    lineas[-1] = ":".join(partes)
     diario.write_text("\n".join(lineas) + "\n", newline="\n")
-    with pytest.raises(sync.ErrorSincronizacion, match="dañada o manipulada"):
-        sinc(b)
+    informe = sinc(b)
+    assert informe.avisos and "manipulada" in informe.avisos[0]
+    assert _tercero(b, "C_004") is None
 
 
 def test_diario_recortado_se_detecta(entorno):
@@ -190,8 +193,8 @@ def test_diario_recortado_se_detecta(entorno):
     sinc(b)
     diario = sync.configuracion(a).diario_propio
     diario.write_text("")
-    with pytest.raises(sync.ErrorSincronizacion, match="más corto"):
-        sinc(b)
+    informe = sinc(b)
+    assert informe.avisos and "más corto" in informe.avisos[0]
 
 
 def test_no_se_puede_crear_dos_veces_la_misma_entidad_en_dropbox(entorno, tmp_path):
@@ -313,11 +316,7 @@ def test_m38_pasa_a_id_fijo_los_datos_iniciales(tmp_path, monkeypatch):
 def test_las_migraciones_no_van_al_diario(tmp_path, monkeypatch):
     from cerengest import esquema
 
-    con, _ = _base_en_version(tmp_path, monkeypatch, 37)
-    dropbox = tmp_path / "Dropbox"
-    dropbox.mkdir()
-    sync.vincular(con, dropbox, "david")
-    sync.sincronizar(con, claves.leer_de_almacen("vieja"))
+    con, _ = _base_en_version(tmp_path, monkeypatch, 37)      # con los disparadores de captura ya puestos
     assert con.execute("SELECT count(*) FROM sync_cambios").fetchone()[0] == 0
     esquema.migrar(con)
     assert con.execute("SELECT count(*) FROM sync_cambios").fetchone()[0] == 0

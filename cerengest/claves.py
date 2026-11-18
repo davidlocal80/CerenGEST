@@ -157,3 +157,19 @@ def leer_local_provisional(id_entidad: str) -> bytes | None:
 
 def borrar_local_provisional(id_entidad: str) -> None:
     _borrar(f"local-nueva:{id_entidad}")
+
+
+# --- Clave de firma de este equipo (P6) -------------------------------------------------------------------------
+# Privada Ed25519 con la que este equipo firma su diario. La pública va en `dispositivos.clave_firma`. El nombre
+# lleva el id del equipo en la sincronización: cada vez que un equipo se vincula o se une, estrena clave.
+
+def guardar_firma(id_entidad: str, dispositivo: str, clave: bytes) -> None:
+    _guardar(f"firma:{id_entidad}:{dispositivo}", id_entidad, clave, False)
+
+
+def leer_firma(id_entidad: str, dispositivo: str) -> bytes | None:
+    return _leer(f"firma:{id_entidad}:{dispositivo}")
+
+
+def borrar_firma(id_entidad: str, dispositivo: str) -> None:
+    _borrar(f"firma:{id_entidad}:{dispositivo}")

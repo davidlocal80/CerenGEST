@@ -1325,6 +1325,40 @@ def _semillas_m38(con) -> None:
                         (viejo, nuevo, viejo))
 
 
+# P6: diario versión 2. Clave pública de firma de cada equipo, épocas de los compartimentos (y anuncio de los
+# compartimentos de expediente que se van usando), lecturas encadenadas y avisos de la sincronización (locales).
+# No hay compatibilidad con el diario versión 1: se olvida lo leído (cambian las rutas, con la generación).
+_M39 = """
+ALTER TABLE dispositivos ADD COLUMN clave_firma TEXT;
+CREATE TABLE compartimento_epocas (
+    compartimento  TEXT NOT NULL,     -- admin, mod:<módulo>, exp:<expediente>:<módulo>
+    epoca          INTEGER NOT NULL,
+    desde_hlc      TEXT NOT NULL,
+    PRIMARY KEY (compartimento, epoca)
+);
+DELETE FROM sync_lecturas;
+ALTER TABLE sync_lecturas ADD COLUMN seq INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE sync_lecturas ADD COLUMN hash TEXT NOT NULL DEFAULT '0000000000000000';
+CREATE TABLE sync_avisos (
+    id              INTEGER PRIMARY KEY,
+    momento         TEXT NOT NULL,
+    clase           TEXT NOT NULL CHECK (clase IN ('archivo', 'reloj', 'referencias', 'cruzado', 'ilegible')),
+    texto           TEXT NOT NULL,
+    archivo         TEXT,
+    tabla           TEXT,
+    pk              TEXT,
+    campo           TEXT,
+    valor_aqui      TEXT,
+    valor_ganador   TEXT,
+    usuario         TEXT,
+    dispositivo     TEXT,
+    hlc             TEXT,
+    revisado        TEXT              -- cuándo lo dio por visto una persona
+);
+CREATE INDEX sync_avisos_pendientes ON sync_avisos(revisado, clase);
+"""
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1365,6 +1399,7 @@ MIGRACIONES = [
     (_M36, _semillas_m36),
     (_M37, _semillas_m37),
     ("", _semillas_m38),
+    (_M39, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

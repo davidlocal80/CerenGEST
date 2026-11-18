@@ -386,7 +386,7 @@ def _limpiar_estado_local(ruta: Path, clave_sql: str | None) -> None:
         exp.execute("BEGIN")
         exp.execute("UPDATE sync_control SET aplicando = 1")  # no capturar estos borrados
         exp.execute("DELETE FROM metadatos WHERE clave LIKE 'sync\\_%' ESCAPE '\\'")
-        for tabla in ("sync_cambios", "sync_versiones", "sync_lecturas"):
+        for tabla in ("sync_cambios", "sync_versiones", "sync_lecturas", "sync_avisos"):
             exp.execute(f"DELETE FROM {tabla}")
         exp.execute("UPDATE sync_control SET aplicando = 0")
         exp.execute("COMMIT")

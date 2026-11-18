@@ -5,11 +5,13 @@ Funcionamiento
 1. Captura: disparadores en la base anotan en `sync_cambios` cada alta, cambio
    o baja hecha en este equipo. No hace falta tocar las funciones de negocio.
 2. Envío: `sincronizar()` convierte esos cambios en eventos, les pone un sello
-   de reloj (HLC), los cifra y los AÑADE al final del diario de este equipo:
-       <carpeta>/<entidad>/<usuario>/<dispositivo>.cglog
+   de reloj (HLC), los cifra con la clave de su compartimento (`sync_mapa`), los
+   firma y los AÑADE al final del diario de este equipo (formato en `sync_diario`):
+       <carpeta>/<entidad>/g<generación>/<usuario>/<dispositivo>.cglog
    Cada equipo solo escribe en su propio archivo, así Dropbox nunca genera
    «copias en conflicto». Nunca se modifica una línea ya escrita.
-3. Recepción: se leen las líneas nuevas de todos los diarios y se aplican en
+3. Recepción (`sync_recepcion`): se comprueban los diarios de los demás (orden,
+   cadena, firma, compartimento, reloj) y se aplican sus líneas nuevas en
    orden de reloj. Gana el cambio más reciente, campo a campo: si en un PC se
    cambia el teléfono de un cliente y en otro su email, se conservan los dos.
 
@@ -20,8 +22,6 @@ es el mismo en todos los equipos aunque sus relojes no estén en hora.
 
 from __future__ import annotations
 
-import base64
-import hashlib
 import json
 import os
 import re
@@ -29,14 +29,11 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-
+from . import sync_diario as diario
+from . import sync_mapa as mapa
 from .bd import ahora, nuevo_id, transaccion
 
 EXTENSION_DIARIO = ".cglog"
-VERSION_DIARIO = "1"
 TABLAS_SOLO_ANADIR = {"asientos", "apuntes"}
 # Datos de `metadatos` que son de la entidad (se sincronizan). El resto es
 # configuración local de cada equipo (carpeta, dispositivo, versión...).
@@ -165,21 +162,27 @@ class Config:
     carpeta: Path
     usuario: str
     dispositivo: str
+    generacion: int = 1
 
     @property
     def carpeta_entidad(self) -> Path:
         return self.carpeta / self.entidad
 
     @property
+    def carpeta_generacion(self) -> Path:
+        return self.carpeta_entidad / f"g{self.generacion}"
+
+    @property
     def diario_propio(self) -> Path:
-        return self.carpeta_entidad / self.usuario / f"{self.dispositivo}{EXTENSION_DIARIO}"
+        return self.carpeta_generacion / self.usuario / f"{self.dispositivo}{EXTENSION_DIARIO}"
 
 
 def configuracion(con) -> Config | None:
     carpeta = _meta(con, "sync_carpeta")
     if not carpeta:
         return None
-    return Config(_meta(con, "id"), Path(carpeta), _meta(con, "sync_usuario"), _meta(con, "sync_dispositivo"))
+    return Config(_meta(con, "id"), Path(carpeta), _meta(con, "sync_usuario"), _meta(con, "sync_dispositivo"),
+                  int(_meta(con, "sync_generacion") or 1))
 
 
 # --- Reloj HLC ------------------------------------------------------------------
@@ -212,44 +215,6 @@ def _observar_hlc(con, hlc_remoto: str) -> None:
         _fijar_meta(con, "sync_hlc", f"{ms:015d}-{contador:06d}-observado")
 
 
-# --- Cifrado del diario ---------------------------------------------------------
-
-class Cifrador:
-    """AES-256-GCM con una clave derivada de la clave de la entidad."""
-
-    def __init__(self, clave_entidad: bytes, id_entidad: str):
-        clave = HKDF(
-            algorithm=hashes.SHA256(), length=32, salt=None, info=b"CerenGEST diario v1"
-        ).derive(clave_entidad)
-        self._aes = AESGCM(clave)
-        self._aad = f"CerenGEST:{id_entidad}".encode()
-        self.id_clave = hashlib.sha256(clave).hexdigest()[:8]
-
-    def cifrar(self, evento: dict) -> str:
-        nonce = os.urandom(12)
-        datos = json.dumps(evento, ensure_ascii=False, separators=(",", ":")).encode()
-        cifrado = self._aes.encrypt(nonce, datos, self._aad)
-        return f"{VERSION_DIARIO}:{self.id_clave}:{base64.b64encode(nonce + cifrado).decode()}"
-
-    def descifrar(self, linea: str, archivo: str) -> dict:
-        try:
-            version, id_clave, cuerpo = linea.split(":", 2)
-        except ValueError as exc:
-            raise ErrorSincronizacion(f"Línea con formato incorrecto en {archivo}.") from exc
-        if version != VERSION_DIARIO:
-            raise ErrorSincronizacion(f"{archivo} usa un formato más nuevo: actualiza CerenGEST.")
-        if id_clave != self.id_clave:
-            raise ErrorSincronizacion(
-                f"{archivo} está cifrado con otra clave de la entidad (¿se cambió la clave?)."
-            )
-        try:
-            crudo = base64.b64decode(cuerpo.strip(), validate=True)
-            datos = self._aes.decrypt(crudo[:12], crudo[12:], self._aad)
-        except Exception as exc:
-            raise ErrorSincronizacion(f"Una línea de {archivo} está dañada o manipulada.") from exc
-        return json.loads(datos)
-
-
 # --- Versiones (gana el más reciente) ---------------------------------------------
 
 def _pk_texto(pk: dict) -> str:
@@ -274,47 +239,126 @@ def _guardar_version(con, tabla: str, pk_txt: str, columnas, hlc: str) -> None:
 
 # --- Envío ---------------------------------------------------------------------------
 
-def _eventos_de_cambio(con, fila, pks: dict[str, list[str]]) -> list[dict]:
+def _eventos_de_cambio(con, fila, pks: dict[str, list[str]], borrados: dict) -> list[tuple[dict, str]]:
+    """Eventos (con su compartimento) de un cambio capturado. Si la fila cambia de compartimento (de expediente),
+    baja en el antiguo y alta completa en el nuevo."""
     tabla, op = fila["tabla"], fila["op"]
     antes = json.loads(fila["antes"]) if fila["antes"] else None
     despues = json.loads(fila["despues"]) if fila["despues"] else None
     pk_cols = pks.setdefault(tabla, _clave_primaria(con, tabla))
     pk_de = lambda fila_: {c: fila_[c] for c in pk_cols}  # noqa: E731
 
+    def comp(f: dict) -> str:
+        # Sin registro padre (caso raro): al compartimento del módulo, que leen todos los socios.
+        return mapa.compartimento_de(con, tabla, f, borrados) or mapa.nombre(mapa.sitio(tabla).modulo)
+
     if op == "alta":
-        return [{"tabla": tabla, "op": "upsert", "pk": pk_de(despues), "valores": despues}]
+        return [({"tabla": tabla, "op": "upsert", "pk": pk_de(despues), "valores": despues}, comp(despues))]
     if op == "baja":
-        return [{"tabla": tabla, "op": "borrar", "pk": pk_de(antes)}]
+        return [({"tabla": tabla, "op": "borrar", "pk": pk_de(antes)}, comp(antes))]
     # cambio
-    if pk_de(antes) != pk_de(despues):
+    de, a = comp(antes), comp(despues)
+    if pk_de(antes) != pk_de(despues) or de != a:
         return [
-            {"tabla": tabla, "op": "borrar", "pk": pk_de(antes)},
-            {"tabla": tabla, "op": "upsert", "pk": pk_de(despues), "valores": despues},
+            ({"tabla": tabla, "op": "borrar", "pk": pk_de(antes)}, de),
+            ({"tabla": tabla, "op": "upsert", "pk": pk_de(despues), "valores": despues}, a),
         ]
-    cambiados = {c: v for c, v in despues.items() if antes.get(c) != v and c not in pk_cols}
+    cambiados = {c for c, v in despues.items() if antes.get(c) != v and c not in pk_cols}
     if not cambiados:
         return []
-    return [{"tabla": tabla, "op": "upsert", "pk": pk_de(despues), "valores": cambiados}]
+    columnas = mapa.ampliar_con_grupos(tabla, cambiados) - set(pk_cols)
+    return [({"tabla": tabla, "op": "upsert", "pk": pk_de(despues), "valores": {c: despues[c] for c in columnas}},
+             a)]
 
 
-def _enviar(con, cfg: Config, cifrador: Cifrador) -> int:
+def ultima_linea(ruta: Path) -> str | None:
+    """La última línea completa de un archivo (None si está vacío o no existe)."""
+    if not ruta.exists():
+        return None
+    with open(ruta, "rb") as f:
+        f.seek(0, os.SEEK_END)
+        fin = f.tell()
+        tramo = 1 << 16
+        while True:
+            inicio = max(0, fin - tramo)
+            f.seek(inicio)
+            datos = f.read(fin - inicio)
+            corte = datos.rfind(b"\n")
+            cuerpo = datos[:corte] if corte >= 0 else b""
+            if b"\n" in cuerpo or inicio == 0:
+                linea = cuerpo.rsplit(b"\n", 1)[-1].decode("utf-8").strip()
+                return linea or None
+            tramo *= 4
+
+
+def _comprobar_diario_propio(cfg: Config, seq: int, ultimo_hash: str) -> None:
+    """El diario de este equipo debe seguir terminando en la última línea que escribió."""
+    ultima = ultima_linea(cfg.diario_propio)
+    if seq == 0 and ultima is None:
+        return
+    if ultima is None or diario.hash_linea(ultima) != ultimo_hash:
+        raise ErrorSincronizacion(
+            "El diario de este equipo en la carpeta de sincronización no es el que este equipo dejó (falta, lo han "
+            "cambiado o se ha restaurado una copia de la base). No se envía nada: avisa a quien lleve CerenGEST.")
+
+
+def _anunciar(con, comp: str, anunciados: set[str]) -> dict | None:
+    """Primer uso de un compartimento de expediente: se anota en `compartimento_epocas` (el evento va en admin)
+    para que los demás socios sepan que existe y deriven su clave."""
+    if not comp.startswith("exp:") or comp in anunciados:
+        return None
+    anunciados.add(comp)
+    valores = {"compartimento": comp, "epoca": 1, "desde_hlc": _meta(con, "sync_hlc") or ""}
+    con.execute("UPDATE sync_control SET aplicando = 1 WHERE id = 1")
+    con.execute("INSERT OR IGNORE INTO compartimento_epocas (compartimento, epoca, desde_hlc) VALUES (?, ?, ?)",
+                (comp, 1, valores["desde_hlc"]))
+    con.execute("UPDATE sync_control SET aplicando = 0 WHERE id = 1")
+    return {"tabla": "compartimento_epocas", "op": "upsert", "pk": {"compartimento": comp, "epoca": 1},
+            "valores": valores}
+
+
+def _enviar(con, cfg: Config, llavero: diario.Llavero, firma: bytes) -> int:
     pendientes = con.execute("SELECT * FROM sync_cambios ORDER BY seq").fetchall()
     if not pendientes:
         return 0
+    seq = int(_meta(con, "sync_seq") or 0)
+    anterior = _meta(con, "sync_hash") or diario.HASH_CERO
+    _comprobar_diario_propio(cfg, seq, anterior)
     pks: dict[str, list[str]] = {}
+    # padres borrados en este mismo lote (para saber el expediente de sus hijos)
+    borrados = {}
+    for f in pendientes:
+        if f["op"] == "baja":
+            antes = json.loads(f["antes"])
+            if "id" in antes:
+                borrados[(f["tabla"], antes["id"])] = antes
+    anunciados = {c for c, in con.execute("SELECT compartimento FROM compartimento_epocas")}
     lineas: list[str] = []
+
+    def escribir(ev: dict, comp: str) -> None:
+        nonlocal seq, anterior
+        hlc = _siguiente_hlc(con, cfg.dispositivo)
+        ev.update(id=nuevo_id(), hlc=hlc, disp=cfg.dispositivo, usr=cfg.usuario)
+        pk_txt = _pk_texto(ev["pk"])
+        _guardar_version(con, ev["tabla"], pk_txt, ev["valores"].keys() if ev["op"] == "upsert" else ["*"], hlc)
+        clave, etiqueta = llavero.para_escribir(comp)
+        seq += 1
+        linea = diario.componer(ev, clave=clave, etiqueta=etiqueta, entidad=cfg.entidad, generacion=cfg.generacion,
+                                dispositivo=cfg.dispositivo, seq=seq, hash_anterior=anterior, firma=firma)
+        anterior = diario.hash_linea(linea)
+        lineas.append(linea)
+
     with transaccion(con):
         for fila in pendientes:
-            for ev in _eventos_de_cambio(con, fila, pks):
-                hlc = _siguiente_hlc(con, cfg.dispositivo)
-                ev.update(id=nuevo_id(), hlc=hlc, disp=cfg.dispositivo, usr=cfg.usuario)
-                pk_txt = _pk_texto(ev["pk"])
-                if ev["op"] == "upsert":
-                    _guardar_version(con, ev["tabla"], pk_txt, ev["valores"].keys(), hlc)
-                else:
-                    _guardar_version(con, ev["tabla"], pk_txt, ["*"], hlc)
-                lineas.append(cifrador.cifrar(ev))
+            for ev, comp in _eventos_de_cambio(con, fila, pks, borrados):
+                anuncio = _anunciar(con, comp, anunciados)
+                if anuncio:
+                    escribir(anuncio, mapa.ADMIN)
+                    llavero.anadir(comp, 1)
+                escribir(ev, comp)
         con.execute("DELETE FROM sync_cambios WHERE seq <= ?", (pendientes[-1]["seq"],))
+        _fijar_meta(con, "sync_seq", str(seq))
+        _fijar_meta(con, "sync_hash", anterior)
         # Primero se escribe y se fuerza a disco; si falla, la transacción se
         # deshace y los cambios se volverán a enviar en el próximo intento.
         if lineas:
@@ -326,39 +370,7 @@ def _enviar(con, cfg: Config, cifrador: Cifrador) -> int:
     return len(lineas)
 
 
-# --- Recepción -----------------------------------------------------------------------
-
-def _diarios(cfg: Config) -> list[tuple[str, Path]]:
-    """Diarios válidos de la entidad. Ignora copias en conflicto y archivos ajenos."""
-    if not cfg.carpeta_entidad.exists():
-        return []
-    encontrados = []
-    for carpeta_usuario in sorted(cfg.carpeta_entidad.iterdir()):
-        if not carpeta_usuario.is_dir() or not _NOMBRE_VALIDO.match(carpeta_usuario.name):
-            continue
-        for archivo in sorted(carpeta_usuario.glob(f"*{EXTENSION_DIARIO}")):
-            if _NOMBRE_VALIDO.match(archivo.stem):
-                encontrados.append((f"{carpeta_usuario.name}/{archivo.name}", archivo))
-    return encontrados
-
-
-def _leer_nuevas(con, rel: str, ruta: Path) -> tuple[list[str], int]:
-    fila = con.execute("SELECT posicion FROM sync_lecturas WHERE archivo = ?", (rel,)).fetchone()
-    posicion = fila[0] if fila else 0
-    tamano = ruta.stat().st_size
-    if tamano < posicion:
-        raise ErrorSincronizacion(
-            f"El diario {rel} es más corto que la última vez: alguien lo ha modificado o "
-            "restaurado. Revisa la carpeta de Dropbox antes de continuar."
-        )
-    with open(ruta, "rb") as f:
-        f.seek(posicion)
-        datos = f.read()
-    # Solo líneas completas: Dropbox puede estar a mitad de descargar el archivo.
-    corte = datos.rfind(b"\n") + 1
-    lineas = [l.strip() for l in datos[:corte].decode("utf-8").split("\n") if l.strip()]
-    return lineas, posicion + corte
-
+# --- Aplicar un evento recibido (leer y comprobar los diarios está en sync_recepcion.py) --------------------
 
 def _fila_json(con, tabla: str, columnas: list[str], pk_cols: list[str], pk: dict) -> str | None:
     """La fila como JSON (sin los campos que no van al historial), o None si no existe."""
@@ -417,6 +429,12 @@ def _aplicar(con, ev: dict, columnas_por_tabla: dict, pks: dict) -> bool:
     if hlc <= lapida:
         return False
     ganan = {c: v for c, v in valores.items() if hlc > versiones.get(c, "")}
+    # Las columnas que viajan juntas ganan o pierden a la vez (nada de base de un equipo y cuota de otro).
+    for grupo in mapa.GRUPOS.get(tabla, ()):
+        tocadas = grupo & valores.keys()
+        if tocadas and any(c not in ganan for c in tocadas):
+            for c in tocadas:
+                ganan.pop(c, None)
     if not ganan:
         return False
 
@@ -454,40 +472,6 @@ def _aplicar(con, ev: dict, columnas_por_tabla: dict, pks: dict) -> bool:
     return True
 
 
-def _recibir(con, cfg: Config, cifrador: Cifrador) -> int:
-    eventos: list[dict] = []
-    posiciones: dict[str, int] = {}
-    for rel, ruta in _diarios(cfg):
-        lineas, nueva_pos = _leer_nuevas(con, rel, ruta)
-        eventos.extend(cifrador.descifrar(l, rel) for l in lineas)
-        posiciones[rel] = nueva_pos
-    if not eventos and not posiciones:
-        return 0
-    eventos.sort(key=lambda e: e["hlc"])
-
-    columnas_por_tabla = {t: _columnas(con, t) for t in tablas_sincronizadas(con)}
-    pks = {t: _clave_primaria(con, t) for t in columnas_por_tabla}
-    aplicados = 0
-    # Las claves ajenas se desactivan mientras se aplica el lote: el orden entre
-    # registros relacionados de distintos equipos ya lo garantiza el reloj.
-    con.execute("PRAGMA foreign_keys = OFF")
-    try:
-        with transaccion(con):
-            con.execute("UPDATE sync_control SET aplicando = 1 WHERE id = 1")
-            for ev in eventos:
-                _observar_hlc(con, ev["hlc"])
-                aplicados += _aplicar(con, ev, columnas_por_tabla, pks)
-            con.executemany(
-                "INSERT INTO sync_lecturas (archivo, posicion) VALUES (?, ?)"
-                " ON CONFLICT(archivo) DO UPDATE SET posicion = excluded.posicion",
-                list(posiciones.items()),
-            )
-            con.execute("UPDATE sync_control SET aplicando = 0 WHERE id = 1")
-    finally:
-        con.execute("PRAGMA foreign_keys = ON")
-    return aplicados
-
-
 # --- API pública -------------------------------------------------------------------
 
 @dataclass
@@ -495,6 +479,7 @@ class Informe:
     enviados: int = 0
     recibidos: int = 0
     duplicados: list[tuple[str, str, int]] = field(default_factory=list)
+    avisos: list[str] = field(default_factory=list)       # lo que ha impedido aplicar algo (ver sync_avisos)
 
 
 def codigos_duplicados(con) -> list[tuple[str, str, int]]:
@@ -526,10 +511,18 @@ def vincular(con, carpeta: Path | str, usuario: str, *, nombre_dispositivo: str 
             f"Ya hay diarios de «{id_entidad}» en {carpeta}. Para usar la entidad en este equipo, únete a ella."
         )
     dispositivo = nuevo_id()
+    # Clave de firma de este equipo: la privada al almacén de Windows; la pública viaja en `dispositivos`.
+    from . import claves
+
+    firma = diario.nueva_clave_firma()
+    claves.guardar_firma(id_entidad, dispositivo, firma)
     with transaccion(con):
         _fijar_meta(con, "sync_carpeta", str(carpeta))
         _fijar_meta(con, "sync_usuario", usuario)
         _fijar_meta(con, "sync_dispositivo", dispositivo)
+        _fijar_meta(con, "sync_generacion", "1")
+        _fijar_meta(con, "sync_seq", "0")
+        _fijar_meta(con, "sync_hash", diario.HASH_CERO)
         if primera_vez:
             # Todo lo existente pasa al diario como altas.
             con.execute("DELETE FROM sync_cambios")
@@ -544,23 +537,36 @@ def vincular(con, carpeta: Path | str, usuario: str, *, nombre_dispositivo: str 
         if not con.execute("SELECT 1 FROM usuarios WHERE id = ?", (usuario,)).fetchone():
             con.execute("INSERT INTO usuarios (id, nombre, creado) VALUES (?, ?, ?)", (usuario, usuario, ahora()))
         con.execute(
-            "INSERT INTO dispositivos (id, usuario_id, nombre, creado) VALUES (?, ?, ?, ?)",
-            (dispositivo, usuario, nombre_dispositivo or os.environ.get("COMPUTERNAME", "equipo"), ahora()),
+            "INSERT INTO dispositivos (id, usuario_id, nombre, creado, clave_firma) VALUES (?, ?, ?, ?, ?)",
+            (dispositivo, usuario, nombre_dispositivo or os.environ.get("COMPUTERNAME", "equipo"), ahora(),
+             diario.publica_de(firma)),
         )
     return configuracion(con)
 
 
 def sincronizar(con, clave_entidad: bytes) -> Informe:
-    """Envía los cambios de este equipo y aplica los de los demás."""
+    """Envía los cambios de este equipo y aplica los de los demás.
+
+    `clave_entidad` es la maestra (equipo de socio). Un diario que no supera las comprobaciones no se aplica:
+    queda en `sync_avisos` y en `Informe.avisos`; el resto sí se aplica.
+    """
+    from . import claves
+    from . import sync_recepcion
+
     cfg = configuracion(con)
     if cfg is None:
         raise ErrorSincronizacion("Esta entidad no está vinculada a ninguna carpeta de sincronización.")
     if not cfg.carpeta.exists():
         raise ErrorSincronizacion(f"No se encuentra la carpeta de sincronización {cfg.carpeta}.")
-    cifrador = Cifrador(clave_entidad, cfg.entidad)
+    firma = claves.leer_firma(cfg.entidad, cfg.dispositivo)
+    propia = con.execute("SELECT clave_firma FROM dispositivos WHERE id = ?", (cfg.dispositivo,)).fetchone()
+    if firma is None or not propia or propia[0] != diario.publica_de(firma):
+        raise ErrorSincronizacion("Falta en este equipo su clave de firma de la sincronización (o no es la suya): "
+                                  "vuelve a unir este equipo a la entidad.")
+    llavero = diario.llavero_de_socio(con, clave_entidad)
     informe = Informe()
     # Primero enviar: así lo local tiene sello antes de comparar con lo recibido.
-    informe.enviados = _enviar(con, cfg, cifrador)
-    informe.recibidos = _recibir(con, cfg, cifrador)
+    informe.enviados = _enviar(con, cfg, llavero, firma)
+    informe.recibidos, informe.avisos = sync_recepcion.recibir(con, cfg, llavero)
     informe.duplicados = codigos_duplicados(con)
     return informe
