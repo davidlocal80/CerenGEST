@@ -75,7 +75,7 @@ Leer antes: `docs/decisiones.md`, «Fase 5: facturas emitidas y proformas» y «
 
 ## Fuera de alcance
 
-Emitir o anular facturas. Facturae (P14). Remesas de cobro por domiciliación.
+Emitir o anular facturas. Facturae (P14). Remesas de cobro por domiciliación (hechas en P7, tarea 10).
 
 ## Ideas para después
 

@@ -1258,3 +1258,72 @@ anotaciones (3), pantallas, cambios de fecha, ausencias, avisos, impresión y `.
   (`sync_reenvio._eventos_fila`); los siguientes dejan cada campo con su sello. Prueba nueva
   `test_expediente_cambiado_antes_de_darselo`.
 - Pruebas: 755 en la suite completa.
+
+## P7: pulido de la contabilidad (18/11/2026)
+
+Rama `p07-contabilidad` (desde `p17-agenda`), sin subir ni fusionar. Esquema **M43–M47** (siguiente libre: **M48**).
+Orden: por decisión de David, los módulos se partieron **al principio** (tarea 9) y después 1, 2 (gasto), 3, 4, 5, 6,
+7 y 8; más la **tarea 10, remesas de cobro**, añadida por David al aprobar el plan.
+
+- **Tarea 9 · paquetes.** `operaciones.py` → `cerengest/operaciones/` (bolsas, tipos, cálculo, común, preparar
+  ingresos / gastos / socios e impuestos / otras, preparar, guardar, consultas, IVA, bienes, amortizaciones);
+  `modelos.py` → `cerengest/modelos/` (un archivo por modelo, `comun.py` y `flujo.py`). `__init__` reexporta los mismos
+  nombres; las pruebas pasaron sin tocarlas. `_Preparar` se compone de clases parciales. Únicos cambios de línea:
+  importaciones relativas, el nombre de cada clase parcial y la ruta de `disenos/` (sube un nivel).
+- **Tarea 1 · resultado y balance** (`informes_contables.py`). En «Resumen y operaciones»: resultado de cada mes y
+  acumulado, con el año anterior, sin la regularización del cierre; debajo, el resultado fiscal (contable − otros
+  ingresos + no deducible = rendimiento de `modelos.rendimiento_fiscal`). Balance abreviado de pymes a 31/12 (o a hoy)
+  por epígrafes según el prefijo; cuentas, clientes o proveedores con saldo contrario cambian de lado; las 6 y 7, como
+  «Resultado del ejercicio» y «de años anteriores sin cerrar»; las 557x, en patrimonio (lo retirado resta). Si no
+  cuadra, diferencia en rojo y cuentas sin apartado.
+- **Tarea 2 · gasto y vehículo.** `operaciones.TRATAMIENTOS` liga cada tipo de gasto con el % de IVA deducible, las
+  casillas del 303/390, si resta en el IRPF y su límite, y el apartado del 184; sustituye a `NO_DEDUCIBLES`,
+  `IVA_NO_DEDUCIBLE` y al reparto de `APARTADOS_GASTOS` (mismos apartados). **Vehículo** (6295, **M43**): IVA al 50 %
+  (dos líneas de IVA: deducible y no) y no deducible en el IRPF, salvo la casilla «uso exclusivo en la actividad».
+  «Gasto con factura»: siete campos a la vista (proveedor, número, fecha, total, IVA, tipo de gasto, quién paga; la
+  fecha viene puesta) y el resto en «Más opciones», que se abre sola por el tipo de gasto (profesional, inversión,
+  comidas, vehículo, donación), si el proveedor ya facturó con retención o si hay algo escrito dentro.
+- **Tarea 3 · plan de cuentas.** Configuración → «Plan de cuentas» (sustituye a «Bancos y socios»; la ruta vieja sigue):
+  bancos y caja, socios, y el resto de cuentas por grupos 1–7. Subcuentas colgando de una cuenta de tres cifras de
+  `referencias/pgc_pymes.csv` (cuadro del RD 1515/2007, escrito a mano: ver «no verificado»), con el siguiente código
+  libre (6293…, luego cinco cifras). Nombre siempre; desactivar solo sin movimientos. Nota fija sobre el PGC.
+- **Tarea 4 · vivienda.** Fuera del menú de contabilidad; se abre desde cada socio del plan de cuentas (filtrada por
+  él) hasta P15. En recibidos: «Recibo de la vivienda de <socio>» (**M44**: `documentos_recibidos.socio`; los anotados
+  toman el socio de su gasto); no puede generar gasto de CEREN.
+- **Tarea 5 · activos.** **M45**: `expedientes.fecha_encargo` y `fecha_fin` (las ponen aceptar el presupuesto y
+  `cambiar_estado`; las existentes: respuesta del presupuesto aceptado o alta; fin = última modificación de los
+  terminados o archivados; un archivado sin presupuesto aceptado queda sin fechas). `terceros.clientes_activos` y
+  `proveedores_activos`. La lista enseña de partida los clientes activos del año (al buscar, todos), con botones y
+  columna «En <año>».
+- **Tarea 6 · tipos nuevos** (`operaciones/preparar_otras.py`, **M46**). Casillas comprobadas en las instrucciones del
+  303 de la sede (14-15 modificación de bases y cuotas; 40-41 rectificación de deducciones, con su signo) y en el
+  diseño oficial del 390 (29-30 y 639-62).
+  - Rectificativa emitida (serie R26_, número propuesto): proporcional a la original, IVA marcado
+    (`iva_lineas.rectificacion`); «Cómo se devuelve»: se descuenta de lo pendiente (queda a favor del cliente si ya
+    pagó) o ya devuelto por el banco. Resta en el 347 (y no entra si llevaba retención, como la original).
+  - Rectificativa recibida: proporcional al total; deshace gasto, IVA deducible y retención (resta en el 111/190);
+    no vale para un bien de inversión (se deshace y se apunta bien, o «Venta o baja»).
+  - Préstamo (tabla `prestamos`, 170 o 520 según plazo) y cuota (capital e intereses 662); intereses a favor (769,
+    retención 19 % por defecto en 473); venta o baja de un equipo (amortización acumulada, 771 / 671, IVA si se vende;
+    aviso si faltan las amortizaciones del año); fianzas dadas y recibidas con su devolución (260/565, 180/560); multas
+    (678, nunca deducibles). Una factura no se deshace con rectificativas vivas, ni un préstamo con cuotas.
+- **Tarea 7 · libros.** «Mayor, sumas y saldos (asesor)»: mayor con saldo acumulado, sumas y saldos con su
+  comprobación, número de asiento por ejercicio calculado al mostrar (también en el diario). Desde el balance y las
+  sumas y saldos se llega al mayor. Exportar a Excel (diario, mayor, sumas y saldos, libros de IVA, bienes) y bolsas a
+  `<exportaciones>/bolsas_<entidad>.xlsx` (nombre fijo). Los dos POST solo leen la contabilidad (`LECTURA_POR_POST`).
+- **Tarea 8 · presentación anterior.** En cada modelo, «¿Se presentó fuera de CerenGEST?»: justificante, fecha,
+  resultado y (303) cuota a compensar. Queda «presentado» (bloquea sus cuentas); si el último 303 presentado antes es
+  de estos, su casilla 87 manda en la 110 del siguiente (y en el 390). Sin fichero ni asiento; no se rectifica aquí.
+- **Tarea 10 · remesas de cobro** (`remesas.py`, **M47**). Respuestas de David: un recibo por factura, de una vez,
+  cargado en la cuenta de la comunidad. Ficha del cliente: IBAN y mandato SEPA (referencia y fecha de firma).
+  «Remesas de cobro»: facturas pendientes, fecha de cargo (desde mañana) y banco con IBAN → archivo
+  `pain.008.001.02` (CORE, OOFF, sin BIC: NOTPROVIDED; identificador de acreedor `ES`+control+`000`+NIF, comprobado
+  con el ejemplo del EPC; textos sin tildes, eñes ni «_»). Remesa «preparada» y anulable; las facturas se cobran
+  con el extracto. Tablas con `clase` (cobro/pago) para P11.
+- **Pendiente de confirmar (valor por defecto):** asesoría: vehículos (IVA 50 %, IRPF no, gasto de CEREN), resultado
+  a los socios, prorrata (no), reparto de retenciones, inversión del sujeto pasivo en emitidas, amortización
+  acelerada, coworking en el 347. David: que BBVA y Arquia tienen contratados los adeudos directos.
+- **No verificado:** el archivo de remesas contra el esquema XSD oficial y subido a un banco de verdad (probarlo:
+  preparar una remesa de una factura pequeña, subirla en la banca de empresa como «adeudos SEPA básicos» y mirar la
+  validación del banco); el cuadro `pgc_pymes.csv`, escrito de memoria del RD 1515/2007 (cotejarlo con el BOE).
+- Pruebas: 816 en la suite completa (750 al empezar la fase).

@@ -32,13 +32,13 @@ Leer antes: `docs/requisitos.md`, automatización 16 y «Controles automáticos�
    atribuido acumulado menos lo ya pagado a cuenta (dato de `modelos.datos_130` y de sus cuentas de resultado),
    como información: no genera asientos.
 3. **Pagos a proveedores por archivo.**
-   - `terceros.iban` (validado) y `terceros.dias_pago`.
+   - `terceros.iban` (ya existe desde P7: `remesas.validar_iban`) y `terceros.dias_pago`.
    - Pantalla «Pagos pendientes»: elegir gastos pendientes y fecha de pago → genera un archivo de transferencias
      SEPA (formato ISO 20022 `pain.001`, el que admiten los bancos españoles para transferencias) en la carpeta de
      exportaciones, para subirlo a la banca electrónica. CerenGEST no se conecta al banco ni paga nada.
    - Antes de programar: confirmar con David que BBVA y Arquia admiten subir ese archivo en sus cuentas, y validar
      el archivo generado contra el esquema oficial.
-   - La remesa queda anotada (`remesas`, `remesa_lineas`) como «preparada». Los gastos **no** se dan por pagados
+   - La remesa queda anotada (`remesas`, `remesa_lineas`, ya creadas en P7 con `clase` 'pago') como «preparada». Los gastos **no** se dan por pagados
      hasta que el movimiento aparece en el extracto: la propuesta de bancos reconoce la remesa por su importe total
      o por líneas y apunta los pagos.
 4. **Presupuesto anual.** `presupuesto_anual (anio, tipo, importe_cent)` por tipo de gasto y de ingreso; botón
