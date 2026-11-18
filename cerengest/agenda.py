@@ -348,7 +348,9 @@ def puede_ver_anotacion(con, fila, ctx: Contexto, participantes: set | None = No
     return ctx.persona is not None and ctx.persona in participantes
 
 
-def _anotaciones(con, desde: date, hasta: date, ctx: Contexto, *, anuladas: bool = False) -> list[Evento]:
+def _anotaciones(con, desde: date, hasta: date, ctx: Contexto, *, anuladas: bool = False,
+                 ver_todo: bool = False) -> list[Evento]:
+    """`ver_todo`: sin mirar quién la ve (solo para avisos internos que no enseñan el contenido)."""
     filas = con.execute(
         """SELECT a.*, e.codigo FROM agenda_eventos a LEFT JOIN expedientes e ON e.id = a.expediente_id
            WHERE a.fecha <= ? AND (COALESCE(a.fecha_fin, a.fecha) >= ? OR a.repeticion <> '')""",
@@ -364,7 +366,7 @@ def _anotaciones(con, desde: date, hasta: date, ctx: Contexto, *, anuladas: bool
     for f in filas:
         if f["estado"] == "anulada" and not anuladas:
             continue
-        if not puede_ver_anotacion(con, f, ctx, participantes.get(f["id"], set())):
+        if not ver_todo and not puede_ver_anotacion(con, f, ctx, participantes.get(f["id"], set())):
             continue
         inicio = date.fromisoformat(f["fecha"])
         duracion = (date.fromisoformat(f["fecha_fin"]) - inicio) if f["fecha_fin"] else None
