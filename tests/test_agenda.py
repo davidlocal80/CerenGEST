@@ -32,3 +32,35 @@ def test_compartimentos_de_la_agenda(con):
     assert mapa.compartimento_de(con, "agenda_participantes", {"evento_id": "a1"}) == f"exp:{id_e}:agenda"
     assert mapa.compartimento_de(con, "agenda_excepciones", {"evento_id": "a2"}) == "mod:agenda"
     assert mapa.compartimento_de(con, "agenda_notas_dia", {"usuario_id": "david"}) == "mod:agenda"
+
+
+def test_migracion_m42_nota_del_dia_compartida(tmp_path, monkeypatch):
+    from cerengest import esquema
+
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", 41)
+    con, _ = entidad.crear_entidad(tmp_path, "m42", "M42", "comunidad_bienes")
+    con.execute("INSERT INTO agenda_notas_dia (usuario_id, fecha, texto, modificado) VALUES ('david', '2026-05-04',"
+                " 'Antes de M42', 'x')")
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", len(esquema.MIGRACIONES))
+    esquema.migrar(con)
+    assert tuple(con.execute("SELECT texto, compartida FROM agenda_notas_dia").fetchone()) == ("Antes de M42", 0)
+    con.close()
+
+
+def test_nota_del_dia_compartida(con):
+    from datetime import date
+
+    from cerengest import agenda
+    from cerengest import usuarios as us
+
+    us.crear(con, "david", "David", "socio")
+    us.crear(con, "ana", "Ana", "empleado")
+    agenda.guardar_nota_dia(con, "david", "2026-05-04", "Solo mía")
+    assert agenda.dietario(con, date(2026, 5, 4), "ana").compartidas == []
+    agenda.guardar_nota_dia(con, "david", "2026-05-04", "Para todos", compartida=True)
+    d_ana = agenda.dietario(con, date(2026, 5, 4), "ana")
+    assert d_ana.compartidas == [("David", "Para todos")] and d_ana.nota == ""
+    d_david = agenda.dietario(con, date(2026, 5, 4), "david")
+    assert d_david.nota == "Para todos" and d_david.nota_compartida and d_david.compartidas == []
+    us.crear(con, "gestoria", "Asesoría", "asesoria")
+    assert agenda.dietario(con, date(2026, 5, 4), "gestoria").compartidas == []

@@ -201,7 +201,7 @@ def registrar(app, con, ejecutar, volver, carpeta_exportaciones=None):
     @app.post("/agenda/nota-del-dia")
     def agenda_nota_dia():
         ejecutar(agenda.guardar_nota_dia, con, usuario(), request.form.get("fecha", ""), request.form.get("texto", ""),
-                 ok="Nota del día guardada.")
+                 request.form.get("compartida") == "1", ok="Nota del día guardada.")
         return volver()
 
     # --- Anotaciones -----------------------------------------------------------------------------------

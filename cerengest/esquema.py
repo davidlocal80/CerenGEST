@@ -1533,6 +1533,12 @@ CREATE TABLE agenda_calendario_fiscal (
 """
 
 
+# P17 (David, 18/11/2026): la nota del día es personal, pero se puede compartir con el resto del estudio.
+_M42 = """
+ALTER TABLE agenda_notas_dia ADD COLUMN compartida INTEGER NOT NULL DEFAULT 0;
+"""
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1576,6 +1582,7 @@ MIGRACIONES = [
     (_M39, None),
     (_M40, _semillas_m40),
     (_M41, None),
+    (_M42, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

@@ -55,9 +55,17 @@
   <form method="post" action="{{ url_for('agenda_nota_dia') }}">
     <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="fecha" value="{{ d.fecha }}">
     <textarea name="texto" rows="4" style="width:100%" aria-label="Nota del día">{{ d.nota }}</textarea>
-    <p class="sub">Personal: solo la ves tú.</p>
+    <label class="check"><input type="checkbox" name="compartida" value="1" {{ 'checked' if d.nota_compartida }}> Compartirla con el resto del estudio</label>
+    <p class="sub">Es tuya: si no la compartes, solo la ves tú. Compartida, la ven en este día los demás usuarios con
+      agenda (no los colaboradores que trabajan en su propio equipo).</p>
     <button type="submit">Guardar la nota</button>
   </form>
 </section>
+{% if d.compartidas %}
+<section class="panel">
+  <h2>Notas del día compartidas</h2>
+  {% for nombre, texto in d.compartidas %}<p><strong>{{ nombre }}:</strong> {{ texto }}</p>{% endfor %}
+</section>
+{% endif %}
 {{ leyenda() }}
 {% endblock %}

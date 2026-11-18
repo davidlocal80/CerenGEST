@@ -495,6 +495,8 @@ class Dietario:
     previsto: list[Evento] = field(default_factory=list)
     hecho: list[Hecho] = field(default_factory=list)
     nota: str = ""
+    nota_compartida: bool = False
+    compartidas: list[tuple[str, str]] = field(default_factory=list)    # (nombre, texto) de los demás
 
 
 def _hora(marca: str | None) -> str:
@@ -551,13 +553,19 @@ def dietario(con, fecha: date, usuario: str | None, *, hoy: date | None = None) 
                                  ("presupuesto", {"id_presupuesto": f["id"]}), f["expediente_id"]))
     d.hecho.sort(key=lambda h: (h.hora == "", h.hora))
     if usuario:
-        fila = con.execute("SELECT texto FROM agenda_notas_dia WHERE usuario_id = ? AND fecha = ?",
+        fila = con.execute("SELECT texto, compartida FROM agenda_notas_dia WHERE usuario_id = ? AND fecha = ?",
                            (usuario, dia)).fetchone()
-        d.nota = fila[0] if fila else ""
+        d.nota, d.nota_compartida = (fila[0], bool(fila[1])) if fila else ("", False)
+    if ctx.puede("agenda"):
+        d.compartidas = [(f[0], f[1]) for f in con.execute(
+            """SELECT COALESCE(u.nombre, n.usuario_id), n.texto FROM agenda_notas_dia n
+               LEFT JOIN usuarios u ON u.id = n.usuario_id
+               WHERE n.fecha = ? AND n.compartida = 1 AND n.usuario_id <> ? ORDER BY 1""", (dia, usuario or ""))]
     return d
 
 
-def guardar_nota_dia(con, usuario: str, fecha: str, texto: str) -> None:
+def guardar_nota_dia(con, usuario: str, fecha: str, texto: str, compartida: bool = False) -> None:
+    """La nota del día es del usuario; con `compartida`, la ven también los demás usuarios con agenda en su día."""
     from .bd import ahora, transaccion
     from .terceros import DatoInvalido
 
@@ -570,9 +578,11 @@ def guardar_nota_dia(con, usuario: str, fecha: str, texto: str) -> None:
         if not texto:
             con.execute("DELETE FROM agenda_notas_dia WHERE usuario_id = ? AND fecha = ?", (usuario, dia))
         else:
-            con.execute("INSERT INTO agenda_notas_dia (usuario_id, fecha, texto, modificado) VALUES (?, ?, ?, ?)"
-                        " ON CONFLICT (usuario_id, fecha) DO UPDATE SET texto = excluded.texto,"
-                        " modificado = excluded.modificado WHERE texto <> excluded.texto", (usuario, dia, texto, ahora()))
+            con.execute("INSERT INTO agenda_notas_dia (usuario_id, fecha, texto, modificado, compartida)"
+                        " VALUES (?, ?, ?, ?, ?) ON CONFLICT (usuario_id, fecha) DO UPDATE SET texto = excluded.texto,"
+                        " modificado = excluded.modificado, compartida = excluded.compartida"
+                        " WHERE texto <> excluded.texto OR compartida <> excluded.compartida",
+                        (usuario, dia, texto, ahora(), int(bool(compartida))))
 
 
 # --- Avisos (Inicio) -----------------------------------------------------------------------------------
