@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block titulo %}Agenda en Google Calendar{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('agenda_pantalla') }}">← Agenda</a></p>
+<h1>Tu agenda en Google Calendar</h1>
+<p class="sub">CerenGEST pone tu agenda en un calendario aparte, «CerenGEST», de tu cuenta de Google. Va en un solo
+  sentido: lo que cambies en Google se pierde en el siguiente envío, y CerenGEST no lee ni toca tus otros calendarios.
+  Los recordatorios los hace Google (en el móvil, con su aplicación).</p>
+
+<div class="aviso importante"><strong>Lo que se envía sale de CerenGEST sin su cifrado</strong> y lo guarda Google en
+  tu cuenta: títulos, fechas y horas, clase y código del expediente (y lugar y notas, si lo marcas abajo). Solo lo que
+  tú ves en la agenda, de hace un mes a un año vista.</div>
+
+{% if not cliente %}
+<section class="panel">
+  <h2>1. Cliente de Google de este equipo (una sola vez)</h2>
+  <p>Google pide que cada programa que use tu calendario tenga un «cliente». Se crea gratis así:</p>
+  <ol>
+    <li>En <strong>console.cloud.google.com</strong>, crea un proyecto (por ejemplo «CerenGEST») y activa la
+      «Google Calendar API».</li>
+    <li>En «Pantalla de consentimiento de OAuth», elige «Externo», pon tu correo y añádete como usuario de prueba.</li>
+    <li>En «Credenciales» → «Crear credenciales» → «ID de cliente de OAuth», tipo <strong>«Aplicación de
+      escritorio»</strong>.</li>
+    <li>Copia aquí el id de cliente y el secreto. Se guardan en el almacén de claves de Windows de este equipo, no en
+      la base ni en Dropbox.</li>
+  </ol>
+  <form class="fila" method="post" action="{{ url_for('agenda_google_cliente') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>Id de cliente<input name="id_cliente" size="50" placeholder="….apps.googleusercontent.com"></label>
+    <label>Secreto del cliente<input name="secreto" type="password" autocomplete="off"></label>
+    <button type="submit">Guardar</button>
+  </form>
+</section>
+{% elif not conectado %}
+<section class="panel">
+  <h2>Conectar tu cuenta de Google</h2>
+  {% if enlace %}
+  <p>Abre Google, entra con tu cuenta y da permiso a CerenGEST para <em>crear calendarios propios y cambiar solo
+    esos</em>. Google te devolverá aquí.</p>
+  <p><a class="boton" href="{{ enlace }}">Ir a Google para dar permiso</a></p>
+  {% else %}
+  <p>CerenGEST solo pide permiso para crear su propio calendario y cambiar lo que hay en él ({{ alcance }}).</p>
+  <form method="post" action="{{ url_for('agenda_google_conectar') }}"
+        data-confirmar="Tu agenda se enviará a Google sin el cifrado de CerenGEST. ¿Seguir?">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <button type="submit" class="primario">Conectar con Google</button>
+  </form>
+  <p class="sub">Si Google dice que la dirección de vuelta no está permitida, comprueba que el cliente es de tipo
+    «Aplicación de escritorio». La vuelta es {{ vuelta }}.</p>
+  {% endif %}
+  <form method="post" action="{{ url_for('agenda_google_cliente') }}" class="fila">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <details><summary>Cambiar el cliente de Google de este equipo</summary>
+      <label>Id de cliente<input name="id_cliente" size="50" value="{{ cliente.id }}"></label>
+      <label>Secreto del cliente<input name="secreto" type="password" autocomplete="off"></label>
+      <button type="submit">Guardar</button></details>
+  </form>
+</section>
+{% else %}
+<section class="panel">
+  <h2>Conectado</h2>
+  <p>{% if a.ultimo %}Último envío: {{ a.ultimo | momento }}.{% else %}Todavía no se ha enviado nada.{% endif %}
+    {{ a.enviados | length }} eventos en Google.</p>
+  {% if a.error %}<div class="aviso error">Último error: {{ a.error }}</div>{% endif %}
+  <form class="fila" method="post" action="{{ url_for('agenda_google_enviar') }}">
+    <input type="hidden" name="_token" value="{{ token }}"><button type="submit" class="primario">Enviar ahora</button>
+  </form>
+  <h3>Opciones</h3>
+  <form class="fila" method="post" action="{{ url_for('agenda_google_opciones') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label class="check"><input type="checkbox" name="enviar_sola" value="1" {{ 'checked' if a.enviar_sola }}> Enviar sola cada pocos minutos lo que cambie (mientras CerenGEST esté abierto en este equipo)</label>
+    <label class="check"><input type="checkbox" name="solo_mio" value="1" {{ 'checked' if a.solo_mio }}> Solo lo mío (si no, todo lo que veo en la agenda)</label>
+    <label class="check"><input type="checkbox" name="detalles" value="1" {{ 'checked' if a.detalles }}> Enviar también lugar y notas</label>
+    <label>Aviso en lo que tiene hora (minutos antes)<input type="number" name="minutos" min="0" max="40320" value="{{ a.minutos }}"></label>
+    <button type="submit">Guardar las opciones</button>
+  </form>
+  <p class="sub">Lo de todo el día avisa el día anterior a las 9:00; lo que tiene «avisar antes (días)», además, esos
+    días antes. Festivos, fin previsto y lo ya hecho no avisan.</p>
+  <form method="post" action="{{ url_for('agenda_google_desconectar') }}" data-confirmar="¿Desconectar este equipo de Google? El calendario «CerenGEST» se queda en Google.">
+    <input type="hidden" name="_token" value="{{ token }}"><button type="submit" class="enlace">Desconectar</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

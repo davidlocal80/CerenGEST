@@ -10,6 +10,8 @@ from flask import abort, flash, redirect, render_template, request, url_for
 from .. import agenda
 from .. import agenda_anotaciones as an
 from .. import agenda_cambios
+from .. import agenda_google as gg
+from .. import entidad
 from .. import agenda_ics
 from .. import calendario_fiscal as cf
 from .. import bd
@@ -51,7 +53,7 @@ def _semanas(lista, desde: date, hasta: date) -> list:
     return semanas
 
 
-def registrar(app, con, ejecutar, volver, carpeta_exportaciones=None):
+def registrar(app, con, ejecutar, volver, carpeta_exportaciones=None, enviador_google=None):
     def usuario():
         return bd.usuario_actual.get()
 
@@ -349,3 +351,79 @@ def registrar(app, con, ejecutar, volver, carpeta_exportaciones=None):
                                guardado=cf.guardado(con, anio), NOMBRES=cf.NOMBRES,
                                domiciliar=cf.domiciliaciones(con, anio),
                                PERIODOS=(*cf.TRIMESTRES, "0A"))
+
+    # --- Google Calendar (David, 18/11/2026) ----------------------------------------------------------------------
+
+    def _id_entidad():
+        return entidad.info(con).id
+
+    @app.get("/agenda/google")
+    def agenda_google():
+        u = usuario()
+        return render_template("agenda_google.html", cliente=gg.cliente(), conectado=gg.conectado(_id_entidad(), u),
+                               a=gg.ajustes(_id_entidad(), u), vuelta=url_for("agenda_google_vuelta", _external=True),
+                               alcance=gg.ALCANCE, enlace=None)
+
+    @app.post("/agenda/google/cliente")
+    def agenda_google_cliente():
+        ejecutar(gg.guardar_cliente, request.form.get("id_cliente", ""), request.form.get("secreto", ""),
+                 ok="Cliente de Google guardado en el almacén de claves de este equipo.")
+        return volver()
+
+    @app.post("/agenda/google/conectar")
+    def agenda_google_conectar():
+        # La página enlaza a Google (un formulario no puede llevar a otra web: lo impide la política de seguridad).
+        enlace, ok = ejecutar(gg.empezar, _id_entidad(), usuario(), url_for("agenda_google_vuelta", _external=True))
+        if not ok:
+            return volver()
+        u = usuario()
+        return render_template("agenda_google.html", cliente=gg.cliente(), conectado=gg.conectado(_id_entidad(), u),
+                               a=gg.ajustes(_id_entidad(), u), vuelta=url_for("agenda_google_vuelta", _external=True),
+                               alcance=gg.ALCANCE, enlace=enlace)
+
+    @app.get("/agenda/google/vuelta")
+    def agenda_google_vuelta():
+        # Google vuelve aquí con el código; un GET no guarda nada: se termina con el botón (POST).
+        return render_template("agenda_google_vuelta.html", estado=request.args.get("state", ""),
+                               codigo=request.args.get("code", ""), error=request.args.get("error", ""))
+
+    @app.post("/agenda/google/terminar")
+    def agenda_google_terminar():
+        _, ok = ejecutar(gg.terminar, _id_entidad(), usuario(), request.form.get("estado", ""),
+                         request.form.get("codigo", ""), ok="Conectado: tu agenda irá al calendario «CerenGEST» de Google.")
+        if ok:
+            try:
+                informe = gg.enviar(con, _id_entidad(), usuario())
+                flash(f"Enviados a Google {informe.enviados} eventos.", "ok")
+            except gg.ErrorGoogle as exc:
+                flash(str(exc), "error")
+        return redirect(url_for("agenda_google"))
+
+    @app.post("/agenda/google/opciones")
+    def agenda_google_opciones():
+        f = request.form
+        ejecutar(gg.cambiar_opciones, _id_entidad(), usuario(), enviar_sola=f.get("enviar_sola") == "1",
+                 solo_mio=f.get("solo_mio") == "1", detalles=f.get("detalles") == "1", minutos=f.get("minutos", ""),
+                 ok="Opciones guardadas: se aplican en el próximo envío.")
+        return volver()
+
+    @app.post("/agenda/google/enviar")
+    def agenda_google_enviar():
+        informe, ok = ejecutar(gg.enviar, con, _id_entidad(), usuario())
+        if ok:
+            flash(f"Google al día: {informe.enviados} enviados, {informe.quitados} quitados, {informe.iguales} sin "
+                  "cambios.", "ok")
+        return volver()
+
+    @app.post("/agenda/google/desconectar")
+    def agenda_google_desconectar():
+        ejecutar(gg.desconectar, _id_entidad(), usuario(),
+                 ok="Desconectado. El calendario «CerenGEST» sigue en tu Google: bórralo allí si ya no lo quieres.")
+        return volver()
+
+    @app.after_request
+    def despertar_google(respuesta):
+        # Tras un cambio en la agenda, el envío automático no espera a su próxima vuelta.
+        if enviador_google is not None and request.method == "POST" and respuesta.status_code < 400:
+            enviador_google.despertar()
+        return respuesta

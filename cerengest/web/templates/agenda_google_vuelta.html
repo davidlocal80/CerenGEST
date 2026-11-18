@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}Conectar con Google{% endblock %}
+{% block contenido %}
+<h1>Conectar con Google</h1>
+{% if error or not codigo %}
+<div class="aviso error">Google no ha dado permiso{% if error %} ({{ error }}){% endif %}. Puedes volver a intentarlo.</div>
+<p><a href="{{ url_for('agenda_google') }}">Volver</a></p>
+{% else %}
+<p>Google ha dado permiso. Termina la conexión: se creará el calendario «CerenGEST» en tu cuenta y se enviará tu agenda.</p>
+<form method="post" action="{{ url_for('agenda_google_terminar') }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <input type="hidden" name="estado" value="{{ estado }}"><input type="hidden" name="codigo" value="{{ codigo }}">
+  <button type="submit" class="primario">Terminar la conexión</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -8,6 +8,7 @@
     <a href="{{ url_for('agenda_pantalla', vista=vista) }}">Hoy</a>
     <a href="{{ url_for('agenda_pantalla', vista=vista, fecha=siguiente.isoformat()) }}" aria-label="Siguiente">Siguiente →</a>
     {% if puede_editar %}<a class="boton" href="{{ url_for('agenda_anotacion_nueva', fecha=ref.isoformat() if vista == 'dia' else hoy.isoformat()) }}">+ Añadir a la agenda</a>{% endif %}
+    {% if puede_editar %}<a href="{{ url_for('agenda_google') }}">Google Calendar</a>{% endif %}
     {% if puede('impuestos', 1) %}<a href="{{ url_for('modelo_calendario', anio=ref.year) }}">Calendario de impuestos</a>{% endif %}
   </div>
 </div>

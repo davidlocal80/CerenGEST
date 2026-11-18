@@ -84,6 +84,13 @@ class Lanzador:
             sincronizador = (Sincronizador(entidad.ruta_de(con), id_entidad, clave, avisar=self.avisar)
                              if clave or limitada else None)
 
+            # Agenda en Google Calendar (P17): manda lo cambiado de los usuarios conectados desde este equipo.
+            from ..agenda_google import Enviador
+
+            ruta_base = entidad.ruta_de(con)
+            enviador_google = Enviador(lambda: entidad._conectar(ruta_base, claves.leer_local(id_entidad)), id_entidad,
+                                       avisar=self.avisar)
+
             problemas = salud.comprobar_si_toca(con, self.rutas.get("expedientes"), self.rutas.get("recibidos"))
             if problemas:
                 self.avisar(f"Comprobación semanal: {len(problemas)} aviso(s); se ven en Inicio.")
@@ -94,11 +101,14 @@ class Lanzador:
                             carpeta_documentos=self.rutas.get("expedientes"),
                             carpeta_recibidos=self.rutas.get("recibidos"),
                             exigir_sesion=self.exigir or id_entidad != ID_DEMO, puerta=self.puerta, con_lanzador=True,
-                            sincronizador=sincronizador, carpeta_sincronizacion=self.rutas.get("sincronizacion"))
+                            sincronizador=sincronizador, carpeta_sincronizacion=self.rutas.get("sincronizacion"),
+                            enviador_google=enviador_google)
         except Exception:
             con.close()
             raise
-        self.actual = {"id": id_entidad, "con": con, "app": app, "sincronizador": sincronizador}
+        self.actual = {"id": id_entidad, "con": con, "app": app, "sincronizador": sincronizador,
+                       "enviador_google": enviador_google}
+        enviador_google.arrancar()
         if sincronizador is not None and sync.configuracion(con) is not None:
             sincronizador.arrancar()
         equipo.anotar_uso(id_entidad, datetime.now().isoformat(timespec="minutes"))
@@ -109,6 +119,8 @@ class Lanzador:
                 sincronizador = self.actual.get("sincronizador")
                 if sincronizador is not None and sincronizador.activo:
                     sincronizador.parar()        # con una última vuelta, antes de cerrar la base
+                if self.actual.get("enviador_google") is not None:
+                    self.actual["enviador_google"].parar()
                 self.actual["con"].close()
             finally:
                 self.actual = None

@@ -205,7 +205,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
               carpeta_plantillas: Path | None = None, carpeta_documentos: Path | None = None,
               carpeta_recibidos: Path | None = None, exigir_sesion: bool = True,
               carpeta_copias2: Path | None = None, puerta=None, con_lanzador: bool = False,
-              sincronizador=None, carpeta_sincronizacion: Path | None = None) -> Flask:
+              sincronizador=None, carpeta_sincronizacion: Path | None = None, enviador_google=None) -> Flask:
     from ..demo import ID_DEMO
     from . import permisos, seguridad, sesion
 
@@ -1091,7 +1091,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                          sincronizador=sincronizador)
     from . import agenda_web
 
-    agenda_web.registrar(app, con, ejecutar, volver, carpeta_exportaciones)
+    agenda_web.registrar(app, con, ejecutar, volver, carpeta_exportaciones, enviador_google)
     from . import accesos_web
 
     accesos_web.registrar(app, con, ejecutar, volver)
