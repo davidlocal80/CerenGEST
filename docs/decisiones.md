@@ -1442,3 +1442,6 @@ Rama `p13-personal` (desde `p11-tesoreria`), sin subir ni fusionar. Esquema **M5
   de `mod:personal` para fichar (hoy no hay empleados; se resolverá si llega el caso).
 - **No verificado:** el PDF del informe de jornada (necesita Word), y el 190 con una persona real en el formulario de
   la AEAT.
+- Pruebas nuevas: `test_personal` (fichas, becarios, carpeta, nómina con su asiento, 111, 190 y balance, coste real,
+  fichar, corregir y no borrar, informe y exportación, quién ficha, plazos, anonimizar y acceso, cláusula y registro,
+  M50, pantallas y permisos). Suite completa: 850 pruebas.
