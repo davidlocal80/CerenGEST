@@ -1357,3 +1357,46 @@ pidió hacer P10 y P11 seguidas en la misma sesión.
 - **No verificado:** abrir el .eml en el Outlook clásico de David (debería abrirse como mensaje nuevo, sin enviar).
 - Pruebas nuevas: `test_cobros` (vencimientos, antigüedad y cuadre, .eml, plantillas, por facturar, saldo a favor,
   M48, pantallas). Suite completa: 823 pruebas.
+
+## P11: tesorería, pagos y presupuesto anual (18/11/2026)
+
+Rama `p11-tesoreria` (desde `p10-cobros`), sin subir ni fusionar. Esquema **M49** (siguiente libre: **M50**).
+
+- **Respuestas de David:** hacer el archivo de transferencias (`pain.001`) y probarlo él en BBVA y Arquia; descargar
+  los esquemas oficiales para validar los archivos SEPA.
+- **Esquemas:** `referencias/sepa/pain.008.001.02.xsd` y `pain.001.001.03.xsd`, descargados de iso20022.org. Cada
+  archivo (remesas de cobro de P7 y transferencias) se valida contra el suyo con `lxml` antes de guardarse; `lxml`
+  queda declarado en `pyproject.toml` (ya venía instalado con docxtpl).
+- **Pagos a proveedores:** IBAN en la ficha del proveedor; «Pagos pendientes» con el vencimiento de cada gasto (fecha
+  + días de pago del proveedor, 30 si no tiene); se eligen y se genera `transferencias_<fecha>_<hora>.xml`
+  (pain.001.001.03, SEPA, sin BIC: NOTPROVIDED; ordenante identificado por el NIF). Remesa «preparada» con clase
+  `pago` y su lista para hacerlas a mano si el banco no admite el archivo. Facturas en otra moneda, fuera.
+- **Remesas en el extracto:** si un movimiento del banco coincide con el total de una remesa preparada (cobros si
+  entra, pagos si sale; ±10 días de su fecha; todas sus líneas aún pendientes), la primera propuesta es apuntar la
+  remesa entera: un cobro o un pago por línea, enlazados al movimiento. Si no, cada línea se reconoce como hasta
+  ahora por su importe. Una remesa con algo ya apuntado se ve como «cobrada/pagada (en parte)» y no se anula.
+- **Previsión de tesorería** (`tesoreria.py`, «Previsión de tesorería»): saldo de los bancos hoy y, por 12 semanas
+  (desde el lunes) y 6 meses, entradas (facturas por cobrar por vencimiento; hitos esperados, con la misma función
+  del resumen) y salidas (gastos por vencimiento, remesas de pagos preparadas, facturas periódicas previstas con
+  `recurrentes.previstas`, retiradas habituales de los socios a fin de mes, impuestos). Lo vencido va a la semana
+  actual y como dudoso; también lo estimado (hitos sin fecha escrita, periódicas, retiradas, impuestos en curso).
+  Saldo mínimo y su fecha, con aviso si baja del colchón. Ajustes (**M49** `tesoreria_ajustes`): colchón (por
+  defecto 3.000 €) y retiradas al mes (por defecto la media de los 6 meses anteriores, sin los préstamos).
+- **Impuestos:** 303 (casilla 71) y 111 (casilla 30) del trimestre anterior si no está presentado (si ya pasó su
+  plazo, cuenta hoy y sale «fuera de plazo») y del actual calculado a hoy, con las fechas del calendario de
+  impuestos de la agenda; en enero, los resúmenes anuales sin pago. **Provisión del 20 %** por socio: 20 % de su
+  rendimiento atribuido del año menos lo cobrado a cuenta (`cobrado_socio`); solo información.
+- **Presupuesto anual** (`presupuesto_anual.py`, **M49** `presupuesto_anual`, id fijo «año:tipo»): por tipo de gasto
+  (sin los bienes de inversión, con «Amortizaciones») y de ingreso (705, 759, 769, 771); cada cuenta, en el tipo
+  del prefijo más largo; «Proponer desde el año anterior» (lo real, en euros); real a hoy, proyección (real + media
+  mensual por los meses que faltan) y desviación.
+- **Avisos en Inicio** (solo con permiso de contabilidad): saldo previsto bajo el colchón, impuesto (no el del
+  trimestre en curso) a 15 días o menos, pagos a proveedores vencidos.
+- **Pendiente de confirmar:** colchón (3.000 €); que BBVA y Arquia admiten subir el archivo de transferencias (si no,
+  la lista para imprimir) y tienen contratados los adeudos de las remesas de cobro.
+- **No verificado:** subir los dos archivos SEPA a la banca de verdad (están validados contra el esquema oficial,
+  pero cada banco puede pedir algo más, como el BIC o un sufijo del ordenante). Para probarlo: «Pagos pendientes»,
+  una transferencia pequeña, y en la banca de empresa «Ficheros → Transferencias SEPA (pain.001)».
+- Pruebas nuevas: `test_transferencias` (archivo válido contra el XSD, remesa en el extracto de pagos y de cobros,
+  pantallas) y `test_tesoreria` (previsión calculada a mano semana a semana con dos cobros, tres pagos, una periódica
+  y un 303; colchón y retiradas; impuestos y provisión; presupuesto; M49; pantallas). Suite completa: 837 pruebas.
