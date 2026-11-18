@@ -1,0 +1,571 @@
+"""P17: agenda y dietario.
+
+La agenda **no copia fechas**: las que viven en otro sitio (entrega de un expediente, hitos, presupuestos,
+ausencias, impuestos…) se leen de su tabla cada vez con una «fuente». Lo único con tabla propia son las
+anotaciones a mano (`agenda_eventos`). Cada fase que cree una tabla con fechas añade aquí su fuente a `FUENTES`.
+
+Permisos: una fuente solo se consulta si el usuario tiene el módulo de su origen (nivel ≥ 1) y cada fecha de un
+expediente, si puede ver ese expediente. Cambiarla desde la agenda exige el nivel de edición del origen.
+Todo se calcula con la fecha de hoy que se pasa (`hoy`), para poder probarlo.
+"""
+
+from __future__ import annotations
+
+import calendar
+import json
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+from . import calendario_fiscal as cf
+from . import usuarios as us
+
+# clase → (nombre, letra). La letra va junto al color para que no dependa solo del color.
+CLASES = {
+    "reunion": ("Reunión", "R"), "visita": ("Visita", "V"), "llamada": ("Llamada", "L"), "tarea": ("Tarea", "T"),
+    "recordatorio": ("Recordatorio", "M"), "formacion": ("Formación", "C"), "otro": ("Otro", "O"),
+    "entrega": ("Entrega", "E"), "fin_previsto": ("Fin previsto", "P"), "hito": ("Hito de facturación", "H"),
+    "presupuesto": ("Presupuesto", "S"), "ausencia": ("Ausencia", "A"), "festivo": ("Festivo", "F"),
+    "impuesto": ("Impuestos", "I"), "recurrente": ("Factura que falta", "G"),
+}
+CLASES_PROPIAS = ("reunion", "visita", "llamada", "tarea", "recordatorio", "formacion", "otro")
+MOTIVOS = {"vacaciones": "vacaciones", "baja": "baja", "formacion": "formación", "otro": "otro motivo"}
+DIAS_SIN_RESPUESTA = 15
+_ACTIVOS = "e.estado NOT IN ('rechazado', 'archivado')"
+
+
+@dataclass
+class Evento:
+    fecha: str
+    titulo: str
+    clase: str
+    origen: str                         # nombre de la fuente («entrega», «anotacion»…)
+    origen_id: str
+    modulo: str                         # módulo del origen (para el permiso)
+    fecha_fin: str | None = None        # si dura varios días
+    hora_inicio: str | None = None
+    hora_fin: str | None = None
+    expediente_id: str | None = None
+    codigo: str = ""                    # código del expediente
+    personas: tuple = ()                # personas del estudio implicadas
+    editable: bool = False              # el usuario puede cambiar la fecha desde la agenda
+    estado: str = "pendiente"           # pendiente, hecha, anulada
+    destino: tuple | None = None        # (endpoint, argumentos) del origen
+    detalle: str = ""
+    tachado: bool = False               # impuesto presentado
+    creador: str | None = None          # anotaciones: quién la creó
+    ocurrencia: str | None = None       # anotaciones repetidas: la fecha que tocaba
+    repetida: bool = False
+    aviso_dias: int = 0
+    lugar: str = ""
+    atrasado: bool = False
+
+    @property
+    def letra(self) -> str:
+        return CLASES[self.clase][1]
+
+    @property
+    def nombre_clase(self) -> str:
+        return CLASES[self.clase][0]
+
+    @property
+    def ultimo_dia(self) -> str:
+        return self.fecha_fin or self.fecha
+
+    def cubre(self, dia: str) -> bool:
+        return self.fecha <= dia <= self.ultimo_dia
+
+    @property
+    def clave(self) -> str:
+        """Identificador estable de esta aparición (para el archivo de calendario)."""
+        return f"{self.origen}-{self.origen_id}-{self.ocurrencia or self.fecha}"
+
+
+@dataclass
+class Contexto:
+    usuario: str | None
+    hoy: date
+    niveles: dict
+    visibles: set | None        # None = todos los expedientes
+    socio: bool
+    persona: str | None         # la persona del estudio que es este usuario
+
+    def puede(self, modulo: str, nivel: int = 1) -> bool:
+        return self.niveles.get(modulo, 0) >= nivel
+
+    def ve(self, id_expediente: str | None) -> bool:
+        return id_expediente is None or self.visibles is None or id_expediente in self.visibles
+
+
+def contexto(con, usuario: str | None, hoy: date | None = None) -> Contexto:
+    fila = con.execute("SELECT id FROM personas_equipo WHERE usuario_id = ? ORDER BY activo DESC LIMIT 1",
+                       (usuario or "",)).fetchone()
+    return Contexto(usuario, hoy or date.today(), us.permisos(con, usuario) if usuario else {},
+                    us.expedientes_visibles(con, usuario), us.es_socio(con, usuario), fila[0] if fila else None)
+
+
+def _iso(d: date) -> str:
+    return d.isoformat()
+
+
+def _alcance(ctx: Contexto, columna: str = "e.id") -> tuple[str, list]:
+    if ctx.visibles is None:
+        return "", []
+    if not ctx.visibles:
+        return " AND 0", []
+    return f" AND {columna} IN ({', '.join('?' for _ in ctx.visibles)})", sorted(ctx.visibles)
+
+
+def _euros(cent: int | None) -> str:
+    if cent is None:
+        return ""
+    entero, dec = divmod(abs(int(cent)), 100)
+    texto = f"{entero:,}".replace(",", ".") + (f",{dec:02d}" if dec else "")
+    return ("-" if cent < 0 else "") + texto + " €"
+
+
+# --- Fuentes ---------------------------------------------------------------------------------------
+
+def _entregas(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    sql, params = _alcance(ctx)
+    filas = con.execute(
+        f"""SELECT e.id, e.codigo, e.titulo, e.fecha_entrega, e.responsable_id, p.nombre AS responsable
+            FROM expedientes e LEFT JOIN personas_equipo p ON p.id = e.responsable_id
+            WHERE e.fecha_entrega BETWEEN ? AND ? AND {_ACTIVOS}{sql}""", [_iso(desde), _iso(hasta), *params])
+    return [Evento(f["fecha_entrega"], f"Entrega · {f['codigo']} {f['titulo']}", "entrega", "entrega", f["id"],
+                   "expedientes", expediente_id=f["id"], codigo=f["codigo"],
+                   personas=(f["responsable_id"],) if f["responsable_id"] else (),
+                   editable=ctx.puede("expedientes", 2), destino=("expediente", {"id_expediente": f["id"]}),
+                   detalle=f"Responsable: {f['responsable']}" if f["responsable"] else "")
+            for f in filas]
+
+
+def _visitas(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    sql, params = _alcance(ctx)
+    filas = con.execute(f"SELECT e.id, e.codigo, e.titulo, e.fecha_visita, e.responsable_id FROM expedientes e"
+                        f" WHERE e.fecha_visita BETWEEN ? AND ?{sql}", [_iso(desde), _iso(hasta), *params])
+    return [Evento(f["fecha_visita"], f"Visita al encargo · {f['codigo']} {f['titulo']}", "visita", "visita_encargo",
+                   f["id"], "expedientes", expediente_id=f["id"], codigo=f["codigo"],
+                   personas=(f["responsable_id"],) if f["responsable_id"] else (),
+                   editable=ctx.puede("expedientes", 2), destino=("expediente", {"id_expediente": f["id"]}))
+            for f in filas]
+
+
+def _fin_previsto(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    if hasta < ctx.hoy - timedelta(days=7):
+        return []                  # la planificación solo prevé de esta semana en adelante
+    from . import carga_trabajo
+
+    sql, params = us.filtro_expedientes(con, ctx.usuario)
+    plan = carga_trabajo.plan(con, ctx.hoy, sql_alcance=sql, params=params)
+    eventos = []
+    for e in plan.encargos:
+        if e.fin is None or not (desde <= e.fin <= hasta) or e.provisional:
+            continue
+        aviso = e.aviso
+        marca = {"retraso": " (con retraso)", "ajustado": " (ajustado)"}.get(aviso or "", "")
+        etiqueta = f" {e.etiqueta}" if e.etiqueta else ""
+        detalle = f"Entrega prevista: {e.fecha_entrega.strftime('%d/%m/%Y')}" if e.fecha_entrega else ""
+        eventos.append(Evento(_iso(e.fin), f"Fin previsto · {e.codigo}{etiqueta}{marca}", "fin_previsto",
+                              "fin_previsto", e.id, "horas", expediente_id=e.exp_id, codigo=e.codigo,
+                              personas=(e.persona_id,) if e.persona_id else (), destino=("planificacion_pantalla", {}),
+                              detalle=detalle))
+    return eventos
+
+
+def _hitos(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    sql, params = _alcance(ctx)
+    filas = con.execute(
+        f"""SELECT h.*, e.codigo, e.responsable_id FROM hitos_facturacion h JOIN expedientes e ON e.id = h.expediente_id
+            WHERE h.estado = 'pendiente' AND h.fecha_prevista BETWEEN ? AND ?{sql}""",
+        [_iso(desde), _iso(hasta), *params])
+    return [Evento(f["fecha_prevista"], f"Facturar hito: {f['nombre']} ({_euros(f['importe_cent'])}) · {f['codigo']}",
+                   "hito", "hito", f["id"], "honorarios", expediente_id=f["expediente_id"], codigo=f["codigo"],
+                   personas=(f["responsable_id"],) if f["responsable_id"] else (),
+                   editable=ctx.puede("honorarios", 2),
+                   destino=("expediente", {"id_expediente": f["expediente_id"]}),
+                   atrasado=f["fecha_prevista"] < _iso(ctx.hoy))
+            for f in filas]
+
+
+def hitos_sin_fecha(con, ctx: Contexto, id_expediente: str | None = None) -> list:
+    """Hitos pendientes sin fecha prevista: van en una lista aparte, no en el calendario."""
+    if not ctx.puede("honorarios"):
+        return []
+    sql, params = _alcance(ctx)
+    if id_expediente:
+        sql, params = sql + " AND e.id = ?", [*params, id_expediente]
+    return con.execute(
+        f"""SELECT h.*, e.codigo, e.titulo FROM hitos_facturacion h JOIN expedientes e ON e.id = h.expediente_id
+            WHERE h.estado = 'pendiente' AND h.fecha_prevista IS NULL AND {_ACTIVOS}{sql}
+            ORDER BY e.codigo, h.orden""", params).fetchall()
+
+
+def _presupuestos(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    sql, params = _alcance(ctx)
+    eventos = []
+    for f in con.execute(
+            f"""SELECT p.id, p.fecha_envio, p.validez_dias, p.version, p.expediente_id, p.responsable_id, e.codigo,
+                       t.nombre AS cliente, t.telefono
+                FROM presupuestos p JOIN expedientes e ON e.id = p.expediente_id
+                LEFT JOIN terceros t ON t.id = e.cliente_id
+                WHERE p.estado = 'enviado' AND p.fecha_envio IS NOT NULL{sql}""", params):
+        envio = date.fromisoformat(f["fecha_envio"])
+        comun = dict(expediente_id=f["expediente_id"], codigo=f["codigo"],
+                     personas=(f["responsable_id"],) if f["responsable_id"] else (),
+                     destino=("presupuesto", {"id_presupuesto": f["id"]}))
+        quien = f" a {f['cliente']}" if f["cliente"] else ""
+        llamar = envio + timedelta(days=DIAS_SIN_RESPUESTA)
+        if desde <= llamar <= hasta:
+            eventos.append(Evento(_iso(llamar), f"Llamar: presupuesto de {f['codigo']} enviado{quien} hace "
+                                  f"{DIAS_SIN_RESPUESTA} días", "presupuesto", "presupuesto_llamar", f["id"],
+                                  "honorarios", detalle=f"Teléfono: {f['telefono']}" if f["telefono"] else "",
+                                  **comun))
+        caduca = envio + timedelta(days=f["validez_dias"] or 0)
+        if f["validez_dias"] and desde <= caduca <= hasta:
+            eventos.append(Evento(_iso(caduca), f"Caduca el presupuesto de {f['codigo']}", "presupuesto",
+                                  "presupuesto_caduca", f["id"], "honorarios", **comun))
+    return eventos
+
+
+def _ausencias(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    eventos = []
+    for f in con.execute(
+            """SELECT a.*, p.nombre FROM ausencias a JOIN personas_equipo p ON p.id = a.persona_id
+               WHERE a.desde <= ? AND a.hasta >= ? ORDER BY a.desde""", (_iso(hasta), _iso(desde))):
+        propia = f["persona_id"] == ctx.persona
+        # A quien no es socio, las ausencias de otra persona se le enseñan sin motivo.
+        motivo = MOTIVOS.get(f["motivo"], f["motivo"]) if (ctx.socio or propia) else None
+        titulo = f"{f['nombre']} · {motivo}" if motivo else f"{f['nombre']} · Ausente"
+        eventos.append(Evento(f["desde"], titulo, "ausencia", "ausencia", f["id"], "agenda",
+                              fecha_fin=f["hasta"] if f["hasta"] != f["desde"] else None, personas=(f["persona_id"],),
+                              editable=ctx.puede("agenda", 2) and (ctx.socio or propia),
+                              detalle=(f["nota"] or "") if (ctx.socio or propia) else ""))
+    return eventos
+
+
+def _festivos(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    return [Evento(f["fecha"], f["nombre"], "festivo", "festivo", f["fecha"], "agenda")
+            for f in con.execute("SELECT * FROM festivos WHERE fecha BETWEEN ? AND ? ORDER BY fecha",
+                                 (_iso(desde), _iso(hasta)))]
+
+
+def _impuestos(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    presentados = {(m, int(a), p) for m, a, p in con.execute(
+        "SELECT modelo, ejercicio, periodo FROM presentaciones WHERE estado = 'presentado'")}
+    no_habiles = cf.festivos(con, desde - timedelta(days=10), hasta + timedelta(days=10))
+    eventos = []
+    for anio in range(desde.year - 1, hasta.year + 1):
+        for modelo, periodo, fecha in cf.del_ejercicio(con, anio):
+            dia = cf.habil(date.fromisoformat(fecha), no_habiles)
+            if not desde <= dia <= hasta:
+                continue
+            hecho = (modelo, anio, periodo) in presentados
+            cuando = f"del {periodo} de {anio}" if periodo != "0A" else f"de {anio}"
+            eventos.append(Evento(_iso(dia), f"Presentar {modelo} {cuando}", "impuesto", "impuesto",
+                                  f"{anio}-{modelo}-{periodo}", "impuestos", tachado=hecho,
+                                  estado="hecha" if hecho else "pendiente",
+                                  destino=("modelo_pantalla", {"modelo": modelo, "anio": anio, "periodo": periodo}),
+                                  detalle=cf.NOMBRES.get(modelo, "").capitalize(),
+                                  atrasado=not hecho and dia < ctx.hoy))
+    return eventos
+
+
+def _recurrentes(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    from . import recurrentes
+
+    if hasta < ctx.hoy - timedelta(days=200):
+        return []
+    eventos = []
+    for r in recurrentes.faltan(con, ctx.hoy):
+        anio, mes = (int(x) for x in r["periodo"].split("-"))
+        dia = date(anio, mes, min(r["dia"], calendar.monthrange(anio, mes)[1]))
+        if desde <= dia <= hasta:
+            eventos.append(Evento(_iso(dia), f"No ha llegado la factura de {r['proveedor']} ({r['texto']})",
+                                  "recurrente", "recurrente", f"{r['clave']}|{r['periodo']}", "contabilidad",
+                                  destino=("recibidos", {}), detalle=f"Importe habitual: {_euros(r['importe'])}",
+                                  atrasado=True))
+    return eventos
+
+
+# (módulo del origen, función). Las fases P8–P16 añaden aquí las suyas (entregas, plazos, trámites, visitas de
+# obra, cobros, pagos, tareas de enero).
+FUENTES = [
+    ("expedientes", _entregas),
+    ("expedientes", _visitas),
+    ("horas", _fin_previsto),
+    ("honorarios", _hitos),
+    ("honorarios", _presupuestos),
+    ("agenda", _ausencias),
+    ("agenda", _festivos),
+    ("impuestos", _impuestos),
+    ("contabilidad", _recurrentes),
+]
+
+
+# --- Anotaciones propias -----------------------------------------------------------------------------
+
+def _sumar_meses(base: date, meses: int) -> date:
+    """Mismo día del mes `meses` después; si ese mes no lo tiene (31, 29 de febrero), el último día."""
+    total = base.month - 1 + meses
+    anio, mes = base.year + total // 12, total % 12 + 1
+    return date(anio, mes, min(base.day, calendar.monthrange(anio, mes)[1]))
+
+
+def ocurrencias(fila, desde: date, hasta: date) -> list[date]:
+    """Fechas en que toca una anotación (la original si no se repite) que pueden caer cerca del intervalo."""
+    inicio = date.fromisoformat(fila["fecha"])
+    if not fila["repeticion"]:
+        return [inicio]
+    tope = hasta + timedelta(days=400)
+    if fila["repite_hasta"]:
+        tope = min(tope, date.fromisoformat(fila["repite_hasta"]))
+    margen = desde - timedelta(days=400)
+    fechas, n = [], 0
+    while True:
+        if fila["repeticion"] == "semanal":
+            d = inicio + timedelta(weeks=n)
+        elif fila["repeticion"] == "mensual":
+            d = _sumar_meses(inicio, n)
+        else:
+            d = _sumar_meses(inicio, 12 * n)
+        if d > tope:
+            return fechas
+        if d >= margen:
+            fechas.append(d)
+        n += 1
+
+
+def puede_ver_anotacion(con, fila, ctx: Contexto, participantes: set | None = None) -> bool:
+    if fila["expediente_id"] and not ctx.ve(fila["expediente_id"]):
+        return False
+    if fila["visibilidad"] == "estudio" or fila["usuario_id"] == ctx.usuario:
+        return True
+    if fila["visibilidad"] == "privado":
+        return False
+    if participantes is None:
+        participantes = {p for (p,) in con.execute("SELECT persona_id FROM agenda_participantes WHERE evento_id = ?",
+                                                   (fila["id"],))}
+    return ctx.persona is not None and ctx.persona in participantes
+
+
+def _anotaciones(con, desde: date, hasta: date, ctx: Contexto, *, anuladas: bool = False) -> list[Evento]:
+    filas = con.execute(
+        """SELECT a.*, e.codigo FROM agenda_eventos a LEFT JOIN expedientes e ON e.id = a.expediente_id
+           WHERE a.fecha <= ? AND (COALESCE(a.fecha_fin, a.fecha) >= ? OR a.repeticion <> '')""",
+        (_iso(hasta + timedelta(days=400)), _iso(desde - timedelta(days=400)))).fetchall()
+    if not filas:
+        return []
+    participantes: dict[str, set] = {}
+    for evento_id, persona in con.execute("SELECT evento_id, persona_id FROM agenda_participantes"):
+        participantes.setdefault(evento_id, set()).add(persona)
+    excepciones: dict[tuple, dict] = {(x["evento_id"], x["fecha"]): x for x in con.execute(
+        "SELECT * FROM agenda_excepciones")}
+    eventos = []
+    for f in filas:
+        if f["estado"] == "anulada" and not anuladas:
+            continue
+        if not puede_ver_anotacion(con, f, ctx, participantes.get(f["id"], set())):
+            continue
+        inicio = date.fromisoformat(f["fecha"])
+        duracion = (date.fromisoformat(f["fecha_fin"]) - inicio) if f["fecha_fin"] else None
+        for d in ocurrencias(f, desde, hasta):
+            x = excepciones.get((f["id"], _iso(d))) if f["repeticion"] else None
+            if x is not None and x["anulada"]:
+                continue
+            dia = date.fromisoformat(x["nueva_fecha"]) if x is not None and x["nueva_fecha"] else d
+            fin = dia + duracion if duracion else None
+            if dia > hasta or (fin or dia) < desde:
+                continue
+            personas = tuple(sorted(participantes.get(f["id"], set())))
+            editable = ctx.puede("agenda", 2) and (f["usuario_id"] == ctx.usuario or ctx.socio
+                                                   or (ctx.persona is not None and ctx.persona in personas))
+            eventos.append(Evento(
+                _iso(dia), f["titulo"], f["clase"], "anotacion", f["id"], "agenda",
+                fecha_fin=_iso(fin) if fin else None,
+                hora_inicio=(x["nueva_hora_inicio"] if x is not None and x["nueva_hora_inicio"] else f["hora_inicio"]),
+                hora_fin=(x["nueva_hora_fin"] if x is not None and x["nueva_hora_fin"] else f["hora_fin"]),
+                expediente_id=f["expediente_id"], codigo=f["codigo"] or "", personas=personas, editable=editable,
+                estado=f["estado"], destino=("agenda_anotacion", {"id_evento": f["id"]}),
+                detalle=(x["nota"] if x is not None and x["nota"] else f["nota"]) or "", creador=f["usuario_id"],
+                ocurrencia=_iso(d) if f["repeticion"] else None, repetida=bool(f["repeticion"]),
+                aviso_dias=f["aviso_dias"], lugar=f["lugar"] or "",
+                # Una repetición no sale como atrasada: se marca hecha la serie, no cada vez.
+                atrasado=f["estado"] == "pendiente" and not f["repeticion"] and (fin or dia) < ctx.hoy))
+    return eventos
+
+
+# --- Consulta ------------------------------------------------------------------------------------------
+
+FILTROS_VACIOS = {"persona": "", "expediente": "", "clases": [], "solo_mio": False, "vista": "mes"}
+
+
+def _es_mio(ev: Evento, ctx: Contexto) -> bool:
+    if ev.creador and ev.creador == ctx.usuario:
+        return True
+    if ev.personas:
+        return ctx.persona in ev.personas
+    return ev.clase != "ausencia"        # lo del estudio sin persona (impuestos, festivos) también es de todos
+
+
+def filtrar(lista: list[Evento], ctx: Contexto, filtros: dict | None) -> list[Evento]:
+    f = {**FILTROS_VACIOS, **(filtros or {})}
+    resultado = []
+    for ev in lista:
+        if f["persona"] and f["persona"] not in ev.personas and ev.clase != "festivo":
+            continue
+        if f["expediente"] and ev.expediente_id != f["expediente"]:
+            continue
+        if f["clases"] and ev.clase not in f["clases"] and ev.clase != "festivo":
+            continue
+        if f["solo_mio"] and not _es_mio(ev, ctx):
+            continue
+        resultado.append(ev)
+    return resultado
+
+
+def _orden(ev: Evento):
+    return (ev.fecha, ev.clase != "festivo", ev.hora_inicio is not None, ev.hora_inicio or "", ev.titulo)
+
+
+def eventos(con, desde: date, hasta: date, usuario: str | None, filtros: dict | None = None, *,
+            hoy: date | None = None, ctx: Contexto | None = None) -> list[Evento]:
+    """Todo lo que el usuario puede ver entre `desde` y `hasta` (ambos incluidos), ordenado."""
+    ctx = ctx or contexto(con, usuario, hoy)
+    lista: list[Evento] = []
+    for modulo, fuente in FUENTES:
+        if ctx.puede(modulo):
+            lista += [ev for ev in fuente(con, desde, hasta, ctx) if ctx.ve(ev.expediente_id)]
+    if ctx.puede("agenda"):
+        lista += _anotaciones(con, desde, hasta, ctx)
+    return sorted(filtrar(lista, ctx, filtros), key=_orden)
+
+
+def por_dia(lista: list[Evento], desde: date, hasta: date) -> dict[str, list[Evento]]:
+    dias = {}
+    d = desde
+    while d <= hasta:
+        dias[_iso(d)] = [ev for ev in lista if ev.cubre(_iso(d))]
+        d += timedelta(days=1)
+    return dias
+
+
+# --- Preferencias de cada usuario ---------------------------------------------------------------------
+
+def preferencias(con, usuario: str | None) -> dict:
+    fila = con.execute("SELECT filtros FROM agenda_preferencias WHERE usuario_id = ?", (usuario or "",)).fetchone()
+    try:
+        guardadas = json.loads(fila[0]) if fila else {}
+    except ValueError:
+        guardadas = {}
+    return {**FILTROS_VACIOS, **{k: v for k, v in guardadas.items() if k in FILTROS_VACIOS}}
+
+
+def guardar_preferencias(con, usuario: str, filtros: dict) -> None:
+    from .bd import transaccion
+
+    limpias = {**FILTROS_VACIOS, **{k: v for k, v in filtros.items() if k in FILTROS_VACIOS}}
+    limpias["clases"] = [c for c in limpias["clases"] if c in CLASES]
+    limpias["solo_mio"] = bool(limpias["solo_mio"])
+    if limpias["vista"] not in ("mes", "semana", "lista", "dia"):
+        limpias["vista"] = "mes"
+    texto = json.dumps(limpias, sort_keys=True, ensure_ascii=False)
+    with transaccion(con):
+        con.execute("INSERT INTO agenda_preferencias (usuario_id, filtros) VALUES (?, ?) ON CONFLICT (usuario_id)"
+                    " DO UPDATE SET filtros = excluded.filtros WHERE filtros <> excluded.filtros", (usuario, texto))
+
+
+# --- Dietario ------------------------------------------------------------------------------------------
+
+@dataclass
+class Hecho:
+    hora: str
+    texto: str
+    clase: str          # horas, nota, documento, presupuesto, anotacion
+    destino: tuple | None = None
+    expediente_id: str | None = None
+
+
+@dataclass
+class Dietario:
+    fecha: str
+    previsto: list[Evento] = field(default_factory=list)
+    hecho: list[Hecho] = field(default_factory=list)
+    nota: str = ""
+
+
+def _hora(marca: str | None) -> str:
+    """HH:MM local de una marca de tiempo ISO en UTC (vacío si no la hay)."""
+    if not marca or "T" not in marca:
+        return ""
+    from datetime import datetime
+
+    try:
+        return datetime.fromisoformat(marca).astimezone().strftime("%H:%M")
+    except ValueError:
+        return ""
+
+
+def dietario(con, fecha: date, usuario: str | None, *, hoy: date | None = None) -> Dietario:
+    """Lo previsto ese día, lo que de verdad quedó anotado en CerenGEST y la nota del día del usuario."""
+    ctx = contexto(con, usuario, hoy)
+    dia = _iso(fecha)
+    d = Dietario(dia, previsto=eventos(con, fecha, fecha, usuario, ctx=ctx))
+    sql, params = _alcance(ctx)
+    if ctx.puede("horas"):
+        # Quien solo ve lo asignado ve solo sus propios partes (como en Horas).
+        propio = "" if ctx.visibles is None else " AND h.persona_id = ?"
+        extra = [] if ctx.visibles is None else [ctx.persona or ""]
+        for f in con.execute(
+                f"""SELECT h.*, p.nombre, e.codigo, a.descripcion AS actividad_nombre FROM partes_horas h
+                    JOIN personas_equipo p ON p.id = h.persona_id LEFT JOIN expedientes e ON e.id = h.expediente_id
+                    LEFT JOIN actividades a ON a.codigo = h.actividad
+                    WHERE h.fecha = ?{propio} ORDER BY h.creado""", [dia, *extra]):
+            if f["expediente_id"] and not ctx.ve(f["expediente_id"]):
+                continue
+            que = f["codigo"] or f["actividad_nombre"] or f["actividad"]
+            horas = f"{f['horas']:g}".replace(".", ",")
+            d.hecho.append(Hecho(_hora(f["creado"]), f"{f['nombre']}: {horas} h en {que}"
+                                 + (f" ({f['nota']})" if f["nota"] else ""), "horas", ("horas_pantalla", {}),
+                                 f["expediente_id"]))
+    if ctx.puede("expedientes"):
+        for f in con.execute(f"""SELECT n.*, e.codigo FROM notas_expediente n JOIN expedientes e ON e.id = n.expediente_id
+                                 WHERE n.fecha = ? AND n.anulada = 0{sql} ORDER BY n.creado""", [dia, *params]):
+            texto = (f["texto"] or f["resumen"] or "").strip().splitlines()
+            d.hecho.append(Hecho(_hora(f["creado"]), f"{f['codigo']} · {f['clase'].capitalize()}: "
+                                 + (texto[0][:120] if texto else ""), "nota",
+                                 ("expediente", {"id_expediente": f["expediente_id"], "bloque": "datos"}), f["expediente_id"]))
+    if ctx.puede("documentos"):
+        for f in con.execute(f"""SELECT dc.*, e.codigo FROM documentos dc JOIN expedientes e ON e.id = dc.expediente_id
+                                 WHERE substr(dc.generado, 1, 10) = ?{sql} ORDER BY dc.generado""", [dia, *params]):
+            d.hecho.append(Hecho(_hora(f["generado"]), f"{f['codigo']} · documento generado: {f['archivo']}",
+                                 "documento", ("expediente", {"id_expediente": f["expediente_id"]}),
+                                 f["expediente_id"]))
+    if ctx.puede("honorarios"):
+        for f in con.execute(f"""SELECT p.*, e.codigo FROM presupuestos p JOIN expedientes e ON e.id = p.expediente_id
+                                 WHERE p.fecha_envio = ?{sql}""", [dia, *params]):
+            d.hecho.append(Hecho("", f"{f['codigo']} · presupuesto enviado (versión {f['version']})", "presupuesto",
+                                 ("presupuesto", {"id_presupuesto": f["id"]}), f["expediente_id"]))
+    d.hecho.sort(key=lambda h: (h.hora == "", h.hora))
+    if usuario:
+        fila = con.execute("SELECT texto FROM agenda_notas_dia WHERE usuario_id = ? AND fecha = ?",
+                           (usuario, dia)).fetchone()
+        d.nota = fila[0] if fila else ""
+    return d
+
+
+def guardar_nota_dia(con, usuario: str, fecha: str, texto: str) -> None:
+    from .bd import ahora, transaccion
+    from .terceros import DatoInvalido
+
+    try:
+        dia = date.fromisoformat(fecha).isoformat()
+    except (TypeError, ValueError) as exc:
+        raise DatoInvalido("Fecha no válida.") from exc
+    texto = (texto or "").strip()
+    with transaccion(con):
+        if not texto:
+            con.execute("DELETE FROM agenda_notas_dia WHERE usuario_id = ? AND fecha = ?", (usuario, dia))
+        else:
+            con.execute("INSERT INTO agenda_notas_dia (usuario_id, fecha, texto, modificado) VALUES (?, ?, ?, ?)"
+                        " ON CONFLICT (usuario_id, fecha) DO UPDATE SET texto = excluded.texto,"
+                        " modificado = excluded.modificado WHERE texto <> excluded.texto", (usuario, dia, texto, ahora()))
