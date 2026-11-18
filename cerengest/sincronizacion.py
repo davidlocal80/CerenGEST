@@ -493,11 +493,12 @@ def codigos_duplicados(con) -> list[tuple[str, str, int]]:
     return [tuple(f) for f in filas]
 
 
-def vincular(con, carpeta: Path | str, usuario: str, *, nombre_dispositivo: str = "", primera_vez: bool = True) -> Config:
+def vincular(con, carpeta: Path | str, usuario: str, *, nombre_dispositivo: str = "", primera_vez: bool = True,
+             generacion: int = 1) -> Config:
     """Conecta esta copia de la entidad con la carpeta de sincronización.
 
     primera_vez=True: este equipo sube todo lo que ya tiene (la entidad nace aquí).
-    primera_vez=False: este equipo se une a una entidad que ya existe en la carpeta.
+    primera_vez=False: este equipo se une a una entidad que ya existe en la carpeta (su base sale de una foto).
     """
     if not _NOMBRE_VALIDO.match(usuario):
         raise ErrorSincronizacion("El usuario debe ir en minúsculas y sin espacios (p. ej. «david»).")
@@ -520,7 +521,7 @@ def vincular(con, carpeta: Path | str, usuario: str, *, nombre_dispositivo: str 
         _fijar_meta(con, "sync_carpeta", str(carpeta))
         _fijar_meta(con, "sync_usuario", usuario)
         _fijar_meta(con, "sync_dispositivo", dispositivo)
-        _fijar_meta(con, "sync_generacion", "1")
+        _fijar_meta(con, "sync_generacion", str(generacion))
         _fijar_meta(con, "sync_seq", "0")
         _fijar_meta(con, "sync_hash", diario.HASH_CERO)
         if primera_vez:
@@ -569,4 +570,40 @@ def sincronizar(con, clave_entidad: bytes) -> Informe:
     informe.enviados = _enviar(con, cfg, llavero, firma)
     informe.recibidos, informe.avisos = sync_recepcion.recibir(con, cfg, llavero)
     informe.duplicados = codigos_duplicados(con)
+    from . import sync_fotos
+
+    if llavero.completo and sync_fotos.toca(cfg):
+        try:
+            sync_fotos.hacer(con, cfg, clave_entidad)
+        except Exception as exc:          # sin foto se sigue sincronizando; se intenta otra vez la próxima
+            informe.avisos.append(f"No se ha podido hacer la foto del mes de la entidad: {exc}")
     return informe
+
+
+def estrenar_equipo(con) -> None:
+    """Tras restaurar una copia de una base sincronizada: este equipo sigue con otro nombre en la sincronización.
+
+    Su diario anterior ya tiene líneas que la copia no conoce, así que no se puede seguir escribiendo en él: pasa a
+    leerse como el de otro equipo (desde el principio; lo que la copia ya tiene no cambia nada) y este equipo
+    estrena identificador, clave de firma y diario. Lo que la copia tenía pendiente de enviar se descarta: si se
+    envió, vuelve con el diario anterior.
+    """
+    from . import claves
+
+    cfg = configuracion(con)
+    if cfg is None:
+        return
+    dispositivo = nuevo_id()
+    firma = diario.nueva_clave_firma()
+    claves.guardar_firma(cfg.entidad, dispositivo, firma)
+    nombre = con.execute("SELECT nombre FROM dispositivos WHERE id = ?", (cfg.dispositivo,)).fetchone()
+    with transaccion(con):
+        con.execute("DELETE FROM sync_cambios")
+        _fijar_meta(con, "sync_dispositivo", dispositivo)
+        _fijar_meta(con, "sync_seq", "0")
+        _fijar_meta(con, "sync_hash", diario.HASH_CERO)
+        con.execute(
+            "INSERT INTO dispositivos (id, usuario_id, nombre, creado, clave_firma) VALUES (?, ?, ?, ?, ?)",
+            (dispositivo, cfg.usuario, f"{nombre[0] if nombre else 'equipo'} (restaurado)", ahora(),
+             diario.publica_de(firma)),
+        )

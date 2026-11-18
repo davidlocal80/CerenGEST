@@ -480,8 +480,8 @@ def restaurar(copia: Path | str, carpeta_local: Path | str, clave: bytes) -> Pat
     `clave` es la maestra (la de recuperación): sirve en cualquier equipo. La base restaurada queda cifrada con la
     clave local de este equipo (la que ya tuviera o una nueva) y la maestra queda en su almacén.
     La base actual no se borra: se renombra a `<id>.cgdb.antes-de-restaurar-<fecha>`.
-    Si la entidad está sincronizada, al sincronizar después recuperará del diario
-    los cambios posteriores a la copia que ya estuvieran enviados.
+    Si la entidad está sincronizada, este equipo estrena nombre en la sincronización y al sincronizar después
+    recupera de los diarios (también del suyo anterior) lo posterior a la copia que ya estuviera enviado.
     """
     copia = Path(copia)
     _verificar(copia, _clave_sql(clave))
@@ -510,6 +510,8 @@ def restaurar(copia: Path | str, carpeta_local: Path | str, clave: bytes) -> Pat
         claves.guardar_local(m["id"], local)
         entidad._rekey(con, local)
         entidad._fijar_huella(con, clave)
+        # Sincronizada: su diario ya va más allá de la copia; este equipo sigue con otro nombre (P6).
+        sincronizacion.estrenar_equipo(con)
         con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         con.execute("PRAGMA journal_mode = DELETE")  # todo en un solo archivo antes de renombrarlo
     finally:

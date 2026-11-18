@@ -8,6 +8,7 @@ introduce con la clave de recuperación.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 from dataclasses import dataclass
@@ -277,34 +278,58 @@ def unirse_a_entidad(
     usuario: str,
     nombre_dispositivo: str = "",
 ) -> sqlcipher3.Connection:
-    """Crea en este equipo la copia local de una entidad que ya existe en la carpeta
-    de sincronización, reconstruyéndola entera a partir de los diarios."""
-    from . import sincronizacion
+    """Crea en este equipo la copia local de una entidad que ya existe en la carpeta de sincronización: parte de
+    la foto más reciente (P6), le aplica las migraciones que falten y después lo posterior de los diarios."""
+    from . import sincronizacion, sync_fotos
 
-    if not (Path(carpeta_sync) / id_entidad).is_dir():
+    carpeta_entidad = Path(carpeta_sync) / id_entidad
+    if not carpeta_entidad.is_dir():
         raise ErrorEntidad(f"No hay ninguna entidad «{id_entidad}» en {carpeta_sync}.")
     ruta = ruta_entidad(carpeta_local, id_entidad)
     if ruta.exists():
         raise ErrorEntidad(f"Ya existe {ruta} en este equipo.")
     maestra = claves.desde_recuperacion(texto_recuperacion)
     claves.comprobar_libre(id_entidad, maestra)
+    generacion = sync_fotos.generacion_actual(carpeta_entidad)
+    fotos = sync_fotos.mas_recientes(carpeta_entidad / f"g{generacion}")
+    if not fotos:
+        raise ErrorEntidad("Todavía no hay ninguna foto de la entidad en la carpeta de sincronización. Abre "
+                           "CerenGEST en un equipo que ya tenga la entidad y sincroniza.")
     ruta.parent.mkdir(parents=True, exist_ok=True)
     local = claves.generar_clave()
-    con = _conectar(ruta, local)
+    temporal = ruta.with_name(ruta.name + ".uniendo")
+    con = None
     try:
-        with transaccion(con):
-            con.execute("CREATE TABLE metadatos (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)")
-            con.executemany(
-                "INSERT INTO metadatos (clave, valor) VALUES (?, ?)",
-                [("id", id_entidad), ("version_esquema", "0"), (HUELLA, claves.huella(maestra))],
-            )
-        esquema.migrar(con)
-        sincronizacion.vincular(con, carpeta_sync, usuario, nombre_dispositivo=nombre_dispositivo, primera_vez=False)
-        sincronizacion.sincronizar(con, maestra)
-        if "nombre" not in dict(con.execute("SELECT clave, valor FROM metadatos").fetchall()):
-            raise ErrorEntidad("Los diarios no contienen los datos de la entidad: ¿la clave es la correcta?")
-    except Exception:
+        for foto in fotos:                 # si la más reciente no se lee (a medio bajar), la anterior
+            shutil.copy2(foto, temporal)
+            try:
+                con = _conectar(temporal, maestra)
+                break
+            except ClaveIncorrecta:
+                temporal.unlink(missing_ok=True)
+        if con is None:
+            raise ErrorEntidad("Las fotos de la entidad no se abren con esa clave de recuperación: ¿es la de esta "
+                               "entidad?")
+        datos = dict(con.execute("SELECT clave, valor FROM metadatos").fetchall())
+        if datos.get("id") != id_entidad or datos.get(HUELLA) != claves.huella(maestra):
+            raise ErrorEntidad("La foto no es de esta entidad.")
+        _rekey(con, local)
+        con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        con.execute("PRAGMA journal_mode = DELETE")
         con.close()
+        con = None
+        for sufijo in ("-wal", "-shm"):
+            Path(str(temporal) + sufijo).unlink(missing_ok=True)
+        os.replace(temporal, ruta)
+        con = _conectar(ruta, local)
+        esquema.migrar(con)
+        sincronizacion.vincular(con, carpeta_sync, usuario, nombre_dispositivo=nombre_dispositivo, primera_vez=False,
+                                generacion=generacion)
+        sincronizacion.sincronizar(con, maestra)
+    except Exception:
+        if con is not None:
+            con.close()
+        temporal.unlink(missing_ok=True)
         ruta.unlink(missing_ok=True)
         raise
     claves.guardar_local(id_entidad, local)
