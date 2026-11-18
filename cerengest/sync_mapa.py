@@ -86,6 +86,8 @@ MAPA: dict[str, Sitio] = {
     "tesoreria_ajustes": Sitio("contabilidad"), "presupuesto_anual": Sitio("contabilidad"),
     # personal (P13): compartimento propio, que nunca llega a un usuario sin el módulo «personal»
     "empleados": Sitio("personal"), "practicas_dias": Sitio("personal"),
+    # cálculo de nóminas (P13B): tablas por año y convenios
+    "nomina_parametros": Sitio("personal"), "convenios": Sitio("personal"), "convenio_tablas": Sitio("personal"),
     # registro de jornada (P13, corregido): con las horas, para fichar desde cada equipo sin la clave de personal
     "jornadas": Sitio("horas"),
     # protección de datos (P13)

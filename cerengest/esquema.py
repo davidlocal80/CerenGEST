@@ -1779,6 +1779,71 @@ UPDATE personas_equipo SET ficha_jornada = 1,
 """
 
 
+# P13B: cálculo de nóminas. Tablas por año, editables y con su fuente (parámetros de cotización e IRPF, convenios y
+# sus niveles), y en la ficha del trabajador el convenio y nivel, las pagas y los datos del modelo 145. Todo en el
+# compartimento «personal». La nómina calculada se guarda en la operación «Nómina del mes» (datos.calculo).
+_M52 = """
+CREATE TABLE nomina_parametros (
+    id          TEXT PRIMARY KEY,                       -- «2026:cc_empresa»; año 0 = datos fijos (CCC, autorizado RED)
+    anio        INTEGER NOT NULL,
+    clave       TEXT NOT NULL,
+    valor       TEXT NOT NULL,
+    fuente      TEXT,
+    estado      TEXT NOT NULL DEFAULT 'vigente' CHECK (estado IN ('vigente', 'revisar', 'pendiente')),
+    modificado  TEXT NOT NULL
+);
+CREATE TABLE convenios (
+    id                 TEXT PRIMARY KEY,
+    nombre             TEXT NOT NULL,
+    codigo             TEXT,                             -- código del registro de convenios
+    ambito             TEXT,
+    pagas_extra        INTEGER NOT NULL DEFAULT 2,
+    meses_pagas        TEXT NOT NULL DEFAULT '07,12',
+    devengo_pagas      TEXT NOT NULL DEFAULT 'semestral' CHECK (devengo_pagas IN ('semestral', 'anual')),
+    horas_semana       REAL NOT NULL DEFAULT 40,         -- jornada completa, para el coeficiente de tiempo parcial
+    jornada_anual      REAL,
+    plus_convenio_pct  REAL,                             -- % del salario anual (oficinas de Salamanca)
+    estado             TEXT NOT NULL DEFAULT 'vigente' CHECK (estado IN ('vigente', 'revisar', 'pendiente')),
+    fuente             TEXT,
+    notas              TEXT,
+    modificado         TEXT NOT NULL
+);
+CREATE TABLE convenio_tablas (
+    id               TEXT PRIMARY KEY,                   -- «ingenieria:2026:1»
+    convenio_id      TEXT NOT NULL REFERENCES convenios(id),
+    anio             INTEGER NOT NULL,
+    nivel            TEXT NOT NULL,
+    descripcion      TEXT,
+    orden            INTEGER NOT NULL DEFAULT 0,
+    base_mes_cent    INTEGER,
+    base_dia_cent    INTEGER,
+    plus_anual_cent  INTEGER,                            -- plus de convenio al año, en 12 meses
+    paga_extra_cent  INTEGER,                            -- cada paga extra; si falta, el salario del mes
+    vacaciones_cent  INTEGER,
+    plus_mes_cent    INTEGER,                            -- pluses fijos al mes (actividad, transporte…)
+    plus_dia_cent    INTEGER,                            -- pluses por día trabajado
+    fuente           TEXT,
+    estado           TEXT NOT NULL DEFAULT 'vigente' CHECK (estado IN ('vigente', 'revisar', 'pendiente')),
+    modificado       TEXT NOT NULL
+);
+CREATE INDEX convenio_tablas_anio ON convenio_tablas(convenio_id, anio);
+ALTER TABLE empleados ADD COLUMN convenio_id TEXT REFERENCES convenios(id);
+ALTER TABLE empleados ADD COLUMN nivel TEXT;
+ALTER TABLE empleados ADD COLUMN por_dias INTEGER NOT NULL DEFAULT 0;          -- salario diario (construcción)
+ALTER TABLE empleados ADD COLUMN prorrata_pagas INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE empleados ADD COLUMN temporal INTEGER NOT NULL DEFAULT 0;          -- contrato temporal (desempleo)
+ALTER TABLE empleados ADD COLUMN complemento_mes_cent INTEGER;                 -- mejora voluntaria, antigüedad…
+ALTER TABLE empleados ADD COLUMN datos_145 TEXT;                               -- JSON: descendientes, ascendientes…
+ALTER TABLE empleados ADD COLUMN fecha_145 TEXT;
+"""
+
+
+def _semillas_m52(con) -> None:
+    from .nominas_tablas import cargar_referencia
+
+    cargar_referencia(con)
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1832,6 +1897,7 @@ MIGRACIONES = [
     (_M49, None),
     (_M50, None),
     (_M51, None),
+    (_M52, _semillas_m52),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
