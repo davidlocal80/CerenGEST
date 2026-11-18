@@ -355,6 +355,12 @@ def _enviar(con, cfg: Config, llavero: diario.Llavero, firma: bytes) -> int:
     with transaccion(con):
         for fila in pendientes:
             for ev, comp in _eventos_de_cambio(con, fila, pks, borrados):
+                if not llavero.completo:
+                    # Equipo limitado: solo escribe en sus compartimentos (lo demás no lo aceptaría nadie) y no
+                    # anuncia compartimentos (lo hacen los socios al darle acceso).
+                    if llavero.conoce(comp):
+                        escribir(ev, comp)
+                    continue
                 anuncio = _anunciar(con, comp, anunciados)
                 if anuncio:
                     escribir(anuncio, mapa.ADMIN)
@@ -524,6 +530,28 @@ class Informe:
     recibidos: int = 0
     duplicados: list[tuple[str, str, int]] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)       # lo que ha impedido aplicar algo (ver sync_avisos)
+    paquetes: int = 0                                      # paquetes de acceso escritos (B2)
+    reenviados: int = 0                                    # cambios reenviados a carpetas de intercambio (B3)
+    maestra: bytes | None = None                           # la maestra en uso al terminar (cambia tras rotar, B5)
+    generacion_nueva: int | None = None                    # este equipo ha pasado a otra generación (B5)
+
+
+def asegurar_recepcion(con, cfg: Config) -> None:
+    """Clave de recepción de este equipo (para los paquetes de acceso, B5): se crea la primera vez y su pública
+    va en `dispositivos` (llega a los demás en `admin`)."""
+    from . import claves
+    from . import sync_paquetes
+
+    fila = con.execute("SELECT clave_recepcion FROM dispositivos WHERE id = ?", (cfg.dispositivo,)).fetchone()
+    privada = claves.leer_recepcion(cfg.entidad, cfg.dispositivo)
+    if fila is None or (privada is not None and fila[0] == sync_paquetes.publica_recepcion(privada)):
+        return
+    if privada is None:
+        privada = sync_paquetes.nueva_clave_recepcion()
+        claves.guardar_recepcion(cfg.entidad, cfg.dispositivo, privada)
+    with transaccion(con):
+        con.execute("UPDATE dispositivos SET clave_recepcion = ? WHERE id = ?",
+                    (sync_paquetes.publica_recepcion(privada), cfg.dispositivo))
 
 
 def codigos_duplicados(con) -> list[tuple[str, str, int]]:
@@ -537,6 +565,20 @@ def codigos_duplicados(con) -> list[tuple[str, str, int]]:
            SELECT 'proformas', numero, count(*) FROM proformas GROUP BY numero HAVING count(*) > 1"""
     ).fetchall()
     return [tuple(f) for f in filas]
+
+
+def todo_como_altas(con) -> None:
+    """Todo lo existente pasa a los cambios pendientes como altas (primera vez, o generación nueva tras rotar la
+    maestra)."""
+    con.execute("DELETE FROM sync_cambios")
+    for tabla in tablas_sincronizadas(con):
+        filtro = ""
+        if tabla == "metadatos":
+            filtro = " WHERE clave IN (" + ", ".join(f"'{c}'" for c in METADATOS_SINCRONIZADOS) + ")"
+        con.execute(
+            f"INSERT INTO sync_cambios (tabla, op, despues)"
+            f" SELECT '{tabla}', 'alta', {_json_fila(con, tabla, tabla)} FROM {tabla}{filtro}"
+        )
 
 
 def vincular(con, carpeta: Path | str, usuario: str, *, nombre_dispositivo: str = "", primera_vez: bool = True,
@@ -576,16 +618,7 @@ def vincular(con, carpeta: Path | str, usuario: str, *, nombre_dispositivo: str 
         _fijar_meta(con, "sync_seq", "0")
         _fijar_meta(con, "sync_hash", diario.HASH_CERO)
         if primera_vez:
-            # Todo lo existente pasa al diario como altas.
-            con.execute("DELETE FROM sync_cambios")
-            for tabla in tablas_sincronizadas(con):
-                filtro = ""
-                if tabla == "metadatos":
-                    filtro = " WHERE clave IN (" + ", ".join(f"'{c}'" for c in METADATOS_SINCRONIZADOS) + ")"
-                con.execute(
-                    f"INSERT INTO sync_cambios (tabla, op, despues)"
-                    f" SELECT '{tabla}', 'alta', {_json_fila(con, tabla, tabla)} FROM {tabla}{filtro}"
-                )
+            todo_como_altas(con)
         if not con.execute("SELECT 1 FROM usuarios WHERE id = ?", (usuario,)).fetchone():
             con.execute("INSERT INTO usuarios (id, nombre, creado) VALUES (?, ?, ?)", (usuario, usuario, ahora()))
         con.execute(
@@ -602,26 +635,45 @@ def sincronizar(con, clave_entidad: bytes) -> Informe:
     `clave_entidad` es la maestra (equipo de socio). Un diario que no supera las comprobaciones no se aplica:
     queda en `sync_avisos` y en `Informe.avisos`; el resto sí se aplica.
     """
-    from . import claves
-    from . import sync_recepcion
+    from . import claves, entidad
+    from . import sync_accesos, sync_fotos, sync_paquetes, sync_recepcion, sync_reenvio
 
+    if entidad.es_limitada(con):
+        from . import sync_limitado
+
+        return sync_limitado.sincronizar(con)
     cfg = configuracion(con)
     if cfg is None:
         raise ErrorSincronizacion("Esta entidad no está vinculada a ninguna carpeta de sincronización.")
     if not cfg.carpeta.exists():
         raise ErrorSincronizacion(f"No se encuentra la carpeta de sincronización {cfg.carpeta}.")
+    if clave_entidad is None:
+        raise ErrorSincronizacion("Este equipo no tiene la clave de la entidad.")
     firma = claves.leer_firma(cfg.entidad, cfg.dispositivo)
     propia = con.execute("SELECT clave_firma FROM dispositivos WHERE id = ?", (cfg.dispositivo,)).fetchone()
     if firma is None or not propia or propia[0] != diario.publica_de(firma):
         raise ErrorSincronizacion("Falta en este equipo su clave de firma de la sincronización (o no es la suya): "
                                   "vuelve a unir este equipo a la entidad.")
-    llavero = diario.llavero_de_socio(con, clave_entidad)
     informe = Informe()
+    from . import sync_rotacion
+
+    # B5: si otro socio ha cambiado la maestra, este equipo pasa a la generación nueva (y a la maestra nueva).
+    clave_entidad, cfg = sync_rotacion.revisar(con, cfg, clave_entidad, firma, informe)
+    informe.maestra = clave_entidad
+    asegurar_recepcion(con, cfg)
+    sync_accesos.actualizar_contactos(con)
+    llavero = diario.llavero_de_socio(con, clave_entidad)
     # Primero enviar: así lo local tiene sello antes de comparar con lo recibido.
     informe.enviados = _enviar(con, cfg, llavero, firma)
-    informe.recibidos, informe.avisos = sync_recepcion.recibir(con, cfg, llavero)
+    informe.recibidos, avisos = sync_recepcion.recibir(con, cfg, llavero)
+    informe.avisos += avisos
+    # Equipos con acceso limitado (B2, B3): paquetes al día y reenvío de lo suyo a su carpeta de intercambio.
+    informe.paquetes = sync_paquetes.escribir_paquetes(con, cfg, clave_entidad, firma)
+    llavero = diario.llavero_de_socio(con, clave_entidad)
+    informe.reenviados, avisos = sync_reenvio.reenviar(con, cfg, llavero, firma)
+    informe.avisos += avisos
+    informe.enviados += _enviar(con, cfg, llavero, firma)       # lo que acaban de anotar los paquetes
     informe.duplicados = codigos_duplicados(con)
-    from . import sync_fotos
 
     if llavero.completo and sync_fotos.toca(cfg):
         try:

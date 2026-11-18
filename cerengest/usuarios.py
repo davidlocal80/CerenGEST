@@ -236,6 +236,25 @@ def _guardar_permisos(con, usuario: str, perfil: str, niveles: dict[str, int]) -
                     [(usuario, m, niveles.get(m, 0)) for m in MODULOS])
 
 
+def _accesos_antes(con, usuario: str) -> set[str]:
+    """Compartimentos que tenía el usuario antes de un cambio (P6, parte B). Un socio tenía la maestra: si deja
+    de serlo, lo que protege es la rotación de la maestra, no las épocas."""
+    from . import sync_accesos
+
+    fila = obtener(con, usuario)
+    if fila is None or fila["perfil"] == "socio":
+        return set()
+    return sync_accesos.compartimentos_de(con, usuario)
+
+
+def _accesos_despues(con, usuario: str, antes: set[str]) -> None:
+    from . import sync_accesos
+
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'accesos_periodos'").fetchone():
+        return          # base anterior a M40 (solo durante las migraciones)
+    sync_accesos.tras_cambio(con, usuario, antes)
+
+
 def _socios_activos(con) -> int:
     return con.execute("SELECT count(*) FROM usuarios WHERE activo = 1 AND perfil = 'socio'").fetchone()[0]
 
@@ -268,6 +287,7 @@ def crear(con, usuario: str, nombre: str, perfil: str = "socio", *, email: str |
         con.execute("INSERT INTO usuarios (id, nombre, creado, perfil, alcance, activo, email)"
                     " VALUES (?, ?, ?, ?, ?, 1, ?)", (usuario, nombre, ahora(), perfil, alcance, email or None))
         _guardar_permisos(con, usuario, perfil, niveles)
+        _accesos_despues(con, usuario, set())
     return usuario
 
 
@@ -295,6 +315,7 @@ def cambiar(con, usuario: str, *, quien: str | None = None, nombre: str | None =
         raise DatoInvalido("Tiene que quedar al menos un socio activo.", campo="perfil")
     if nombre is not None and not nombre.strip():
         raise DatoInvalido("Falta el nombre.", campo="nombre")
+    antes = _accesos_antes(con, usuario)
     with transaccion(con):
         con.execute("UPDATE usuarios SET nombre = ?, email = ?, perfil = ?, alcance = ? WHERE id = ?",
                     ((nombre or fila["nombre"]).strip(), fila["email"] if email is None else (email.strip() or None),
@@ -302,6 +323,7 @@ def cambiar(con, usuario: str, *, quien: str | None = None, nombre: str | None =
         _guardar_permisos(con, usuario, perfil_nuevo, niveles)
         if alcance_nuevo == "todos":
             con.execute("DELETE FROM usuario_expedientes WHERE usuario_id = ?", (usuario,))
+        _accesos_despues(con, usuario, antes)
 
 
 def desactivar(con, usuario: str, *, quien: str | None = None) -> None:
@@ -311,9 +333,11 @@ def desactivar(con, usuario: str, *, quien: str | None = None) -> None:
     _exigir_socio(con, quien)
     if fila["perfil"] == "socio" and fila["activo"] and _socios_activos(con) <= 1:
         raise DatoInvalido("Tiene que quedar al menos un socio activo.")
+    antes = _accesos_antes(con, usuario)
     with transaccion(con):
         con.execute("UPDATE usuarios SET activo = 0 WHERE id = ?", (usuario,))
         olvidar_sesiones(con, usuario)
+        _accesos_despues(con, usuario, antes)
 
 
 def activar(con, usuario: str, *, quien: str | None = None) -> None:
@@ -322,6 +346,7 @@ def activar(con, usuario: str, *, quien: str | None = None) -> None:
     _exigir_socio(con, quien)
     with transaccion(con):
         con.execute("UPDATE usuarios SET activo = 1 WHERE id = ?", (usuario,))
+        _accesos_despues(con, usuario, set())
 
 
 def asignar_expediente(con, usuario: str, id_expediente: str, *, quien: str | None = None) -> None:
@@ -336,13 +361,16 @@ def asignar_expediente(con, usuario: str, id_expediente: str, *, quien: str | No
     with transaccion(con):
         con.execute("INSERT OR IGNORE INTO usuario_expedientes (usuario_id, expediente_id, desde) VALUES (?, ?, ?)",
                     (usuario, id_expediente, ahora()[:10]))
+        _accesos_despues(con, usuario, set())
 
 
 def quitar_expediente(con, usuario: str, id_expediente: str, *, quien: str | None = None) -> None:
     _exigir_socio(con, quien)
+    antes = _accesos_antes(con, usuario)
     with transaccion(con):
         con.execute("DELETE FROM usuario_expedientes WHERE usuario_id = ? AND expediente_id = ?",
                     (usuario, id_expediente))
+        _accesos_despues(con, usuario, antes)
 
 
 def id_propuesto(nombre: str) -> str:

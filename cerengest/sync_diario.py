@@ -127,16 +127,20 @@ class Linea:
         return self.texto.rsplit(":", 1)[0]
 
 
-def _aad(entidad: str, generacion: int, dispositivo: str, seq: int, etiqueta: str, hash_anterior: str) -> bytes:
-    return f"{entidad}|{generacion}|{dispositivo}|{seq}|{etiqueta}|{hash_anterior}".encode()
+def _aad(entidad: str, generacion: int, dispositivo: str, seq: int, etiqueta: str, hash_anterior: str,
+         canal: str = "") -> bytes:
+    """Datos asociados. `canal`: vacío en el diario de un equipo; «a:<usuario>» en lo que un socio reenvía a la
+    carpeta de intercambio de un colaborador (P6 · B3), para que una línea no pase de un archivo al otro."""
+    base = f"{entidad}|{generacion}|{dispositivo}|{seq}|{etiqueta}|{hash_anterior}"
+    return (base + f"|{canal}" if canal else base).encode()
 
 
 def componer(evento: dict, *, clave: bytes, etiqueta: str, entidad: str, generacion: int, dispositivo: str,
-             seq: int, hash_anterior: str, firma: bytes) -> str:
+             seq: int, hash_anterior: str, firma: bytes, canal: str = "") -> str:
     nonce = os.urandom(12)
     datos = json.dumps(evento, ensure_ascii=False, separators=(",", ":")).encode()
     cifrado = AESGCM(clave).encrypt(nonce, datos, _aad(entidad, generacion, dispositivo, seq, etiqueta,
-                                                        hash_anterior))
+                                                        hash_anterior, canal))
     cuerpo = f"{VERSION}:{etiqueta}:{seq}:{hash_anterior}:{base64.b64encode(nonce + cifrado).decode()}"
     sello = Ed25519PrivateKey.from_private_bytes(firma).sign(cuerpo.encode())
     return f"{cuerpo}:{base64.b64encode(sello).decode()}"
@@ -160,11 +164,12 @@ def firma_valida(linea: Linea, publica_b64: str) -> bool:
         return False
 
 
-def descifrar(linea: Linea, clave: bytes, *, entidad: str, generacion: int, dispositivo: str) -> dict:
+def descifrar(linea: Linea, clave: bytes, *, entidad: str, generacion: int, dispositivo: str,
+              canal: str = "") -> dict:
     try:
         crudo = base64.b64decode(linea.carga, validate=True)
         datos = AESGCM(clave).decrypt(crudo[:12], crudo[12:], _aad(entidad, generacion, dispositivo, linea.seq,
-                                                                     linea.etiqueta, linea.hash_anterior))
+                                                                     linea.etiqueta, linea.hash_anterior, canal))
         return json.loads(datos)
     except Exception as exc:
         raise ErrorDiario(f"la línea {linea.seq} no se puede descifrar: está dañada, manipulada o viene de otro "

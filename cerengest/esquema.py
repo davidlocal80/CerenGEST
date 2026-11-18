@@ -1359,6 +1359,117 @@ CREATE INDEX sync_avisos_pendientes ON sync_avisos(revisado, clase);
 """
 
 
+# P6, parte B: equipos con acceso limitado (colaboradores).
+# - `dispositivos`: activo, clave pública de recepción (X25519, para los paquetes de acceso) y quién lo aprobó.
+# - `intercambios`: carpeta de intercambio de Dropbox de cada colaborador (decisión de David del 17/11/2026).
+# - `accesos_periodos`: qué permisos y expedientes tenía cada usuario y desde/hasta cuándo (lo que escribe un
+#   equipo limitado se valida con los permisos del momento del evento).
+# - `expediente_contactos`: lo que ve un colaborador en lugar de la ficha de los clientes.
+# - `claves_anteriores`: maestras anteriores a una rotación (para restaurar copias antiguas).
+# Locales: orden de llegada de cada versión (para reenviar a los colaboradores lo nuevo, llegue cuando llegue),
+# lo reenviado a cada colaborador y los paquetes escritos; los avisos admiten la clase «acceso».
+_M40 = """
+ALTER TABLE dispositivos ADD COLUMN activo INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE dispositivos ADD COLUMN clave_recepcion TEXT;
+ALTER TABLE dispositivos ADD COLUMN aprobado_por TEXT;
+ALTER TABLE dispositivos ADD COLUMN aprobado TEXT;
+CREATE TABLE intercambios (
+    usuario_id  TEXT PRIMARY KEY REFERENCES usuarios(id),
+    carpeta     TEXT NOT NULL            -- nombre de la carpeta, al lado de la de sincronización
+);
+CREATE TABLE accesos_periodos (
+    id          TEXT PRIMARY KEY,
+    usuario_id  TEXT NOT NULL REFERENCES usuarios(id),
+    desde       TEXT NOT NULL,
+    hasta       TEXT,                    -- NULL: vigente
+    activo      INTEGER NOT NULL,
+    perfil      TEXT NOT NULL,
+    niveles     TEXT NOT NULL,           -- JSON {módulo: nivel}
+    expedientes TEXT                     -- JSON [ids] o NULL si ve todos
+);
+CREATE INDEX accesos_periodos_usuario ON accesos_periodos(usuario_id, desde);
+CREATE TABLE expediente_contactos (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT NOT NULL REFERENCES expedientes(id),
+    papel          TEXT NOT NULL,
+    nombre         TEXT NOT NULL,
+    telefono       TEXT,
+    email          TEXT,
+    orden          INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX expediente_contactos_expediente ON expediente_contactos(expediente_id);
+CREATE TABLE claves_anteriores (
+    generacion  INTEGER PRIMARY KEY,     -- generación en la que se usó
+    huella      TEXT NOT NULL,
+    clave       TEXT NOT NULL,           -- hex; la base va cifrada y en el diario solo viaja con la clave admin
+    hasta       TEXT NOT NULL
+);
+ALTER TABLE sync_versiones ADD COLUMN orden INTEGER;
+CREATE TABLE sync_contador (
+    id  INTEGER PRIMARY KEY CHECK (id = 1),
+    n   INTEGER NOT NULL
+);
+INSERT INTO sync_contador (id, n) SELECT 1, coalesce(max(rowid), 0) FROM sync_versiones;
+UPDATE sync_versiones SET orden = rowid;
+CREATE INDEX sync_versiones_orden ON sync_versiones(orden);
+CREATE TRIGGER orden_versiones_alta AFTER INSERT ON sync_versiones
+BEGIN
+    UPDATE sync_contador SET n = n + 1 WHERE id = 1;
+    UPDATE sync_versiones SET orden = (SELECT n FROM sync_contador WHERE id = 1) WHERE rowid = NEW.rowid;
+END;
+CREATE TRIGGER orden_versiones_cambio AFTER UPDATE OF hlc ON sync_versiones WHEN NEW.hlc IS NOT OLD.hlc
+BEGIN
+    UPDATE sync_contador SET n = n + 1 WHERE id = 1;
+    UPDATE sync_versiones SET orden = (SELECT n FROM sync_contador WHERE id = 1) WHERE rowid = NEW.rowid;
+END;
+CREATE TABLE sync_reenvios (
+    usuario     TEXT PRIMARY KEY,        -- colaborador al que se reenvía
+    generacion  INTEGER NOT NULL,
+    seq         INTEGER NOT NULL DEFAULT 0,
+    hash        TEXT NOT NULL DEFAULT '0000000000000000',
+    orden       INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE sync_reenvio_compartimentos (
+    usuario        TEXT NOT NULL,
+    compartimento  TEXT NOT NULL,
+    PRIMARY KEY (usuario, compartimento)
+);
+CREATE TABLE sync_paquetes (
+    destino  TEXT PRIMARY KEY,
+    huella   TEXT NOT NULL
+);
+CREATE TABLE sync_avisos_nueva (
+    id              INTEGER PRIMARY KEY,
+    momento         TEXT NOT NULL,
+    clase           TEXT NOT NULL CHECK (clase IN ('archivo', 'reloj', 'referencias', 'cruzado', 'ilegible',
+                                                   'acceso')),
+    texto           TEXT NOT NULL,
+    archivo         TEXT,
+    tabla           TEXT,
+    pk              TEXT,
+    campo           TEXT,
+    valor_aqui      TEXT,
+    valor_ganador   TEXT,
+    usuario         TEXT,
+    dispositivo     TEXT,
+    hlc             TEXT,
+    revisado        TEXT
+);
+INSERT INTO sync_avisos_nueva SELECT * FROM sync_avisos;
+DROP TABLE sync_avisos;
+ALTER TABLE sync_avisos_nueva RENAME TO sync_avisos;
+CREATE INDEX sync_avisos_pendientes ON sync_avisos(revisado, clase);
+"""
+
+
+def _semillas_m40(con) -> None:
+    """Un periodo de acceso abierto para cada usuario que ya existe (desde que se creó)."""
+    from . import sync_accesos
+
+    for (usuario,) in con.execute("SELECT id FROM usuarios").fetchall():
+        sync_accesos.anotar_periodo(con, usuario, desde="0000-00-00T00:00:00+00:00")
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1400,6 +1511,7 @@ MIGRACIONES = [
     (_M37, _semillas_m37),
     ("", _semillas_m38),
     (_M39, None),
+    (_M40, _semillas_m40),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

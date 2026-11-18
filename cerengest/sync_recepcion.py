@@ -16,6 +16,7 @@ Cualquier fallo detiene **ese** archivo (no se aplica nada de él ni se da por l
 
 from __future__ import annotations
 
+import json
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -43,6 +44,9 @@ class _Archivo:
     descifradas: set[int] = field(default_factory=set)
     error: str | None = None
     clase_error: str = "archivo"
+    canal: str = ""            # «a:<usuario>»: reenvío de un socio a la carpeta de intercambio de un colaborador
+    reenvio: bool = False      # lo lee un equipo limitado: trae cambios de otros equipos, reenviados por un socio
+    limitado: bool = False     # diario de un equipo con acceso limitado (lo lee un socio y lo valida, B4)
 
 
 class _Rechazo(Exception):
@@ -77,13 +81,18 @@ def avisos(con, *, pendientes: bool = True, clase: str | None = None) -> list:
 
 # --- Lectura y comprobación de cada archivo ---------------------------------------------------------
 
-def _diarios(cfg: Config) -> list[_Archivo]:
-    """Diarios de los demás equipos en la generación actual. Ignora copias en conflicto y archivos ajenos."""
+def _diarios(cfg: Config, limitado: bool = False) -> list[_Archivo]:
+    """Diarios de los demás equipos en la generación actual. Ignora copias en conflicto y archivos ajenos.
+
+    En un equipo limitado, `cfg.carpeta` es su carpeta de intercambio: lee lo que le reenvían los socios (cada
+    uno en su carpeta de usuario), no lo de su propio usuario."""
     if not cfg.carpeta_generacion.exists():
         return []
     encontrados = []
     for carpeta_usuario in sorted(cfg.carpeta_generacion.iterdir()):
         if not carpeta_usuario.is_dir() or not _NOMBRE_VALIDO.match(carpeta_usuario.name):
+            continue
+        if limitado and carpeta_usuario.name == cfg.usuario:
             continue
         for ruta in sorted(carpeta_usuario.glob(f"*{EXTENSION_DIARIO}")):
             if not _NOMBRE_VALIDO.match(ruta.stem):
@@ -91,7 +100,23 @@ def _diarios(cfg: Config) -> list[_Archivo]:
             if carpeta_usuario.name == cfg.usuario and ruta.stem == cfg.dispositivo:
                 continue                                     # el propio: ya está aplicado
             encontrados.append(_Archivo(f"{carpeta_usuario.name}/{ruta.name}", ruta, carpeta_usuario.name,
-                                        ruta.stem))
+                                        ruta.stem, canal=f"a:{cfg.usuario}" if limitado else "",
+                                        reenvio=limitado))
+    return encontrados
+
+
+def _diarios_intercambio(con, cfg: Config) -> list[_Archivo]:
+    """Diarios que los equipos limitados escriben en su carpeta de intercambio (los lee un equipo de socio)."""
+    from .sync_accesos import intercambios
+
+    encontrados = []
+    for usuario, carpeta in intercambios(con, cfg.carpeta):
+        dentro = carpeta / cfg.entidad / f"g{cfg.generacion}" / usuario
+        if not dentro.is_dir():
+            continue
+        for ruta in sorted(dentro.glob(f"*{EXTENSION_DIARIO}")):
+            if _NOMBRE_VALIDO.match(ruta.stem):
+                encontrados.append(_Archivo(f"x:{usuario}/{ruta.name}", ruta, usuario, ruta.stem, limitado=True))
     return encontrados
 
 
@@ -142,7 +167,7 @@ def _descifrar_todo(archivos: list[_Archivo], llavero: diario.Llavero, cfg: Conf
                 comp, clave = hallado
                 try:
                     ev = diario.descifrar(linea, clave, entidad=cfg.entidad, generacion=cfg.generacion,
-                                          dispositivo=a.dispositivo)
+                                          dispositivo=a.dispositivo, canal=a.canal)
                 except diario.ErrorDiario as exc:
                     a.error = str(exc)
                     break
@@ -157,8 +182,18 @@ def _clave_publica(con, a: _Archivo) -> str | None:
     """Clave pública de firma del equipo del archivo: la de `dispositivos` o, si aún no está dado de alta aquí, la
     de su alta en su propio diario (cifrada con la clave `admin`)."""
     fila = con.execute("SELECT usuario_id, clave_firma FROM dispositivos WHERE id = ?", (a.dispositivo,)).fetchone()
+    if a.limitado or a.reenvio:
+        # Un equipo limitado lo da de alta un socio; lo reenviado solo vale si lo firma un equipo de socio.
+        if not fila or not fila[1] or fila[0] != a.usuario:
+            return None
+        if a.reenvio:
+            from . import usuarios
+
+            return fila[1] if usuarios.es_socio(con, a.usuario) else None
+        return fila[1]
     if fila and fila[1]:
-        return fila[1] if fila[0] == a.usuario else None
+        activo = con.execute("SELECT activo FROM dispositivos WHERE id = ?", (a.dispositivo,)).fetchone()[0]
+        return fila[1] if fila[0] == a.usuario and activo else None
     for ev, comp in a.eventos:
         if (comp == mapa.ADMIN and ev.get("tabla") == "dispositivos" and ev.get("op") == "upsert"
                 and ev["pk"].get("id") == a.dispositivo and ev["valores"].get("clave_firma")
@@ -178,14 +213,14 @@ def _comprobar(con, a: _Archivo, llavero: diario.Llavero) -> None:
             raise diario.ErrorDiario(f"la firma de la línea {linea.seq} no es válida")
     limite = int(time.time() * 1000) + MARGEN_RELOJ_MS
     for ev, comp in a.eventos:
-        if ev.get("disp") != a.dispositivo or ev.get("usr") != a.usuario:
+        if not a.reenvio and (ev.get("disp") != a.dispositivo or ev.get("usr") != a.usuario):
             raise diario.ErrorDiario("trae cambios a nombre de otro equipo o de otro usuario")
         tabla = ev.get("tabla")
         try:
             sitio = mapa.sitio(tabla)
         except mapa.SinCompartimento:
             raise diario.ErrorDiario(f"trae la tabla «{tabla}», que este programa no conoce: actualiza CerenGEST")
-        if mapa.partes(comp)[0] != sitio.modulo:
+        if mapa.partes(comp)[0] != sitio.modulo and not a.limitado:     # (limitado: se rechaza ese cambio, B4)
             raise diario.ErrorDiario(f"trae un cambio de {tabla} cifrado con la clave de otro compartimento")
         if _partir_hlc(ev["hlc"])[0] > limite:
             a.clase_error = "reloj"
@@ -215,6 +250,34 @@ def _comprobar_fila(con, a: _Archivo, ev: dict, comp: str, columnas: dict, pks: 
     raise _Rechazo(a, f"trae un cambio de {tabla} que no es del compartimento de su clave")
 
 
+def _motivo_rechazo(con, a: _Archivo, ev: dict, comp: str, pks: dict) -> str | None:
+    """B4: un cambio de un equipo limitado solo se aplica si el equipo está activo, su usuario tenía nivel 2 en
+    ese módulo y ese expediente asignado en la fecha del evento, y la fila es del compartimento de la clave."""
+    from . import sync_accesos, usuarios
+
+    if not sync_accesos.equipo_activo(con, a.dispositivo):
+        return "ese equipo está dado de baja"
+    if usuarios.es_socio(con, a.usuario):
+        return None
+    motivo = sync_accesos.podia_editar(con, a.usuario, comp, sync_accesos.momento_de_hlc(ev["hlc"]))
+    if motivo:
+        return motivo
+    tabla = ev["tabla"]
+    pk_cols = pks[tabla]
+    where = " AND ".join(f"{c} = ?" for c in pk_cols)
+    actual = con.execute(f"SELECT * FROM {tabla} WHERE {where}", [ev["pk"].get(c) for c in pk_cols]).fetchone()
+    filas = [dict(actual)] if actual else []
+    if ev["op"] == "upsert":
+        nueva = dict(actual) if actual else {}
+        nueva.update(ev["pk"])
+        nueva.update(ev["valores"])
+        filas.append(nueva)
+    for fila in filas:          # la fila tal como está y tal como quedaría: las dos, de su compartimento
+        if mapa.compartimento_de(con, tabla, fila) != comp:
+            return "la fila no es del expediente de su clave"
+    return None
+
+
 # --- Referencias rotas tras aplicar un lote (A5.3) ---------------------------------------------------
 
 def _referencias_rotas(con) -> set[tuple]:
@@ -235,9 +298,13 @@ def _avisar_referencias(con, antes: set[tuple]) -> None:
 
 # --- Recibir ---------------------------------------------------------------------------------------
 
-def recibir(con, cfg: Config, llavero: diario.Llavero) -> tuple[int, list[str]]:
-    """Aplica lo nuevo de los diarios de los demás. Devuelve (cambios aplicados, avisos de esta vez)."""
-    archivos = _diarios(cfg)
+def recibir(con, cfg: Config, llavero: diario.Llavero, *, limitado: bool = False) -> tuple[int, list[str]]:
+    """Aplica lo nuevo de los diarios de los demás. Devuelve (cambios aplicados, avisos de esta vez).
+
+    En un equipo de socio, también los diarios de los equipos limitados (en sus carpetas de intercambio): un
+    cambio que no cumple B4 se descarta con aviso y el resto del archivo se aplica. En un equipo limitado
+    (`limitado`), lo que le reenvían los socios."""
+    archivos = _diarios(cfg, limitado) + ([] if limitado else _diarios_intercambio(con, cfg))
     for a in archivos:
         try:
             _leer(con, a)
@@ -255,8 +322,9 @@ def recibir(con, cfg: Config, llavero: diario.Llavero) -> tuple[int, list[str]]:
     columnas = {t: _columnas(con, t) for t in tablas_sincronizadas(con)}
     pks = {t: _clave_primaria(con, t) for t in columnas}
     validos = [a for a in archivos if not a.error]
-    rotas_antes = _referencias_rotas(con) if any(a.eventos for a in validos) else set()
+    rotas_antes = _referencias_rotas(con) if not limitado and any(a.eventos for a in validos) else set()
     aplicados = 0
+    rechazos: list[tuple[_Archivo, dict, str]] = []
     while True:
         eventos = sorted(((ev, comp, a) for a in validos for ev, comp in a.eventos), key=lambda x: x[0]["hlc"])
         # Las claves ajenas se desactivan mientras se aplica el lote: el orden entre registros relacionados de
@@ -266,8 +334,15 @@ def recibir(con, cfg: Config, llavero: diario.Llavero) -> tuple[int, list[str]]:
             with transaccion(con):
                 con.execute("UPDATE sync_control SET aplicando = 1 WHERE id = 1")
                 aplicados = 0
+                rechazos = []
                 for ev, comp, a in eventos:
-                    _comprobar_fila(con, a, ev, comp, columnas, pks)
+                    if a.limitado:
+                        motivo = _motivo_rechazo(con, a, ev, comp, pks)
+                        if motivo:
+                            rechazos.append((a, ev, motivo))
+                            continue
+                    else:
+                        _comprobar_fila(con, a, ev, comp, columnas, pks)
                     _observar_hlc(con, ev["hlc"])
                     try:
                         aplicados += _aplicar(con, ev, columnas, pks, cfg.dispositivo)
@@ -287,8 +362,15 @@ def recibir(con, cfg: Config, llavero: diario.Llavero) -> tuple[int, list[str]]:
             con.execute("PRAGMA foreign_keys = ON")
 
     textos = []
-    if aplicados:
+    if aplicados and not limitado:
         _avisar_referencias(con, rotas_antes)
+    for a, ev, motivo in rechazos:
+        nombre = con.execute("SELECT nombre FROM dispositivos WHERE id = ?", (a.dispositivo,)).fetchone()
+        texto = (f"Rechazado un cambio de «{ev['tabla']}» del equipo «{nombre[0] if nombre else a.dispositivo}» de "
+                 f"{a.usuario}: {motivo}. No se ha aplicado.")
+        textos.append(texto)
+        avisar(con, "acceso", texto, archivo=a.rel, usuario=a.usuario, dispositivo=a.dispositivo,
+               tabla=ev["tabla"], pk=json.dumps(ev["pk"], sort_keys=True, ensure_ascii=False), hlc=ev["hlc"])
     for a in archivos:
         if a.error:
             texto = f"No se ha aplicado el diario {a.rel}: {a.error}."

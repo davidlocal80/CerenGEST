@@ -83,36 +83,52 @@ def crear_entidad(
         raise ErrorEntidad("El identificador debe ir en minúsculas, sin espacios (p. ej. «ceren», «david»).")
     if tipo not in TIPOS_ENTIDAD:
         raise ErrorEntidad(f"Tipo de entidad desconocido: {tipo}. Válidos: {', '.join(TIPOS_ENTIDAD)}.")
+    maestra = claves.generar_clave()
+    con = _crear_base(carpeta, id_entidad, [("nombre", nombre), ("tipo", tipo), ("creada", ahora()),
+                                            (HUELLA, claves.huella(maestra))])
+    claves.guardar_en_almacen(id_entidad, maestra)
+    return con, claves.a_recuperacion(maestra)
+
+
+def _crear_base(carpeta: Path | str, id_entidad: str, metadatos: list[tuple[str, str]]) -> sqlcipher3.Connection:
+    """Base nueva con clave local, el esquema y sus datos iniciales."""
     ruta = ruta_entidad(carpeta, id_entidad)
     if ruta.exists():
         raise ErrorEntidad(f"Ya existe la entidad {ruta}.")
     claves.comprobar_libre(id_entidad)  # otra base con el mismo id en este equipo: no se pisa su clave
     ruta.parent.mkdir(parents=True, exist_ok=True)
-
-    maestra, local = claves.generar_clave(), claves.generar_clave()
+    local = claves.generar_clave()
     con = _conectar(ruta, local)
     try:
         with transaccion(con):
             con.execute("CREATE TABLE metadatos (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)")
-            con.executemany(
-                "INSERT INTO metadatos (clave, valor) VALUES (?, ?)",
-                [
-                    ("id", id_entidad),
-                    ("nombre", nombre),
-                    ("tipo", tipo),
-                    ("creada", ahora()),
-                    ("version_esquema", "0"),
-                    (HUELLA, claves.huella(maestra)),
-                ],
-            )
+            con.executemany("INSERT INTO metadatos (clave, valor) VALUES (?, ?)",
+                            [("id", id_entidad), ("version_esquema", "0"), *metadatos])
         esquema.migrar(con)
     except Exception:
         con.close()
         ruta.unlink(missing_ok=True)
         raise
     claves.guardar_local(id_entidad, local)
-    claves.guardar_en_almacen(id_entidad, maestra)
-    return con, claves.a_recuperacion(maestra)
+    return con
+
+
+ACCESO_LIMITADO = "acceso_limitado"   # en `metadatos`, propio de este equipo (no se sincroniza)
+
+
+def crear_copia_limitada(carpeta: Path | str, id_entidad: str, nombre: str, tipo: str) -> sqlcipher3.Connection:
+    """Base de un equipo con acceso limitado (P6 · B3): mismo esquema y datos iniciales, clave local y **sin
+    maestra**. Los datos comunes y los de sus expedientes llegan con el paquete de acceso y los diarios."""
+    if not _ID_VALIDO.match(id_entidad):
+        raise ErrorEntidad("El identificador de la entidad no es válido.")
+    return _crear_base(carpeta, id_entidad, [("nombre", nombre or id_entidad),
+                                             ("tipo", tipo if tipo in TIPOS_ENTIDAD else TIPOS_ENTIDAD[0]),
+                                             ("creada", ahora()), (ACCESO_LIMITADO, "1")])
+
+
+def es_limitada(con: sqlcipher3.Connection) -> bool:
+    fila = con.execute("SELECT valor FROM metadatos WHERE clave = ?", (ACCESO_LIMITADO,)).fetchone()
+    return bool(fila and fila[0] == "1")
 
 
 def _id_desde_ruta(ruta: Path) -> str:

@@ -44,6 +44,7 @@ MAPA: dict[str, Sitio] = {
     # admin
     "usuarios": Sitio(ADMIN), "usuario_permisos": Sitio(ADMIN), "usuario_expedientes": Sitio(ADMIN),
     "dispositivos": Sitio(ADMIN), "metadatos": Sitio(ADMIN), "compartimento_epocas": Sitio(ADMIN),
+    "intercambios": Sitio(ADMIN), "accesos_periodos": Sitio(ADMIN), "claves_anteriores": Sitio(ADMIN),
     # configuración (datos comunes del estudio)
     "categorias_encargo": Sitio("configuracion"), "campos_ficha": Sitio("configuracion"),
     "tipos_encargo": Sitio("configuracion"), "fases_facturacion": Sitio("configuracion"),
@@ -61,7 +62,7 @@ MAPA: dict[str, Sitio] = {
     "expedientes": Sitio("expedientes", "id"), "expediente_personas": Sitio("expedientes", _EXP),
     "expediente_tecnicos": Sitio("expedientes", _EXP), "expediente_datos": Sitio("expedientes", _EXP),
     "expediente_superficies": Sitio("expedientes", _EXP), "ficha_versiones": Sitio("expedientes", _EXP),
-    "notas_expediente": Sitio("expedientes", _EXP),
+    "notas_expediente": Sitio("expedientes", _EXP), "expediente_contactos": Sitio("expedientes", _EXP),
     "notas_adjuntos": Sitio("expedientes", "nota_id→notas_expediente"),
     # honorarios
     "presupuestos": Sitio("honorarios", _EXP), "hitos_facturacion": Sitio("honorarios", _EXP),

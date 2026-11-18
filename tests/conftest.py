@@ -39,12 +39,13 @@ def equipo_nuevo():
     antes al terminar la prueba. Desde P5 cada equipo tiene su clave local: dos «equipos» de una prueba no
     pueden compartir almacén.
 
-    Excepción (P6): las claves de firma de la sincronización (`firma:<entidad>:<equipo>`, una por equipo y sin
+    Excepción (P6): las claves de firma y de recepción de la sincronización (`firma:` y
+    `recepcion:<entidad>:<equipo>`, una por equipo y sin
     choques) se conservan, porque una prueba sigue sincronizando con los «equipos» anteriores."""
     nuevo = AlmacenMemoria()
     anterior = keyring.get_keyring()
     for (servicio, nombre), valor in getattr(anterior, "datos", {}).items():
-        if nombre.startswith("firma:"):
+        if nombre.startswith(("firma:", "recepcion:")):
             nuevo.datos[(servicio, nombre)] = valor
     keyring.set_keyring(nuevo)
 

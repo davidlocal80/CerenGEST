@@ -173,3 +173,33 @@ def leer_firma(id_entidad: str, dispositivo: str) -> bytes | None:
 
 def borrar_firma(id_entidad: str, dispositivo: str) -> None:
     _borrar(f"firma:{id_entidad}:{dispositivo}")
+
+
+# --- Clave de recepción de este equipo (P6, parte B) -----------------------------------------------------------
+# Privada X25519 con la que este equipo abre los paquetes de acceso que le escriben los socios. La pública va en
+# `dispositivos.clave_recepcion` (y en la solicitud de acceso de un equipo nuevo).
+
+def guardar_recepcion(id_entidad: str, dispositivo: str, clave: bytes) -> None:
+    _guardar(f"recepcion:{id_entidad}:{dispositivo}", id_entidad, clave, False)
+
+
+def leer_recepcion(id_entidad: str, dispositivo: str) -> bytes | None:
+    return _leer(f"recepcion:{id_entidad}:{dispositivo}")
+
+
+def borrar_recepcion(id_entidad: str, dispositivo: str) -> None:
+    _borrar(f"recepcion:{id_entidad}:{dispositivo}")
+
+
+# --- Maestra nueva mientras se cambia (P6 · B5) ------------------------------------------------------------------
+
+def guardar_maestra_nueva(id_entidad: str, clave: bytes) -> None:
+    keyring.set_password(SERVICIO, f"maestra-nueva:{id_entidad}", clave.hex())
+
+
+def leer_maestra_nueva(id_entidad: str) -> bytes | None:
+    return _leer(f"maestra-nueva:{id_entidad}")
+
+
+def borrar_maestra_nueva(id_entidad: str) -> None:
+    _borrar(f"maestra-nueva:{id_entidad}")
