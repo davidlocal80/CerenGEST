@@ -23,6 +23,8 @@
     <label>Horas a la semana<input name="jornada_horas_semana" value="{{ e.jornada_horas_semana | numero if e.jornada_horas_semana else '' }}" size="5" inputmode="decimal"></label>
     <label>Salario bruto anual (€)<input name="salario_anual" value="{{ (e.salario_anual_cent / 100) | numero if e.salario_anual_cent else '' }}" inputmode="decimal"></label>
     {% if e.clase == 'becario' %}<label class="check"><input type="checkbox" name="practicas_remuneradas" value="1" {{ 'checked' if e.practicas_remuneradas }}> Prácticas remuneradas</label>{% endif %}
+    <label class="check"><input type="hidden" name="_ficha_en_formulario" value="1">
+      <input type="checkbox" name="ficha_jornada" value="1" {{ 'checked' if ficha_jornada }}> Ficha la jornada (los empleados, sí)</label>
     <label class="ancho">Notas<textarea name="notas" rows="2">{{ e.notas or '' }}</textarea></label>
   </div>
   <p><button class="primario">Guardar la ficha</button></p>
@@ -65,33 +67,7 @@
 {% endif %}
 
 <h2 id="jornada">Registro de jornada</h2>
-<form class="fila" method="get"><label>Mes<input type="month" name="mes" value="{{ mes }}" data-enviar-al-cambiar></label></form>
-{% if informe.aviso %}<p class="aviso error">Las horas apuntadas a expedientes este mes ({{ (informe.partes_min // 60) }} h) superan las fichadas
-  ({{ informe.minutos // 60 }} h {{ informe.minutos % 60 }} min).</p>{% endif %}
-<div class="tabla"><table>
-  <tr><th>Día</th><th>Entrada</th><th>Salida</th><th class="num">Pausa</th><th class="num">Horas</th><th>Corregir</th></tr>
-  {% for f in informe.filas %}
-  <tr><td>{{ f.fecha | fecha }}</td><td>{{ f.entrada }}</td><td>{{ f.salida or '—' }}</td><td class="num">{{ f.pausa_min }}′</td>
-    <td class="num">{{ f.minutos // 60 }}:{{ '%02d' % (f.minutos % 60) }}{% if f.corregido and f.motivo != 'salida' %} <span class="sub">(corregido: {{ f.motivo }})</span>{% endif %}</td>
-    <td><details><summary>Corregir</summary>
-      <form method="post" class="fila"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="corregir">
-        <input type="hidden" name="jornada" value="{{ f.id }}">
-        <input name="entrada" value="{{ f.entrada }}" size="5"> <input name="salida" value="{{ f.salida or '' }}" size="5">
-        <input name="pausa_min" value="{{ f.pausa_min }}" size="3" title="pausa en minutos">
-        <input name="motivo" placeholder="motivo" required> <button>Corregir</button></form>
-      {% set cadena = historial(f.id) %}{% if cadena | length > 1 %}<small class="sub">Antes:
-        {% for x in cadena[:-1] %}{{ x.entrada }}–{{ x.salida or '…' }}{{ ' (' ~ x.motivo ~ ')' if x.motivo }}{{ '; ' if not loop.last }}{% endfor %}</small>{% endif %}
-    </details></td></tr>
-  {% else %}<tr><td colspan="6" class="sub">Nada fichado este mes.</td></tr>{% endfor %}
-  <tr><th colspan="4">Total del mes</th><th class="num">{{ informe.minutos // 60 }}:{{ '%02d' % (informe.minutos % 60) }}</th><th></th></tr>
-</table></div>
-<div class="dos" style="margin-top:8px">
-  <form method="post" class="panel fila"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="anadir">
-    <label>Día olvidado<input type="date" name="fecha" required></label><input name="entrada" placeholder="09:00" size="5" required>
-    <input name="salida" placeholder="17:00" size="5"><input name="pausa_min" placeholder="pausa" size="4">
-    <input name="motivo" placeholder="motivo" required><button>Añadir</button></form>
-  <form method="post" class="panel"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="exportar">
-    <input type="hidden" name="mes" value="{{ mes }}"><button>Exportar el mes (Word para firmar y Excel)</button>
-    <small class="sub">No se puede borrar nada: hay que conservarlo cuatro años. Cada corrección deja la versión anterior.</small></form>
-</div>
+<p class="sub">{% if ficha_jornada %}Ficha la jornada{% if e.fecha_baja %} hasta el {{ e.fecha_baja | fecha }}{% endif %}: su registro está en
+  <a href="{{ url_for('horas_jornada', persona=e.persona_id) }}">Horas → Registro de jornada</a>, con las horas (así ficha desde su
+  equipo sin la clave de personal).{% else %}No ficha la jornada: se marca arriba, en la ficha.{% endif %}</p>
 {% endblock %}

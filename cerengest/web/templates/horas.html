@@ -3,6 +3,17 @@
 {% block contenido %}
 <h1>Horas</h1>
 <p class="sub">Una línea por persona, día y expediente (o actividad de gestión).</p>
+{% set fichaje = FICHAJE() %}
+{% if fichaje %}
+<form class="aviso fila" method="post" action="{{ url_for('horas_fichar') }}" style="margin-bottom:12px">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <span>Jornada de hoy: {% if fichaje.hoy.dentro %}dentro desde las <strong>{{ fichaje.hoy.desde }}</strong>{% elif fichaje.hoy.minutos %}terminada{% else %}sin empezar{% endif %}
+    · fichado {{ fichaje.hoy.minutos // 60 }}:{{ '%02d' % (fichaje.hoy.minutos % 60) }} h · apuntado a expedientes
+    {{ fichaje.hoy.partes_min // 60 }}:{{ '%02d' % (fichaje.hoy.partes_min % 60) }} h</span>
+  <button class="{{ 'primario' if not fichaje.dentro }}">{{ 'Salir (fichar)' if fichaje.dentro else 'Entrar (fichar)' }}</button>
+  <a href="{{ url_for('horas_jornada') }}">Mi registro</a>
+</form>
+{% endif %}
 
 {% if not equipo %}
 <div class="aviso importante">Primero añade a las personas que apuntan horas en <a href="{{ url_for('personas_estudio') }}">Personas del estudio</a>.</div>

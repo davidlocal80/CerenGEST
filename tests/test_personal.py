@@ -9,6 +9,7 @@ import pytest
 
 from cerengest import entidad
 from cerengest import informes_contables as inf
+from cerengest import jornada
 from cerengest import modelos as md
 from cerengest import operaciones as op
 from cerengest import personal as pers
@@ -120,50 +121,89 @@ def test_coste_real_desde_las_nominas(base):
         pers.aplicar_coste_real(con, b["lucia"], 2026)
 
 
-# --- Registro de jornada ----------------------------------------------------------------------------------------------
+# --- Registro de jornada (con las horas, por persona del estudio) ---------------------------------------------------
+
+def test_quien_ficha(base):
+    con, b = base
+    p = con.execute("SELECT ficha_jornada, ficha_hasta FROM personas_equipo WHERE id = ?", (b["persona_ana"],)).fetchone()
+    assert tuple(p) == (1, None)                                       # los empleados fichan de partida
+    assert jornada.persona_que_ficha(con, "ana")["id"] == b["persona_ana"]
+    assert jornada.persona_que_ficha(con, "david") is None             # los socios no fichan
+    assert jornada.persona_que_ficha(con, None) is None
+    pers.guardar(con, b["persona_ana"], {"fecha_alta": "2026-01-01", "fecha_baja": "2026-06-30"}, b["ana"])
+    assert jornada.persona_que_ficha(con, "ana", date(2026, 11, 18)) is None      # de baja
+    lucia = con.execute("SELECT persona_id FROM empleados WHERE id = ?", (b["lucia"],)).fetchone()[0]
+    assert con.execute("SELECT ficha_jornada FROM personas_equipo WHERE id = ?", (lucia,)).fetchone()[0] == 0
+    pers.guardar(con, lucia, {"clase": "becario", "fecha_alta": "2026-10-01", "_ficha_en_formulario": "1",
+                              "ficha_jornada": "1"}, b["lucia"])
+    assert con.execute("SELECT ficha_jornada FROM personas_equipo WHERE id = ?", (lucia,)).fetchone()[0] == 1
+
 
 def test_fichar_corregir_y_no_borrar(base):
     con, b = base
-    assert pers.fichar(con, b["ana"], datetime(2026, 11, 16, 8, 58))[0] == "entrada"
-    que, id_salida = pers.fichar(con, b["ana"], datetime(2026, 11, 16, 17, 5))
+    ana = b["persona_ana"]
+    assert jornada.fichar(con, ana, datetime(2026, 11, 16, 8, 58))[0] == "entrada"
+    assert jornada.hoy(con, ana, date(2026, 11, 16))["desde"] == "08:58"
+    que, _ = jornada.fichar(con, ana, datetime(2026, 11, 16, 17, 5))
     assert que == "salida"
-    (j,) = pers.vigentes(con, b["ana"])
-    assert (j["entrada"], j["salida"], pers.minutos(j)) == ("08:58", "17:05", 487)
-    id_c = pers.corregir(con, j["id"], "09:00", "17:00", "30", "Olvidó la pausa de la comida")
-    (j2,) = pers.vigentes(con, b["ana"])
-    assert j2["id"] == id_c and pers.minutos(j2) == 450
-    assert [x["salida"] for x in pers.historial(con, id_c)] == [None, "17:05", "17:00"]
+    (j,) = jornada.vigentes(con, ana)
+    assert (j["entrada"], j["salida"], jornada.minutos(j)) == ("08:58", "17:05", 487)
+    id_c = jornada.corregir(con, j["id"], "09:00", "17:00", "30", "Olvidó la pausa de la comida")
+    (j2,) = jornada.vigentes(con, ana)
+    assert j2["id"] == id_c and jornada.minutos(j2) == 450
+    assert [x["salida"] for x in jornada.historial(con, id_c)] == [None, "17:05", "17:00"]
     with pytest.raises(DatoInvalido, match="ya está corregido"):
-        pers.corregir(con, j["id"], "09:00", "17:00", "0", "otra vez")
+        jornada.corregir(con, j["id"], "09:00", "17:00", "0", "otra vez")
     with pytest.raises(Exception, match="no se borra"):
         con.execute("DELETE FROM jornadas WHERE id = ?", (id_c,))
     with pytest.raises(Exception, match="no se modifica"):
         con.execute("UPDATE jornadas SET salida = '20:00' WHERE id = ?", (id_c,))
-    with pytest.raises(DatoInvalido, match="motivo|por qué"):
-        pers.anadir(con, b["ana"], "2026-11-17", "09:00", "17:00", "0", "")
-    pers.anadir(con, b["ana"], "2026-11-17", "09:00", "14:00", "0", "Se le olvidó fichar")
-    assert len(pers.vigentes(con, b["ana"])) == 2
+    with pytest.raises(DatoInvalido, match="por qué"):
+        jornada.anadir(con, ana, "2026-11-17", "09:00", "17:00", "0", "")
+    jornada.anadir(con, ana, "2026-11-17", "09:00", "14:00", "0", "Se le olvidó fichar")
+    assert len(jornada.vigentes(con, ana)) == 2
 
 
 def test_informe_del_mes_y_exportacion(base, tmp_path):
     con, b = base
-    pers.anadir(con, b["ana"], "2026-11-17", "09:00", "13:00", "0", "prueba")
+    ana = b["persona_ana"]
+    jornada.anadir(con, ana, "2026-11-17", "09:00", "13:00", "0", "prueba")
     actividad = con.execute("SELECT codigo FROM actividades LIMIT 1").fetchone()[0]
     con.execute("INSERT INTO partes_horas (id, fecha, persona_id, actividad, tipo, horas, creado)"
-                " VALUES ('p1', '2026-11-17', ?, ?, 'GESTION', 6, 'x')", (b["persona_ana"], actividad))
-    r = pers.informe_mes(con, b["ana"], "2026-11")
+                " VALUES ('p1', '2026-11-17', ?, ?, 'GESTION', 6, 'x')", (ana, actividad))
+    r = jornada.informe_mes(con, ana, "2026-11")
     assert r["minutos"] == 240 and r["partes_min"] == 360 and r["aviso"]
-    docx, xlsx = pers.exportar_mes(con, b["ana"], "2026-11", tmp_path)
+    docx, xlsx = jornada.exportar_mes(con, ana, "2026-11", tmp_path)
     assert docx.exists() and docx.suffix == ".docx"
     filas = list(openpyxl.load_workbook(xlsx).active.iter_rows(min_row=2, values_only=True))
     assert filas[0][:5] == ("2026-11-17", "09:00", "13:00", 0, 240)
 
 
-def test_quien_ficha(base):
-    con, b = base
-    assert pers.empleado_de_usuario(con, "ana")["id"] == b["ana"]
-    assert pers.empleado_de_usuario(con, "david") is None              # los socios no fichan
-    assert pers.empleado_de_usuario(con, None) is None
+def test_jornada_va_con_las_horas_no_con_el_personal(con):
+    from cerengest import sync_mapa as mapa
+
+    assert mapa.sitio("jornadas").modulo == "horas" and mapa.sitio("empleados").modulo == "personal"
+
+
+def test_migracion_m51_pasa_los_fichajes_a_la_persona(tmp_path, monkeypatch):
+    from cerengest import esquema
+
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", 50)
+    con2, _ = entidad.crear_entidad(tmp_path, "m51", "M51", "comunidad_bienes")
+    persona = personas.crear(con2, "Empleado de antes")
+    con2.execute("INSERT INTO empleados (id, persona_id, clase, fecha_alta, creado, modificado)"
+                 " VALUES ('e1', ?, 'empleado', '2026-01-01', 'x', 'x')", (persona,))
+    con2.execute("INSERT INTO jornadas (id, empleado_id, fecha, entrada, creado) VALUES ('j1', 'e1', '2026-11-16', '09:00', 'a')")
+    con2.execute("INSERT INTO jornadas (id, empleado_id, fecha, entrada, salida, sustituye_a, motivo, creado)"
+                 " VALUES ('j2', 'e1', '2026-11-16', '09:00', '17:00', 'j1', 'salida', 'b')")
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", len(esquema.MIGRACIONES))
+    esquema.migrar(con2)
+    assert [tuple(f) for f in con2.execute("SELECT id, persona_id, salida FROM jornadas ORDER BY creado")] == [
+        ("j1", persona, None), ("j2", persona, "17:00")]
+    assert con2.execute("SELECT ficha_jornada FROM personas_equipo WHERE id = ?", (persona,)).fetchone()[0] == 1
+    with pytest.raises(Exception, match="no se borra"):
+        con2.execute("DELETE FROM jornadas")
+    con2.close()
 
 
 # --- Protección de datos ----------------------------------------------------------------------------------------------
@@ -256,8 +296,14 @@ def test_pantallas_y_permisos(base, entrar, tmp_path):
     inicio = empleada.get("/").get_data(as_text=True)
     assert "Entrar (fichar)" in inicio
     token = re.search(r'name="_token" value="([^"]+)"', inicio).group(1)
-    empleada.post("/fichaje", data={"_token": token})
-    assert pers.abierta(con, b["ana"], date.today().isoformat()) is not None
+    empleada.post("/horas/fichar", data={"_token": token})
+    assert jornada.abierta(con, b["persona_ana"], date.today().isoformat()) is not None
     assert "Salir (fichar)" in empleada.get("/").get_data(as_text=True)
-    assert empleada.get("/fichaje").status_code == 200
-    assert socio.post("/fichaje", data={"_token": token}).status_code in (403, 404)
+    horas = empleada.get("/horas").get_data(as_text=True)
+    assert "Jornada de hoy: dentro desde las" in horas
+    assert empleada.get("/horas/jornada").status_code == 200
+    lucia = con.execute("SELECT persona_id FROM empleados WHERE id = ?", (b["lucia"],)).fetchone()[0]
+    assert empleada.get(f"/horas/jornada?persona={lucia}").status_code == 200       # se queda con la suya
+    assert empleada.post("/horas/jornada", data={"_token": token, "accion": "anadir"}).status_code == 403
+    assert socio.post("/horas/fichar", data={"_token": token}).status_code == 404     # el socio no ficha
+    assert "Ana López" in socio.get("/horas/jornada").get_data(as_text=True)

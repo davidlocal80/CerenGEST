@@ -3,20 +3,19 @@ jornada. Solo lo ven los socios (módulo «personal»), y sus datos van en un co
 copia de un usuario limitado.
 
 - La ficha cuelga de una persona del estudio (`personas_equipo`, P3): las vacaciones y ausencias son las de P3.
-- Registro de jornada (obligatorio para los empleados, no para los socios): cada fichaje es una fila que no se
-  modifica ni se borra (lo impiden disparadores de la base). Salir o corregir crea una fila nueva que sustituye a la
-  anterior (`sustituye_a`), así queda el rastro; lo vigente es lo que nadie sustituye.
+- El registro de jornada no está aquí sino en `jornada.py`, con las horas: cada empleado ficha desde su equipo sin la
+  clave de personal. La ficha solo marca en la persona del estudio si ficha y hasta cuándo.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from datetime import date, datetime
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
-from .bd import ahora, nuevo_id, transaccion, usuario_actual
+from .bd import ahora, nuevo_id, transaccion
 from .terceros import DatoInvalido
 
 D = Decimal
@@ -115,15 +114,21 @@ def guardar(con, persona_id: str, datos: dict, id_e: str | None = None) -> str:
     v["categoria"] = (datos.get("categoria") or "").strip() or None
     v["practicas_remuneradas"] = 1 if datos.get("practicas_remuneradas") else 0
     v["notas"] = (datos.get("notas") or "").strip() or None
+    # registro de jornada: los empleados fichan (de partida); los becarios, solo si se marca
+    ficha = bool(datos.get("ficha_jornada")) if "_ficha_en_formulario" in datos else clase == "empleado"
+    from . import jornada
+
     with transaccion(con):
         if id_e:
             obtener(con, id_e)
             con.execute(f"UPDATE empleados SET persona_id = ?, {', '.join(k + ' = ?' for k in v)}, modificado = ?"
                         " WHERE id = ?", (persona_id, *v.values(), ahora(), id_e))
-            return id_e
-        id_e = nuevo_id()
-        con.execute(f"INSERT INTO empleados (id, persona_id, {', '.join(v)}, creado, modificado)"
-                    f" VALUES (?, ?, {', '.join('?' for _ in v)}, ?, ?)", (id_e, persona_id, *v.values(), ahora(), ahora()))
+        else:
+            id_e = nuevo_id()
+            con.execute(f"INSERT INTO empleados (id, persona_id, {', '.join(v)}, creado, modificado)"
+                        f" VALUES (?, ?, {', '.join('?' for _ in v)}, ?, ?)",
+                        (id_e, persona_id, *v.values(), ahora(), ahora()))
+        jornada.marcar(con, persona_id, ficha, v["fecha_baja"])
     return id_e
 
 
@@ -218,177 +223,3 @@ def aplicar_coste_real(con, id_e: str, anio: int) -> int:
         jornada, pct = str(D(str(horas)) * SEMANAS_LABORABLES), FACTURABLE_PARTIDA
     personas.guardar_coste(con, e["persona_id"], anio, f"{D(c['anual']) / 100:.2f}".replace(".", ","), jornada, pct)
     return c["anual"]
-
-
-# --- Registro de jornada ----------------------------------------------------------------------------------------------
-
-def _hora(texto, campo: str, obligatoria: bool = True) -> str | None:
-    t = (texto or "").strip()
-    if not t:
-        if obligatoria:
-            raise DatoInvalido("Escribe la hora.", campo=campo)
-        return None
-    if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t):
-        raise DatoInvalido("Hora no válida (HH:MM).", campo=campo)
-    return t
-
-
-def empleado_de_usuario(con, usuario: str | None):
-    """La ficha de personal (empleado o becario de alta, no socio) del usuario que está dentro, o None."""
-    if not usuario:
-        return None
-    from . import usuarios as us
-
-    if us.es_socio(con, usuario):
-        return None
-    return con.execute(
-        """SELECT e.*, p.nombre FROM empleados e JOIN personas_equipo p ON p.id = e.persona_id
-           WHERE p.usuario_id = ? AND e.fecha_alta <= date('now') AND (e.fecha_baja IS NULL OR e.fecha_baja >= date('now'))""",
-        (usuario,)).fetchone()
-
-
-def vigentes(con, id_e: str | None = None, desde: str | None = None, hasta: str | None = None) -> list:
-    """Fichajes vigentes (los que ninguna corrección sustituye)."""
-    sql = """SELECT j.*, p.nombre FROM jornadas j JOIN empleados e ON e.id = j.empleado_id
-             JOIN personas_equipo p ON p.id = e.persona_id
-             WHERE NOT EXISTS (SELECT 1 FROM jornadas x WHERE x.sustituye_a = j.id)"""
-    params: list = []
-    for cond, valor in (("j.empleado_id = ?", id_e), ("j.fecha >= ?", desde), ("j.fecha <= ?", hasta)):
-        if valor:
-            sql += " AND " + cond
-            params.append(valor)
-    return con.execute(sql + " ORDER BY j.fecha, j.entrada", params).fetchall()
-
-
-def abierta(con, id_e: str, hoy: str):
-    return next((j for j in vigentes(con, id_e, hoy, hoy) if not j["salida"]), None)
-
-
-def _insertar(con, id_e, fecha, entrada, salida, pausa, nota, sustituye_a=None, motivo=None) -> str:
-    id_j = nuevo_id()
-    with transaccion(con):
-        con.execute("INSERT INTO jornadas (id, empleado_id, fecha, entrada, salida, pausa_min, nota, sustituye_a, motivo,"
-                    " usuario_id, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                    (id_j, id_e, fecha, entrada, salida, pausa, nota, sustituye_a, motivo, usuario_actual.get(), ahora()))
-    return id_j
-
-
-def fichar(con, id_e: str, momento: datetime | None = None) -> tuple[str, str]:
-    """«Entrar» o «Salir» según haya o no una entrada abierta hoy. Devuelve (qué, id de la fila)."""
-    momento = momento or datetime.now()
-    obtener(con, id_e)
-    hoy, hora = momento.date().isoformat(), momento.strftime("%H:%M")
-    j = abierta(con, id_e, hoy)
-    if j is None:
-        return "entrada", _insertar(con, id_e, hoy, hora, None, 0, None)
-    if hora < j["entrada"]:
-        raise DatoInvalido("La salida no puede ser anterior a la entrada.")
-    return "salida", _insertar(con, id_e, hoy, j["entrada"], hora, j["pausa_min"], j["nota"], j["id"], "salida")
-
-
-def corregir(con, id_j: str, entrada: str, salida: str | None, pausa_min, motivo: str) -> str:
-    """Corrige un fichaje: fila nueva que sustituye a la anterior, con el motivo (la anterior queda en el historial)."""
-    j = con.execute("SELECT * FROM jornadas WHERE id = ?", (id_j,)).fetchone()
-    if j is None:
-        raise DatoInvalido("Ese fichaje no existe.")
-    if con.execute("SELECT 1 FROM jornadas WHERE sustituye_a = ?", (id_j,)).fetchone():
-        raise DatoInvalido("Ese fichaje ya está corregido: corrige el vigente.")
-    motivo = (motivo or "").strip()
-    if not motivo:
-        raise DatoInvalido("Escribe por qué se corrige.", campo="motivo")
-    e, s = _hora(entrada, "entrada"), _hora(salida, "salida", False)
-    if s and s < e:
-        raise DatoInvalido("La salida no puede ser anterior a la entrada.", campo="salida")
-    pausa = str(pausa_min or "0").strip()
-    if not pausa.isdigit():
-        raise DatoInvalido("La pausa va en minutos.", campo="pausa_min")
-    return _insertar(con, j["empleado_id"], j["fecha"], e, s, int(pausa), j["nota"], id_j, motivo)
-
-
-def anadir(con, id_e: str, fecha: str, entrada: str, salida: str | None, pausa_min, motivo: str) -> str:
-    """Un fichaje olvidado, añadido después (con su motivo)."""
-    obtener(con, id_e)
-    motivo = (motivo or "").strip()
-    if not motivo:
-        raise DatoInvalido("Escribe por qué se añade después.", campo="motivo")
-    e, s = _hora(entrada, "entrada"), _hora(salida, "salida", False)
-    if s and s < e:
-        raise DatoInvalido("La salida no puede ser anterior a la entrada.", campo="salida")
-    pausa = str(pausa_min or "0").strip()
-    return _insertar(con, id_e, _fecha(fecha, "fecha"), e, s, int(pausa) if pausa.isdigit() else 0, None, None, motivo)
-
-
-def historial(con, id_j: str) -> list:
-    """La cadena de versiones de un fichaje, de la más antigua a la vigente."""
-    cadena = []
-    j = con.execute("SELECT * FROM jornadas WHERE id = ?", (id_j,)).fetchone()
-    while j is not None:
-        cadena.insert(0, j)
-        j = con.execute("SELECT * FROM jornadas WHERE id = ?", (j["sustituye_a"],)).fetchone() if j["sustituye_a"] else None
-    return cadena
-
-
-def minutos(j) -> int:
-    if not j["salida"]:
-        return 0
-    h1, m1 = map(int, j["entrada"].split(":"))
-    h2, m2 = map(int, j["salida"].split(":"))
-    return max((h2 * 60 + m2) - (h1 * 60 + m1) - (j["pausa_min"] or 0), 0)
-
-
-def informe_mes(con, id_e: str, mes: str) -> dict:
-    """Registro de jornada de un mes: días, horas y comparación con las horas apuntadas a expedientes."""
-    e = obtener(con, id_e)
-    desde, hasta = f"{mes}-01", f"{mes}-31"
-    filas = [{**dict(j), "minutos": minutos(j), "corregido": bool(j["sustituye_a"])} for j in vigentes(con, id_e, desde, hasta)]
-    total = sum(f["minutos"] for f in filas)
-    partes = con.execute("SELECT COALESCE(SUM(horas), 0) FROM partes_horas WHERE persona_id = ? AND fecha BETWEEN ? AND ?",
-                         (e["persona_id"], desde, hasta)).fetchone()[0]
-    partes_min = int(D(str(partes)) * 60)
-    return {"empleado": e, "mes": mes, "filas": filas, "minutos": total, "partes_min": partes_min,
-            "aviso": partes_min > total, "sin_salida": [f for f in filas if not f["salida"]]}
-
-
-def _hm(minutos_: int) -> str:
-    return f"{minutos_ // 60}:{minutos_ % 60:02d}"
-
-
-def exportar_mes(con, id_e: str, mes: str, carpeta: Path | str) -> tuple[Path, Path]:
-    """Informe mensual para firmar (Word, del que se saca el PDF con Word) y en Excel."""
-    from docx import Document
-    from openpyxl import Workbook
-
-    from .excel import anadir_fila
-
-    r = informe_mes(con, id_e, mes)
-    e = r["empleado"]
-    meta = dict(con.execute("SELECT clave, valor FROM metadatos").fetchall())
-    carpeta = Path(carpeta)
-    carpeta.mkdir(parents=True, exist_ok=True)
-    base = carpeta / f"registro_jornada_{re.sub(r'[^A-Za-z0-9]+', '_', e['nombre'])}_{mes}"
-    doc = Document()
-    doc.add_heading(f"Registro de jornada · {mes[5:]}/{mes[:4]}", level=1)
-    doc.add_paragraph(f"Empresa: {meta.get('nombre', '')} · NIF {meta.get('nif', '')}")
-    doc.add_paragraph(f"Persona: {e['nombre_fiscal'] or e['nombre']} · NIF {e['nif'] or ''} · NSS {e['nss'] or ''}")
-    tabla = doc.add_table(rows=1, cols=5)
-    for celda, texto in zip(tabla.rows[0].cells, ("Día", "Entrada", "Salida", "Pausa (min)", "Horas")):
-        celda.text = texto
-    for f in r["filas"]:
-        fila = tabla.add_row().cells
-        for celda, texto in zip(fila, (f["fecha"][8:], f["entrada"], f["salida"] or "—", str(f["pausa_min"]),
-                                       _hm(f["minutos"]) + (" (corregido)" if f["corregido"] else ""))):
-            celda.text = texto
-    doc.add_paragraph(f"Total del mes: {_hm(r['minutos'])} horas.")
-    doc.add_paragraph("\nFirma de la empresa:                                Firma de la persona trabajadora:")
-    docx = base.with_suffix(".docx")
-    doc.save(docx)
-    libro = Workbook()
-    h = libro.active
-    h.title = "Jornada"
-    anadir_fila(h, ["Fecha", "Entrada", "Salida", "Pausa (min)", "Minutos", "Corregido", "Motivo"])
-    for f in r["filas"]:
-        anadir_fila(h, [f["fecha"], f["entrada"], f["salida"] or "", f["pausa_min"], f["minutos"],
-                        "sí" if f["corregido"] else "", f["motivo"] or ""])
-    xlsx = base.with_suffix(".xlsx")
-    libro.save(xlsx)
-    return docx, xlsx

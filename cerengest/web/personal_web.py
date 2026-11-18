@@ -1,4 +1,4 @@
-"""Pantallas de P13: personal (solo socios), fichaje de cada empleado y protección de datos."""
+"""Pantallas de P13: personal (solo socios) y protección de datos. El registro de jornada está en jornada_web."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ from datetime import date
 
 from flask import abort, flash, redirect, render_template, request, url_for
 
-from .. import bd
 from .. import personal as pers
 from .. import proteccion_datos as rgpd
 from ..terceros import DatoInvalido
@@ -18,19 +17,6 @@ def registrar(app, con, ejecutar, volver):
         if not carpeta:
             abort(404)
         return carpeta
-
-    @app.context_processor
-    def _fichaje():
-        """Botón «Entrar» / «Salir» en la cabecera, solo para quien tiene ficha de empleado o becario (no socios)."""
-        def estado():
-            try:
-                e = pers.empleado_de_usuario(con, bd.usuario_actual.get())
-            except Exception:
-                return None
-            if e is None:
-                return None
-            return {"empleado": e, "dentro": pers.abierta(con, e["id"], date.today().isoformat()) is not None}
-        return {"FICHAJE": estado}
 
     # --- Personal ---
     @app.route("/personal", methods=["GET", "POST"])
@@ -75,39 +61,12 @@ def registrar(app, con, ejecutar, volver):
                 else:
                     ejecutar(pers.guardar_contrato, con, id_e, _carpeta("CARPETA_PERSONAL"), archivo.filename,
                              archivo.read(), ok="Contrato guardado en la carpeta de personal.")
-            elif accion == "corregir":
-                ejecutar(pers.corregir, con, request.form.get("jornada", ""), request.form.get("entrada", ""),
-                         request.form.get("salida"), request.form.get("pausa_min"), request.form.get("motivo", ""),
-                         ok="Corregido. La versión anterior queda en el historial.")
-            elif accion == "anadir":
-                ejecutar(pers.anadir, con, id_e, request.form.get("fecha", ""), request.form.get("entrada", ""),
-                         request.form.get("salida"), request.form.get("pausa_min"), request.form.get("motivo", ""),
-                         ok="Fichaje añadido.")
-            elif accion == "exportar":
-                res, ok = ejecutar(pers.exportar_mes, con, id_e, request.form.get("mes", mes),
-                                   _carpeta("CARPETA_EXPORTACIONES"))
-                if ok:
-                    flash(f"Registro del mes exportado: {res[0].name} (para firmar; el PDF se saca con Word) y "
-                          f"{res[1].name}.", "ok")
             return volver()
-        return render_template("personal_ficha.html", e=e, mes=mes, anio=anio, informe=pers.informe_mes(con, id_e, mes),
+        ficha = con.execute("SELECT ficha_jornada FROM personas_equipo WHERE id = ?", (e["persona_id"],)).fetchone()[0]
+        return render_template("personal_ficha.html", e=e, mes=mes, anio=anio, ficha_jornada=ficha,
                                nominas=pers.nominas(con, id_e), coste=pers.coste_real(con, id_e, anio),
                                CLASES=pers.CLASES, SITUACIONES=pers.SITUACIONES, CONTRATOS=pers.CONTRATOS,
-                               CONVENIO=pers.CONVENIO, historial=lambda id_j: pers.historial(con, id_j))
-
-    # --- Fichaje de cada empleado (libre: la ruta comprueba que tiene ficha) ---
-    @app.route("/fichaje", methods=["GET", "POST"])
-    def fichaje_mio():
-        e = pers.empleado_de_usuario(con, bd.usuario_actual.get())
-        if e is None:
-            abort(404)
-        if request.method == "POST":
-            res, ok = ejecutar(pers.fichar, con, e["id"])
-            if ok:
-                flash("Entrada fichada." if res[0] == "entrada" else "Salida fichada.", "ok")
-            return volver()
-        mes = request.args.get("mes") or date.today().strftime("%Y-%m")
-        return render_template("fichaje.html", informe=pers.informe_mes(con, e["id"], mes), mes=mes, minutos=pers.minutos)
+                               CONVENIO=pers.CONVENIO)
 
     # --- Protección de datos ---
     @app.route("/configuracion/proteccion-datos", methods=["GET", "POST"])

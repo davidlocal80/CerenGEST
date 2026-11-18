@@ -131,6 +131,7 @@ AREAS = [
         ("Presupuestos", "presupuestos", ("presupuesto",), ""),
         ("Clientes y proveedores", "terceros", ("tercero",), ""),
         ("Horas", "horas_pantalla", ("horas",), ""),
+        ("Registro de jornada", "horas_jornada", ("horas_jornada", "horas_fichar"), ""),
         ("Calibración", "calibracion_pantalla", ("calibracion",), ""),
         ("Planificación", "planificacion_pantalla", ("planificacion",), ""),
         ("Control de obra", None, (), "fase 4"),
@@ -1147,6 +1148,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import personal_web
 
     personal_web.registrar(app, con, ejecutar, volver)
+    from . import jornada_web
+
+    jornada_web.registrar(app, con, ejecutar, volver)
     from . import accesos_web
 
     accesos_web.registrar(app, con, ejecutar, volver)

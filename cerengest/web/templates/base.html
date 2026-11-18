@@ -29,10 +29,10 @@
     </form>
     {% set fichaje = FICHAJE() %}
     {% if fichaje %}
-    <form class="usuario-actual" method="post" action="{{ url_for('fichaje_mio') }}">
+    <form class="usuario-actual" method="post" action="{{ url_for('horas_fichar') }}">
       <input type="hidden" name="_token" value="{{ token }}">
       <button type="submit" class="{{ 'primario' if not fichaje.dentro }}">{{ 'Salir (fichar)' if fichaje.dentro else 'Entrar (fichar)' }}</button>
-      <a href="{{ url_for('fichaje_mio') }}">Mi jornada</a>
+      <a href="{{ url_for('horas_jornada') }}">Mi jornada</a>
     </form>
     {% endif %}
     {% endif %}

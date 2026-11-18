@@ -17,9 +17,7 @@ from urllib.parse import urlsplit
 from .. import usuarios as us
 
 # «buscar» (P4) es de todos los módulos: cada resultado se filtra por su módulo y por los expedientes visibles.
-LIBRES = ("static", "entrar", "entrar_nuevo", "salir", "quien", "inicio", "api_aeat_", "mi_contrasena", "buscar",
-          # P13: cada empleado ficha su entrada y su salida y ve su registro (la ruta comprueba que tiene ficha)
-          "fichaje_")
+LIBRES = ("static", "entrar", "entrar_nuevo", "salir", "quien", "inicio", "api_aeat_", "mi_contrasena", "buscar")
 
 # Administrar usuarios, copias, exportaciones y claves: solo socios.
 SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "actividad", "expediente_acceso",

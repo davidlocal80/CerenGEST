@@ -1403,7 +1403,7 @@ Rama `p11-tesoreria` (desde `p10-cobros`), sin subir ni fusionar. Esquema **M49*
 
 ## P13: personal, registro de jornada y protección de datos (18/11/2026)
 
-Rama `p13-personal` (desde `p11-tesoreria`), sin subir ni fusionar. Esquema **M50** (siguiente libre: **M51**).
+Rama `p13-personal` (desde `p11-tesoreria`), sin subir ni fusionar. Esquema **M50** y **M51** (siguiente libre: **M52**).
 
 - **Respuestas de David:** ahora no hay empleados ni becarios; convenio estatal de empresas de ingeniería y oficinas
   de estudios técnicos; fichan **solo los empleados** (no los socios), en CerenGEST; quiere **calcular las nóminas
@@ -1424,12 +1424,17 @@ Rama `p13-personal` (desde `p11-tesoreria`), sin subir ni fusionar. Esquema **M5
   Social del trabajador (184-196); hijos, ascendientes, discapacidad y reducciones a cero hasta P13B (aviso).
 - **Coste hora real:** el coste del año según las nóminas (bruto + SS de la empresa, llevado a 12 meses) se pone en
   la calculadora con un botón de la ficha (jornada y % facturable los que tuviera; si no, horas × 46 semanas y 85 %).
-- **Registro de jornada** (`jornadas`): botón «Entrar / Salir (fichar)» en la cabecera solo para quien tiene ficha de
-  personal de alta y no es socio (`fichaje_` es ruta libre: la propia ruta lo comprueba), «Mi jornada» para ver lo
-  suyo. Las filas no se modifican ni se borran (disparadores, como los asientos); salir, corregir (con motivo) o
-  añadir un día olvidado crea una fila nueva que sustituye a la anterior y deja el historial. Informe del mes en la
-  ficha, aviso si las horas apuntadas a expedientes superan las fichadas, y exportación a Word (para firmar; el PDF
-  se saca con Word, como los demás documentos) y a Excel.
+- **Registro de jornada** (`jornada.py`, Horas → «Registro de jornada»). **Corrección de David:** no es un dato de
+  personal sino de horas, como los partes: va en el compartimento `horas` y cuelga de la persona del estudio
+  (**M51** rehace `jornadas` con `persona_id` y pasa los fichajes que hubiera), para que cada empleado fiche desde su
+  equipo sin la clave de personal. Quién ficha y hasta cuándo se marca en la persona del estudio
+  (`personas_equipo.ficha_jornada` y `ficha_hasta`, sin datos sensibles) desde la ficha de personal: los empleados
+  sí de partida, los becarios si se marca, los socios nunca. Botón «Entrar / Salir (fichar)» en la cabecera y en
+  Horas, que enseña cuándo empezó la jornada de hoy y lo fichado frente a lo apuntado a expedientes. Cada uno ve
+  su registro; los socios ven el de todos, corrigen (con motivo), añaden días olvidados y exportan el mes a Word
+  (para firmar; el PDF con Word) y a Excel. Las filas no se modifican ni se borran (disparadores, como los
+  asientos); cada corrección crea una fila nueva que sustituye a la anterior. Aviso si las horas apuntadas a
+  expedientes superan las fichadas.
 - **Protección de datos** (Configuración → Protección de datos, `proteccion_datos.py`), todo como propuesta para la
   asesoría: cláusula informativa editable en Datos del estudio (`{{ estudio.clausula_rgpd }}` en las plantillas; de
   partida, una con los datos del estudio); consentimientos y hojas de encargo firmadas en la ficha del cliente;
@@ -1438,10 +1443,10 @@ Rama `p13-personal` (desde `p11-tesoreria`), sin subir ni fusionar. Esquema **M5
   rechazado con explicación si tiene contabilidad o expedientes dentro de plazo; registro de actividades de
   tratamiento en Word con los encargados (Dropbox, asesoría, gestoría y Anthropic si se usa el lector).
 - **Limitaciones (para la asesoría):** el historial de cambios (P2) guarda los valores anteriores de un tercero
-  anonimizado y no se puede modificar; un empleado que trabaje en un equipo con acceso limitado no tendría la clave
-  de `mod:personal` para fichar (hoy no hay empleados; se resolverá si llega el caso).
+  anonimizado y no se puede modificar. Los fichajes van en `mod:horas` (como los partes sin expediente): quien tenga
+  el módulo de horas podría leer los de los demás en la base, aunque la pantalla solo le enseña los suyos.
 - **No verificado:** el PDF del informe de jornada (necesita Word), y el 190 con una persona real en el formulario de
   la AEAT.
 - Pruebas nuevas: `test_personal` (fichas, becarios, carpeta, nómina con su asiento, 111, 190 y balance, coste real,
   fichar, corregir y no borrar, informe y exportación, quién ficha, plazos, anonimizar y acceso, cláusula y registro,
-  M50, pantallas y permisos). Suite completa: 850 pruebas.
+  M50, M51, pantallas y permisos). Suite completa: 852 pruebas.

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block titulo %}Registro de jornada{% endblock %}
+{% block contenido %}
+<h1>Registro de jornada</h1>
+<p class="sub">Obligatorio para los empleados (no para los socios): se ficha con «Entrar» y «Salir» arriba. No se puede
+  borrar nada y hay que conservarlo cuatro años. {% if socio %}Las correcciones y los días olvidados dejan la versión
+  anterior y el motivo.{% else %}Si te olvidas o te equivocas, pídeselo a un socio: lo corrige y queda anotado el motivo.{% endif %}</p>
+
+<form class="fila" method="get">
+  {% if socio %}<label>Persona<select name="persona" data-enviar-al-cambiar>{% for p in personas %}<option value="{{ p.id }}" {{ 'selected' if p.id == persona }}>{{ p.nombre }}</option>{% endfor %}</select></label>{% endif %}
+  <label>Mes<input type="month" name="mes" value="{{ mes }}" data-enviar-al-cambiar></label>
+</form>
+
+{% if not informe %}
+<p class="sub">{{ 'Nadie ficha todavía: se marca en la ficha de cada empleado (Configuración → Personal).' if socio else 'No tienes que fichar.' }}</p>
+{% else %}
+{% if informe.aviso %}<p class="aviso error">Las horas apuntadas a expedientes este mes ({{ informe.partes_min // 60 }} h) superan las fichadas
+  ({{ informe.minutos // 60 }} h {{ informe.minutos % 60 }} min).</p>{% endif %}
+<div class="tabla"><table>
+  <tr><th>Día</th><th>Entrada</th><th>Salida</th><th class="num">Pausa</th><th class="num">Horas</th>{% if socio %}<th>Corregir</th>{% endif %}</tr>
+  {% for f in informe.filas %}
+  <tr><td>{{ f.fecha | fecha }}</td><td>{{ f.entrada }}</td><td>{{ f.salida or '—' }}</td><td class="num">{{ f.pausa_min }}′</td>
+    <td class="num">{{ f.minutos // 60 }}:{{ '%02d' % (f.minutos % 60) }}{% if f.corregido and f.motivo != 'salida' %} <span class="sub">(corregido: {{ f.motivo }})</span>{% endif %}</td>
+    {% if socio %}<td><details><summary>Corregir</summary>
+      <form method="post" class="fila"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="corregir">
+        <input type="hidden" name="jornada" value="{{ f.id }}">
+        <input name="entrada" value="{{ f.entrada }}" size="5"> <input name="salida" value="{{ f.salida or '' }}" size="5">
+        <input name="pausa_min" value="{{ f.pausa_min }}" size="3" title="pausa en minutos">
+        <input name="motivo" placeholder="motivo" required> <button>Corregir</button></form>
+      {% set cadena = historial(f.id) %}{% if cadena | length > 1 %}<small class="sub">Antes:
+        {% for x in cadena[:-1] %}{{ x.entrada }}–{{ x.salida or '…' }}{{ ' (' ~ x.motivo ~ ')' if x.motivo }}{{ '; ' if not loop.last }}{% endfor %}</small>{% endif %}
+    </details></td>{% endif %}</tr>
+  {% else %}<tr><td colspan="{{ 6 if socio else 5 }}" class="sub">Nada fichado este mes.</td></tr>{% endfor %}
+  <tr><th colspan="4">Total del mes</th><th class="num">{{ informe.minutos // 60 }}:{{ '%02d' % (informe.minutos % 60) }}</th>{% if socio %}<th></th>{% endif %}</tr>
+</table></div>
+{% if socio %}
+<div class="dos" style="margin-top:8px">
+  <form method="post" class="panel fila"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="anadir">
+    <input type="hidden" name="persona" value="{{ persona }}">
+    <label>Día olvidado<input type="date" name="fecha" required></label><input name="entrada" placeholder="09:00" size="5" required>
+    <input name="salida" placeholder="17:00" size="5"><input name="pausa_min" placeholder="pausa" size="4">
+    <input name="motivo" placeholder="motivo" required><button>Añadir</button></form>
+  <form method="post" class="panel"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="exportar">
+    <input type="hidden" name="persona" value="{{ persona }}"><input type="hidden" name="mes" value="{{ mes }}">
+    <button>Exportar el mes (Word para firmar y Excel)</button></form>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

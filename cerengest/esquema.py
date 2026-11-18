@@ -1743,6 +1743,42 @@ ALTER TABLE terceros ADD COLUMN anonimizado TEXT;
 """
 
 
+# P13 (corrección de David): el registro de jornada no es un dato de personal sino de horas, como los partes: cuelga de
+# la persona del estudio y va en el compartimento «horas», para que cada empleado fiche desde su equipo sin la clave
+# de personal. Quién ficha (y hasta cuándo) se marca en la persona del estudio, sin ningún dato sensible.
+_M51 = """
+ALTER TABLE personas_equipo ADD COLUMN ficha_jornada INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE personas_equipo ADD COLUMN ficha_hasta TEXT;
+CREATE TABLE jornadas_nueva (
+    id           TEXT PRIMARY KEY,
+    persona_id   TEXT NOT NULL REFERENCES personas_equipo(id),
+    fecha        TEXT NOT NULL,
+    entrada      TEXT NOT NULL,
+    salida       TEXT,
+    pausa_min    INTEGER NOT NULL DEFAULT 0,
+    nota         TEXT,
+    sustituye_a  TEXT REFERENCES jornadas_nueva(id),
+    motivo       TEXT,
+    usuario_id   TEXT,
+    creado       TEXT NOT NULL
+);
+INSERT INTO jornadas_nueva (id, persona_id, fecha, entrada, salida, pausa_min, nota, sustituye_a, motivo, usuario_id,
+                            creado)
+    SELECT j.id, e.persona_id, j.fecha, j.entrada, j.salida, j.pausa_min, j.nota, j.sustituye_a, j.motivo, j.usuario_id,
+           j.creado FROM jornadas j JOIN empleados e ON e.id = j.empleado_id ORDER BY j.creado, j.rowid;
+DROP TABLE jornadas;
+ALTER TABLE jornadas_nueva RENAME TO jornadas;
+CREATE INDEX jornadas_persona ON jornadas(persona_id, fecha);
+CREATE TRIGGER jornadas_no_modificar BEFORE UPDATE ON jornadas
+BEGIN SELECT RAISE(ABORT, 'El registro de jornada no se modifica: se corrige con una fila nueva.'); END;
+CREATE TRIGGER jornadas_no_borrar BEFORE DELETE ON jornadas
+BEGIN SELECT RAISE(ABORT, 'El registro de jornada no se borra (hay que conservarlo cuatro años).'); END;
+UPDATE personas_equipo SET ficha_jornada = 1,
+       ficha_hasta = (SELECT e.fecha_baja FROM empleados e WHERE e.persona_id = personas_equipo.id)
+ WHERE id IN (SELECT persona_id FROM empleados WHERE clase = 'empleado');
+"""
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1795,6 +1831,7 @@ MIGRACIONES = [
     (_M48, None),
     (_M49, None),
     (_M50, None),
+    (_M51, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
