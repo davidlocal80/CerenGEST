@@ -31,6 +31,23 @@
   </p>
 </form>
 
+{% if t.es_cliente %}
+<details class="panel" {{ 'open' if t.iban or campo_error in ('iban', 'mandato_ref', 'mandato_fecha') }}>
+  <summary>Cobro por domiciliación {% if t.iban %}<small class="sub">· {{ t.iban[:4] }} … {{ t.iban[-4:] }} · mandato {{ t.mandato_ref }}</small>{% endif %}</summary>
+  <form method="post" action="{{ url_for('tercero_domiciliacion', id_tercero=t.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <p class="sub">Para cobrarle con una remesa (Contabilidad → Remesas de cobro). Hace falta el mandato SEPA firmado
+      por el cliente: su referencia y la fecha de firma. Todo vacío lo quita.</p>
+    <div class="campos">
+      <label>IBAN<input name="iban" value="{{ t.iban or '' }}" size="30" placeholder="ES00 0000 0000 0000 0000 0000"></label>
+      <label>Referencia del mandato<input name="mandato_ref" value="{{ t.mandato_ref or '' }}" maxlength="35"></label>
+      <label>Fecha de firma<input type="date" name="mandato_fecha" value="{{ t.mandato_fecha or '' }}"></label>
+    </div>
+    <p><button>Guardar la domiciliación</button></p>
+  </form>
+</details>
+{% endif %}
+
 {% if puede('expedientes', 1) %}
 <h2>Expedientes</h2>
 <div class="tabla"><table>

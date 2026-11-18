@@ -1596,6 +1596,39 @@ def _semillas_m46(con) -> None:
     operaciones.sembrar(con)
 
 
+# P7 (petición de David): remesas de cobro por domiciliación. IBAN y mandato SEPA de cada cliente; remesas con su
+# clase (cobro; P11 añadirá las de pago) y sus líneas.
+_M47 = """
+ALTER TABLE terceros ADD COLUMN iban TEXT;
+ALTER TABLE terceros ADD COLUMN mandato_ref TEXT;
+ALTER TABLE terceros ADD COLUMN mandato_fecha TEXT;
+CREATE TABLE remesas (
+    id           TEXT PRIMARY KEY,
+    clase        TEXT NOT NULL CHECK (clase IN ('cobro', 'pago')),
+    fecha_cargo  TEXT NOT NULL,                  -- cobros: fecha de cargo; pagos: de ejecución
+    banco        TEXT NOT NULL,                  -- bolsa del banco de abono o de cargo
+    estado       TEXT NOT NULL DEFAULT 'preparada' CHECK (estado IN ('preparada', 'anulada')),
+    mensaje_id   TEXT NOT NULL,
+    archivo      TEXT NOT NULL,                  -- nombre del archivo en la carpeta de exportaciones de ese equipo
+    n            INTEGER NOT NULL,
+    total_cent   INTEGER NOT NULL,
+    creado       TEXT NOT NULL
+);
+CREATE TABLE remesa_lineas (
+    id            TEXT PRIMARY KEY,
+    remesa_id     TEXT NOT NULL REFERENCES remesas(id),
+    operacion_id  TEXT NOT NULL REFERENCES operaciones(id),
+    tercero_id    TEXT REFERENCES terceros(id),
+    importe_cent  INTEGER NOT NULL,
+    referencia    TEXT NOT NULL,
+    mandato_ref   TEXT,
+    mandato_fecha TEXT,
+    iban          TEXT NOT NULL
+);
+CREATE INDEX remesa_lineas_remesa ON remesa_lineas(remesa_id);
+"""
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1644,6 +1677,7 @@ MIGRACIONES = [
     (_M44, None),
     (_M45, None),
     (_M46, _semillas_m46),
+    (_M47, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

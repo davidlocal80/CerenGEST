@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block titulo %}Remesas de cobro{% endblock %}
+{% block contenido %}
+<h1>Remesas de cobro</h1>
+<p class="sub">Para cobrar por domiciliación (comunidades de propietarios y otros clientes con mandato firmado): un recibo
+  por factura, de una vez. CerenGEST prepara el archivo de adeudos directos SEPA básicos para subirlo a la banca
+  electrónica; no se conecta al banco. Las facturas se dan por cobradas cuando el abono llega en el extracto.</p>
+
+{% if not puede_preparar %}<p class="aviso error">Este equipo no tiene carpeta de exportaciones: no se puede preparar el archivo.</p>{% endif %}
+{% if not bancos %}<p class="aviso error">Ningún banco tiene IBAN: pónselo en «Bancos: importar y apuntar» (se guarda al
+  importar el primer extracto).</p>{% endif %}
+
+<form method="post" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <h2 style="margin-top:0">Facturas pendientes de cobro</h2>
+  <div class="tabla"><table>
+    <tr><th></th><th>Factura</th><th>Fecha</th><th>Cliente</th><th class="num">Pendiente</th><th>Domiciliación</th></tr>
+    {% for c in cobrables %}
+    <tr><td>{% if not c.motivo %}<input type="checkbox" name="factura" value="{{ c.factura.id }}">{% endif %}</td>
+      <td>{{ c.factura.referencia }}</td><td>{{ c.factura.fecha | fecha }}</td>
+      <td>{% if c.tercero %}<a href="{{ url_for('tercero', id_tercero=c.tercero.id) }}">{{ c.tercero.nombre }}</a>{% endif %}</td>
+      <td class="num">{{ c.pendiente | euros }}</td>
+      <td>{% if c.motivo %}<span class="sub">{{ c.motivo }}</span>{% else %}{{ c.tercero.iban[:4] }} … {{ c.tercero.iban[-4:] }}{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6" class="sub">No hay facturas pendientes de cobro.</td></tr>{% endfor %}
+  </table></div>
+  <div class="campos">
+    <label>Fecha de cargo<input type="date" name="fecha_cargo" value="{{ request.form.get('fecha_cargo') or manana }}" min="{{ manana }}" required></label>
+    <label>Se cobra en<select name="banco">{% for b in bancos %}<option value="{{ b.codigo }}">{{ b.nombre }} · {{ b.iban }}</option>{% endfor %}</select></label>
+  </div>
+  <p><button class="primario" {{ 'disabled' if not (puede_preparar and bancos) }}>Preparar la remesa</button></p>
+</form>
+
+<h2>Remesas preparadas</h2>
+<div class="tabla"><table>
+  <tr><th>Fecha de cargo</th><th>Banco</th><th class="num">Recibos</th><th class="num">Total</th><th>Archivo</th><th>Estado</th><th></th></tr>
+  {% for r in remesas %}
+  <tr><td>{{ r.fecha_cargo | fecha }}</td><td>{{ r.nombre_banco or r.banco }}</td><td class="num">{{ r.n }}</td>
+    <td class="num">{{ r.total_cent | euros }}</td><td class="sub">{{ r.archivo }}</td>
+    <td>{{ 'preparada' if r.estado == 'preparada' else 'anulada' }}</td>
+    <td>{% if r.estado == 'preparada' %}<form method="post" style="margin:0"><input type="hidden" name="_token" value="{{ token }}">
+      <input type="hidden" name="remesa" value="{{ r.id }}"><button name="accion" value="anular" class="enlace"
+        data-confirmar="¿Anular la remesa? Sus facturas vuelven a estar disponibles. No la anules si ya la has subido al banco.">Anular</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="sub">Ninguna todavía.</td></tr>{% endfor %}
+</table></div>
+<p class="sub">Los archivos están en la carpeta de exportaciones de este equipo. Antes de la primera remesa, comprueba con
+  el banco que la cuenta tiene contratado el servicio de adeudos directos (esquema básico).</p>
+{% endblock %}

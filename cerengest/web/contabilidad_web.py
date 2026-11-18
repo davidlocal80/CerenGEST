@@ -237,6 +237,28 @@ def registrar(app, con, ejecutar, volver):
             flash(f"Bolsas exportadas a {destino} (el mismo archivo cada vez, para enlazarlo desde otro Excel).", "ok")
         return volver()
 
+    # --- Remesas de cobro por domiciliación (P7, tarea 10) ---
+    @app.route("/contabilidad/remesas", methods=["GET", "POST"])
+    def contabilidad_remesas():
+        from .. import remesas
+
+        carpeta = app.config.get("CARPETA_EXPORTACIONES")
+        if request.method == "POST":
+            if request.form.get("accion") == "anular":
+                ejecutar(remesas.anular_remesa, con, request.form.get("remesa", ""),
+                         ok="Remesa anulada: sus facturas vuelven a estar disponibles.")
+            else:
+                if not carpeta:
+                    abort(404)
+                res, ok = ejecutar(remesas.crear_remesa, con, request.form.getlist("factura"),
+                                   request.form.get("fecha_cargo", ""), request.form.get("banco", ""), carpeta)
+                if ok:
+                    flash(f"Remesa preparada: {res[1]}. Súbela a la banca electrónica (adeudos SEPA básicos).", "ok")
+            return volver()
+        return render_template("remesas.html", cobrables=remesas.cobrables(con), bancos=remesas.bancos_con_iban(con),
+                               remesas=remesas.lista(con), puede_preparar=carpeta is not None,
+                               manana=date.fromordinal(date.today().toordinal() + 1).isoformat())
+
     @app.route("/contabilidad/bolsas", methods=["GET", "POST"])
     @app.route("/configuracion/plan-de-cuentas", methods=["GET", "POST"])
     def contabilidad_bolsas():
