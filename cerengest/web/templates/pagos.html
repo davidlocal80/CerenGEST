@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block titulo %}Pagos pendientes{% endblock %}
+{% block contenido %}
+<h1>Pagos pendientes</h1>
+<p class="sub">Gastos pendientes de pagar, con su vencimiento (la fecha más los días de pago del proveedor, 30 si no tiene).
+  Se eligen y CerenGEST prepara el archivo de transferencias SEPA para subirlo a la banca electrónica; no se conecta
+  al banco ni paga nada. Los gastos se dan por pagados cuando el cargo llega en el extracto. Si el banco no admite el
+  archivo, cada remesa tiene su lista para hacer las transferencias a mano.</p>
+
+{% if not puede_preparar %}<p class="aviso error">Este equipo no tiene carpeta de exportaciones: no se puede preparar el archivo.</p>{% endif %}
+{% if not bancos %}<p class="aviso error">Ningún banco tiene IBAN: pónselo en «Bancos: importar y apuntar».</p>{% endif %}
+
+<form method="post" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="tabla"><table>
+    <tr><th></th><th>Vence</th><th>Proveedor</th><th>Concepto</th><th>Su factura</th><th class="num">Pendiente</th><th>Transferencia</th></tr>
+    {% for p in pagables | sort(attribute='vencimiento') %}
+    <tr><td>{% if not p.motivo %}<input type="checkbox" name="gasto" value="{{ p.gasto.id }}">{% endif %}</td>
+      <td>{{ p.vencimiento | fecha }}{% if p.vencimiento < hoy %} <span class="etiqueta rechazado">vencido</span>{% endif %}</td>
+      <td>{% if p.tercero %}<a href="{{ url_for('tercero', id_tercero=p.tercero.id) }}">{{ p.tercero.nombre }}</a>{% endif %}</td>
+      <td>{{ p.gasto.concepto }}</td><td>{{ p.gasto.referencia or '' }}</td><td class="num">{{ p.pendiente | euros }}</td>
+      <td>{% if p.motivo %}<span class="sub">{{ p.motivo }}</span>{% else %}{{ p.tercero.iban[:4] }} … {{ p.tercero.iban[-4:] }}{% endif %}</td></tr>
+    {% else %}<tr><td colspan="7" class="sub">No hay gastos pendientes de pago.</td></tr>{% endfor %}
+  </table></div>
+  <div class="campos">
+    <label>Fecha de pago<input type="date" name="fecha_pago" value="{{ request.form.get('fecha_pago') or hoy }}" min="{{ hoy }}" required></label>
+    <label>Sale de<select name="banco">{% for b in bancos %}<option value="{{ b.codigo }}">{{ b.nombre }} · {{ b.iban }}</option>{% endfor %}</select></label>
+  </div>
+  <p><button class="primario" {{ 'disabled' if not (puede_preparar and bancos) }}>Preparar las transferencias</button></p>
+</form>
+
+<h2>Remesas de transferencias</h2>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Banco</th><th class="num">Pagos</th><th class="num">Total</th><th>Archivo</th><th>Estado</th><th></th></tr>
+  {% for r in remesas %}
+  <tr><td>{{ r.fecha_cargo | fecha }}</td><td>{{ r.nombre_banco or r.banco }}</td><td class="num">{{ r.n }}</td>
+    <td class="num">{{ r.total_cent | euros }}</td><td class="sub">{{ r.archivo }}</td>
+    <td>{% if r.estado == 'anulada' %}anulada{% elif r.hechas == r.n %}pagada{% elif r.hechas %}pagada en parte{% else %}preparada{% endif %}</td>
+    <td><a href="{{ url_for('contabilidad_pagos_lista', id_r=r.id) }}">Lista</a>
+      {% if r.estado == 'preparada' and not r.hechas %}<form method="post" style="margin:0;display:inline"><input type="hidden" name="_token" value="{{ token }}">
+      <input type="hidden" name="remesa" value="{{ r.id }}"><button name="accion" value="anular" class="enlace"
+        data-confirmar="¿Anular? Sus gastos vuelven a estar disponibles. No la anules si ya la has subido al banco.">Anular</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="sub">Ninguna todavía.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

@@ -265,6 +265,37 @@ def registrar(app, con, ejecutar, volver):
         return Response(contenido, mimetype="message/rfc822", headers={
             "Content-Disposition": f'attachment; filename="{nombre}"', "Content-Security-Policy": "sandbox"})
 
+    # --- Pagos a proveedores por transferencia (P11) ---
+    @app.route("/contabilidad/pagos", methods=["GET", "POST"])
+    def contabilidad_pagos():
+        from .. import remesas
+
+        carpeta = app.config.get("CARPETA_EXPORTACIONES")
+        if request.method == "POST":
+            if request.form.get("accion") == "anular":
+                ejecutar(remesas.anular_remesa, con, request.form.get("remesa", ""),
+                         ok="Remesa anulada: sus gastos vuelven a estar disponibles.")
+            else:
+                if not carpeta:
+                    abort(404)
+                res, ok = ejecutar(remesas.crear_remesa_pagos, con, request.form.getlist("gasto"),
+                                   request.form.get("fecha_pago", ""), request.form.get("banco", ""), carpeta)
+                if ok:
+                    flash(f"Transferencias preparadas: {res[1]}. Súbelo a la banca electrónica.", "ok")
+            return volver()
+        return render_template("pagos.html", pagables=remesas.pagables(con), bancos=remesas.bancos_con_iban(con),
+                               remesas=remesas.lista(con, "pago"), puede_preparar=carpeta is not None,
+                               hoy=date.today().isoformat())
+
+    @app.get("/contabilidad/pagos/<id_r>/lista")
+    def contabilidad_pagos_lista(id_r):
+        from .. import remesas
+
+        r = con.execute("SELECT r.*, b.nombre AS nombre_banco, b.iban AS iban_banco FROM remesas r"
+                        " LEFT JOIN bolsas b ON b.codigo = r.banco WHERE r.id = ? AND r.clase = 'pago'",
+                        (id_r,)).fetchone() or abort(404)
+        return render_template("pagos_lista.html", r=r, lineas=remesas.lineas_para_imprimir(con, id_r))
+
     # --- Remesas de cobro por domiciliación (P7, tarea 10) ---
     @app.route("/contabilidad/remesas", methods=["GET", "POST"])
     def contabilidad_remesas():

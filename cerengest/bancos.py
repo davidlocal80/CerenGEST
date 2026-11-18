@@ -262,6 +262,14 @@ def propuestas(con, mov) -> list[dict]:
             (cuenta, importe, desde, hasta, fecha)).fetchall():
         props.append(_p(f"Ya está apuntado: {o['concepto']} ({o['fecha']})", "enlazar", operacion_id=o["id"]))
 
+    # 1 bis. Una remesa preparada (cobros por domiciliación o transferencias, P7 y P11) por su total
+    from . import remesas
+
+    for r in remesas.remesas_por_importe(con, importe, fecha):
+        que = "Cobro de la remesa de recibos" if entra else "Pago de la remesa de transferencias"
+        props.append(_p(f"{que} del {r['fecha_cargo']} ({r['n']} {'recibos' if entra else 'pagos'}): se apuntan uno a uno",
+                        "remesa", remesa_id=r["id"], fuerte=True))
+
     mencionadas = _facturas_mencionadas(mov)
     if entra:
         # 2. Cobro de una factura emitida pendiente (por su número o por el importe)
@@ -430,6 +438,16 @@ def aplicar(con, id_m: str, indice: int, usuario: str | None = None) -> list[str
             ids.append(op.apuntar(con, p["tipo"], p["datos"], usuario))
             if p.get("otro_movimiento"):
                 _enlazar(con, p["otro_movimiento"], ids[0])
+        elif p["accion"] == "remesa":
+            from . import remesas
+
+            r = con.execute("SELECT * FROM remesas WHERE id = ?", (p["remesa_id"],)).fetchone()
+            tipo, campo = ("cobro", "factura") if r["clase"] == "cobro" else ("pago_proveedor", "gasto")
+            for x in remesas.lineas_vivas(con, r["id"]):
+                ids.append(op.apuntar(con, tipo, {"fecha": mov["fecha"], campo: x["operacion_id"],
+                                                  "importe": _eur(x["importe_cent"]), "banco": mov["banco"],
+                                                  "concepto": f"Remesa {r['fecha_cargo']}: {x['referencia']}"},
+                                      usuario))
         elif p["accion"] == "reparto":
             for socio, cent in p["datos"]["reparto"]:
                 ids.append(op.apuntar(con, "socio_retira", {**p["datos"], "socio": socio, "importe": _eur(cent),

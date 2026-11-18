@@ -149,6 +149,7 @@ AREAS = [
         ("Operaciones internacionales", "internacional", ("internacional",), ""),
         ("Bancos: importar y apuntar", "bancos_pantalla", ("bancos",), ""),
         ("Remesas de cobro", "contabilidad_remesas", ("contabilidad_remesas",), ""),
+        ("Pagos pendientes", "contabilidad_pagos", ("contabilidad_pagos",), ""),
         ("Modelos de impuestos", "modelos_pantalla", ("modelo",), ""),
     ]),
     ("Configuración", [
@@ -466,6 +467,13 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
         ejecutar(remesas.cambiar_domiciliacion, con, id_tercero, request.form.get("iban"),
                  request.form.get("mandato_ref"), request.form.get("mandato_fecha"), ok="Domiciliación guardada.")
+        return volver()
+
+    @app.post("/terceros/<id_tercero>/iban")
+    def tercero_iban(id_tercero):
+        from .. import remesas
+
+        ejecutar(remesas.cambiar_iban, con, id_tercero, request.form.get("iban"), ok="IBAN guardado.")
         return volver()
 
     @app.route("/terceros/<id_tercero>", methods=["GET", "POST"])

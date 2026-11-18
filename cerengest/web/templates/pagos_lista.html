@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}Transferencias del {{ r.fecha_cargo | fecha }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('contabilidad_pagos') }}">← Pagos pendientes</a></p>
+<h1>Transferencias del {{ r.fecha_cargo | fecha }}</h1>
+<p class="sub">Desde {{ r.nombre_banco or r.banco }}{% if r.iban_banco %} ({{ r.iban_banco }}){% endif %} · {{ r.n }} pagos ·
+  {{ r.total_cent | euros }}. Para hacerlas a mano si el banco no admite el archivo {{ r.archivo }}.</p>
+<div class="tabla"><table>
+  <tr><th>Proveedor</th><th>IBAN</th><th class="num">Importe</th><th>Concepto</th></tr>
+  {% for x in lineas %}
+  <tr><td>{{ x.nombre }}</td><td>{{ x.iban }}</td><td class="num">{{ x.importe_cent | euros }}</td>
+    <td>Pago factura {{ x.factura or '' }} {{ x.concepto or '' }}</td></tr>
+  {% endfor %}
+  <tr><th colspan="2">Total</th><th class="num">{{ r.total_cent | euros }}</th><th></th></tr>
+</table></div>
+{% endblock %}

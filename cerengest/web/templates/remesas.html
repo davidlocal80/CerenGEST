@@ -36,8 +36,8 @@
   {% for r in remesas %}
   <tr><td>{{ r.fecha_cargo | fecha }}</td><td>{{ r.nombre_banco or r.banco }}</td><td class="num">{{ r.n }}</td>
     <td class="num">{{ r.total_cent | euros }}</td><td class="sub">{{ r.archivo }}</td>
-    <td>{{ 'preparada' if r.estado == 'preparada' else 'anulada' }}</td>
-    <td>{% if r.estado == 'preparada' %}<form method="post" style="margin:0"><input type="hidden" name="_token" value="{{ token }}">
+    <td>{% if r.estado == 'anulada' %}anulada{% elif r.hechas == r.n %}cobrada{% elif r.hechas %}cobrada en parte{% else %}preparada{% endif %}</td>
+    <td>{% if r.estado == 'preparada' and not r.hechas %}<form method="post" style="margin:0"><input type="hidden" name="_token" value="{{ token }}">
       <input type="hidden" name="remesa" value="{{ r.id }}"><button name="accion" value="anular" class="enlace"
         data-confirmar="¿Anular la remesa? Sus facturas vuelven a estar disponibles. No la anules si ya la has subido al banco.">Anular</button></form>{% endif %}</td></tr>
   {% else %}<tr><td colspan="7" class="sub">Ninguna todavía.</td></tr>{% endfor %}

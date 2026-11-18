@@ -23,6 +23,8 @@ dependencies = [
     "defusedxml>=0.7",
     # Servidor de la web local (P5): un solo hilo, en lugar del de desarrollo de Flask
     "waitress>=3.0",
+    # Validar los archivos SEPA (remesas de cobro y transferencias) contra su esquema oficial (P11)
+    "lxml>=5",
 ]
 
 [project.optional-dependencies]
@@ -37,7 +39,7 @@ include = ["cerengest*"]
 
 [tool.setuptools.package-data]
 "cerengest.web" = ["templates/*.html", "static/*"]
-"cerengest" = ["referencias/*.csv", "referencias/*.json", "disenos/*.json"]
+"cerengest" = ["referencias/*.csv", "referencias/*.json", "referencias/sepa/*.xsd", "disenos/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

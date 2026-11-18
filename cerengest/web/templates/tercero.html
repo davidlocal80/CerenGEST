@@ -47,6 +47,13 @@
     <p><button>Guardar la domiciliación</button></p>
   </form>
 </details>
+{% elif t.es_proveedor %}
+<form class="panel fila" method="post" action="{{ url_for('tercero_iban', id_tercero=t.id) }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>IBAN para pagarle por transferencia<input name="iban" value="{{ t.iban or '' }}" size="30" placeholder="ES00 0000 0000 0000 0000 0000"></label>
+  <button>Guardar</button>
+  <small class="sub">Para «Pagos pendientes»: se prepara el archivo de transferencias para el banco. Vacío lo quita.</small>
+</form>
 {% endif %}
 
 {% if puede('expedientes', 1) %}
