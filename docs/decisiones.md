@@ -1327,3 +1327,33 @@ Orden: por decisión de David, los módulos se partieron **al principio** (tarea
   preparar una remesa de una factura pequeña, subirla en la banca de empresa como «adeudos SEPA básicos» y mirar la
   validación del banco); el cuadro `pgc_pymes.csv`, escrito de memoria del RD 1515/2007 (cotejarlo con el BOE).
 - Pruebas: 816 en la suite completa (750 al empezar la fase).
+
+## P10: vencimientos, cobros pendientes y reclamaciones (18/11/2026)
+
+Rama `p10-cobros` (desde `p07-contabilidad`), sin subir ni fusionar. Esquema **M48** (siguiente libre: **M49**). David
+pidió hacer P10 y P11 seguidas en la misma sesión.
+
+- **Respuestas de David:** el estudio aún no emite con VERI*FACTU → **tareas 1 y 2 aplazadas** (importar las emitidas
+  de la AEAT y consultar las recibidas como destinatario); quedan en `P10_emitidas_cobros.md`. P8 no está hecha →
+  las reclamaciones se preparan como **archivo .eml** (Outlook lo abre como mensaje nuevo editable, cabecera
+  `X-Unsent: 1`); cuando exista P8, el borrador podrá crearse directamente en Outlook.
+- **Vencimientos.** `terceros.dias_pago` (vacío = 30) en la ficha; «Factura emitida» con «Vence el» opcional (si no:
+  fecha + días del cliente) guardado en `datos.vencimiento`; las facturas de antes, a los 30 días.
+- **Cobros pendientes** (Contabilidad, `cobros.py`): por cliente y antigüedad desde el vencimiento (sin vencer, 1–30,
+  31–60, 61–90, más de 90), con el cuadre frente a la cuenta 430 (lo pendiente de facturas, los saldos a favor de
+  clientes y lo que no viene de ninguna factura, como saldos iniciales). Aviso en Inicio de lo vencido (solo con
+  permiso de contabilidad).
+- **Reclamaciones:** «Preparar reclamación» en cada factura vencida (nivel 1.ª, 2.ª, 3.ª, propuesto el siguiente)
+  descarga el .eml y anota la reclamación (`reclamaciones`); historial en la ficha del cliente. Tres plantillas
+  editables (`reclamacion_plantillas`, una fila por nivel; sin fila, la de CerenGEST) con huecos {cliente},
+  {factura}, {fecha_factura}, {vencimiento}, {importe}, {dias}, {estudio}, {iban}. Nunca se envía nada.
+- **Por facturar** (en la misma pantalla): hitos pendientes cuya fecha prevista escrita ya ha llegado (las
+  estimadas por la planificación, no), proformas emitidas sin factura y anticipos cobrados sin factura. Los hitos
+  «cuya fase ya está hecha» llegarán con P9.
+- **Saldo a favor del cliente:** operaciones «Aplicar un saldo a favor» (a otra factura del mismo cliente) y
+  «Devolver un saldo a favor» (por el banco). El saldo es el pendiente negativo de una factura (por ejemplo, tras un
+  abono de una factura ya cobrada); `pendiente_de` suma lo aplicado o devuelto desde ella (`datos.origen`).
+- **Pendiente de confirmar:** días de pago por defecto (30) y textos de las reclamaciones (editables).
+- **No verificado:** abrir el .eml en el Outlook clásico de David (debería abrirse como mensaje nuevo, sin enviar).
+- Pruebas nuevas: `test_cobros` (vencimientos, antigüedad y cuadre, .eml, plantillas, por facturar, saldo a favor,
+  M48, pantallas). Suite completa: 823 pruebas.

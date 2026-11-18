@@ -79,4 +79,6 @@ Emitir o anular facturas. Facturae (P14). Remesas de cobro por domiciliación (h
 
 ## Ideas para después
 
-(vacío)
+- Tareas 1 y 2 aplazadas el 18/11/2026 (David: aún no se emite con VERI*FACTU). Retomarlas cuando se emita, en una
+  fase propia o al principio de P14.
+- Cuando exista P8: crear el borrador de la reclamación directamente en Outlook en lugar del .eml.
