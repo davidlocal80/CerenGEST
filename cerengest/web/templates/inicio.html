@@ -61,6 +61,12 @@
   Cambios de este equipo sin enviar: {{ sync_estado.pendientes }}.
   {% if sync_estado.avisos %}<a href="{{ url_for('sincronizacion_pantalla') }}">{{ sync_estado.avisos }} aviso(s) de la sincronización por revisar</a>.{% endif %}
   {% if sync_estado.ultimo_error %}<br><span class="aviso error">{{ sync_estado.ultimo_error }}</span>{% endif %}</p>
+{% if sync_cruzados or sync_repetidos %}
+<p class="aviso importante">
+  {% if sync_cruzados %}<a href="{{ url_for('sincronizacion_cruzados') }}">{{ sync_cruzados }} cambio(s) cruzado(s) con otro equipo por revisar</a>.{% endif %}
+  {% if sync_repetidos %}<a href="{{ url_for('sincronizacion_codigos') }}">{{ sync_repetidos }} código(s) repetido(s) por resolver</a>.{% endif %}
+</p>
+{% endif %}
 {% endif %}
 {% endif %}
 {% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Cambios cruzados{% endblock %}
+{% block contenido %}
+<h1>Cambios cruzados</h1>
+<p class="sub">Otra persona cambió el mismo dato que se había cambiado en este equipo, sin haber visto ese cambio.
+  Se ha quedado el más reciente (el suyo). Si el bueno era el de aquí, «Reponer el de aquí» lo vuelve a poner
+  (es un cambio nuevo y llega a todos los equipos). <a href="{{ url_for('sincronizacion_pantalla') }}">Volver a Sincronización</a></p>
+{% if cruzados %}
+<div class="tabla"><table>
+  <tr><th>Cuándo</th><th>Qué ha pasado</th><th>Aquí estaba</th><th>Se ha quedado</th><th></th></tr>
+  {% for a in cruzados %}
+  <tr><td>{{ a.momento | momento }}</td><td>{{ a.texto }}</td>
+    <td>{{ valor(a.valor_aqui) }}</td><td>{{ valor(a.valor_ganador) }}</td>
+    <td>
+      {% if se_puede_reponer(a) %}
+      <form method="post" action="{{ url_for('sincronizacion_cruzado_reponer', id_aviso=a.id) }}" style="display:inline"
+            data-confirmar="¿Volver a poner «{{ valor(a.valor_aqui) }}»?">
+        <input type="hidden" name="_token" value="{{ token }}"><button>Reponer el de aquí</button></form>
+      {% else %}<span class="sub">De la contabilidad: corrígelo con una operación.</span>{% endif %}
+      <form method="post" action="{{ url_for('sincronizacion_aviso_visto', id_aviso=a.id) }}" style="display:inline">
+        <input type="hidden" name="_token" value="{{ token }}"><button>Dejar el que se ha quedado</button></form>
+    </td></tr>
+  {% endfor %}
+</table></div>
+{% else %}
+<p class="sub">No hay ninguno por revisar.</p>
+{% endif %}
+{% endblock %}

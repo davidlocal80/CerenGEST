@@ -18,6 +18,7 @@ from .. import categorias as cat
 from .. import contabilidad as cont
 from .. import copias, salud, entidad, historial, registro
 from .. import sincronizacion as sync
+from .. import sync_codigos, sync_recepcion
 from .. import horas as horas_mod
 from .. import personas as personas_mod
 from .. import presupuestos as presupuestos_mod
@@ -385,7 +386,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         return render_template("inicio.html", resumen=resumen, recientes=recientes,
                                recuperacion=bool(estado.get("recuperacion")) and socio,
                                avisos_copias=copias.avisos(con, carpeta_copias, carpeta_copias2) if socio else [],
-                               avisos_salud=salud.avisos(con) if socio else [])
+                               avisos_salud=salud.avisos(con) if socio else [],
+                               sync_cruzados=len(sync_recepcion.avisos(con, clase="cruzado")) if socio else 0,
+                               sync_repetidos=len(sync_codigos.repetidos(con)) if socio else 0)
 
     # --- Terceros ---
     @app.get("/terceros")

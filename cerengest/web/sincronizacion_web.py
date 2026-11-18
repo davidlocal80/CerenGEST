@@ -10,8 +10,11 @@ from __future__ import annotations
 
 from flask import abort, flash, render_template, request
 
+import json
+
 from .. import bd
 from .. import sincronizacion as sync
+from .. import sync_codigos as codigos
 from .. import sync_recepcion as recepcion
 
 
@@ -38,8 +41,11 @@ def registrar(app, con, ejecutar, volver, *, clave=None, sincronizador=None, car
 
     @app.get("/sincronizacion")
     def sincronizacion_pantalla():
+        avisos = recepcion.avisos(con)
         return render_template("sincronizacion.html", estado=sync.estado(con), equipos=sync.equipos(con),
-                               avisos=recepcion.avisos(con), hay_clave=bool(clave),
+                               avisos=[a for a in avisos if a["clase"] != "cruzado"],
+                               cruzados=sum(a["clase"] == "cruzado" for a in avisos),
+                               repetidos=len(codigos.repetidos(con)), hay_clave=bool(clave),
                                carpeta_defecto=carpeta_sincronizacion or "",
                                usuario_defecto=bd.usuario_actual.get() or "")
 
@@ -80,4 +86,31 @@ def registrar(app, con, ejecutar, volver, *, clave=None, sincronizador=None, car
         if not cur.rowcount:
             abort(404)
         flash("Aviso dado por visto.", "ok")
+        return volver()
+
+    # --- Cambios cruzados (A5.4) ---
+    def valor(texto):
+        dato = json.loads(texto) if texto else None
+        return "(vacío)" if dato in (None, "") else dato
+
+    @app.get("/sincronizacion/cruzados")
+    def sincronizacion_cruzados():
+        return render_template("sincronizacion_cruzados.html", cruzados=recepcion.avisos(con, clase="cruzado"),
+                               valor=valor, se_puede_reponer=codigos.se_puede_reponer)
+
+    @app.post("/sincronizacion/cruzados/<int:id_aviso>/reponer")
+    def sincronizacion_cruzado_reponer(id_aviso: int):
+        ejecutar(codigos.reponer, con, id_aviso, ok="Valor repuesto: se enviará a los demás equipos.")
+        return volver()
+
+    # --- Códigos repetidos (A5.5) ---
+    @app.get("/sincronizacion/codigos")
+    def sincronizacion_codigos():
+        return render_template("sincronizacion_codigos.html", repetidos=codigos.repetidos(con))
+
+    @app.post("/sincronizacion/codigos/renumerar")
+    def sincronizacion_codigo_renumerar():
+        nuevo, ok = ejecutar(codigos.renumerar, con, request.form.get("clase", ""), request.form.get("id", ""))
+        if ok:
+            flash(f"Código cambiado: ahora es {nuevo}.", "ok")
         return volver()

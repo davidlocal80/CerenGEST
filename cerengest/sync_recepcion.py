@@ -215,6 +215,24 @@ def _comprobar_fila(con, a: _Archivo, ev: dict, comp: str, columnas: dict, pks: 
     raise _Rechazo(a, f"trae un cambio de {tabla} que no es del compartimento de su clave")
 
 
+# --- Referencias rotas tras aplicar un lote (A5.3) ---------------------------------------------------
+
+def _referencias_rotas(con) -> set[tuple]:
+    return {tuple(f) for f in con.execute("PRAGMA foreign_key_check").fetchall()}
+
+
+def _avisar_referencias(con, antes: set[tuple]) -> None:
+    """Las referencias que ha roto este lote (no las que ya estaban): aviso, sin deshacer nada."""
+    from .sincronizacion import describir_fila
+
+    for tabla, rowid, padre, _ in sorted(_referencias_rotas(con) - antes, key=str)[:20]:
+        pk_cols = _clave_primaria(con, tabla)
+        fila = con.execute(f"SELECT {', '.join(pk_cols)} FROM {tabla} WHERE rowid = ?", (rowid,)).fetchone()
+        quien = describir_fila(con, tabla, dict(zip(pk_cols, fila))) if fila else f"fila {rowid}"
+        avisar(con, "referencias", f"Un registro de «{tabla}» ({quien}) apunta a uno de «{padre}» que ya no existe "
+               "(otro equipo lo ha borrado). No se ha deshecho nada: revísalo.", tabla=tabla)
+
+
 # --- Recibir ---------------------------------------------------------------------------------------
 
 def recibir(con, cfg: Config, llavero: diario.Llavero) -> tuple[int, list[str]]:
@@ -237,6 +255,7 @@ def recibir(con, cfg: Config, llavero: diario.Llavero) -> tuple[int, list[str]]:
     columnas = {t: _columnas(con, t) for t in tablas_sincronizadas(con)}
     pks = {t: _clave_primaria(con, t) for t in columnas}
     validos = [a for a in archivos if not a.error]
+    rotas_antes = _referencias_rotas(con) if any(a.eventos for a in validos) else set()
     aplicados = 0
     while True:
         eventos = sorted(((ev, comp, a) for a in validos for ev, comp in a.eventos), key=lambda x: x[0]["hlc"])
@@ -251,7 +270,7 @@ def recibir(con, cfg: Config, llavero: diario.Llavero) -> tuple[int, list[str]]:
                     _comprobar_fila(con, a, ev, comp, columnas, pks)
                     _observar_hlc(con, ev["hlc"])
                     try:
-                        aplicados += _aplicar(con, ev, columnas, pks)
+                        aplicados += _aplicar(con, ev, columnas, pks, cfg.dispositivo)
                     except Exception as exc:
                         raise _Rechazo(a, str(exc)) from exc
                 con.executemany(
@@ -268,6 +287,8 @@ def recibir(con, cfg: Config, llavero: diario.Llavero) -> tuple[int, list[str]]:
             con.execute("PRAGMA foreign_keys = ON")
 
     textos = []
+    if aplicados:
+        _avisar_referencias(con, rotas_antes)
     for a in archivos:
         if a.error:
             texto = f"No se ha aplicado el diario {a.rel}: {a.error}."

@@ -340,6 +340,10 @@ def _enviar(con, cfg: Config, llavero: diario.Llavero, firma: bytes) -> int:
         hlc = _siguiente_hlc(con, cfg.dispositivo)
         ev.update(id=nuevo_id(), hlc=hlc, disp=cfg.dispositivo, usr=cfg.usuario)
         pk_txt = _pk_texto(ev["pk"])
+        if ev["op"] == "upsert":
+            # Qué versión de cada campo pisaba este cambio: quien lo reciba sabe si se había enterado de la suya.
+            previas = _versiones(con, ev["tabla"], pk_txt)
+            ev["previas"] = {c: previas[c] for c in ev["valores"] if c in previas}
         _guardar_version(con, ev["tabla"], pk_txt, ev["valores"].keys() if ev["op"] == "upsert" else ["*"], hlc)
         clave, etiqueta = llavero.para_escribir(comp)
         seq += 1
@@ -394,7 +398,45 @@ def _anotar_recibido(con, ev: dict, tabla: str, pk: dict, antes: str | None, des
                 (momento, ev.get("usr"), ev.get("disp"), tabla, _pk_texto(pk), op, antes, despues))
 
 
-def _aplicar(con, ev: dict, columnas_por_tabla: dict, pks: dict) -> bool:
+_COLUMNAS_PARA_NOMBRAR = ("codigo", "numero", "nombre", "titulo", "concepto", "campo", "clave")
+
+
+def describir_fila(con, tabla: str, pk: dict) -> str:
+    """Algo reconocible de una fila para los avisos: su código, nombre o título (o su clave)."""
+    columnas = _columnas(con, tabla)
+    utiles = [c for c in _COLUMNAS_PARA_NOMBRAR if c in columnas]
+    if utiles:
+        where = " AND ".join(f"{c} = ?" for c in pk)
+        fila = con.execute(f"SELECT {', '.join(utiles)} FROM {tabla} WHERE {where}", list(pk.values())).fetchone()
+        if fila:
+            partes = [str(v) for v in fila if v not in (None, "")]
+            if partes:
+                return " · ".join(partes[:2])
+    return ", ".join(str(v) for v in pk.values())
+
+
+def _avisar_cruzados(con, ev: dict, tabla: str, pk: dict, actual: dict, versiones: dict, ganan: dict,
+                     propio: str) -> None:
+    """Dos personas cambiaron el mismo campo sin enterarse una de la otra: gana la más reciente, pero queda aviso
+    en este equipo si el valor que se pierde era el suyo (lo puso este equipo y el otro no lo había visto)."""
+    from .sync_recepcion import avisar
+
+    previas = ev.get("previas") or {}
+    for campo, nuevo in ganan.items():
+        mia = versiones.get(campo, "")
+        if (not mia.endswith(f"-{propio}") or previas.get(campo) == mia or campo in CAMPOS_FUERA_DEL_HISTORIAL
+                or actual.get(campo) == nuevo):
+            continue
+        aqui = actual.get(campo)
+        texto = (f"{ev.get('usr')} cambió «{campo}» de {tabla} ({describir_fila(con, tabla, pk)}) a «{nuevo}» sin "
+                 f"haber visto el cambio de este equipo («{aqui}»). Se queda el suyo, que es el más reciente.")
+        avisar(con, "cruzado", texto, tabla=tabla, pk=_pk_texto(pk), campo=campo,
+               valor_aqui=json.dumps(aqui, ensure_ascii=False), valor_ganador=json.dumps(nuevo, ensure_ascii=False),
+               usuario=ev.get("usr"), dispositivo=ev.get("disp"), hlc=ev["hlc"])
+
+
+def _aplicar(con, ev: dict, columnas_por_tabla: dict, pks: dict, propio: str | None = None) -> bool:
+    """Aplica un evento recibido si gana. `propio`: id de este equipo (para avisar de los cambios cruzados)."""
     tabla = ev["tabla"]
     if tabla not in columnas_por_tabla:
         raise ErrorSincronizacion(f"Tabla desconocida «{tabla}» en el diario: actualiza CerenGEST.")
@@ -439,6 +481,8 @@ def _aplicar(con, ev: dict, columnas_por_tabla: dict, pks: dict) -> bool:
         return False
 
     antes = _fila_json(con, tabla, columnas_por_tabla[tabla], pk_cols, pk)
+    if propio and antes is not None:
+        _avisar_cruzados(con, ev, tabla, pk, json.loads(antes), versiones, ganan, propio)
     if tabla in TABLAS_SOLO_ANADIR:
         cols = list(valores)
         con.execute(
@@ -483,12 +527,14 @@ class Informe:
 
 
 def codigos_duplicados(con) -> list[tuple[str, str, int]]:
-    """Códigos repetidos (p. ej. dos equipos sin conexión crearon el mismo expediente)."""
+    """Códigos repetidos (p. ej. dos equipos sin conexión crearon el mismo expediente o la misma proforma)."""
     filas = con.execute(
         """SELECT 'expedientes', codigo, count(*) FROM expedientes GROUP BY codigo HAVING count(*) > 1
            UNION ALL
            SELECT 'terceros', codigo, count(*) FROM terceros
-           WHERE codigo IS NOT NULL GROUP BY codigo HAVING count(*) > 1"""
+           WHERE codigo IS NOT NULL GROUP BY codigo HAVING count(*) > 1
+           UNION ALL
+           SELECT 'proformas', numero, count(*) FROM proformas GROUP BY numero HAVING count(*) > 1"""
     ).fetchall()
     return [tuple(f) for f in filas]
 

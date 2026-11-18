@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block titulo %}Códigos repetidos{% endblock %}
+{% block contenido %}
+<h1>Códigos repetidos</h1>
+<p class="sub">Dos equipos sin conexión han dado el mismo código a dos registros distintos. No se ha perdido ninguno:
+  elige cuál cambia de código y se le da el siguiente libre. <a href="{{ url_for('sincronizacion_pantalla') }}">Volver a Sincronización</a></p>
+{% if repetidos %}
+{% for r in repetidos %}
+<div class="panel">
+  <h2 style="margin-top:0">{{ r.nombre }}: {{ r.codigo }}</h2>
+  <div class="tabla"><table>
+    <tr><th>Código</th><th>Qué es</th><th>Creado</th><th></th></tr>
+    {% for f in r.filas %}
+    <tr><td>{{ f.codigo }}</td><td>{{ f.texto or '' }}</td><td>{{ f.creado | momento }}</td>
+      <td><form method="post" action="{{ url_for('sincronizacion_codigo_renumerar') }}"
+                data-confirmar="¿Dar a «{{ f.texto or f.codigo }}» el siguiente código libre?">
+        <input type="hidden" name="_token" value="{{ token }}">
+        <input type="hidden" name="clase" value="{{ r.clase }}"><input type="hidden" name="id" value="{{ f.id }}">
+        <button>Cambiarle el código</button></form></td></tr>
+    {% endfor %}
+  </table></div>
+  {% if r.clase == 'expedientes' %}<p class="sub">Si ya había documentos en la carpeta del expediente, muévelos a mano a
+    la carpeta del código nuevo.</p>{% endif %}
+</div>
+{% endfor %}
+{% else %}
+<p class="sub">No hay ninguno.</p>
+{% endif %}
+{% endblock %}

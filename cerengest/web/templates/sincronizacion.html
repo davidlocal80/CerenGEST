@@ -55,6 +55,13 @@
   {% endfor %}
 </table></div>
 
+{% if cruzados or repetidos %}
+<p class="aviso importante">
+  {% if cruzados %}<a href="{{ url_for('sincronizacion_cruzados') }}">{{ cruzados }} cambio(s) cruzado(s) por revisar</a>.{% endif %}
+  {% if repetidos %}<a href="{{ url_for('sincronizacion_codigos') }}">{{ repetidos }} código(s) repetido(s) por resolver</a>.{% endif %}
+</p>
+{% endif %}
+
 <h2>Avisos</h2>
 {% if avisos %}
 <div class="tabla"><table>
