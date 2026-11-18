@@ -1,12 +1,14 @@
 """Preparar las operaciones de personal (P13): nómina del mes, pago de nóminas y pago de la Seguridad Social.
 
-La nómina no se calcula aquí (lo hará P13B): se escriben sus importes. Asiento: sueldos (640) y Seguridad Social a
+La nómina se escribe a mano (sus importes) o llega calculada por CerenGEST (P13B, `nominas_calculo`), con todo el
+detalle en `datos.calculo` para el recibo de salarios y el fichero CRA. Asiento: sueldos (640) y Seguridad Social a
 cargo de la empresa (642) contra la Seguridad Social (476, la del trabajador y la de la empresa), la retención de
 IRPF (4751, entra en el 111 y en el 190 como rendimientos del trabajo) y lo que se le debe (465, el líquido).
 """
 
 from __future__ import annotations
 
+import json
 import re
 
 from ..contabilidad import Linea, saldo
@@ -37,14 +39,28 @@ class _PrepararPersonal:
                        " AND json_extract(datos, '$.empleado') = ? AND json_extract(datos, '$.mes') = ?",
                        (e["id"], mes)).fetchone():
             raise DatoInvalido(f"La nómina de {mes} de {e['nombre']} ya está apuntada.", campo="mes")
-        bruto = _importe(d.get("bruto"), "El bruto")
-        ss_trabajador = _importe(d.get("ss_trabajador"), "La Seguridad Social del trabajador", opcional=True)
-        irpf = _importe(d.get("irpf"), "La retención de IRPF", opcional=True)
-        ss_empresa = _importe(d.get("ss_empresa"), "La Seguridad Social de la empresa", opcional=True)
+        calculo = d.get("calculo")
+        if isinstance(calculo, str) and calculo.strip():
+            try:
+                calculo = json.loads(calculo)
+            except ValueError as exc:
+                raise DatoInvalido("El cálculo de la nómina no se puede leer: vuelve a calcularla.") from exc
+        if calculo:
+            if calculo.get("empleado") != e["id"] or calculo.get("mes") != mes:
+                raise DatoInvalido("El cálculo es de otra persona u otro mes: vuelve a calcularla.", campo="mes")
+            bruto, ss_trabajador = int(calculo["bruto_cent"]), int(calculo["ss_trabajador_cent"])
+            irpf, ss_empresa = int(calculo["irpf_cent"]), int(calculo["ss_empresa_cent"])
+            tributable = int(calculo.get("tributable_cent", bruto))
+        else:
+            bruto = _importe(d.get("bruto"), "El bruto")
+            ss_trabajador = _importe(d.get("ss_trabajador"), "La Seguridad Social del trabajador", opcional=True)
+            irpf = _importe(d.get("irpf"), "La retención de IRPF", opcional=True)
+            ss_empresa = _importe(d.get("ss_empresa"), "La Seguridad Social de la empresa", opcional=True)
+            tributable = bruto
         liquido = bruto - ss_trabajador - irpf
         if liquido < 0:
             raise DatoInvalido("La Seguridad Social y la retención no pueden pasar del bruto.", campo="bruto")
-        lineas = [Linea("640", debe_cent=bruto)]
+        lineas = [Linea("640", debe_cent=bruto)] if bruto else []
         if ss_empresa:
             lineas.append(Linea("642", debe_cent=ss_empresa))
         if ss_trabajador + ss_empresa:
@@ -60,7 +76,8 @@ class _PrepararPersonal:
                              ("Seguridad Social de la empresa (gasto)", ss_empresa),
                              ("Coste total para CEREN", bruto + ss_empresa)],
                     datos_extra={"empleado": e["id"], "mes": mes, "bruto_cent": bruto, "ss_trabajador_cent": ss_trabajador,
-                                 "irpf_cent": irpf, "ss_empresa_cent": ss_empresa})
+                                 "irpf_cent": irpf, "ss_empresa_cent": ss_empresa, "tributable_cent": tributable,
+                                 **({"calculo": calculo} if calculo else {})})
 
     @staticmethod
     def pago_nomina(con, fecha, concepto, d) -> Plan:

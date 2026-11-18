@@ -111,6 +111,19 @@ def guardar(con, persona_id: str, datos: dict, id_e: str | None = None) -> str:
     v["salario_anual_cent"] = a_centimos(salario) if salario else None
     v["nombre_fiscal"] = (datos.get("nombre_fiscal") or "").strip() or None
     v["convenio"] = (datos.get("convenio") or "").strip() or CONVENIO
+    # P13B: convenio y nivel de las tablas, pagas, contrato temporal y complemento fijo
+    id_c = (datos.get("convenio_id") or "").strip() or None
+    if id_c:
+        from . import nominas_tablas as nt
+
+        v["convenio"] = nt.convenio(con, id_c)["nombre"]
+    v["convenio_id"] = id_c
+    v["nivel"] = (datos.get("nivel") or "").strip() or None
+    v["por_dias"] = 1 if datos.get("por_dias") else 0
+    v["prorrata_pagas"] = 1 if datos.get("prorrata_pagas") else 0
+    v["temporal"] = 1 if datos.get("temporal") else 0
+    complemento = (datos.get("complemento_mes") or "").strip()
+    v["complemento_mes_cent"] = a_centimos(complemento) if complemento else None
     v["categoria"] = (datos.get("categoria") or "").strip() or None
     v["practicas_remuneradas"] = 1 if datos.get("practicas_remuneradas") else 0
     v["notas"] = (datos.get("notas") or "").strip() or None
@@ -147,6 +160,72 @@ def guardar_contrato(con, id_e: str, carpeta: Path | str, nombre: str, contenido
     with transaccion(con):
         con.execute("UPDATE empleados SET contrato_archivo = ?, modificado = ? WHERE id = ?", (relativa, ahora(), id_e))
     return relativa
+
+
+# --- Datos para la retención (modelo 145) ----------------------------------------------------------------------------
+
+DISCAPACIDADES = {0: "Sin discapacidad (o menos del 33 %)", 1: "Del 33 % al 65 %",
+                  2: "Del 33 % al 65 %, con ayuda de terceros o movilidad reducida", 3: "Del 65 % o más"}
+
+
+def guardar_145(con, id_e: str, datos: dict) -> None:
+    """Lo que el trabajador comunica en el modelo 145 (situación, descendientes, ascendientes, discapacidad…), con la
+    fecha de la comunicación. Formulario con filas: desc_anio_1, desc_adopcion_1, desc_mitad_1, desc_disc_1…"""
+    e = obtener(con, id_e)
+    fecha = _fecha(datos.get("fecha_145"), "fecha_145")
+    anio_hoy = date.today().year + 1
+
+    def anio(texto, campo, obligatorio=False):
+        t = (texto or "").strip()
+        if not t:
+            if obligatorio:
+                raise DatoInvalido("Escribe el año.", campo=campo)
+            return None
+        if not (t.isdigit() and 1900 < int(t) <= anio_hoy):
+            raise DatoInvalido("Año no válido.", campo=campo)
+        return int(t)
+
+    def disc(texto, campo):
+        try:
+            d = int(texto or 0)
+        except ValueError as exc:
+            raise DatoInvalido("Discapacidad no válida.", campo=campo) from exc
+        if d not in DISCAPACIDADES:
+            raise DatoInvalido("Discapacidad no válida.", campo=campo)
+        return d
+
+    des, asc = [], []
+    for i in range(1, 7):
+        a = anio(datos.get(f"desc_anio_{i}"), f"desc_anio_{i}")
+        if a:
+            des.append({"anio": a, "adopcion": anio(datos.get(f"desc_adopcion_{i}"), f"desc_adopcion_{i}"),
+                        "entero": not datos.get(f"desc_mitad_{i}"),
+                        "discapacidad": disc(datos.get(f"desc_disc_{i}"), f"desc_disc_{i}")})
+    for i in range(1, 5):
+        a = anio(datos.get(f"asc_anio_{i}"), f"asc_anio_{i}")
+        if a:
+            try:
+                conv = int(datos.get(f"asc_conv_{i}") or 1)
+            except ValueError as exc:
+                raise DatoInvalido("Convivencia: número de descendientes con los que convive.",
+                                   campo=f"asc_conv_{i}") from exc
+            asc.append({"anio": a, "convivencia": max(conv, 1),
+                        "discapacidad": disc(datos.get(f"asc_disc_{i}"), f"asc_disc_{i}")})
+    from .contabilidad import a_centimos
+
+    importes = {}
+    for k in ("pension_compensatoria", "anualidades"):
+        t = (datos.get(k) or "").strip()
+        importes[k] = f"{a_centimos(t) / 100:.2f}" if t else "0"
+    nif_conyuge = (datos.get("nif_conyuge") or "").strip().upper()
+    if e["situacion_familiar"] == 2 and not nif_conyuge:
+        raise DatoInvalido("Con la situación 2 hace falta el NIF del cónyuge.", campo="nif_conyuge")
+    d145 = {"discapacidad": disc(datos.get("discapacidad"), "discapacidad"), "movilidad": bool(datos.get("movilidad")),
+            "vivienda": bool(datos.get("vivienda")), "nif_conyuge": nif_conyuge or None, **importes,
+            "descendientes": des, "ascendientes": asc}
+    with transaccion(con):
+        con.execute("UPDATE empleados SET datos_145 = ?, fecha_145 = ?, modificado = ? WHERE id = ?",
+                    (json.dumps(d145, ensure_ascii=False), fecha, ahora(), id_e))
 
 
 # --- Becarios ---------------------------------------------------------------------------------------------------------

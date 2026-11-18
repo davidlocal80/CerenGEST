@@ -1,0 +1,226 @@
+"""P13B: tablas de nóminas y cálculo de la nómina del mes, comprobados a mano al céntimo."""
+
+import json
+from decimal import Decimal as D
+
+import pytest
+
+from cerengest import irpf_retencion as irpf
+from cerengest import nominas_calculo as nc
+from cerengest import nominas_tablas as nt
+from cerengest import operaciones as op
+from cerengest import personal as pers
+from cerengest import personas
+from cerengest.terceros import DatoInvalido
+
+
+@pytest.fixture
+def base(con):
+    op.nuevo_banco(con, "Arquia")
+    ana = personas.crear(con, "Ana López")
+    id_ana = pers.guardar(con, ana, {"clase": "empleado", "fecha_alta": "2026-01-01", "nif": "12345678Z",
+                                      "anio_nacimiento": "1995", "situacion_familiar": "3",
+                                      "jornada_horas_semana": "40", "grupo_cotizacion": "1",
+                                      "convenio_id": "ingenieria", "nivel": "1"})
+    return con, {"ana": id_ana, "persona_ana": ana}
+
+
+def _ficha(con, b, **cambios):
+    e = dict(pers.obtener(con, b["ana"]))
+    datos = {"clase": e["clase"], "fecha_alta": e["fecha_alta"], "fecha_baja": e["fecha_baja"] or "",
+             "nif": e["nif"], "anio_nacimiento": str(e["anio_nacimiento"]), "situacion_familiar": "3",
+             "jornada_horas_semana": "40", "grupo_cotizacion": "1", "convenio_id": "ingenieria", "nivel": "1",
+             "contrato": "1"}
+    datos.update(cambios)
+    pers.guardar(con, b["persona_ana"], datos, b["ana"])
+
+
+# --- Tablas -----------------------------------------------------------------------------------------------------------
+
+def test_tablas_cargadas(con):
+    assert nt.numero(con, 2026, "tope_max_mes") == D("5101.20")
+    assert nt.numero(con, 2026, "cc_empresa") == D("23.60")
+    assert {c["id"] for c in nt.convenios(con)} == {"ingenieria", "oficinas_sa", "oficinas_va", "construccion_sa",
+                                                     "construccion_va"}
+    n1 = nt.nivel(con, "ingenieria", 2026, "1")
+    assert (n1["base_mes_cent"], n1["plus_anual_cent"], n1["estado"]) == (186933, 249350, "revisar")
+    assert nt.nivel(con, "oficinas_sa", 2026, "TGS")["base_mes_cent"] == 187653
+    assert nt.nivel(con, "construccion_va", 2026, "VI")["base_dia_cent"] == 3694
+    # lo que no hay, no se inventa
+    with pytest.raises(DatoInvalido, match="No hay tabla de 2027"):
+        nt.nivel(con, "ingenieria", 2027, "1")
+    with pytest.raises(DatoInvalido, match="no lo inventa"):
+        nt.valor(con, 2025, "tope_max_mes")
+    # volver a cargar no pisa lo cambiado a mano
+    nt.guardar_parametro(con, 2026, "at_it", "0.65", "CNAE 71", "vigente")
+    assert nt.cargar_referencia(con) == 0
+    assert nt.valor(con, 2026, "at_it") == "0.65"
+
+
+def test_copiar_anio_y_editar(con):
+    assert nt.copiar_anio(con, "oficinas_sa", 2026, 2027) == 13
+    n = nt.nivel(con, "oficinas_sa", 2027, "ADM")
+    assert (n["base_mes_cent"], n["estado"]) == (140620, "revisar")
+    nt.guardar_nivel(con, "oficinas_sa", 2027, {"nivel": "ADM", "descripcion": "Administrativo",
+                                                 "base_mes_cent": "1.448,39", "estado": "vigente",
+                                                 "fuente": "BOP 144/2026, anexo II, 2027"})
+    assert nt.nivel(con, "oficinas_sa", 2027, "ADM")["base_mes_cent"] == 144839
+    assert nt.copiar_parametros(con, 2026, 2027) > 40
+    assert nt.parametros(con, 2027)[0]["estado"] == "revisar"
+
+
+# --- IRPF -------------------------------------------------------------------------------------------------------------
+
+def _tablas(con):
+    return irpf.tablas_desde(lambda c: nt.numero(con, 2026, c), lambda c: nt.valor(con, 2026, c), 2026)
+
+
+def test_escala(con):
+    t = _tablas(con)
+    # el ejemplo del propio algoritmo: base 24.000 → 5.365,50
+    assert irpf.escala(t, D("24000")) == D("5365.50")
+    assert irpf.escala(t, D("5550")) == D("1054.50")
+
+
+def test_retencion_con_hijos(con):
+    """Situación 2, dos hijos (uno menor de 3 años, otro compartido): cuentas del algoritmo a mano."""
+    t = _tablas(con)
+    d = irpf.Datos(anio=2026, anio_nacimiento=1985, situacion=2, retrib=D("30000"), cotizaciones=D("1950"),
+                   descendientes=[irpf.Descendiente(2016, entero=False), irpf.Descendiente(2025)])
+    r = irpf.calcular(t, d)
+    p = r["pasos"]
+    # RNT 28.050; sin reducción del art. 20; base 26.050
+    assert (p["RNT"], p["RED20"], p["BASE"]) == (D("28050"), D("0.00"), D("26050"))
+    # mínimo: 5.550 + 2.400 × 0,5 + 2.700 + 2.800 = 12.250
+    assert p["MINPERFA"] == D("12250.00")
+    # cuota1 = 4.225,50 + 5.850 × 0,30 = 5.980,50; cuota2 = 2.365,50 + (12.250 − 12.450 < 0 → 12.250 × 0,19) = 2.327,50
+    assert (p["CUOTA1"], p["CUOTA2"], r["cuota"]) == (D("5980.50"), D("2327.50"), D("3653.00"))
+    assert r["tipo"] == D("12.17")          # 3.653 / 30.000 = 12,176… truncado
+
+
+def test_exento_y_minimo_contrato_corto(con):
+    t = _tablas(con)
+    r = irpf.calcular(t, irpf.Datos(anio=2026, anio_nacimiento=2000, situacion=3, retrib=D("15000"),
+                                    cotizaciones=D("975")))
+    assert (r["exento"], r["tipo"]) == (True, 0)
+    r = irpf.calcular(t, irpf.Datos(anio=2026, anio_nacimiento=2000, situacion=3, retrib=D("16500"),
+                                    cotizaciones=D("1072.50"), contrato_menos_anio=True))
+    assert r["tipo"] == D("2")              # la cuota queda en 0 por la reducción del art. 20: mínimo del 2 %
+
+
+# --- Nómina del mes ---------------------------------------------------------------------------------------------------
+
+def test_nomina_enero_ingenieria_nivel_1(base):
+    """Hecha a mano: base 1.869,33 + plus 2.493,50 / 12 = 207,79; prorrata de pagas 1.869,33 × 2 / 12 = 311,56."""
+    con, b = base
+    n = nc.calcular(con, b["ana"], "2026-01")
+    assert [(d["concepto"], d["importe_cent"]) for d in n["devengos"]] == [("Salario base", 186933),
+                                                                            ("Plus de convenio", 20779)]
+    assert n["bruto_cent"] == 207712
+    assert n["bases"]["cc_cent"] == n["bases"]["at_cent"] == 238868          # 2.077,12 + 311,56
+    assert [c["importe_cent"] for c in n["cuotas_trabajador"]] == [11227, 3702, 239, 358]
+    assert n["ss_trabajador_cent"] == 15526
+    assert [c["importe_cent"] for c in n["cuotas_empresa"]] == [56373, 3583, 13138, 478, 1433, 1792]
+    assert n["ss_empresa_cent"] == 76797
+    # IRPF: RETRIB 2.077,12 × 12 + 1.869,33 × 2 = 28.664,10; cotizaciones 155,26 × 12 = 1.863,12
+    assert (n["irpf"]["retrib_cent"], n["irpf"]["cotizaciones_cent"]) == (2866410, 186312)
+    assert n["irpf"]["tipo"] == "15.87"
+    assert n["irpf_cent"] == 32964                                           # 2.077,12 × 15,87 %
+    assert n["liquido_cent"] == 207712 - 15526 - 32964
+    assert any("a revisar" in a for a in n["avisos"])                       # tablas de 2024 en ultraactividad
+    assert {(c["concepto"], c["ie"]): c["importe_cent"] for c in n["cra"]} == {("0001", "I"): 207712,
+                                                                                ("0004", "I"): 31156}
+
+
+def test_paga_extra_y_regularizacion(base):
+    con, b = base
+    for mes in ("2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"):
+        n = nc.calcular(con, b["ana"], mes)
+        op.apuntar(con, "nomina", {"fecha": f"{mes}-28", "empleado": b["ana"], "mes": mes,
+                                   "calculo": json.dumps(n)})
+    julio = nc.calcular(con, b["ana"], "2026-07")
+    paga = [d for d in julio["devengos"] if d["clase"] == "paga"]
+    assert paga[0]["importe_cent"] == 186933                                 # semestre entero
+    assert julio["bruto_cent"] == 207712 + 186933
+    assert julio["bases"]["cc_cent"] == 238868                               # la paga no entra en la base: la prorrata sí
+    assert julio["irpf"]["tipo"] == "15.87" and not julio["irpf"]["regularizado"]
+    # en agosto le suben el sueldo con un complemento: el tipo cambia y se regulariza
+    _ficha(con, b, complemento_mes="300")
+    for mes in ("2026-07",):
+        op.apuntar(con, "nomina", {"fecha": f"{mes}-28", "empleado": b["ana"], "mes": mes,
+                                   "calculo": json.dumps(julio)})
+    agosto = nc.calcular(con, b["ana"], "2026-08")
+    assert agosto["irpf"]["regularizado"]
+    r = agosto["irpf"]
+    pendiente = D(r["retrib_cent"] - r["percibido_cent"])
+    esperado = ((D(r["cuota_cent"]) - r["retenido_cent"]) / pendiente * 100).quantize(D("0.01"), rounding="ROUND_DOWN")
+    assert D(r["tipo"]) == esperado
+
+
+def test_alta_a_mitad_de_mes_y_parcial(base):
+    con, b = base
+    _ficha(con, b, fecha_alta="2026-03-16", jornada_horas_semana="20")
+    n = nc.calcular(con, b["ana"], "2026-03")
+    assert n["dias"] == 16
+    # 1.869,33 × 0,5 × 16 / 30 = 498,488 → 498,49
+    assert n["devengos"][0]["importe_cent"] == 49849
+    # base mínima del grupo 1: 1.989,30 × 16 / 30 × 0,5 = 530,48
+    assert n["bases"]["minima_cent"] == 53048
+
+
+def test_smi_y_por_debajo_de_la_minima(base):
+    con, b = base
+    _ficha(con, b, nivel="8", grupo_cotizacion="7")
+    n = nc.calcular(con, b["ana"], "2026-01")
+    conceptos = {d["concepto"]: d["importe_cent"] for d in n["devengos"]}
+    # anual del nivel 8: 926,21 × 14 + 2.493,50 = 15.460,44; SMI 1.221 × 14 = 17.094 → 1.633,56 / 14 = 116,68 por paga
+    assert conceptos["Complemento hasta el salario mínimo"] == 11668
+    assert any("salario mínimo" in a for a in n["avisos"])
+
+
+def test_prorrata_y_horas_extra(base):
+    con, b = base
+    _ficha(con, b, prorrata_pagas="1")
+    n = nc.calcular(con, b["ana"], "2026-02", {"horas_extra": "100", "dietas": "50"})
+    conceptos = {d["concepto"]: d["importe_cent"] for d in n["devengos"]}
+    assert conceptos["Prorrata de las pagas extra"] == 31156
+    assert n["bases"]["cc_cent"] == 238868                                   # sin horas extra
+    assert n["bases"]["at_cent"] == 248868                                   # con ellas
+    he = [c for c in n["cuotas_trabajador"] if c["concepto"] == "Horas extraordinarias"]
+    assert he[0]["importe_cent"] == 470                                      # 100 × 4,70 %
+    assert n["tributable_cent"] == n["bruto_cent"] - 5000                    # las dietas no tributan
+    assert {(c["concepto"], c["ie"]) for c in n["cra"]} >= {("0002", "I"), ("0045", "E"), ("0004", "I")}
+
+
+def test_faltan_datos(base):
+    con, b = base
+    _ficha(con, b, nivel="")
+    with pytest.raises(DatoInvalido, match="convenio y el nivel"):
+        nc.calcular(con, b["ana"], "2026-01")
+    _ficha(con, b)
+    with pytest.raises(DatoInvalido, match="No hay tabla de 2027"):
+        nc.calcular(con, b["ana"], "2027-01")
+
+
+def test_becaria_no_remunerada(con):
+    lucia = personas.crear(con, "Lucía Prácticas")
+    id_l = pers.guardar(con, lucia, {"clase": "becario", "fecha_alta": "2026-10-01", "fecha_baja": "2026-12-31"})
+    with pytest.raises(DatoInvalido, match="días de prácticas"):
+        nc.calcular(con, id_l, "2026-10")
+    pers.guardar_dias(con, id_l, "2026-10", "20")
+    n = nc.calcular(con, id_l, "2026-10")
+    # 2,88 × 20 = 57,60 con el 95 % de reducción → 2,88; AT 0,35 × 20 = 7,00
+    assert [c["importe_cent"] for c in n["cuotas_empresa"]] == [288, 700]
+    assert (n["bruto_cent"], n["irpf_cent"]) == (0, 0)
+
+
+def test_datos_145(base):
+    con, b = base
+    pers.guardar_145(con, b["ana"], {"fecha_145": "2026-01-10", "desc_anio_1": "2016", "desc_mitad_1": "1",
+                                     "desc_anio_2": "2025", "asc_anio_1": "1950", "asc_conv_1": "2"})
+    d = nc.datos_145(pers.obtener(con, b["ana"]))
+    assert [x["entero"] for x in d["descendientes"]] == [False, True]
+    assert d["ascendientes"][0]["convivencia"] == 2
+    n = nc.calcular(con, b["ana"], "2026-01")
+    # 5.550 + 2.400 × 0,5 + 2.700 + 2.800 (menor de 3) + (1.150 + 1.400) / 2 (ascendiente de 76 años, con dos)
+    assert n["irpf"]["pasos"]["MINPERFA"] == "13525.00"
