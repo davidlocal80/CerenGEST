@@ -1549,6 +1549,15 @@ def _semillas_m43(con) -> None:
     operaciones.sembrar(con)
 
 
+# P7: los recibos de la vivienda se marcan «de un socio» (de cuál) en la bandeja de recibidos; los ya anotados toman
+# el socio de su gasto de la vivienda.
+_M44 = """
+ALTER TABLE documentos_recibidos ADD COLUMN socio TEXT;
+UPDATE documentos_recibidos SET socio = (SELECT g.socio FROM gastos_vivienda g WHERE g.id = gasto_vivienda_id)
+ WHERE gasto_vivienda_id IS NOT NULL;
+"""
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1594,6 +1603,7 @@ MIGRACIONES = [
     (_M41, None),
     (_M42, None),
     ("", _semillas_m43),
+    (_M44, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

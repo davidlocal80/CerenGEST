@@ -131,7 +131,8 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
         if request.method == "POST":
             accion = request.form.get("accion")
             if accion == "tipo":
-                ejecutar(rec.cambiar_tipo, con, id_doc, request.form.get("tipo", ""))
+                tipo, _, socio = request.form.get("tipo", "").partition(":")    # «vivienda:socio_david»
+                ejecutar(rec.cambiar_tipo, con, id_doc, tipo, socio or None)
                 return redirect(url_for("recibido", id_doc=id_doc))
             if accion == "descartar":
                 ejecutar(rec.descartar, con, id_doc, request.form.get("motivo", ""), ok="Documento descartado.")
@@ -227,15 +228,21 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
                     ok="Recibo anotado.")
             elif accion == "anular":
                 ejecutar(rec.anular_gasto_vivienda, con, request.form.get("gasto", ""), ok="Recibo anulado.")
-            return redirect(url_for("vivienda", anio=request.form.get("anio") or hoy.year))
+            return redirect(url_for("vivienda", anio=request.form.get("anio") or hoy.year,
+                                    socio=request.args.get("socio") or None))
         try:
             anio = int(request.args.get("anio") or hoy.year)
         except ValueError:
             abort(404)
         socios = {s["codigo"]: s["nombre"] for s in op.bolsas(con, "socio", todas=True)}
+        socio = request.args.get("socio") or ""          # P7: abierta desde un socio del plan de cuentas
+        if socio and socio not in socios:
+            abort(404)
+        de = (lambda filas: [f for f in filas if f["socio"] == socio]) if socio else list
         return render_template(
             "vivienda.html", anio=anio, anios=range(hoy.year, hoy.year - 6, -1), socios=socios, hoy=hoy.isoformat(),
-            afectaciones=con.execute("SELECT * FROM viviendas_afectas ORDER BY socio, desde DESC").fetchall(),
-            gastos=con.execute("SELECT * FROM gastos_vivienda WHERE estado = 'activo' AND substr(fecha, 1, 4) = ?"
-                               " ORDER BY fecha", (str(anio),)).fetchall(),
-            resumen=rec.resumen_vivienda(con, anio))
+            socio=socio,
+            afectaciones=de(con.execute("SELECT * FROM viviendas_afectas ORDER BY socio, desde DESC").fetchall()),
+            gastos=de(con.execute("SELECT * FROM gastos_vivienda WHERE estado = 'activo' AND substr(fecha, 1, 4) = ?"
+                                  " ORDER BY fecha", (str(anio),)).fetchall()),
+            resumen=de(rec.resumen_vivienda(con, anio)))

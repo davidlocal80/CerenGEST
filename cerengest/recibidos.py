@@ -206,8 +206,10 @@ def archivo_de(raiz: Path | str, doc) -> Path:
 
 
 def lista(con, estado: str | None = "pendiente"):
-    sql = """SELECT d.*, o.referencia, o.importe_cent, t.nombre AS proveedor FROM documentos_recibidos d
-             LEFT JOIN operaciones o ON o.id = d.operacion_id LEFT JOIN terceros t ON t.id = o.tercero_id"""
+    sql = """SELECT d.*, o.referencia, o.importe_cent, t.nombre AS proveedor, b.nombre AS nombre_socio
+             FROM documentos_recibidos d
+             LEFT JOIN operaciones o ON o.id = d.operacion_id LEFT JOIN terceros t ON t.id = o.tercero_id
+             LEFT JOIN bolsas b ON b.codigo = d.socio"""
     params = []
     if estado:
         sql += " WHERE d.estado = ?"
@@ -215,12 +217,16 @@ def lista(con, estado: str | None = "pendiente"):
     return con.execute(sql + " ORDER BY d.recibido DESC", params).fetchall()
 
 
-def cambiar_tipo(con, id_doc: str, tipo: str) -> None:
+def cambiar_tipo(con, id_doc: str, tipo: str, socio: str | None = None) -> None:
+    """Factura, ticket o recibo de la vivienda de un socio (P7: eligiendo de qué socio; no es gasto de CEREN)."""
     if tipo not in TIPOS:
         raise DatoInvalido("Tipo de documento desconocido.")
+    socio = (socio or None) if tipo == "vivienda" else None
+    if socio:
+        op._banco(con, socio, "Socio", ("socio",))
     with transaccion(con):
-        con.execute("UPDATE documentos_recibidos SET tipo = ?, modificado = ? WHERE id = ? AND estado = 'pendiente'",
-                    (tipo, ahora(), id_doc))
+        con.execute("UPDATE documentos_recibidos SET tipo = ?, socio = ?, modificado = ? WHERE id = ?"
+                    " AND estado = 'pendiente'", (tipo, socio, ahora(), id_doc))
 
 
 def propuesta(con, doc, tercero_id: str | None = None) -> dict:
@@ -440,8 +446,9 @@ def anotar_gasto_vivienda(con, socio: str, fecha: str, concepto: str, clase: str
                     " documento_id, creado) VALUES (?,?,?,?,?,?,?,?,?)",
                     (id_g, socio, fecha, concepto.strip(), clase, importe_cent, deducible, id_doc, ahora()))
         if id_doc:
-            con.execute("UPDATE documentos_recibidos SET estado = 'validado', gasto_vivienda_id = ?, validado_en = ?,"
-                        " modificado = ? WHERE id = ?", (id_g, ahora(), ahora(), id_doc))
+            con.execute("UPDATE documentos_recibidos SET estado = 'validado', tipo = 'vivienda', socio = ?,"
+                        " gasto_vivienda_id = ?, validado_en = ?, modificado = ? WHERE id = ?",
+                        (socio, id_g, ahora(), ahora(), id_doc))
     if id_doc:
         _archivar_tras_validar(con, raiz, id_doc)
     return id_g

@@ -144,7 +144,6 @@ AREAS = [
         ("Libro diario (asesor)", "contabilidad_diario", ("contabilidad_diario", "asiento"), ""),
         ("Facturas emitidas", "contabilidad_facturas", ("contabilidad_facturas",), ""),
         ("Facturas y tickets recibidos", "recibidos", ("recibido",), ""),
-        ("Gastos de la vivienda (socios)", "vivienda", ("vivienda",), ""),
         ("Operaciones internacionales", "internacional", ("internacional",), ""),
         ("Bancos: importar y apuntar", "bancos_pantalla", ("bancos",), ""),
         ("Modelos de impuestos", "modelos_pantalla", ("modelo",), ""),
@@ -152,7 +151,8 @@ AREAS = [
     ("Configuración", [
         ("Datos del estudio", "estudio", ("estudio", "categorias", "procedencias"), ""),
         ("Calculadora y tarifas anuales", "calculadora_config", ("calculadora",), ""),
-        ("Plan de cuentas", "contabilidad_bolsas", ("contabilidad_bolsas",), ""),
+        # P7: la vivienda de los socios no es de CEREN; se llega desde cada socio del plan de cuentas (hasta P15)
+        ("Plan de cuentas", "contabilidad_bolsas", ("contabilidad_bolsas", "vivienda"), ""),
         ("Personas del estudio", "personas_estudio", ("personas", "tecnico", "equipo"), ""),
         ("Costes de obras", "costes_obras", ("costes_obras",), ""),
         ("Este equipo (carpetas)", "este_equipo", ("este_equipo",), ""),

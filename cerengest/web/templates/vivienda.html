@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block titulo %}Gastos de la vivienda{% endblock %}
 {% block contenido %}
-<h1>Gastos de la vivienda de los socios</h1>
+<p class="sub"><a href="{{ url_for('contabilidad_bolsas') }}">← Plan de cuentas</a>
+  {% if socio %}· <a href="{{ url_for('vivienda', anio=anio) }}">todos los socios</a>{% endif %}</p>
+<h1>Gastos de la vivienda {{ 'de ' ~ socios[socio] if socio else 'de los socios' }}</h1>
 <p class="sub">Para el socio que trabaja en su casa. No es gasto de CEREN: cada socio resta la parte deducible en su IRPF.
   Suministros (luz, agua, gas, teléfono, internet): el 30 % de la parte afecta. Gastos del inmueble (IBI, comunidad,
   seguro, intereses, alquiler): la parte afecta. Hay que declarar la afectación en la censal. Pendiente de confirmar con la asesoría.</p>
@@ -11,7 +13,7 @@
     <input type="hidden" name="_token" value="{{ token }}">
     <h2 style="margin-top:0">Vivienda afecta</h2>
     <div class="campos">
-      <label>Socio<select name="socio">{% for c, n in socios.items() %}<option value="{{ c }}">{{ n }}</option>{% endfor %}</select></label>
+      <label>Socio<select name="socio">{% for c, n in socios.items() %}<option value="{{ c }}" {{ 'selected' if c == socio }}>{{ n }}</option>{% endfor %}</select></label>
       <label>Metros de la vivienda<input name="m2_total" inputmode="decimal" required></label>
       <label>Metros del despacho<input name="m2_afectos" inputmode="decimal" required></label>
       <label>Desde<input type="date" name="desde" value="{{ hoy }}" required></label>
@@ -29,9 +31,9 @@
   <form method="post" class="panel">
     <input type="hidden" name="_token" value="{{ token }}">
     <h2 style="margin-top:0">Anotar un recibo a mano</h2>
-    <p class="sub">También desde «Facturas y tickets recibidos», marcándolo como «Recibo de la vivienda de un socio».</p>
+    <p class="sub">También desde «Facturas y tickets recibidos», marcándolo como «Recibo de la vivienda de» ese socio.</p>
     <div class="campos">
-      <label>Socio<select name="socio">{% for c, n in socios.items() %}<option value="{{ c }}">{{ n }}</option>{% endfor %}</select></label>
+      <label>Socio<select name="socio">{% for c, n in socios.items() %}<option value="{{ c }}" {{ 'selected' if c == socio }}>{{ n }}</option>{% endfor %}</select></label>
       <label>Fecha<input type="date" name="fecha" value="{{ hoy }}" required></label>
       <label class="ancho">Concepto<input name="concepto" required></label>
       <label>Clase<select name="clase"><option value="suministro">Suministro</option><option value="inmueble">Gasto del inmueble</option></select></label>
@@ -41,7 +43,7 @@
   </form>
 </div>
 
-<form class="fila" method="get"><h2 style="margin:0">Año</h2>
+<form class="fila" method="get"><h2 style="margin:0">Año</h2>{% if socio %}<input type="hidden" name="socio" value="{{ socio }}">{% endif %}
   <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>
 <div class="tabla"><table>
   <tr><th>Socio</th><th class="num">Suministros</th><th class="num">Gastos del inmueble</th><th class="num">Deducible en su IRPF</th></tr>
