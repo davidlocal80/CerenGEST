@@ -218,6 +218,31 @@ sincronización en segundo plano mientras la web escribe.
 - Con Dropbox parado, la aplicación funciona y sincroniza al volver.
 - Suite completa en verde.
 
+## Lo que deja la parte A y afecta a la parte B (18/11/2026)
+
+Detalle en `docs/decisiones.md`, sección «P6, parte A». Lo que hay que saber antes de empezar la B:
+
+- **Rama:** crear `p06b-…` desde `p06a-sincronizacion`. Esquema en M39 (siguiente libre M40).
+- **Módulos:** `sync_mapa` (compartimentos y claves), `sync_diario` (línea, firma y `Llavero`), `sync_recepcion`
+  (leer, comprobar y aplicar; avisos), `sync_fotos`, `sync_hilo`, `sync_codigos`. `sincronizacion.py` queda en ~650
+  líneas: lo nuevo de la B va en módulos propios (`sync_accesos.py`, paquetes y solicitudes).
+- **Llavero:** `Llavero(maestra)` deriva todo (equipos de socio, `completo = True`: una línea ilegible es error).
+  Para un equipo limitado: `Llavero()` y `anadir(compartimento, epoca, clave=...)` con las claves del paquete; con
+  `completo = False` las líneas que no se pueden leer se saltan. `para_escribir` usa la época más reciente que conoce.
+- **Épocas:** `compartimento_epocas (compartimento, epoca, desde_hlc)` ya existe en admin y la usan los anuncios de
+  compartimentos de expediente (época 1). `llavero_de_socio` añade todas sus filas, también las de `mod:` si B5 las
+  crea.
+- **Comprobación por fila** (`sync_recepcion._comprobar_fila`): ya rechaza una fila fuera de su compartimento si el
+  usuario del equipo no es socio. B4 añade ahí el nivel 2 en el módulo, la asignación del expediente en la fecha del
+  evento y que el equipo esté activo (hoy `dispositivos` no tiene `activo`).
+- **Alta de equipos:** hoy un equipo se da de alta solo con su fila de `dispositivos` cifrada con la clave admin
+  (`_clave_publica`). Un equipo limitado no tiene esa clave: su alta la escribe el socio que aprueba la solicitud (B1).
+- **Fotos:** solo las hace un equipo con la maestra (`llavero.completo`). Unirse exige foto.
+- **Carpeta de intercambio por colaborador** (decisión del 17/11): `sync_recepcion._diarios` solo recorre
+  `g<n>/<usuario>/`; habrá que añadir las carpetas de intercambio.
+- **Pruebas:** `conftest.equipo_nuevo()` conserva las claves de firma (`firma:…`) del almacén anterior, porque cada
+  equipo de una prueba sigue sincronizando.
+
 ---
 
 ## Parte B · equipos con acceso limitado
@@ -316,4 +341,5 @@ Aplicación para móvil (P12). Sincronizar archivos de expediente (lo hace Dropb
 
 ## Ideas para después
 
-(vacío)
+- Comprobar las firmas de un equipo ya conocido antes de descifrar sus líneas (hoy se descifra primero).
+- En «Códigos repetidos», mover también la carpeta de documentos del expediente renumerado.

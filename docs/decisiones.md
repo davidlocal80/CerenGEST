@@ -959,3 +959,81 @@ cada equipo: almacén de claves, `metadatos` no sincronizados y `equipo.json`); 
   al `equipo.json` real, así que solo se ha probado en las pruebas automáticas); la página de la clave de
   recuperación impresa en papel; arrancar con `python -m cerengest.web` contra el almacén de Windows real (se ha
   probado el mismo arranque con un almacén en memoria y waitress).
+
+## P6, parte A: sincronización real entre equipos de socios (18/11/2026)
+
+Rama `p06a-sincronizacion` (desde `p05-claves-copias`), un commit por tarea. Esquema **M38** y **M39** (la siguiente
+libre es M40). Con esto se cumple el **hito B** (dos equipos de socios).
+
+- **A1 · Datos iniciales iguales.** `bd.id_fijo(*partes)` (uuid5 de un espacio propio). Catálogo de tareas, costes de
+  personal e indirectos de la calculadora usan id fijo (categoría + nombre; año + grupo; año + concepto). M38 pasa a
+  id fijo las filas que coinciden con la configuración inicial (también en `tareas_sugeridas` y en la entrada
+  guardada de los presupuestos); las del usuario conservan su id. **Las migraciones ya no van al diario**
+  (`esquema.migrar` pone `sync_control.aplicando = 1` dentro de cada migración). Las tablas con datos iniciales de
+  P3–P4 ya tenían claves fijas: la prueba compara todas las tablas entre dos equipos.
+- **A2 · Compartimentos** (`sync_mapa.py`): módulo y expediente de cada tabla (una prueba falla si una tabla no
+  tiene sitio), claves por compartimento (HKDF de la maestra con `CerenGEST v2|época|compartimento`; época 1 hasta la
+  parte B) y columnas que viajan juntas (presupuestos, proformas, líneas de IVA, estimaciones de PEM, hitos,
+  operaciones, costes de obras): si cambia una, el evento lleva todas y ganan o pierden a la vez. Tablas de P3–P4
+  repartidas con el criterio del plan (`expediente_superficies` en expedientes; `actividades_estudio`,
+  `tipologias_edificio` y `pem_modulos` en configuración; `usuario_expedientes` y `compartimento_epocas` en admin).
+- **A3 · Diario versión 2** (`sync_diario.py`, `sync_recepcion.py`), con el formato del plan:
+  `g<generación>/<usuario>/<equipo>.cglog`, líneas `2:etiqueta:seq:hash_anterior:carga:firma`, AES-256-GCM con la
+  clave del compartimento y datos asociados de entidad, generación, equipo, número, etiqueta y hash, y firma Ed25519
+  de cada equipo. Decisiones tomadas:
+  - **Clave de firma** en el almacén como `firma:<entidad>:<equipo>` (con el id del equipo: cada vez que un equipo se
+    vincula o se une estrena clave). La pública va en `dispositivos.clave_firma` (M39).
+  - **Alta de un equipo de socio**: su fila de `dispositivos` llega en su propio diario cifrada con la clave
+    `admin`, que solo tienen quienes tienen la maestra. Así se rompe el círculo «para comprobar la firma hace falta
+    la pública, que viene en el mismo diario». A los colaboradores (parte B) los da de alta un socio.
+  - **Compartimentos de expediente**: el primer uso de `exp:<id>:<módulo>` se anuncia en admin con una fila de
+    `compartimento_epocas` (la tabla de épocas de B5), para que los demás socios sepan que existe y deriven su
+    clave. Al leer se descifra en varias pasadas.
+  - Una fila que **cambia de expediente** sale como baja en el compartimento antiguo y alta completa en el nuevo.
+  - Comprobaciones al leer cada diario ajeno: que sigue empezando por lo ya leído (`sync_lecturas` guarda posición,
+    número y hash de la última línea), números sin huecos, cadena de hashes, firma de un equipo dado de alta,
+    descifrado, que el evento sea de ese equipo y ese usuario, que la tabla sea del módulo del compartimento, y reloj
+    a menos de 24 h por delante. **Si falla, no se aplica nada de ese archivo** ni se da por leído, y queda aviso en
+    `sync_avisos` (local, M39); los demás archivos se aplican. Con la maestra, una línea que no se descifra es un
+    error. Entre socios, una fila que no cuadra con su compartimento (otro equipo la cambió de expediente a la vez)
+    se aplica igual; para un equipo de acceso limitado se rechazará (parte B).
+  - El propio diario: antes de escribir se comprueba que sigue terminando en la última línea que escribió este
+    equipo; si no (lo han tocado o se ha restaurado una copia), no se envía nada.
+- **A4 · Fotos** (`sync_fotos.py`): copia con la maestra en `g<n>/_fotos/<AAAA-MM>_<equipo>.cgfoto`, sin lo propio
+  del equipo (de `metadatos` solo quedan los datos sincronizados, la versión del esquema y la huella de la maestra;
+  sin cambios pendientes ni avisos), con las versiones de cada campo y lo leído de cada diario, incluido el suyo. La
+  hace cada equipo de socio la primera vez que sincroniza en el mes; se conservan 3 por equipo. **Unirse** parte de la
+  más reciente (por mes y fecha del archivo; si no se abre, la anterior), la pasa a la clave local, migra y aplica
+  lo posterior de los diarios. Sin foto: «Abre CerenGEST en un equipo que ya tenga la entidad y sincroniza».
+- **Restaurar una copia de una base sincronizada** (no estaba en el plan, pero sin ello el equipo quedaba
+  bloqueado): `sincronizacion.estrenar_equipo` da al equipo un id y una clave de firma nuevos; su diario anterior
+  pasa a leerse como el de otro equipo y devuelve lo que se envió después de la copia. Lo que la copia tenía sin
+  enviar se descarta (casi siempre se envió en los 5 minutos siguientes y vuelve por esa vía).
+- **A5 · En la aplicación.** «Configuración → Sincronización» (solo socios): vincular (crea el último nivel de la
+  carpeta si falta; sube todo y hace la primera foto), estado, equipos, avisos con «Visto» y «Sincronizar ahora».
+  Pantalla de entidades: «Unirme a una entidad que ya existe». `sync_hilo.Sincronizador`: al abrir, cada 5 minutos y
+  al cerrar, con su propia conexión; `busy_timeout = 5000` en todas las conexiones. Sin carpeta (Dropbox parado) se
+  anota el error y se reintenta. Punto de color con la hora en la cabecera; Inicio enseña el estado en lugar del
+  párrafo fijo.
+  - **Referencias rotas**: tras aplicar un lote, las que ha roto ese lote (no las que ya estaban) quedan como aviso;
+    no se deshace nada.
+  - **Cambios cruzados**: cada cambio lleva la versión que pisaba de cada campo (`previas`). Si llega uno que pisa
+    un valor puesto en este equipo sin haberlo visto, gana el más reciente y queda aviso con los dos valores. Un
+    cambio posterior que sí lo había visto no avisa. Pantalla «Cambios cruzados»: reponer el de aquí (cambio nuevo)
+    o dejar el otro; lo de contabilidad e impuestos no se repone desde ahí.
+  - **Códigos repetidos** (expedientes, clientes y proformas): pantalla con los registros y «Cambiarle el código»
+    (siguiente libre con el mismo prefijo). Si el expediente ya tenía documentos, se avisa de moverlos a mano.
+  - El historial de cambios (P2) ya recogía lo recibido.
+- Pruebas: 679 en la suite completa (626 al empezar). Nuevas: `test_sync_mapa`, `test_sync_diario` (manipulaciones:
+  línea quitada, intercambiadas, copiada de otro archivo con y sin la cadena rehecha, recortado, sustituido con el
+  mismo largo, firma de un equipo no dado de alta o con otra clave, tabla con la clave de otro compartimento, evento a
+  nombre de otro equipo, reloj adelantado, un archivo rechazado no frena los demás), `test_sync_fotos`,
+  `test_sync_web`, `test_sync_avisos` y `test_sync_aceptacion` (dos socios con expediente, presupuesto, gasto,
+  factura, cobro y cierre; tres equipos; Dropbox parado).
+- **Pendiente de confirmar:** cada cuánto se sincroniza (5 minutos) y cuántas fotos se guardan (3 por equipo).
+- **No verificado:** dos PC de verdad con Dropbox de verdad (con el retraso real de subida y bajada); el hilo con el
+  almacén de Windows real (probado con un almacén en memoria); la pantalla de entidades «Unirme…» en el navegador
+  (probada con el cliente de pruebas). Para probarlo a mano: en el PC del estudio, Configuración → Sincronización →
+  Vincular con la carpeta de Dropbox; en el otro, pantalla de entidades → «Unirme a una entidad que ya existe» con la
+  misma carpeta, el id y la clave de recuperación; crear algo en cada uno y ver que llega en menos de 5 minutos.
+
