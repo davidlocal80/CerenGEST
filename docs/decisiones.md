@@ -1138,3 +1138,77 @@ dependen unas de otras dentro de `sincronizar`), pantallas de B1 y B3, pantalla 
 - **No verificado:** dos o tres PC de verdad con Dropbox de verdad y carpetas compartidas; el almacén de Windows real
   (las pruebas usan uno en memoria); la demostración con tres carpetas en un mismo PC (socio, socio y colaborador)
   queda para hacerla con David.
+
+## P17: agenda y dietario (18/11/2026)
+
+Rama `p17-agenda` (desde `p06b-colaboradores`). Esquema **M41** (la siguiente libre es M42). Plan aprobado por David
+el 18/11/2026 con los valores por defecto de la fase. Commits: tablas y módulo (1), núcleo y fuentes (2),
+anotaciones (3), pantallas, cambios de fecha, ausencias, avisos, impresión y `.ics` (4–8, juntos porque comparten
+`web/agenda_web.py`), copia del colaborador y demo (9–10).
+
+- **M41:** `agenda_eventos`, `agenda_participantes`, `agenda_excepciones`, `agenda_notas_dia`,
+  `agenda_preferencias` y `agenda_calendario_fiscal`, como en la fase. `hitos_facturacion.fecha_prevista` ya existía
+  (M36, P3C): no se añade. En `sync_mapa`: anotaciones en `exp:<id>:agenda` si tienen expediente y en `mod:agenda` si
+  no; participantes y excepciones siguen a su anotación; notas del día, preferencias y calendario fiscal en
+  `mod:agenda`.
+- **Módulo `agenda`** (`usuarios.MODULOS`): socio y empleado, edición; colaborador, consulta; asesoría, sin acceso.
+  Sin migración de permisos (convención): los usuarios que ya existían se quedan a 0 hasta que un socio se lo dé.
+- **La agenda no copia fechas** (`agenda.py`, lista `FUENTES`): entrega y visita al encargo (expedientes), fin
+  previsto de la planificación (horas), hitos con fecha y presupuestos sin respuesta a los 15 días y que caducan
+  (honorarios), ausencias y festivos, impuestos (impuestos) y facturas recurrentes que faltan (contabilidad). Cada
+  fuente se consulta solo con el módulo de su origen y con el filtro de expedientes visibles. Los hitos sin fecha van
+  en una lista aparte. El dietario («Hecho») lee partes de horas (quien solo ve lo asignado, solo los suyos), notas
+  del bloc, documentos generados y presupuestos enviados ese día.
+- **Decisiones tomadas (no estaban cerradas en la fase):**
+  - Ausencias y festivos se leen con el módulo `agenda`, no con `configuracion` (si no, un empleado no vería las
+    vacaciones de nadie). Las ausencias propias se cambian con la agenda en edición; las de otros, solo los socios.
+    A quien no es socio, las ajenas salen como «Ausente».
+  - Cambiar desde la agenda una fecha de otro sitio exige el permiso de edición **del origen** y, además, el de la
+    agenda (la ruta es del módulo agenda). Con los perfiles de partida coinciden.
+  - Calendario fiscal: sin filas guardadas para un ejercicio se usa el de partida (303 y 111 trimestrales; 390, 190
+    y 347; 184 si la entidad es comunidad de bienes; 349 solo si alguna vez se presentó), calculado sin escribir.
+    Al guardarlo en «Calendario de impuestos» (módulo impuestos), lo guardado manda y quitar un modelo = no se
+    presenta. Fechas de partida: 20 de abril, julio y octubre; 4T del 303 y 349 el 30 de enero y del 111 el 20 de
+    enero; 390 el 30 de enero; 190 y 184 el 31 de enero; 347 el último día de febrero. Si cae en sábado, domingo o
+    festivo, el siguiente día hábil.
+  - Repetición mensual en un día que el mes no tiene (31, 29 de febrero): el último día del mes. Una repetición no
+    sale como «atrasada»: se marca hecha la serie entera.
+  - «Solo lo mío»: lo que creó el usuario, lo que tiene su persona entre las implicadas y lo del estudio sin persona
+    (impuestos, festivos); no las ausencias de otros.
+  - Al marcar hecha una reunión con expediente, su texto pasa al bloc de notas si se marca la casilla (marcada de
+    partida en reuniones, llamadas y visitas).
+  - **Copia del colaborador:** solo recibe `exp:<id>:agenda` de sus expedientes, no `mod:agenda`
+    (`sync_accesos.SOLO_POR_EXPEDIENTE`), así no le llegan las anotaciones generales, las notas del día ni las
+    preferencias de los demás. Los festivos van en su paquete (datos comunes); las ausencias no (llevan el motivo).
+    Lo que apunte en su equipo fuera de sus expedientes (su nota del día, sus filtros) se queda en su equipo.
+- **Pantallas** (`web/agenda_web.py`): Gestión → Agenda con mes (hasta 4 líneas y «+N más», festivos sombreados,
+  ausentes de cada semana), semana (de 8 a 20, sábado y domingo estrechos), lista (30 días o el intervalo elegido) y
+  día (previsto, hecho, nota del día personal, apuntar una ausencia). Filtros guardados por usuario. Cada clase con
+  color y letra. Formulario único de anotación (desde la agenda, un día o el expediente; título, fecha, hora,
+  expediente y clase a la vista, el resto plegado). Bloque «Hoy y próximos 7 días» y avisos en Inicio; «Agenda del
+  expediente» en la ficha. Hoja de estilos de impresión.
+- **Avisos** (no bloquean): en Inicio, lo de hoy, lo atrasado sin marcar (60 días), lo que entra en su aviso previo
+  y las entregas que caen en una semana de ausencia de su responsable; al guardar una anotación, festivo,
+  participante ausente y cita con hora que se pisa (sin hora de fin cuenta una hora); al apuntar o mover una
+  ausencia o una entrega, las entregas que quedan con retraso en la planificación.
+- **Archivo de calendario** (`agenda_ics.py`): iCalendar escrito a mano, con lo que el usuario ve (con sus filtros),
+  de hoy a 90 días por defecto, en la carpeta de exportaciones; UID estable por evento (no cambia al mover la fecha);
+  aviso de que sale sin cifrar.
+- **Demo:** cinco anotaciones (reunión, visita de obra, llamada, reunión semanal y un recordatorio privado), dos
+  festivos locales inventados, visita al encargo de E26_003 y fecha prevista en cuatro hitos.
+- **Pendiente de confirmar (valores puestos):** las vacaciones no necesitan visto bueno; semana de 8 a 20; sin
+  calendario propio en Outlook; nota del día personal; sin recordatorios fuera del programa. Además: las fechas de
+  partida del calendario fiscal (sobre todo el 111 del 4T el 20 de enero y el 347 a final de febrero).
+- Pruebas: 740 en la suite completa (697 al empezar). Nuevas: `test_agenda` (M41, compartimentos),
+  `test_agenda_fuentes` (cada fuente dentro y fuera del intervalo, expediente no visible, colaborador sin fechas
+  económicas, repeticiones semanal con fin, mensual en día 31, anual en 29 de febrero, excepción y anulación de una
+  vez, visibilidad, filtros, impuestos del sábado al lunes y tachados, fin previsto con retraso, dietario),
+  `test_agenda_anotaciones`, `test_agenda_web` (alta desde el expediente, acciones, filtros, cambiar la entrega con
+  historial, permisos del origen, ausencias y aviso de retraso, avisos de Inicio, `.ics` vuelto a leer, colaborador)
+  y la agenda en la copia del colaborador en `test_sync_colaboradores`.
+- Comprobado en el navegador con la demo de pruebas: mes, semana, lista y día, alta de una reunión con los avisos de
+  festivo y de cita que se pisa, Inicio y la agenda del expediente E26_001.
+- **No verificado:** importar el `.ics` en Outlook y en un móvil de verdad; la impresión en papel (solo la hoja de
+  estilos); la agenda en la copia de un colaborador con dos PC y Dropbox de verdad (probada con tres equipos en
+  carpetas de prueba). La prueba de P6 `test_periodos_de_acceso` falló una vez por coincidir en el mismo milisegundo
+  (no es de P17; anotada en «Ideas para después» de la fase).

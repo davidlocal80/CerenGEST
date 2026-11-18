@@ -282,6 +282,17 @@ aparte, no en el calendario. P11 usa esta misma fecha para la previsión de teso
 Convocar reuniones por correo. Leer el calendario de Outlook o de Google hacia CerenGEST. Reserva de salas o
 recursos. Avisos emergentes con el programa cerrado. Arrastrar y soltar.
 
+## Fuentes pendientes de su fase (18/11/2026)
+
+Hechas en P17: entrega y visita al encargo, fin previsto, hitos, presupuestos sin respuesta y que caducan, ausencias,
+festivos, impuestos, facturas recurrentes y, en el dietario, notas del bloc, partes de horas, documentos y presupuestos
+enviados. Quedan para la fase que crea su tabla (una función más en `agenda.FUENTES`): entregas hechas (P8); plazos,
+trámites y visitas de obra (P9); cobros que vencen (P10); pagos previstos (P11); jornada (P13); tareas de enero (P16).
+Si la fuente es de un expediente, su tabla va en `exp:<id>:<módulo>` y la ve también el colaborador en su copia.
+
 ## Ideas para después
 
-(vacío)
+- Calendario «CerenGEST» en Outlook clásico (de un solo sentido), si David lo pide; hoy solo el archivo `.ics`.
+- Visto bueno de un socio a las vacaciones, si David lo quiere (hoy cada uno apunta las suyas).
+- Corregir la prueba de P6 `test_periodos_de_acceso`, que falla de vez en cuando si el cambio de permisos cae en el
+  mismo milisegundo que el momento «antes» que toma la prueba (no es de P17; pasa sola y repetida).

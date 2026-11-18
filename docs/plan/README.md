@@ -61,7 +61,7 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P14 | `P14_facturae.md` | Facturae para administraciones | P10 | pendiente (bloqueada: duda legal) |
 | P15 | `P15_entidades.md` | Personas físicas, economía personal e imputaciones entre entidades | P6, P7 | pendiente |
 | P16 | `P16_instalador_mantenimiento.md` | Instalador de Windows, actualizaciones y tareas de cada enero | P5 | pendiente |
-| P17 | `P17_agenda.md` | Agenda y dietario: fechas de expedientes, hitos, plazos, impuestos y vacaciones, más reuniones y recordatorios | P2, P3 | pendiente |
+| P17 | `P17_agenda.md` | Agenda y dietario: fechas de expedientes, hitos, plazos, impuestos y vacaciones, más reuniones y recordatorios | P2, P3 | hecha (18/11/2026) |
 
 P3B y P3C se añadieron el 17/11/2026 tras la revisión de P3 por David (expedientes, calculadora y PEM «algo
 caóticos»): van después de P3 y antes de P4, que se ha aligerado (sus tareas de ficha e hitos pasan a ellas).
