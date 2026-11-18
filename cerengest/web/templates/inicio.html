@@ -34,6 +34,10 @@
   {% for a in avisos_copias %}{{ a }}{{ ' ' if not loop.last }}{% endfor %}
   <a href="{{ url_for('copias_pantalla') }}">Copias y claves</a></div>
 {% endif %}
+{% if resumen.vencidas %}
+<div class="aviso importante" style="margin-top:12px">{{ resumen.vencidas }} factura{{ 's' if resumen.vencidas > 1 }} vencida{{ 's' if resumen.vencidas > 1 }}
+  sin cobrar: {{ resumen.vencido | euros }}. <a href="{{ url_for('contabilidad_cobros') }}">Cobros pendientes</a></div>
+{% endif %}
 {% if resumen.sin_respuesta %}
 <div class="aviso importante" style="margin-top:12px">{{ resumen.sin_respuesta }} presupuesto{{ 's' if resumen.sin_respuesta > 1 }} enviado{{ 's' if resumen.sin_respuesta > 1 }} hace más de 15 días sin respuesta.
   <a href="{{ url_for('presupuestos') }}">Ver cuáles</a></div>

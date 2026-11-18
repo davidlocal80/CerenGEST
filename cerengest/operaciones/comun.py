@@ -86,7 +86,11 @@ def pendiente_de(con, op) -> int:
     """Lo que queda por cobrar (factura) o por pagar (gasto) de una operación."""
     hecho = con.execute("SELECT COALESCE(SUM(importe_cent), 0) FROM operaciones WHERE vinculo_id = ? AND estado = 'activa'",
                         (op["id"],)).fetchone()[0]
-    return op["importe_cent"] - hecho
+    # P10: el saldo a favor de una factura (pendiente negativo) que se aplica a otra o se devuelve
+    usado = con.execute("SELECT COALESCE(SUM(importe_cent), 0) FROM operaciones WHERE estado = 'activa'"
+                        " AND tipo IN ('aplicar_saldo_favor', 'devolver_saldo_favor')"
+                        " AND json_extract(datos, '$.origen') = ?", (op["id"],)).fetchone()[0]
+    return op["importe_cent"] - hecho + usado
 
 
 def pendientes(con, tipo: str):

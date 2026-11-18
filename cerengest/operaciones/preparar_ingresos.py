@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from ..contabilidad import Linea
 from ..terceros import DatoInvalido
 from .bolsas import _cuenta_de
@@ -56,10 +57,20 @@ class _PrepararIngresos:
             detalle.append((f"Sustituye a la proforma {pro['numero']}", total))
             if anticipo:
                 detalle.append(("Ya cobrado de la proforma (se aplica a la factura)", -min(anticipo, total)))
+        from ..cobros import vencimiento_por_defecto
+
+        vence = (d.get("vencimiento") or "").strip() or vencimiento_por_defecto(con, fecha, cliente)
+        try:
+            vence = date.fromisoformat(vence).isoformat()
+        except ValueError as exc:
+            raise DatoInvalido("Fecha de vencimiento no válida.", campo="vencimiento") from exc
+        if vence < fecha:
+            raise DatoInvalido("El vencimiento no puede ser anterior a la factura.", campo="vencimiento")
+        detalle.append(("Vence el " + f"{vence[8:10]}/{vence[5:7]}/{vence[:4]}", total))
         return Plan("factura_emitida", fecha, f"Factura {numero} · {concepto}", total, lineas, id_e, cliente, numero,
                     pendiente=True, detalle=detalle,
                     iva=[_linea_iva("repercutido", base, iva, cuota_iva)],
-                    datos_extra={"proforma": pro["id"]} if pro else {})
+                    datos_extra={"vencimiento": vence, **({"proforma": pro["id"]} if pro else {})})
 
     @staticmethod
     def cobro(con, fecha, concepto, d) -> Plan:

@@ -8,7 +8,7 @@ from .bd import ahora, nuevo_id, transaccion
 _CAMPOS_TERCERO = {
     "codigo", "tipo_persona", "nombre", "nif", "direccion", "cp", "municipio",
     "provincia", "pais", "telefono", "email", "notas", "es_cliente", "es_proveedor", "baja", "exige_pedido",
-    "tipo_identificador",
+    "tipo_identificador", "dias_pago",
 }
 _CAMPOS_TECNICO = {
     "tercero_id", "nombre", "nif", "titulacion", "colegio", "num_colegiado", "interno", "activo",
@@ -67,6 +67,7 @@ def crear_tercero(con, **datos) -> str:
     _comprobar_campos(datos, _CAMPOS_TERCERO)
     if not (datos.get("nombre") or "").strip():
         raise DatoInvalido("El nombre es obligatorio.", "nombre")
+    _dias_pago(datos)
     _preparar_nif(datos)
     datos.update(id=nuevo_id(), creado=ahora(), modificado=ahora())
     columnas = ", ".join(datos)
@@ -80,8 +81,22 @@ def crear_tercero(con, **datos) -> str:
     return datos["id"]
 
 
+def _dias_pago(datos: dict) -> None:
+    """P10: días de pago (vacío = los de CerenGEST, 30)."""
+    if "dias_pago" not in datos:
+        return
+    v = str(datos["dias_pago"] if datos["dias_pago"] is not None else "").strip()
+    if not v:
+        datos["dias_pago"] = None
+    elif not v.isdigit() or int(v) > 365:
+        raise DatoInvalido("Días de pago: un número de 0 a 365.", "dias_pago")
+    else:
+        datos["dias_pago"] = int(v)
+
+
 def modificar_tercero(con, id_tercero: str, **cambios) -> None:
     _comprobar_campos(cambios, _CAMPOS_TERCERO)
+    _dias_pago(cambios)
     if "nombre" in cambios and not (cambios["nombre"] or "").strip():
         raise DatoInvalido("El nombre es obligatorio.", "nombre")
     actual = con.execute("SELECT pais, tipo_identificador FROM terceros WHERE id = ?", (id_tercero,)).fetchone()

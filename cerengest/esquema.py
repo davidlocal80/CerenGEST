@@ -1629,6 +1629,29 @@ CREATE INDEX remesa_lineas_remesa ON remesa_lineas(remesa_id);
 """
 
 
+# P10: vencimientos y reclamación de cobros. Días de pago de cada cliente o proveedor (vacío = 30); reclamaciones
+# hechas y sus plantillas (una fila por nivel; sin fila, la de CerenGEST).
+_M48 = """
+ALTER TABLE terceros ADD COLUMN dias_pago INTEGER;
+CREATE TABLE reclamaciones (
+    id            TEXT PRIMARY KEY,
+    operacion_id  TEXT NOT NULL REFERENCES operaciones(id),
+    fecha         TEXT NOT NULL,
+    nivel         INTEGER NOT NULL CHECK (nivel IN (1, 2, 3)),
+    nota          TEXT,
+    usuario_id    TEXT,
+    creado        TEXT NOT NULL
+);
+CREATE INDEX reclamaciones_operacion ON reclamaciones(operacion_id);
+CREATE TABLE reclamacion_plantillas (
+    nivel       TEXT PRIMARY KEY CHECK (nivel IN ('1', '2', '3')),
+    asunto      TEXT NOT NULL,
+    cuerpo      TEXT NOT NULL,
+    modificado  TEXT NOT NULL
+);
+"""
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1678,6 +1701,7 @@ MIGRACIONES = [
     (_M45, None),
     (_M46, _semillas_m46),
     (_M47, None),
+    (_M48, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

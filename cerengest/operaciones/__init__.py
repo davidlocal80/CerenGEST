@@ -61,7 +61,7 @@ from .preparar_socios_impuestos import (  # noqa: F401
     _PrepararSociosImpuestos,
 )
 from .preparar_otras import (  # noqa: F401
-    PLAZOS, _PrepararOtras, prestamos_vivos,
+    PLAZOS, _PrepararOtras, facturas_a_favor, prestamos_vivos,
 )
 from .preparar import (  # noqa: F401
     _Preparar, preparar,

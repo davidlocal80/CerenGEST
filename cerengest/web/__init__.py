@@ -144,6 +144,7 @@ AREAS = [
         ("Libro diario (asesor)", "contabilidad_diario", ("contabilidad_diario", "asiento"), ""),
         ("Mayor, sumas y saldos (asesor)", "contabilidad_libros", ("contabilidad_libros",), ""),
         ("Facturas emitidas", "contabilidad_facturas", ("contabilidad_facturas",), ""),
+        ("Cobros pendientes", "contabilidad_cobros", ("contabilidad_cobros",), ""),
         ("Facturas y tickets recibidos", "recibidos", ("recibido",), ""),
         ("Operaciones internacionales", "internacional", ("internacional",), ""),
         ("Bancos: importar y apuntar", "bancos_pantalla", ("bancos",), ""),
@@ -386,6 +387,10 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                 facturas_faltan=len(recurrentes.faltan(con)),
                 recibidos_pendientes=con.execute("SELECT count(*) FROM documentos_recibidos"
                                                  " WHERE estado = 'pendiente'").fetchone()[0])
+            from .. import cobros    # P10: lo vencido de los clientes
+
+            vencidas = [p for p in cobros.pendientes_con_vencimiento(con) if p["dias"] > 0]
+            resumen.update(vencidas=len(vencidas), vencido=sum(p["pendiente"] for p in vencidas))
         socio = us.es_socio(con, usuario)
         return render_template("inicio.html", resumen=resumen, recientes=recientes,
                                recuperacion=bool(estado.get("recuperacion")) and socio,
@@ -393,6 +398,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                                avisos_salud=salud.avisos(con) if socio else [],
                                sync_cruzados=len(sync_recepcion.avisos(con, clase="cruzado")) if socio else 0,
                                sync_repetidos=len(sync_codigos.repetidos(con)) if socio else 0)
+
+    from ..cobros import historial as cobros_historial
 
     # --- Terceros ---
     @app.get("/terceros")
@@ -433,7 +440,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             return jsonify({"error": str(exc)}), 400
 
     _CAMPOS_TERCERO_FORM = ("codigo", "nombre", "nif", "tipo_identificador", "pais", "direccion", "cp", "municipio",
-                            "provincia", "telefono", "email", "notas")
+                            "provincia", "telefono", "email", "notas", "dias_pago")
 
     def _rellenar_con_lo_escrito():
         """Tras un error, la pantalla se vuelve a pintar con lo escrito en vez de redirigir y perderlo."""
@@ -513,7 +520,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         ).fetchone()[0] if niveles.get("contabilidad", 0) >= 1 else None
         return render_template("tercero.html", t=fila, expedientes=expedientes_t, saldo_cliente=saldo_cliente,
                                presupuestos_t=presupuestos_t, proformas_t=proformas_t, facturas_t=facturas_t,
-                               gastos_t=gastos_t, cambios=historial.de_fila(con, "terceros", id_tercero))
+                               gastos_t=gastos_t, cambios=historial.de_fila(con, "terceros", id_tercero),
+                               reclamaciones=cobros_historial(con, id_tercero)
+                               if niveles.get("contabilidad", 0) >= 1 else [])
 
     # --- Técnicos ---
     @app.post("/tecnicos/nuevo")

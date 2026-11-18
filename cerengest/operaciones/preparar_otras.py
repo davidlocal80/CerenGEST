@@ -62,7 +62,67 @@ def prestamos_vivos(con) -> list[dict]:
     return lista
 
 
+def facturas_a_favor(con) -> list[dict]:
+    """Facturas emitidas con saldo a favor del cliente (pendiente negativo)."""
+    from .comun import pendiente_de
+
+    filas = con.execute("""SELECT o.*, t.nombre AS tercero FROM operaciones o LEFT JOIN terceros t ON t.id = o.tercero_id
+                           WHERE o.tipo = 'factura_emitida' AND o.estado = 'activa' ORDER BY o.fecha""").fetchall()
+    return [{**dict(f), "a_favor": -p} for f in filas if (p := pendiente_de(con, f)) < 0]
+
+
 class _PrepararOtras:
+    # --- Saldo a favor del cliente (P10) ----------------------------------------------------------------------------
+
+    @staticmethod
+    def _origen_a_favor(con, d):
+        o = next((f for f in facturas_a_favor(con) if f["id"] == d.get("origen")), None)
+        if o is None:
+            raise DatoInvalido("Elige la factura con saldo a favor del cliente.", campo="origen")
+        return o
+
+    @staticmethod
+    def aplicar_saldo_favor(con, fecha, concepto, d) -> Plan:
+        from .comun import pendiente_de
+
+        o = _PrepararOtras._origen_a_favor(con, d)
+        f = con.execute("SELECT * FROM operaciones WHERE id = ? AND tipo = 'factura_emitida' AND estado = 'activa'",
+                        (d.get("factura") or "",)).fetchone()
+        if f is None or f["id"] == o["id"]:
+            raise DatoInvalido("Elige la factura que se paga con el saldo.", campo="factura")
+        if f["tercero_id"] != o["tercero_id"]:
+            raise DatoInvalido("Las dos facturas tienen que ser del mismo cliente.", campo="factura")
+        pendiente = pendiente_de(con, f)
+        maximo = min(o["a_favor"], pendiente)
+        if maximo <= 0:
+            raise DatoInvalido("Esa factura no tiene nada pendiente.", campo="factura")
+        importe = _importe(d.get("importe"), "El importe", opcional=True) or maximo
+        if importe > maximo:
+            raise DatoInvalido(f"Se pueden aplicar como mucho {_eur(maximo)} €.", campo="importe")
+        t = o["tercero_id"]
+        return Plan("aplicar_saldo_favor", fecha, concepto or f"Saldo de la {o['referencia']} aplicado a la {f['referencia']}",
+                    importe, [Linea("430", debe_cent=importe, tercero_id=t, expediente_id=o["expediente_id"]),
+                              Linea("430", haber_cent=importe, tercero_id=t, expediente_id=f["expediente_id"])],
+                    f["expediente_id"], t, f["referencia"], vinculo_id=f["id"],
+                    detalle=[(f"A favor del cliente en la {o['referencia']}", o["a_favor"]),
+                             (f"Pendiente de la {f['referencia']}", pendiente), ("Se aplica", importe)],
+                    datos_extra={"origen": o["id"]})
+
+    @staticmethod
+    def devolver_saldo_favor(con, fecha, concepto, d) -> Plan:
+        o = _PrepararOtras._origen_a_favor(con, d)
+        importe = _importe(d.get("importe"), "El importe", opcional=True) or o["a_favor"]
+        if importe > o["a_favor"]:
+            raise DatoInvalido(f"El cliente tiene a su favor {_eur(o['a_favor'])} €.", campo="importe")
+        b = _banco(con, d.get("banco"), "De dónde sale")
+        return Plan("devolver_saldo_favor", fecha, concepto or f"Devolución al cliente (factura {o['referencia']})",
+                    importe, [Linea("430", debe_cent=importe, tercero_id=o["tercero_id"], expediente_id=o["expediente_id"]),
+                              Linea(_cuenta_de(b), haber_cent=importe)],
+                    o["expediente_id"], o["tercero_id"], o["referencia"],
+                    detalle=[("A favor del cliente", o["a_favor"]), ("Se devuelve", importe),
+                             ("Queda a su favor", o["a_favor"] - importe)],
+                    datos_extra={"origen": o["id"]})
+
     # --- Facturas rectificativas ------------------------------------------------------------------------------------
 
     @staticmethod

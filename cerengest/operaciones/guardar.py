@@ -121,6 +121,9 @@ def deshacer(con, id_op: str, motivo: str = "", usuario_id: str | None = None, *
         if con.execute("SELECT 1 FROM operaciones WHERE estado = 'activa' AND json_extract(datos, '$.original') = ?",
                        (id_op,)).fetchone():
             raise DatoInvalido("Tiene facturas rectificativas apuntadas: deshaz antes esas.")
+        if con.execute("SELECT 1 FROM operaciones WHERE estado = 'activa' AND json_extract(datos, '$.origen') = ?",
+                       (id_op,)).fetchone():
+            raise DatoInvalido("Su saldo a favor se ha aplicado o devuelto: deshaz antes esa operación.")
         bienes_op = [b["id"] for b in con.execute("SELECT id FROM bienes WHERE operacion_id = ? AND estado <> 'anulado'",
                                                   (id_op,))]
         if any(amortizado(con, b) for b in bienes_op):

@@ -21,6 +21,7 @@
     <label>C.P.<input name="cp" value="{{ t.cp or '' }}"></label>
     <label>Municipio<input name="municipio" value="{{ t.municipio or '' }}"></label>
     <label>Provincia<input name="provincia" value="{{ t.provincia or '' }}"></label>
+    <label class="{{ 'con-error' if campo_error == 'dias_pago' }}">Días de pago<input name="dias_pago" value="{{ t.dias_pago if t.dias_pago is not none else '' }}" inputmode="numeric" size="4" placeholder="30"></label>
     <label class="ancho">Notas<textarea name="notas" rows="2">{{ t.notas or '' }}</textarea></label>
   </div>
   <p style="display:flex;gap:16px;align-items:center">
@@ -105,6 +106,13 @@
     <td class="num">{{ g.importe_cent | euros }}</td><td class="num">{{ pend | euros if pend else '—' }}</td>
     <td>{% if pend %}<a href="{{ url_for('contabilidad_operacion', tipo='pago_proveedor', gasto=g.id) }}">Pagar</a>{% endif %}</td></tr>
   {% endfor %}
+</table></div>
+{% endif %}
+{% if reclamaciones %}
+<h2>Reclamaciones de cobro</h2>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Factura</th><th>Nivel</th><th>Nota</th></tr>
+  {% for r in reclamaciones %}<tr><td>{{ r.fecha | fecha }}</td><td>{{ r.referencia }}</td><td>{{ r.nivel }}.ª</td><td>{{ r.nota or '' }}</td></tr>{% endfor %}
 </table></div>
 {% endif %}
 {% from "_historial.html" import bloque_historial %}{{ bloque_historial(cambios) }}

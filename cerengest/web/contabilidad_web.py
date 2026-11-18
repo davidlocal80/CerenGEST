@@ -81,6 +81,7 @@ def registrar(app, con, ejecutar, volver):
             "facturas_todas": _operaciones_de(("factura_emitida",)) if tipo == "rectificativa_emitida" else [],
             "gastos_todos": _operaciones_de(("gasto_factura",)) if tipo == "rectificativa_recibida" else [],
             "prestamos": op.prestamos_vivos(con) if tipo == "prestamo_cuota" else [],
+            "facturas_a_favor": op.facturas_a_favor(con) if tipo.endswith("saldo_favor") else [],
             "bienes_activos": [b for b in op.bienes(con) if b["estado"] == "activo"] if tipo == "venta_bien" else [],
         }
 
@@ -236,6 +237,33 @@ def registrar(app, con, ejecutar, volver):
         if ok:
             flash(f"Bolsas exportadas a {destino} (el mismo archivo cada vez, para enlazarlo desde otro Excel).", "ok")
         return volver()
+
+    # --- Cobros pendientes, reclamaciones y por facturar (P10) ---
+    @app.route("/contabilidad/cobros", methods=["GET", "POST"])
+    def contabilidad_cobros():
+        from .. import cobros
+
+        if request.method == "POST":
+            ejecutar(cobros.guardar_plantilla, con, request.form.get("nivel", ""), request.form.get("asunto", ""),
+                     request.form.get("cuerpo", ""), ok="Plantilla guardada.")
+            return volver()
+        return render_template("cobros.html", d=cobros.deuda(con), TRAMOS=cobros.TRAMOS, NIVELES=cobros.NIVELES,
+                               plantillas={n: cobros.plantilla(con, n) for n in cobros.NIVELES},
+                               HUECOS=cobros.HUECOS, por_facturar=cobros.por_facturar(con))
+
+    @app.post("/contabilidad/cobros/reclamar")
+    def contabilidad_cobros_reclamar():
+        from flask import Response
+
+        from .. import cobros
+
+        res, ok = ejecutar(cobros.preparar_reclamacion, con, request.form.get("factura", ""),
+                           request.form.get("nivel") or None, request.form.get("nota"))
+        if not ok:
+            return volver()
+        _, nombre, contenido = res
+        return Response(contenido, mimetype="message/rfc822", headers={
+            "Content-Disposition": f'attachment; filename="{nombre}"', "Content-Security-Policy": "sandbox"})
 
     # --- Remesas de cobro por domiciliación (P7, tarea 10) ---
     @app.route("/contabilidad/remesas", methods=["GET", "POST"])

@@ -259,7 +259,7 @@ def test_el_balance_cuadra_tras_un_tipo_nuevo_de_cada(base):
     assert bal["diferencia"] == 0 and bal["sin_epigrafe"] == []
     assert inf.resultado_mensual(con, 2026)["resultado"] == ejercicios.resultado(con, 2026)
     tipos = {o for (o,) in con.execute("SELECT DISTINCT tipo FROM operaciones")}
-    assert set(op.TIPOS_OTROS) <= tipos
+    assert {t for t in op.TIPOS_OTROS if not t.endswith("saldo_favor")} <= tipos    # los de P10, en test_cobros
     assert json.loads(con.execute("SELECT datos FROM operaciones WHERE tipo = 'multa'").fetchone()[0])[
         "importe_no_deducible"] == 6000
     assert cont.saldo(con, "6") > 0

@@ -169,7 +169,9 @@ TIPOS = {
                       ayuda="15 si el cliente es una empresa o un profesional; 0 a particulares"),
                 Campo("suplidos", "Suplidos: tasas repercutidas sin IVA", "importe", True),
                 Campo("proforma", "Proforma a la que sustituye", "proforma", True,
-                      ayuda="la proforma y su hito quedan facturados; lo cobrado de ella se aplica a la factura")]),
+                      ayuda="la proforma y su hito quedan facturados; lo cobrado de ella se aplica a la factura"),
+                Campo("vencimiento", "Vence el", "fecha", True,
+                      ayuda="vacío: la fecha más los días de pago del cliente (30 si no tiene)")]),
     "cobro_proforma": dict(
         nombre="Cobro de una proforma (antes de facturar)", grupo="Ingresos",
         ayuda="El cliente paga una proforma. Queda como anticipo hasta que se emite la factura en la AEAT: "
@@ -343,7 +345,22 @@ TIPOS.update({
                 Campo("precio", "Precio de venta sin IVA", "importe", True, ayuda="vacío o 0: se tira o se pierde"),
                 Campo("iva_pct", "IVA %", "pct", defecto="21"), Campo("banco", "Dónde se cobra", "banco", True)]),
 })
-TIPOS_OTROS = ("rectificativa_emitida", "rectificativa_recibida", "intereses_a_favor", "multa", "prestamo",
+# P10: saldo a favor de un cliente (una factura con más abonado o cobrado que su importe)
+TIPOS.update({
+    "aplicar_saldo_favor": dict(
+        nombre="Aplicar un saldo a favor del cliente", grupo="Ingresos",
+        ayuda="Lo que el cliente tiene a su favor en una factura (por un abono) paga otra factura suya pendiente.",
+        campos=[FECHA, Campo("origen", "Factura con saldo a favor", "factura_a_favor"),
+                Campo("factura", "Factura que se paga", "factura"),
+                Campo("importe", "Importe", "importe", True, ayuda="vacío: todo lo posible")]),
+    "devolver_saldo_favor": dict(
+        nombre="Devolver un saldo a favor del cliente", grupo="Ingresos",
+        ayuda="Se le devuelve al cliente por el banco lo que tiene a su favor en una factura.",
+        campos=[FECHA, Campo("origen", "Factura con saldo a favor", "factura_a_favor"),
+                Campo("importe", "Importe", "importe", True, ayuda="vacío: todo"),
+                Campo("banco", "De dónde sale", "banco")]),
+})
+TIPOS_OTROS = ("aplicar_saldo_favor", "devolver_saldo_favor", "rectificativa_emitida", "rectificativa_recibida", "intereses_a_favor", "multa", "prestamo",
                "prestamo_cuota", "fianza_entregada", "fianza_recibida", "venta_bien")
 
 # Operaciones internacionales (pantalla propia; el cálculo está en internacional.py)

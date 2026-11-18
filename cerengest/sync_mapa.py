@@ -82,6 +82,7 @@ MAPA: dict[str, Sitio] = {
     "extractos": Sitio("contabilidad"), "movimientos_banco": Sitio("contabilidad"),
     "movimiento_operaciones": Sitio("contabilidad"), "reglas_banco": Sitio("contabilidad"),
     "prestamos": Sitio("contabilidad"), "remesas": Sitio("contabilidad"), "remesa_lineas": Sitio("contabilidad"),
+    "reclamaciones": Sitio("contabilidad"), "reclamacion_plantillas": Sitio("contabilidad"),
     # impuestos
     "presentaciones": Sitio("impuestos"),
     # agenda (P17): las anotaciones con expediente, en el de su expediente; las demás y lo de cada usuario, en el

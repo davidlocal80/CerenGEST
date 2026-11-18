@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block titulo %}Cobros pendientes{% endblock %}
+{% block contenido %}
+<h1>Cobros pendientes</h1>
+<p class="sub">Lo que deben los clientes, por antigüedad desde el vencimiento de cada factura (la fecha más los días de pago
+  del cliente, 30 si no tiene). Las reclamaciones se preparan como un borrador de correo que se abre en Outlook: nunca
+  se envían solas.</p>
+
+<div class="panel">
+  <h2 style="margin-top:0">Por antigüedad</h2>
+  <div class="tabla"><table>
+    <tr><th>Cliente</th>{% for k, t in TRAMOS %}<th class="num">{{ t }}</th>{% endfor %}<th class="num">Total</th></tr>
+    {% for c in d.clientes %}
+    <tr><td>{% if c.tercero_id %}<a href="{{ url_for('tercero', id_tercero=c.tercero_id) }}">{{ c.nombre }}</a>{% else %}{{ c.nombre }}{% endif %}</td>
+      {% for k, _ in TRAMOS %}<td class="num {{ 'sale' if k == 'mas_90' and c.tramos[k] }}">{{ c.tramos[k] | euros if c.tramos[k] }}</td>{% endfor %}
+      <td class="num"><strong>{{ c.total | euros }}</strong></td></tr>
+    {% else %}<tr><td colspan="{{ TRAMOS | length + 2 }}" class="sub">Nada pendiente de cobro.</td></tr>{% endfor %}
+    <tr><th>Total</th>{% for k, _ in TRAMOS %}<th class="num">{{ d.tramos[k] | euros }}</th>{% endfor %}<th class="num">{{ d.total | euros }}</th></tr>
+  </table></div>
+  <p class="sub">Cuadre con la contabilidad: la cuenta de clientes (430) suma <strong>{{ d.saldo_430 | euros }}</strong>
+    = {{ d.total | euros }} pendiente de facturas
+    {% if d.a_favor %}− {{ (d.a_favor | sum(attribute='saldo')) | abs | euros }} a favor de clientes{% endif %}
+    {% if d.otros %}{{ '+' if d.otros > 0 else '−' }} {{ d.otros | abs | euros }} que no viene de ninguna factura (saldos iniciales o asientos manuales){% endif %}.</p>
+  {% if d.a_favor %}<p class="sub">A favor de: {% for a in d.a_favor %}{{ a.nombre or 'sin cliente' }} ({{ (-a.saldo) | euros }}){{ ', ' if not loop.last }}{% endfor %}.
+    Se aplica a otra factura o se devuelve con <a href="{{ url_for('contabilidad_operacion', tipo='aplicar_saldo_favor') }}">Aplicar</a>
+    o <a href="{{ url_for('contabilidad_operacion', tipo='devolver_saldo_favor') }}">Devolver</a>.</p>{% endif %}
+</div>
+
+<h2>Facturas vencidas</h2>
+<div class="tabla"><table>
+  <tr><th>Factura</th><th>Cliente</th><th>Vencía</th><th class="num">Días</th><th class="num">Pendiente</th><th>Reclamaciones</th><th></th></tr>
+  {% for c in d.clientes %}{% for p in c.facturas if p.dias > 0 %}
+  <tr><td>{{ p.factura.referencia }}</td><td>{{ c.nombre }}</td><td>{{ p.vencimiento | fecha }}</td>
+    <td class="num">{{ p.dias }}</td><td class="num">{{ p.pendiente | euros }}</td>
+    <td>{% for r in p.reclamaciones %}{{ r.nivel }}.ª el {{ r.fecha | fecha }}{{ ', ' if not loop.last }}{% else %}<span class="sub">ninguna</span>{% endfor %}</td>
+    <td><form method="post" action="{{ url_for('contabilidad_cobros_reclamar') }}" class="fila" style="margin:0">
+      <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="factura" value="{{ p.factura.id }}">
+      <select name="nivel">{% for n, t in NIVELES.items() %}<option value="{{ n }}" {{ 'selected' if n == p.siguiente_nivel }}>{{ t }}</option>{% endfor %}</select>
+      <button>Preparar reclamación</button></form></td></tr>
+  {% endfor %}{% endfor %}
+  {% if not d.vencido %}<tr><td colspan="7" class="sub">Ninguna factura vencida.</td></tr>{% endif %}
+</table></div>
+<p class="sub">«Preparar reclamación» descarga un borrador de correo (.eml) con el texto de la plantilla: ábrelo con Outlook,
+  revísalo y envíalo tú. Queda anotada en la ficha del cliente.</p>
+
+<h2 id="por-facturar">Por facturar</h2>
+<div class="tabla"><table>
+  <tr><th>Qué</th><th>Expediente</th><th>Fecha</th><th class="num">Importe</th><th></th></tr>
+  {% for h in por_facturar.hitos %}
+  <tr><td>Hito: {{ h.hito }}</td><td><a href="{{ url_for('expediente', id_expediente=h.expediente_id, bloque='presupuestos') }}#hitos">{{ h.codigo }}</a>
+    {% if h.cliente %}<span class="sub">· {{ h.cliente }}</span>{% endif %}</td><td>{{ h.fecha | fecha }}</td>
+    <td class="num">{{ h.total_cent | euros }}</td><td><span class="sub">fecha prevista ya pasada</span></td></tr>
+  {% endfor %}
+  {% for p in por_facturar.proformas %}
+  <tr><td>Proforma {{ p.numero }}{% if p.cobrado %} <span class="etiqueta rechazado">cobrada {{ p.cobrado | euros }}</span>{% endif %}</td>
+    <td>{{ p.expediente }}</td><td>{{ p.fecha | fecha }}</td><td class="num">{{ p.total_cent | euros }}</td>
+    <td><a href="{{ url_for('contabilidad_operacion', tipo='factura_emitida', proforma=p.id) }}">Apuntar su factura</a></td></tr>
+  {% endfor %}
+  {% for a in por_facturar.anticipos %}
+  <tr><td>Anticipo cobrado sin factura: {{ a.concepto }}</td><td>{{ a.expediente or '' }}</td><td>{{ a.fecha | fecha }}</td>
+    <td class="num">{{ a.importe | euros }}</td><td><span class="sub">emitir la factura cuanto antes (el IVA ya se ha devengado)</span></td></tr>
+  {% endfor %}
+  {% if not por_facturar.n %}<tr><td colspan="5" class="sub">Nada por facturar.</td></tr>{% endif %}
+</table></div>
+
+<details class="panel" style="margin-top:16px" {{ 'open' if campo_error }}>
+  <summary>Plantillas de las reclamaciones</summary>
+  <p class="sub">Huecos que se rellenan solos: {% for h in HUECOS %}{{ '{' ~ h ~ '}' }}{{ ', ' if not loop.last }}{% endfor %}.</p>
+  {% for n, t in NIVELES.items() %}
+  <form method="post"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="nivel" value="{{ n }}">
+    <h3>{{ t }}</h3>
+    <label class="ancho">Asunto<input name="asunto" value="{{ plantillas[n][0] }}" size="80"></label>
+    <label class="ancho">Texto<textarea name="cuerpo" rows="8" cols="90">{{ plantillas[n][1] }}</textarea></label>
+    <p><button>Guardar</button></p></form>
+  {% endfor %}
+</details>
+{% endblock %}
