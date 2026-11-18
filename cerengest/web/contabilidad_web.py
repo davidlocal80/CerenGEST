@@ -9,8 +9,10 @@ from flask import abort, flash, jsonify, redirect, render_template, request, url
 from .. import aeat_extension as aeat
 from .. import ejercicios as ej
 from .. import facturas as fac
+from .. import informes_contables as inf
 from .. import operaciones as op
 from .. import proformas as pf
+from ..documentos import MESES
 from ..terceros import DatoInvalido
 
 
@@ -53,7 +55,9 @@ def registrar(app, con, ejecutar, volver):
             grupos=grupos_de_tipos(),
             iva=[op.iva_trimestre(con, t) for t in trimestres], recientes=op.movimientos(con, limite=12),
             por_cobrar=op.pendientes(con, "factura_emitida"), por_pagar=op.pendientes(con, "gasto_factura"),
-            cobros_esperados=_cobros_esperados(hoy))
+            cobros_esperados=_cobros_esperados(hoy),
+            resultado=inf.resultado_mensual(con, anio, hoy), meses=MESES,
+            balance=inf.balance(con, inf.fecha_balance(anio, hoy)))
 
     def _cobros_esperados(hoy):
         from .. import hitos

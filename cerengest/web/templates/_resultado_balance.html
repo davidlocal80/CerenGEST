@@ -1,0 +1,59 @@
+{# P7, tarea 1: resultado del año por meses y balance de situación (en «Resumen y operaciones») #}
+<div class="panel" id="resultado">
+    <h2 style="margin-top:0">Resultado de {{ resultado.anio }}</h2>
+    <p class="sub" style="margin-top:0">Ingresos menos gastos de cada mes, sin el asiento de cierre. A la derecha, {{ resultado.anio - 1 }}.</p>
+    <div class="tabla"><table>
+      <tr><th>Mes</th><th class="num">Ingresos</th><th class="num">Gastos</th><th class="num">Resultado</th>
+        <th class="num">Acumulado</th><th class="num sub">Acumulado {{ resultado.anio - 1 }}</th></tr>
+      {% for m in resultado.meses %}
+      <tr><td>{{ meses[m.mes - 1] | capitalize }}</td>
+        {% if m.futuro %}<td colspan="4" class="sub">—</td>
+        {% else %}
+        <td class="num">{{ m.ingresos | euros }}</td><td class="num">{{ m.gastos | euros }}</td>
+        <td class="num {{ 'sale' if m.resultado < 0 }}">{{ m.resultado | euros }}</td>
+        <td class="num {{ 'sale' if m.acumulado < 0 }}"><strong>{{ m.acumulado | euros }}</strong></td>
+        {% endif %}
+        <td class="num sub">{{ m.anterior_acumulado | euros }}</td></tr>
+      {% endfor %}
+      <tr><th>Año</th><th class="num">{{ resultado.ingresos | euros }}</th><th class="num">{{ resultado.gastos | euros }}</th>
+        <th class="num {{ 'sale' if resultado.resultado < 0 }}">{{ resultado.resultado | euros }}</th><th></th>
+        <th class="num sub">{{ resultado.anterior | euros }}</th></tr>
+    </table></div>
+    {% set f = resultado.fiscal %}
+    <h3>Resultado fiscal (IRPF)</h3>
+    <div class="tabla"><table>
+      <tr><td>Resultado contable</td><td class="num">{{ f.resultado_contable | euros }}</td></tr>
+      {% if f.otros_ingresos %}<tr><td>Menos ingresos que no son de la actividad (intereses y otros)</td><td class="num">−{{ f.otros_ingresos | euros }}</td></tr>{% endif %}
+      <tr><td>Más gastos que no se deducen en el IRPF</td><td class="num">{{ f.no_deducible | euros }}</td></tr>
+      <tr><th>Rendimiento de la actividad</th><th class="num">{{ f.rendimiento | euros }}</th></tr>
+    </table></div>
+    <p class="sub">Antes de la reducción por gastos de difícil justificación, que se calcula para cada socio en el modelo 184.</p>
+  </div>
+
+  <div class="panel" id="balance">
+    <h2 style="margin-top:0">Balance de situación</h2>
+    <p class="sub" style="margin-top:0">A {{ balance.fecha | fecha }}. Abreviado, como el de las pymes. Pulsa un apartado para ver sus cuentas.</p>
+    {% if balance.diferencia %}
+    <p class="aviso error">El balance no cuadra: el activo {{ 'supera' if balance.diferencia > 0 else 'se queda por debajo de' }}
+      patrimonio y pasivo en <strong>{{ balance.diferencia | abs | euros }}</strong>.
+      {% if balance.sin_epigrafe %}Cuentas sin apartado:
+      {% for c in balance.sin_epigrafe %}{{ c.cuenta }} {{ c.nombre }} ({{ c.saldo | euros }}){{ ', ' if not loop.last }}{% endfor %}.{% endif %}</p>
+    {% endif %}
+    <div class="dos">
+    {% for grupo in (('activo_no_corriente', 'activo_corriente'), ('patrimonio', 'pasivo_no_corriente', 'pasivo_corriente')) %}
+    <div class="tabla"><table>
+      {% for clave in grupo %}{% set masa = balance.masas[clave] %}
+      <tr><th>{{ masa.nombre }}</th><th class="num">{{ masa.total | euros }}</th></tr>
+      {% for e in masa.epigrafes %}
+      <tr><td><details><summary>{{ e.nombre }}</summary>
+            {% for c in e.cuentas %}<div class="fila-pend sub"><span>{{ c.cuenta }} · {{ c.nombre }}</span><span>{{ c.importe | euros }}</span></div>{% endfor %}
+          </details></td>
+        <td class="num {{ 'sale' if e.importe < 0 }}">{{ e.importe | euros }}</td></tr>
+      {% else %}<tr><td class="sub" colspan="2">Nada.</td></tr>{% endfor %}
+      {% endfor %}
+      <tr><th>{{ 'Total activo' if loop.first else 'Total patrimonio y pasivo' }}</th>
+        <th class="num">{{ (balance.activo if loop.first else balance.patrimonio_pasivo) | euros }}</th></tr>
+    </table></div>
+    {% endfor %}
+    </div>
+  </div>

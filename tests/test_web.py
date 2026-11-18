@@ -50,7 +50,7 @@ def _get_seguro(c, url):
 def test_todas_las_pantallas(cliente):
     c, con = cliente
     _get = _get_seguro
-    for url in ["/", "/terceros", "/personas", "/personas?anio=2027", "/expedientes", "/contabilidad", "/presupuestos",
+    for url in ["/", "/terceros", "/personas", "/personas?anio=2027", "/expedientes", "/contabilidad", "/contabilidad?anio=2025", "/presupuestos",
                 "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/calibracion", "/estudio", "/costes-obras", "/contabilidad/diario",
                 "/contabilidad/internacional", "/contabilidad/bancos", "/contabilidad/bancos?estado=",
                 "/contabilidad/iva?libro=recibidas", "/contabilidad/modelos", "/contabilidad/modelos/303/2026/2T",
