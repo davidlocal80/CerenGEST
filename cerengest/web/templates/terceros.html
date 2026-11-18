@@ -29,18 +29,21 @@
   </form>
 </details>
 
+<p class="fila">
+  {% for k, t in (('activos', 'Clientes activos'), ('clientes', 'Todos los clientes'), ('proveedores', 'Proveedores'), ('todos', 'Todos')) %}
+  <a href="{{ url_for('terceros', tipo=k, anio=anio) }}" class="{{ 'etiqueta encargo' if tipo == k else 'etiqueta' }}">{{ t }}</a>{% endfor %}
+</p>
 <form class="fila" method="get" action="{{ url_for('terceros') }}" style="margin-bottom:12px">
+  <input type="hidden" name="tipo" value="{{ tipo }}">
   <label>Buscar<input name="q" value="{{ q }}" placeholder="nombre, NIF o código"></label>
-  <label>Tipo<select name="tipo">
-    <option value="">Todos</option>
-    <option value="clientes" {{ 'selected' if tipo == 'clientes' }}>Clientes</option>
-    <option value="proveedores" {{ 'selected' if tipo == 'proveedores' }}>Proveedores</option>
-  </select></label>
+  <label>Año<input name="anio" value="{{ anio }}" size="5" inputmode="numeric"></label>
   <button>Filtrar</button>
 </form>
+<p class="sub">Cliente activo: con algún encargo que en {{ anio }} estaba entre aceptado y terminado. Proveedor activo:
+  con operaciones en {{ anio }} o {{ anio - 1 }}, o con algo pendiente de pagar o cobrar.</p>
 
 <div class="tabla"><table>
-  <tr><th>Código</th><th>Nombre</th><th>NIF</th><th>Municipio</th><th>Teléfono</th><th>Tipo</th></tr>
+  <tr><th>Código</th><th>Nombre</th><th>NIF</th><th>Municipio</th><th>Teléfono</th><th>Tipo</th><th>En {{ anio }}</th></tr>
   {% for t in terceros %}
   <tr>
     <td>{{ t.codigo or "" }}</td>
@@ -48,9 +51,11 @@
     <td>{{ t.nif or "" }}</td><td>{{ t.municipio or "" }}</td><td>{{ t.telefono or "" }}</td>
     <td>{% if t.es_cliente %}<span class="etiqueta encargo">Cliente</span>{% endif %}
         {% if t.es_proveedor %}<span class="etiqueta">Proveedor</span>{% endif %}</td>
+    <td>{% set act = (t.id in activos_proveedores) if tipo == 'proveedores' else (t.id in activos_clientes or (t.es_proveedor and t.id in activos_proveedores)) %}
+      {% if act %}<span class="etiqueta terminado">activo</span>{% else %}<span class="sub">inactivo</span>{% endif %}</td>
   </tr>
   {% else %}
-  <tr><td colspan="6" class="sub">No hay resultados.</td></tr>
+  <tr><td colspan="7" class="sub">{{ 'Ningún cliente activo en ' ~ anio ~ '.' if tipo == 'activos' and not q else 'No hay resultados.' }}</td></tr>
   {% endfor %}
 </table></div>
 {% endblock %}

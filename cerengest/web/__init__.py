@@ -395,18 +395,28 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     @app.get("/terceros")
     def terceros():
         q = request.args.get("q", "").strip()
-        tipo = request.args.get("tipo", "")
+        # P7: por defecto, los clientes activos del año; al buscar, todos
+        tipo = request.args.get("tipo", "todos" if q else "activos")
+        try:
+            anio = int(request.args.get("anio") or date.today().year)
+        except ValueError:
+            abort(404)
+        activos = {t["id"] for t in ter.clientes_activos(con, anio)}
+        prov_activos = {t["id"] for t in ter.proveedores_activos(con, anio)}
         sql = "SELECT * FROM terceros WHERE baja = 0"
         params: list = []
         if q:
             sql += " AND (nombre LIKE ? OR codigo LIKE ? OR nif LIKE ?)"
             params += [f"%{q}%"] * 3
-        if tipo == "clientes":
+        if tipo in ("clientes", "activos"):
             sql += " AND es_cliente = 1"
         elif tipo == "proveedores":
             sql += " AND es_proveedor = 1"
         filas = con.execute(sql + " ORDER BY nombre COLLATE NOCASE", params).fetchall()
-        return render_template("terceros.html", terceros=filas, q=q, tipo=tipo)
+        if tipo == "activos":
+            filas = [t for t in filas if t["id"] in activos]
+        return render_template("terceros.html", terceros=filas, q=q, tipo=tipo, anio=anio,
+                               activos_clientes=activos, activos_proveedores=prov_activos)
 
     @app.get("/terceros/buscar")
     def terceros_buscar():

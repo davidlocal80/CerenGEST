@@ -1558,6 +1558,21 @@ UPDATE documentos_recibidos SET socio = (SELECT g.socio FROM gastos_vivienda g W
 """
 
 
+# P7: cuándo se aceptó el encargo y cuándo terminó (clientes activos de cada año). Los expedientes que ya existen:
+# el encargo, con la fecha de respuesta del presupuesto aceptado y, si no hay, la de alta (los archivados sin
+# presupuesto aceptado no se sabe si llegaron a encargo: se quedan sin fecha); el fin, con su última modificación.
+_M45 = """
+ALTER TABLE expedientes ADD COLUMN fecha_encargo TEXT;
+ALTER TABLE expedientes ADD COLUMN fecha_fin TEXT;
+UPDATE expedientes SET fecha_encargo = COALESCE(
+    (SELECT MAX(p.fecha_respuesta) FROM presupuestos p WHERE p.expediente_id = expedientes.id AND p.estado = 'aceptado'),
+    CASE WHEN estado IN ('encargo', 'terminado') THEN fecha_alta END)
+ WHERE estado IN ('encargo', 'terminado', 'archivado');
+UPDATE expedientes SET fecha_fin = substr(modificado, 1, 10)
+ WHERE estado IN ('terminado', 'archivado') AND fecha_encargo IS NOT NULL;
+"""
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1604,6 +1619,7 @@ MIGRACIONES = [
     (_M42, None),
     ("", _semillas_m43),
     (_M44, None),
+    (_M45, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

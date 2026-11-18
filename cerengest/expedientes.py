@@ -66,14 +66,24 @@ def cambiar_categoria(con, id_expediente: str, categoria: str | None) -> None:
                     (categoria, ahora(), id_expediente))
 
 
-def cambiar_estado(con, id_expediente: str, estado: str) -> None:
+def cambiar_estado(con, id_expediente: str, estado: str, fecha: str | None = None) -> None:
+    """Cambia el estado. P7: anota cuándo se aceptó el encargo y cuándo terminó (para saber qué clientes están
+    activos cada año): la fecha de encargo se pone la primera vez que pasa a «encargo»; la de fin, al terminarlo o
+    archivarlo, y se quita si vuelve a «encargo»."""
     if estado not in ESTADOS:
         raise DatoInvalido(f"Estado no válido: {estado}.")
+    fecha = fecha or date.today().isoformat()
     with transaccion(con):
         con.execute(
             "UPDATE expedientes SET estado = ?, modificado = ? WHERE id = ?",
             (estado, ahora(), id_expediente),
         )
+        if estado == "encargo":
+            con.execute("UPDATE expedientes SET fecha_encargo = COALESCE(fecha_encargo, ?), fecha_fin = NULL"
+                        " WHERE id = ?", (fecha, id_expediente))
+        elif estado in ("terminado", "archivado"):
+            con.execute("UPDATE expedientes SET fecha_fin = COALESCE(fecha_fin, ?) WHERE id = ?"
+                        " AND fecha_encargo IS NOT NULL", (fecha, id_expediente))
 
 
 

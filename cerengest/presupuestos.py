@@ -126,8 +126,9 @@ def aceptar(con, id_presupuesto: str, fecha: str | None = None) -> None:
             "UPDATE presupuestos SET estado = 'sustituido', modificado = ? WHERE expediente_id = ? AND id <> ?"
             " AND estado IN ('borrador', 'enviado')", (ahora(), p["expediente_id"], id_presupuesto))
         con.execute(
-            "UPDATE expedientes SET estado = 'encargo', importe_cent = ?, modificado = ? WHERE id = ?",
-            (p["total_cent"], ahora(), p["expediente_id"]))
+            "UPDATE expedientes SET estado = 'encargo', importe_cent = ?, fecha_encargo = COALESCE(fecha_encargo, ?),"
+            " fecha_fin = NULL, modificado = ? WHERE id = ?",
+            (p["total_cent"], fecha, ahora(), p["expediente_id"]))
         # Hitos: los anteriores pendientes se anulan; el último hito absorbe el redondeo.
         con.execute("UPDATE hitos_facturacion SET estado = 'anulado' WHERE expediente_id = ? AND estado = 'pendiente'",
                     (p["expediente_id"],))

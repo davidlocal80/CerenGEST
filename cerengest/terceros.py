@@ -195,3 +195,26 @@ def crear_cliente_si_no_existe(con, **datos) -> str:
             raise DatoInvalido(f"Ya existe «{existente['nombre']}» con el NIF {datos['nif']}: "
                                "búscalo en la lista en lugar de crearlo de nuevo.", "nif")
     return crear_tercero(con, es_cliente=1, **datos)
+
+
+# --- Clientes y proveedores activos (P7, tarea 5) --------------------------------------------------------------------
+
+def clientes_activos(con, anio: int) -> list:
+    """Clientes con algún expediente que en ese año estuvo entre aceptado (encargo) y terminado."""
+    return con.execute(
+        """SELECT * FROM terceros WHERE id IN (
+               SELECT cliente_id FROM expedientes WHERE cliente_id IS NOT NULL AND fecha_encargo IS NOT NULL
+               AND fecha_encargo <= ? AND (fecha_fin IS NULL OR fecha_fin >= ?))
+           ORDER BY nombre COLLATE NOCASE""", (f"{anio}-12-31", f"{anio}-01-01")).fetchall()
+
+
+def proveedores_activos(con, anio: int) -> list:
+    """Proveedores con alguna operación en ese año o en el anterior, o con saldo pendiente (en cualquier sentido)."""
+    return con.execute(
+        """SELECT * FROM terceros WHERE es_proveedor = 1 AND (
+               id IN (SELECT tercero_id FROM operaciones WHERE estado = 'activa' AND tercero_id IS NOT NULL
+                      AND substr(fecha, 1, 4) IN (?, ?))
+               OR id IN (SELECT tercero_id FROM apuntes WHERE tercero_id IS NOT NULL
+                         AND (cuenta LIKE '40%' OR cuenta LIKE '41%')
+                         GROUP BY tercero_id HAVING SUM(debe_cent - haber_cent) <> 0))
+           ORDER BY nombre COLLATE NOCASE""", (str(anio), str(anio - 1))).fetchall()
