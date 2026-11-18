@@ -343,3 +343,8 @@ Aplicación para móvil (P12). Sincronizar archivos de expediente (lo hace Dropb
 
 - Comprobar las firmas de un equipo ya conocido antes de descifrar sus líneas (hoy se descifra primero).
 - En «Códigos repetidos», mover también la carpeta de documentos del expediente renumerado.
+- Restaurar desde «Copias y claves» una copia hecha antes de cambiar la maestra, usando `claves_anteriores`.
+- Que un colaborador pueda tener abiertas dos solicitudes de acceso a la misma entidad desde un mismo equipo (hoy la
+  segunda sustituye a la primera).
+- Pantalla reducida de sincronización en el equipo del colaborador, con «Sincronizar ahora» (hoy tiene el punto de
+  la cabecera y la sincronización automática).

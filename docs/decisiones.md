@@ -1037,3 +1037,104 @@ libre es M40). Con esto se cumple el **hito B** (dos equipos de socios).
   Vincular con la carpeta de Dropbox; en el otro, pantalla de entidades → «Unirme a una entidad que ya existe» con la
   misma carpeta, el id y la clave de recuperación; crear algo en cada uno y ver que llega en menos de 5 minutos.
 
+## P6, parte B: equipos con acceso limitado (colaboradores) (18/11/2026)
+
+Rama `p06b-colaboradores` (desde `p06a-sincronizacion`). Esquema **M40** (la siguiente libre es M41). Con esto se
+cumple el **hito C** (un colaborador externo en su propio equipo). Commits: motor (B1–B5 juntos, porque las piezas
+dependen unas de otras dentro de `sincronizar`), pantallas de B1 y B3, pantalla de B5.
+
+**Formato final.**
+- Carpeta de sincronización (socios): `<carpeta>/<entidad>/g<n>/<usuario>/<equipo>.cglog` (diario v2 de la parte
+  A), `g<n>/_fotos/` y, nuevo, `g<n>/_accesos/<destino>.<emisor>.cgacc` (paquetes con la maestra nueva tras una
+  rotación).
+- **Carpeta de intercambio** de cada colaborador (decisión de David del 17/11), **al lado** de la de sincronización
+  (Dropbox no deja compartir una carpeta dentro de otra compartida); su nombre va en la tabla `intercambios`:
+  - `<intercambio>/<entidad>/_solicitudes/<usuario>-<equipo>.json`: claves públicas del equipo que pide acceso;
+  - `<intercambio>/<entidad>/g<n>/_accesos/<equipo>.<emisor>.cgacc`: su paquete de acceso;
+  - `<intercambio>/<entidad>/g<n>/<usuario>/<equipo>.cglog`: el diario del colaborador (lo leen los socios);
+  - `<intercambio>/<entidad>/g<n>/<socio>/<equipo socio>.cglog`: lo que cada equipo de socio le reenvía.
+- **Paquete** (`sync_paquetes.py`): JSON con el contenido cifrado para la clave de recepción X25519 del destino
+  (X25519 efímera + HKDF-SHA256 + AES-256-GCM, datos asociados entidad|emisor|destino) y firma Ed25519 del emisor
+  sobre todo el sobre. Para un equipo limitado lleva solo: claves de sus compartimentos (todas sus épocas), sus
+  permisos y expedientes, los datos comunes (categorías y tipos de encargo, campos de la ficha, fases, actividades,
+  personas del estudio **sin coste hora**, nombres de usuarios sin correo ni contraseñas salvo la suya, nombre de la
+  entidad) y las claves públicas de los equipos de socio. Nunca la maestra ni claves `admin` o `mod:` de
+  contabilidad, clientes, configuración, impuestos o personal. Se rehace cuando cambia su contenido (huella local en
+  `sync_paquetes`). El destino usa el más reciente por su sello HLC con firma válida de un equipo de socio conocido.
+- **Reenvío** (`sync_reenvio.py`): las líneas de un diario no se pueden copiar sueltas a otro archivo (van
+  encadenadas y atadas a él), así que cada equipo de socio escribe un diario propio en cada carpeta de intercambio
+  **sacado del estado**: cada fila de los compartimentos del colaborador que ha cambiado aquí (por orden de llegada,
+  `sync_versiones.orden`, M40) sale con el sello de cada campo, y el colaborador aplica «gana el más reciente» como
+  los demás. Un compartimento recién dado se reenvía entero. Esas líneas llevan el canal `a:<usuario>` en los datos
+  asociados (`sync_diario`), para que no puedan pasar de un archivo a otro.
+- **Código de comprobación**: 8 cifras del SHA-256 de las claves públicas. Va en los dos sentidos: el socio teclea el
+  del equipo que pide acceso (si no coincide, no se aprueba); el colaborador teclea el del equipo del socio antes de
+  crear su copia (el primer paquete se acepta así; los siguientes solo si los firma un equipo de socio ya conocido).
+
+**Decisiones tomadas.**
+- **B1.** Un socio no entra por solicitud: los equipos de socio se unen con la clave de recuperación (A4). Al
+  aprobar, el equipo debe ser del usuario dueño de la carpeta de intercambio donde está la solicitud. Pantallas:
+  entidades → «Pedir acceso a una entidad» (y «Crear mi copia» cuando llega el paquete); Usuarios → Equipos
+  (solicitudes, aprobar con el código, código de este equipo, equipos con «Dar de baja», carpeta de intercambio de
+  cada usuario limitado). Los equipos de socio estrenan clave de recepción en su primera sincronización.
+- **B2.** Compartimentos de un usuario limitado: `exp:<id>:<módulo>` de cada expediente que ve (asignados, o todos
+  si su alcance es «todos», como los empleados) y cada módulo con nivel ≥ 1 que tenga tablas por expediente, más
+  `mod:horas` si tiene horas. Al aprobar o rehacer un paquete se anuncian en `compartimento_epocas` (para que los
+  demás socios puedan leer lo que escriba).
+- **B3.** `entidad.crear_copia_limitada`: mismo esquema y datos iniciales, clave local, sin maestra
+  (`metadatos.acceso_limitado`, propio del equipo). Copias diarias con la clave local. `expediente_contactos` (M40,
+  módulo expedientes) lo mantienen los equipos de socio a partir de promotores, representantes y técnicos, con ids
+  fijos (todos llegan al mismo resultado); en la ficha lo ve quien no tiene clientes. Las bolsas y el plan de cuentas
+  de partida están en la copia (son datos iniciales del esquema), sin movimientos.
+- **B4.** Lo que escribe un equipo limitado se valida en cada equipo de socio con los permisos **del momento del
+  evento** (`accesos_periodos`, M40: una foto de los permisos de cada usuario con «desde» y «hasta», al milisegundo,
+  anotada por `usuarios` en cada cambio). Se exige: equipo activo, nivel 2 en el módulo, expediente asignado, y que la
+  fila (como está y como quedaría) sea del compartimento de la clave. **Cambio respecto a la parte A, aprobado por
+  David el 18/11:** si falla una de estas reglas se descarta **solo ese cambio** con aviso (clase `acceso`) y el
+  archivo sigue avanzando; si falla la cadena, la firma o el descifrado, se para el archivo como en la parte A (si no,
+  un cambio indebido bloquearía para siempre al colaborador).
+- **B5.** Quitar un expediente o un módulo, o desactivar a un usuario limitado o dar de baja su equipo, sube la época
+  de los compartimentos que pierde. Un socio que deja de serlo no sube épocas: tenía la maestra, lo que protege es la
+  rotación. **Rotación** (Copias y claves → «Preparar una clave nueva», con la contraseña del socio): enseña la clave
+  de recuperación nueva y exige teclear su último grupo; entonces sincroniza lo pendiente, escribe un paquete con la
+  maestra nueva para cada equipo de socio activo (en `g<n>/_accesos/`), guarda la maestra anterior en
+  `claves_anteriores` (admin), pasa a `g<n+1>`, vuelve a subir todo y hace foto. Los demás equipos de socio, al
+  sincronizar, envían y leen lo último de la generación vieja y pasan a la nueva; los colaboradores reciben su paquete
+  en la generación nueva. El hilo de sincronización lee la maestra del almacén en cada vuelta. Tras rotar, hay que
+  cerrar y volver a abrir la entidad en ese equipo para que las copias usen la clave nueva.
+- **B6.** El módulo `obra` aún no tiene tablas (P9): en las pruebas, lo que edita la colaboradora son sus horas.
+
+**Qué protege.**
+- Un colaborador, con todo el contenido de la carpeta de sincronización y de la suya, y su almacén de claves, no
+  descifra ninguna línea que no sea de sus compartimentos (probado línea a línea).
+- Nada de lo que escriba fuera de lo suyo llega a aplicarse en los equipos de socio: otro expediente, otro módulo,
+  contabilidad, un expediente que ya no tiene o desde un equipo dado de baja. Si escribe a nombre de otro usuario o
+  de otro equipo, se para el archivo entero.
+- Lo que se escribe después de quitarle un acceso va con claves de época nueva que no recibe.
+- Quien controle la cuenta de Dropbox puede borrar, retrasar o dejar de entregar archivos, pero no leerlos, ni
+  falsificarlos, ni cambiarlos de sitio sin que se note (firmas, cadena, canal y datos asociados). Una solicitud
+  falsa no pasa la comprobación del código por teléfono; un paquete falso no lo firma ningún equipo de socio conocido.
+- Un socio dado de baja no recibe la maestra nueva ni puede leer la generación nueva.
+
+**Qué no protege.**
+- Quien tuvo acceso conserva lo que ya leyó (en su base y en las líneas que ya tenía); no se puede «desleer».
+- El sello de tiempo de un evento lo pone el equipo que lo escribe: un programa manipulado podría fechar un cambio
+  antes de que le quitaran el acceso, y se aceptaría si entonces lo tenía.
+- Si un cambio del colaborador se rechaza, en su equipo sigue estando (su copia queda distinta en ese dato hasta
+  que otro cambio lo pise); el socio ve el aviso.
+- El primer paquete se acepta tras la comprobación del código por teléfono; si la persona no la hace y alguien con
+  acceso a su carpeta de intercambio pusiera un paquete falso, recibiría datos falsos (no obtendría nada del estudio).
+- Una fila que cambia de expediente no se borra del equipo del colaborador que deja de tenerla (deja de recibir sus
+  cambios). Los archivos de los expedientes (planos, fotos) no van por aquí: se comparten por Dropbox a mano.
+- Restaurar una copia hecha antes de una rotación: la maestra anterior está en `claves_anteriores`, pero la pantalla
+  de copias aún no la usa (en «Ideas para después»).
+
+- Pruebas: nuevas `test_sync_colaboradores` (solicitud y códigos que no coinciden, lo que ve C, C no descifra nada
+  ajeno, lo de C llega a A y B, rechazos en A y B, evento a nombre de otro usuario, quitar y asignar expediente, baja
+  del equipo, rotación con tres equipos y sin el socio dado de baja, periodos de acceso, migración M40) y
+  `test_sync_colaboradores_web` (Usuarios → Equipos, pedir acceso y crear la copia desde la pantalla de entidades,
+  todas las pantallas de la colaboradora sobre su copia, rotación desde Copias y claves). Vistas en el navegador con
+  una demo de socio y colaborador: Usuarios → Equipos y la copia del colaborador (solo su expediente, contactos).
+- **No verificado:** dos o tres PC de verdad con Dropbox de verdad y carpetas compartidas; el almacén de Windows real
+  (las pruebas usan uno en memoria); la demostración con tres carpetas en un mismo PC (socio, socio y colaborador)
+  queda para hacerla con David.
