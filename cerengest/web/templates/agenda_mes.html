@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_agenda_evento.html" import evento, leyenda %}
+{% block titulo %}Agenda · {{ MESES[mes.month - 1] }} {{ mes.year }}{% endblock %}
+{% block contenido %}
+<h1>Agenda · {{ MESES[mes.month - 1] | capitalize }} de {{ mes.year }}</h1>
+{% include "_agenda_cabecera.html" %}
+<div class="tabla"><table class="agenda-mes">
+  <tr>{% for d in DIAS %}<th>{{ d | capitalize }}</th>{% endfor %}</tr>
+  {% for semana, ausentes in semanas %}
+  {% if ausentes %}<tr class="ausentes"><td colspan="7">Ausentes esta semana: {{ ausentes | join(' · ') }}</td></tr>{% endif %}
+  <tr>
+    {% for d in semana %}{% set clave = d.isoformat() %}{% set evs = dias[clave] | rejectattr('clase', 'equalto', 'ausencia') | list %}
+    {% set festivo = dias[clave] | selectattr('clase', 'equalto', 'festivo') | list %}
+    <td class="{{ 'otro-mes' if d.month != mes.month }}{{ ' festivo' if festivo }}{{ ' finde' if d.weekday() >= 5 }}{{ ' hoy' if d == hoy }}">
+      <a class="num-dia" href="{{ url_for('agenda_pantalla', vista='dia', fecha=clave) }}" aria-label="{{ dia_largo(d) }}">{{ d.day }}</a>
+      {% for ev in evs[:4] %}{{ evento(ev, corto=True, dia=clave) }}{% endfor %}
+      {% if evs | length > 4 %}<a class="mas" href="{{ url_for('agenda_pantalla', vista='dia', fecha=clave) }}">+{{ evs | length - 4 }} más</a>{% endif %}
+    </td>{% endfor %}
+  </tr>
+  {% endfor %}
+</table></div>
+{{ leyenda() }}
+{% if sin_fecha %}
+<details class="panel"><summary>Hitos de facturación sin fecha prevista ({{ sin_fecha | length }})</summary>
+  <ul>{% for h in sin_fecha %}<li><a href="{{ url_for('expediente', id_expediente=h.expediente_id, bloque='presupuestos') }}">{{ h.codigo }}</a> · {{ h.nombre }} ({{ h.importe_cent | euros }})</li>{% endfor %}</ul>
+</details>
+{% endif %}
+{% endblock %}

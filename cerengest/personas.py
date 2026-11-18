@@ -224,6 +224,17 @@ def anadir_ausencia(con, persona_id: str, desde: str, hasta: str, motivo: str, n
     return id_a
 
 
+def cambiar_ausencia(con, id_ausencia: str, desde: str, hasta: str) -> None:
+    """P17: cambia las fechas de una ausencia (desde la agenda)."""
+    if not con.execute("SELECT 1 FROM ausencias WHERE id = ?", (id_ausencia or "",)).fetchone():
+        raise DatoInvalido("Esa ausencia no existe.")
+    desde, hasta = _fecha(desde, "desde"), _fecha(hasta or desde, "hasta")
+    if hasta < desde:
+        raise DatoInvalido("La fecha final es anterior a la inicial.", campo="hasta")
+    with transaccion(con):
+        con.execute("UPDATE ausencias SET desde = ?, hasta = ? WHERE id = ?", (desde, hasta, id_ausencia))
+
+
 def quitar_ausencia(con, id_ausencia: str) -> None:
     with transaccion(con):
         con.execute("DELETE FROM ausencias WHERE id = ?", (id_ausencia,))

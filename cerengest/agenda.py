@@ -76,8 +76,9 @@ class Evento:
 
     @property
     def clave(self) -> str:
-        """Identificador estable de esta aparición (para el archivo de calendario)."""
-        return f"{self.origen}-{self.origen_id}-{self.ocurrencia or self.fecha}"
+        """Identificador estable de esta aparición (archivo de calendario): no cambia al mover la fecha, así al
+        volver a importar se sustituye en lugar de duplicarse. Una repetición lleva la fecha que tocaba."""
+        return f"{self.origen}-{self.origen_id}" + (f"-{self.ocurrencia}" if self.ocurrencia else "")
 
 
 @dataclass
@@ -571,3 +572,43 @@ def guardar_nota_dia(con, usuario: str, fecha: str, texto: str) -> None:
             con.execute("INSERT INTO agenda_notas_dia (usuario_id, fecha, texto, modificado) VALUES (?, ?, ?, ?)"
                         " ON CONFLICT (usuario_id, fecha) DO UPDATE SET texto = excluded.texto,"
                         " modificado = excluded.modificado WHERE texto <> excluded.texto", (usuario, dia, texto, ahora()))
+
+
+# --- Avisos (Inicio) -----------------------------------------------------------------------------------
+
+@dataclass
+class Avisos:
+    hoy: list[Evento] = field(default_factory=list)
+    atrasados: list[Evento] = field(default_factory=list)
+    previos: list[Evento] = field(default_factory=list)     # entran en su aviso previo
+    textos: list[str] = field(default_factory=list)         # entregas en semanas de ausencia del responsable
+
+    def __bool__(self) -> bool:
+        return bool(self.hoy or self.atrasados or self.previos or self.textos)
+
+
+def avisos(con, hoy: date, usuario: str | None) -> Avisos:
+    """Lo de hoy, lo atrasado sin marcar (60 días), lo que entra en su aviso previo y las entregas que caen en una
+    semana en que su responsable está ausente. Solo «lo mío». Son avisos: nada se bloquea."""
+    ctx = contexto(con, usuario, hoy)
+    mio = {"solo_mio": True}
+    a = Avisos()
+    a.hoy = [ev for ev in eventos(con, hoy, hoy, usuario, mio, ctx=ctx) if ev.clase not in ("festivo",)
+             and ev.estado != "hecha"]
+    a.atrasados = [ev for ev in eventos(con, hoy - timedelta(days=60), hoy - timedelta(days=1), usuario, mio, ctx=ctx)
+                   if ev.atrasado]
+    a.previos = [ev for ev in eventos(con, hoy + timedelta(days=1), hoy + timedelta(days=365), usuario, mio, ctx=ctx)
+                 if ev.origen == "anotacion" and ev.aviso_dias and ev.estado == "pendiente"
+                 and date.fromisoformat(ev.fecha) - timedelta(days=ev.aviso_dias) <= hoy]
+    if ctx.puede("expedientes"):
+        nombres = dict(con.execute("SELECT id, nombre FROM personas_equipo"))
+        for ev in _entregas(con, hoy, hoy + timedelta(days=60), ctx):
+            if not ev.personas or not _es_mio(ev, ctx) and not ctx.socio:
+                continue
+            d = date.fromisoformat(ev.fecha)
+            lunes, viernes = d - timedelta(days=d.weekday()), d - timedelta(days=d.weekday()) + timedelta(days=4)
+            if con.execute("SELECT 1 FROM ausencias WHERE persona_id = ? AND desde <= ? AND hasta >= ?",
+                           (ev.personas[0], _iso(viernes), _iso(lunes))).fetchone():
+                a.textos.append(f"La entrega de {ev.codigo} ({d.strftime('%d/%m/%Y')}) cae en una semana en que "
+                                f"{nombres.get(ev.personas[0], 'su responsable')} está ausente.")
+    return a

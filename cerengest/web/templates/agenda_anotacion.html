@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_buscador.html" import buscador_tercero %}
+{% block titulo %}{{ a.titulo if a else 'Añadir a la agenda' }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('agenda_pantalla', vista='dia', fecha=ocurrencia or datos.fecha) }}">← Agenda</a></p>
+<h1>{% if a %}{{ a.titulo }}{% else %}Añadir a la agenda{% endif %}</h1>
+{% if a %}<p class="sub">{{ CLASES_AGENDA[a.clase][0] }} · {{ ESTADOS_AGENDA[a.estado] }} · la apuntó {{ creador }}
+  {% if a.repeticion %} · {{ REPETICIONES[a.repeticion] | lower }}{% if a.repite_hasta %} hasta el {{ a.repite_hasta | fecha }}{% endif %}{% endif %}</p>{% endif %}
+
+<form class="panel" method="post" action="{{ url_for('agenda_anotacion_guardar', id_evento=a.id) if a else url_for('agenda_anotacion_crear') }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <input type="hidden" name="vuelta" value="{{ vuelta }}">
+  <div class="campos">
+    <label class="ancho">Qué<input name="titulo" value="{{ datos.titulo or '' }}" required autofocus placeholder="Reunión con el cliente, llamar al aparejador…"></label>
+    <label>Fecha<input type="date" name="fecha" value="{{ datos.fecha or '' }}" required></label>
+    <label>Hora (vacía = todo el día)<input type="time" name="hora_inicio" value="{{ datos.hora_inicio or '' }}"></label>
+    <label>Expediente<select name="expediente_id"><option value="">—</option>
+      {% for e in expedientes %}<option value="{{ e.id }}" {{ 'selected' if e.id == datos.expediente_id }}>{{ e.codigo }} {{ e.titulo }}</option>{% endfor %}
+      {% if datos.expediente_id and not (expedientes | selectattr('id', 'equalto', datos.expediente_id) | list) %}<option value="{{ datos.expediente_id }}" selected>(el de la anotación)</option>{% endif %}
+    </select></label>
+    <label>Clase<select name="clase">
+      {% for c in CLASES_PROPIAS %}<option value="{{ c }}" {{ 'selected' if c == datos.clase }}>{{ CLASES_AGENDA[c][0] }}</option>{% endfor %}</select></label>
+  </div>
+  <details {{ 'open' if a }}>
+    <summary>Más datos (hora de fin, lugar, con quién, participantes, repetición, aviso, quién la ve)</summary>
+    <div class="campos">
+      <label>Hora de fin<input type="time" name="hora_fin" value="{{ datos.hora_fin or '' }}"></label>
+      <label>Hasta el día (si dura varios)<input type="date" name="fecha_fin" value="{{ datos.fecha_fin or '' }}"></label>
+      <label>Lugar<input name="lugar" value="{{ datos.lugar or '' }}"></label>
+      <label>Con quién<input name="con_quien" value="{{ datos.con_quien or '' }}" placeholder="texto libre"></label>
+      {% if puede('clientes', 1) %}<label>Cliente o proveedor de la lista{{ buscador_tercero('tercero_id', datos.tercero_id or '', '') }}</label>{% endif %}
+      <label class="ancho">Nota<textarea name="nota" rows="3">{{ datos.nota or '' }}</textarea></label>
+      <fieldset class="ancho"><legend>Personas del estudio que participan</legend>
+        {% for g in gente if g.activo or g.id in participantes %}<label class="check"><input type="checkbox" name="participantes" value="{{ g.id }}" {{ 'checked' if g.id in participantes }}> {{ g.nombre }}</label>{% endfor %}
+      </fieldset>
+      <label>Se repite<select name="repeticion">
+        {% for k, v in REPETICIONES.items() %}<option value="{{ k }}" {{ 'selected' if k == (datos.repeticion or '') }}>{{ v }}</option>{% endfor %}</select></label>
+      <label>Repetir hasta<input type="date" name="repite_hasta" value="{{ datos.repite_hasta or '' }}"></label>
+      <label>Avisar antes (días)<input type="number" name="aviso_dias" min="0" max="365" value="{{ datos.aviso_dias or 0 }}"></label>
+      <label>Quién la ve<select name="visibilidad">
+        {% for k, v in VISIBILIDADES.items() %}<option value="{{ k }}" {{ 'selected' if k == datos.visibilidad }}>{{ v }}</option>{% endfor %}</select></label>
+    </div>
+    <p class="sub">«Solo yo» y «participantes» deciden quién la ve en CerenGEST. Viajan cifradas con la clave de la agenda,
+      así que el equipo de otra persona con agenda las tiene, aunque no se le enseñan. Con expediente, solo la ve quien
+      puede ver ese expediente.</p>
+  </details>
+  {% if puede_cambiar %}<button type="submit" class="primario" name="accion" value="guardar">Guardar</button>{% endif %}
+</form>
+
+{% if a and puede_cambiar %}
+<div class="panel">
+  <h2>Estado</h2>
+  {% if a.estado == 'pendiente' %}
+  <form class="fila" method="post" action="{{ url_for('agenda_anotacion_guardar', id_evento=a.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    {% if a.expediente_id %}<label class="check"><input type="checkbox" name="pasar_al_bloc" value="1" {{ 'checked' if a.clase in ('reunion', 'llamada', 'visita') }}> Pasar la nota al bloc de notas del expediente</label>{% endif %}
+    <button type="submit" name="accion" value="hecha">Marcar hecha</button>
+  </form>
+  <form class="fila" method="post" action="{{ url_for('agenda_anotacion_guardar', id_evento=a.id) }}" data-confirmar="¿Anular esta anotación? No se borra: queda en el historial.">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <button type="submit" name="accion" value="anular" class="enlace">Anular{% if a.repeticion %} todas las veces{% endif %}</button>
+  </form>
+  {% else %}
+  <form class="fila" method="post" action="{{ url_for('agenda_anotacion_guardar', id_evento=a.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <button type="submit" name="accion" value="reabrir">Volver a pendiente</button>
+  </form>
+  {% endif %}
+</div>
+{% if a.repeticion and ocurrencia %}
+<div class="panel">
+  <h2>Solo la del {{ ocurrencia | fecha }}</h2>
+  {% if excepcion and excepcion.anulada %}<p class="sub">Esa vez está anulada.</p>{% endif %}
+  <form class="fila" method="post" action="{{ url_for('agenda_anotacion_guardar', id_evento=a.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="ocurrencia" value="{{ ocurrencia }}">
+    <label>Nueva fecha<input type="date" name="nueva_fecha" value="{{ excepcion.nueva_fecha if excepcion and excepcion.nueva_fecha else ocurrencia }}"></label>
+    <label>Hora<input type="time" name="nueva_hora_inicio" value="{{ excepcion.nueva_hora_inicio if excepcion and excepcion.nueva_hora_inicio else (a.hora_inicio or '') }}"></label>
+    <label>Hora de fin<input type="time" name="nueva_hora_fin" value="{{ excepcion.nueva_hora_fin if excepcion and excepcion.nueva_hora_fin else (a.hora_fin or '') }}"></label>
+    <label>Nota de esa vez<input name="nota_vez" value="{{ excepcion.nota if excepcion and excepcion.nota else '' }}"></label>
+    <button type="submit" name="accion" value="cambiar_una_vez">Cambiar solo esta vez</button>
+    <button type="submit" name="accion" value="anular_una_vez" class="enlace">Anular solo esta vez</button>
+  </form>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

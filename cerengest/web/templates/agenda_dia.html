@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_agenda_evento.html" import evento, leyenda %}
+{% block titulo %}Dietario · {{ ref.isoformat() | fecha }}{% endblock %}
+{% block contenido %}
+<h1>{{ dia_largo(ref) | capitalize }}</h1>
+{% include "_agenda_cabecera.html" %}
+<div class="dos">
+  <section class="panel">
+    <h2>Previsto</h2>
+    {% if d.previsto %}
+    <ul class="lista-agenda">
+      {% for ev in d.previsto %}
+      <li>{{ evento(ev, dia=d.fecha) }}
+        {% if ev.fecha_fin %}<span class="sub-ev">· del {{ ev.fecha | fecha }} al {{ ev.fecha_fin | fecha }}</span>{% endif %}
+        {% if ev.lugar %}<span class="sub-ev">· {{ ev.lugar }}</span>{% endif %}
+        {% if ev.detalle %}<div class="sub-ev">{{ ev.detalle }}</div>{% endif %}
+        {% if ev.editable and ev.origen in ('entrega', 'visita_encargo', 'hito', 'ausencia') %}
+        {% include "_agenda_cambiar_fecha.html" %}
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="sub">Nada previsto.</p>{% endif %}
+    {% if puede_editar %}<p><a href="{{ url_for('agenda_anotacion_nueva', fecha=d.fecha) }}">+ Añadir a la agenda este día</a></p>{% endif %}
+  </section>
+  <section class="panel">
+    <h2>Hecho</h2>
+    <p class="sub">Lo que quedó anotado en CerenGEST este día.</p>
+    {% if d.hecho %}
+    <ul class="lista-agenda">
+      {% for h in d.hecho %}<li>{% if h.hora %}<span class="sub-ev">{{ h.hora }}</span> {% endif %}{% if h.destino %}<a href="{{ url_for(h.destino[0], **h.destino[1]) }}">{{ h.texto }}</a>{% else %}{{ h.texto }}{% endif %}</li>{% endfor %}
+    </ul>
+    {% else %}<p class="sub">Nada anotado.</p>{% endif %}
+  </section>
+</div>
+{% if puede_editar and (persona_propia or es_socio) %}
+<details class="panel no-imprimir">
+  <summary>Apuntar vacaciones o una ausencia</summary>
+  <form class="fila" method="post" action="{{ url_for('agenda_ausencia') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    {% if es_socio %}<label>Persona<select name="persona_id">
+      {% for g in gente if g.activo %}<option value="{{ g.id }}" {{ 'selected' if g.id == persona_propia }}>{{ g.nombre }}</option>{% endfor %}</select></label>
+    {% else %}<input type="hidden" name="persona_id" value="{{ persona_propia }}">{% endif %}
+    <label>Desde<input type="date" name="desde" value="{{ d.fecha }}" required></label>
+    <label>Hasta<input type="date" name="hasta" value="{{ d.fecha }}"></label>
+    <label>Motivo<select name="motivo">{% for k, v in MOTIVOS_AUSENCIA.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <label>Nota<input name="nota"></label>
+    <button type="submit">Apuntar</button>
+  </form>
+  <p class="sub">Las ausencias reducen las horas de la planificación: si una entrega queda con retraso, se avisa al guardar.</p>
+</details>
+{% endif %}
+<section class="panel no-imprimir">
+  <h2>Nota del día</h2>
+  <form method="post" action="{{ url_for('agenda_nota_dia') }}">
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="fecha" value="{{ d.fecha }}">
+    <textarea name="texto" rows="4" style="width:100%" aria-label="Nota del día">{{ d.nota }}</textarea>
+    <p class="sub">Personal: solo la ves tú.</p>
+    <button type="submit">Guardar la nota</button>
+  </form>
+</section>
+{{ leyenda() }}
+{% endblock %}

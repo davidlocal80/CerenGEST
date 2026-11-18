@@ -37,6 +37,7 @@ MODULO_DE_PREFIJO = {
     "calibracion": "honorarios",
     "autopromocion": "honorarios",
     "planificacion": "horas",
+    "agenda": "agenda",
     # horas
     "horas": "horas",
     # documentos
@@ -143,6 +144,7 @@ _EXPEDIENTE_DE = {
     "id_parte": "SELECT expediente_id FROM partes_horas WHERE id = ?",
     "id_nota": "SELECT expediente_id FROM notas_expediente WHERE id = ?",
     "id_cuadro": "SELECT expediente_id FROM autopromocion WHERE id = ?",
+    "id_evento": "SELECT expediente_id FROM agenda_eventos WHERE id = ?",
     "id_adjunto": "SELECT n.expediente_id FROM notas_adjuntos a JOIN notas_expediente n ON n.id = a.nota_id"
                   " WHERE a.id = ?",
 }
@@ -159,7 +161,7 @@ def expedientes_citados(con, peticion) -> list[str | None]:
             fila = con.execute(_EXPEDIENTE_DE[arg], (valor,)).fetchone()
             if fila is None:
                 citados.append(None)
-            elif fila[0] is not None or arg != "id_parte":   # un parte de horas puede no ser de un expediente
+            elif fila[0] is not None or arg not in ("id_parte", "id_evento"):   # pueden no ser de un expediente
                 citados.append(fila[0])
     for origen in (peticion.args, peticion.form):
         for campo in _CAMPOS_EXPEDIENTE:

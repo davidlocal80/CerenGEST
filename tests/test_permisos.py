@@ -278,7 +278,7 @@ def cuatro(demo):
         "id_presupuesto": con.execute("SELECT id FROM presupuestos WHERE expediente_id = ?", (e1,)).fetchone()[0],
         "id_tercero": con.execute("SELECT id FROM terceros LIMIT 1").fetchone()[0],
         "id_op": (con.execute("SELECT id FROM operaciones LIMIT 1").fetchone() or ["x"])[0],
-        "id_doc": "x", "id_p": "x", "id_adjunto": "x", "modelo": "303", "anio": 2026, "periodo": "2T", "tipo": "gasto_factura",
+        "id_doc": "x", "id_p": "x", "id_adjunto": "x", "modelo": "303", "anio": 2026, "id_evento": "x", "periodo": "2T", "tipo": "gasto_factura",
     }
     return app, con, valores
 
@@ -319,6 +319,7 @@ POST_POR_MODULO = {
     "contabilidad": ("/contabilidad/asiento", {"fecha": "2026-01-02", "concepto": "x"}),
     "impuestos": ("/contabilidad/modelos/303/2026/2T", {"accion": "nada"}),
     "configuracion": ("/estudio", {}),
+    "agenda": ("/agenda/nota-del-dia", {"fecha": "2026-01-02", "texto": "Nota"}),
 }
 
 

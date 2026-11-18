@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_agenda_evento.html" import evento, leyenda %}
+{% block titulo %}Agenda · lista{% endblock %}
+{% block contenido %}
+<h1>Agenda · del {{ desde.isoformat() | fecha }} al {{ hasta.isoformat() | fecha }}</h1>
+{% include "_agenda_cabecera.html" %}
+<form class="fila no-imprimir" method="get" action="{{ url_for('agenda_pantalla') }}">
+  <input type="hidden" name="vista" value="lista">
+  <label>Desde<input type="date" name="desde" value="{{ desde.isoformat() }}"></label>
+  <label>Hasta<input type="date" name="hasta" value="{{ hasta.isoformat() }}"></label>
+  <button type="submit">Ver</button>
+  <a href="{{ url_for('agenda_pantalla', vista='lista') }}">Próximos 30 días</a>
+</form>
+{% if puede_exportar %}
+<form class="fila no-imprimir" method="post" action="{{ url_for('agenda_exportar') }}"
+      data-confirmar="El archivo de calendario sale sin el cifrado de CerenGEST: quien lo tenga podrá leerlo. ¿Seguir?">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Exportar desde<input type="date" name="desde" value="{{ hoy.isoformat() }}"></label>
+  <label>hasta<input type="date" name="hasta" value="{{ (hoy + plazo_ics).isoformat() }}"></label>
+  <button type="submit">Exportar a calendario (.ics)</button>
+  <span class="sub">Para Outlook o el móvil: sale lo que ves en la agenda (con tus filtros), sin el cifrado de CerenGEST.</span>
+</form>
+{% endif %}
+{% for d, evs in dias %}
+<h2 class="dia-lista">{{ dia_largo(d) | capitalize }}</h2>
+<ul class="lista-agenda">
+  {% for ev in evs %}<li>{{ evento(ev, dia=d.isoformat()) }}{% if ev.lugar %} <span class="sub-ev">· {{ ev.lugar }}</span>{% endif %}{% if ev.detalle %} <span class="sub-ev">· {{ ev.detalle }}</span>{% endif %}</li>{% endfor %}
+</ul>
+{% else %}
+<p class="sub">Nada en estas fechas.</p>
+{% endfor %}
+{{ leyenda() }}
+{% endblock %}

@@ -1,0 +1,30 @@
+{# Cabecera común de la agenda: vistas, navegación y filtros (se recuerdan por usuario). #}
+<div class="cabecera no-imprimir">
+  <div class="pestanas" role="tablist">
+    {% for v, nombre in VISTAS.items() %}<a href="{{ url_for('agenda_pantalla', vista=v, fecha=ref.isoformat()) }}" class="{{ 'activa' if vista == v }}" role="tab">{{ nombre }}</a>{% endfor %}
+  </div>
+  <div class="fila">
+    <a href="{{ url_for('agenda_pantalla', vista=vista, fecha=anterior.isoformat()) }}" aria-label="Anterior">← Anterior</a>
+    <a href="{{ url_for('agenda_pantalla', vista=vista) }}">Hoy</a>
+    <a href="{{ url_for('agenda_pantalla', vista=vista, fecha=siguiente.isoformat()) }}" aria-label="Siguiente">Siguiente →</a>
+    {% if puede_editar %}<a class="boton" href="{{ url_for('agenda_anotacion_nueva', fecha=ref.isoformat() if vista == 'dia' else hoy.isoformat()) }}">+ Añadir a la agenda</a>{% endif %}
+    {% if puede('impuestos', 1) %}<a href="{{ url_for('modelo_calendario', anio=ref.year) }}">Calendario de impuestos</a>{% endif %}
+  </div>
+</div>
+<details class="panel no-imprimir" {{ 'open' if filtros.persona or filtros.expediente or filtros.clases or filtros.solo_mio }}>
+  <summary>Filtros{% if filtros.persona or filtros.expediente or filtros.clases or filtros.solo_mio %} (activos){% endif %}</summary>
+  <form class="fila" method="post" action="{{ url_for('agenda_filtros') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <input type="hidden" name="vista" value="{{ vista }}"><input type="hidden" name="fecha" value="{{ ref.isoformat() }}">
+    <label>Persona<select name="persona"><option value="">Todas</option>
+      {% for g in gente if g.activo or g.id == filtros.persona %}<option value="{{ g.id }}" {{ 'selected' if g.id == filtros.persona }}>{{ g.nombre }}</option>{% endfor %}</select></label>
+    <label>Expediente<select name="expediente"><option value="">Todos</option>
+      {% for e in expedientes %}<option value="{{ e.id }}" {{ 'selected' if e.id == filtros.expediente }}>{{ e.codigo }} {{ e.titulo }}</option>{% endfor %}</select></label>
+    <label class="check"><input type="checkbox" name="solo_mio" value="1" {{ 'checked' if filtros.solo_mio }}> Solo lo mío</label>
+    <fieldset class="clases-agenda"><legend>Clases (ninguna marcada = todas)</legend>
+      {% for codigo, (nombre, letra) in CLASES_AGENDA.items() if codigo != 'festivo' %}
+      <label class="check"><input type="checkbox" name="clases" value="{{ codigo }}" {{ 'checked' if codigo in filtros.clases }}><span class="ev ev-{{ codigo }}"><span class="letra">{{ letra }}</span> {{ nombre }}</span></label>
+      {% endfor %}</fieldset>
+    <button type="submit">Aplicar</button>
+  </form>
+</details>

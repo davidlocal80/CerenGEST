@@ -185,3 +185,57 @@ table.superficies select[data-solo-rehabilitacion][hidden], table.superficies .c
 .punto-sync.bien { background: var(--ok); }
 .punto-sync.aviso { background: var(--aviso); }
 .punto-sync.mal { background: var(--error); }
+
+/* P17: agenda. Cada clase lleva su color y su letra (no depende solo del color). */
+.ev { display: block; font-size: 12px; line-height: 1.35; padding: 1px 4px; margin: 1px 0; border-radius: 4px;
+  border-left: 3px solid var(--borde); background: var(--lateral); color: var(--texto); overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.lista-agenda .ev, .leyenda-agenda .ev, .clases-agenda .ev, .aviso .ev { display: inline-block; white-space: normal; }
+.ev .letra { display: inline-block; min-width: 1.2em; text-align: center; font-weight: 700; }
+.ev.tachado { text-decoration: line-through; opacity: .7; }
+.ev.atrasado { outline: 2px solid var(--error); outline-offset: -2px; }
+.sub-ev { color: var(--suave); font-size: 12px; }
+.ev-reunion { border-left-color: #185fa5; } .ev-reunion .letra { color: #185fa5; }
+.ev-visita { border-left-color: #2f6b12; } .ev-visita .letra { color: #2f6b12; }
+.ev-llamada { border-left-color: #6d3fa3; } .ev-llamada .letra { color: #6d3fa3; }
+.ev-tarea { border-left-color: #0f766e; } .ev-tarea .letra { color: #0f766e; }
+.ev-recordatorio { border-left-color: #a16207; } .ev-recordatorio .letra { color: #a16207; }
+.ev-formacion { border-left-color: #4b5563; } .ev-formacion .letra { color: #4b5563; }
+.ev-otro { border-left-color: #6b6a65; }
+.ev-entrega { border-left-color: #a32d2d; } .ev-entrega .letra { color: #a32d2d; }
+.ev-fin_previsto { border-left-color: #c2410c; } .ev-fin_previsto .letra { color: #c2410c; }
+.ev-hito { border-left-color: #0e7490; } .ev-hito .letra { color: #0e7490; }
+.ev-presupuesto { border-left-color: #be185d; } .ev-presupuesto .letra { color: #be185d; }
+.ev-ausencia { border-left-color: #854f0b; background: var(--aviso-fondo); }
+.ev-festivo { border-left-color: #854f0b; background: var(--aviso-fondo); }
+.ev-impuesto { border-left-color: #1d4ed8; } .ev-impuesto .letra { color: #1d4ed8; }
+.ev-recurrente { border-left-color: #9a3412; }
+@media (prefers-color-scheme: dark) { .ev .letra { filter: brightness(1.6); } }
+.agenda-mes { table-layout: fixed; }
+.agenda-mes td { height: 92px; padding: 3px 4px; width: 14.28%; }
+.agenda-mes td.otro-mes { opacity: .55; }
+.agenda-mes td.finde { background: var(--lateral); }
+.agenda-mes td.festivo, .agenda-semana td.festivo { background: var(--aviso-fondo); }
+.agenda-mes td.hoy .num-dia { background: var(--acento); color: var(--panel); border-radius: 10px; padding: 0 6px; }
+.agenda-mes tr.ausentes td { height: auto; font-size: 12px; color: var(--aviso); background: var(--lateral); }
+.num-dia { font-size: 12px; font-weight: 600; color: var(--suave); }
+.mas { font-size: 11px; }
+.agenda-semana { table-layout: fixed; }
+.agenda-semana th:first-child { width: 64px; }
+.agenda-semana td { padding: 2px 3px; height: 30px; }
+.agenda-semana .finde { width: 9%; background: var(--lateral); }
+.agenda-semana th.hoy a { font-weight: 700; }
+.leyenda-agenda { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 10px; }
+.clases-agenda { display: flex; flex-wrap: wrap; gap: 4px 10px; border: 1px solid var(--borde); border-radius: 6px; }
+.lista-agenda { list-style: none; padding: 0; margin: 0; }
+.lista-agenda li { padding: 3px 0; border-bottom: 1px solid var(--borde); }
+.dia-lista { font-size: 15px; margin: 14px 0 4px; }
+.cambiar-fecha { margin: 4px 0 2px; }
+a.boton { border: 1px solid var(--borde); border-radius: 6px; padding: 4px 10px; background: var(--panel); }
+@media print {
+  .lateral, .no-imprimir, .avisos-arriba, .banda-prueba { display: none !important; }
+  .marco { display: block; }
+  .principal { padding: 0; max-width: none; }
+  .ev { border: 1px solid #999; white-space: normal; }
+  .agenda-mes td { height: auto; }
+}

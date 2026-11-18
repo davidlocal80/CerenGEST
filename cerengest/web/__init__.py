@@ -126,6 +126,7 @@ def opcion(texto) -> str:
 AREAS = [
     ("Gestión", [
         ("Inicio", "inicio", ("inicio",), ""),
+        ("Agenda", "agenda_pantalla", ("agenda",), ""),
         ("Expedientes", "expedientes", ("expediente", "pem_", "proforma", "documento"), ""),
         ("Presupuestos", "presupuestos", ("presupuesto",), ""),
         ("Clientes y proveedores", "terceros", ("tercero",), ""),
@@ -1088,6 +1089,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     copias_web.registrar(app, con, ejecutar, volver, clave=clave, carpeta_copias=carpeta_copias,
                          carpeta_copias2=carpeta_copias2, carpeta_exportaciones=carpeta_exportaciones,
                          sincronizador=sincronizador)
+    from . import agenda_web
+
+    agenda_web.registrar(app, con, ejecutar, volver, carpeta_exportaciones)
     from . import accesos_web
 
     accesos_web.registrar(app, con, ejecutar, volver)

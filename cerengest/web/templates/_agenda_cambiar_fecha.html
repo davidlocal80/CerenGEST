@@ -1,0 +1,14 @@
+{# Cambiar desde la agenda una fecha que vive en otro sitio: lo hace la función del origen, con su permiso. #}
+<form class="fila cambiar-fecha" method="post" action="{{ url_for('agenda_cambiar_fecha') }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <input type="hidden" name="origen" value="{{ ev.origen }}"><input type="hidden" name="origen_id" value="{{ ev.origen_id }}">
+  {% if ev.origen == 'ausencia' %}
+  <label>Desde<input type="date" name="fecha" value="{{ ev.fecha }}"></label>
+  <label>Hasta<input type="date" name="fecha_fin" value="{{ ev.ultimo_dia }}"></label>
+  <button type="submit">Cambiar</button>
+  <button type="submit" name="quitar" value="1" class="enlace" data-confirmar="¿Quitar esta ausencia?">Quitar</button>
+  {% else %}
+  <label>Cambiar la fecha<input type="date" name="fecha" value="{{ ev.fecha }}"></label>
+  <button type="submit">Cambiar</button>
+  {% endif %}
+</form>

@@ -77,6 +77,21 @@ def cambiar_estado(con, id_expediente: str, estado: str) -> None:
 
 
 
+def cambiar_visita(con, id_expediente: str, fecha: str | None) -> None:
+    """P17: fecha de la visita al encargo (vacía la quita)."""
+    if not con.execute("SELECT 1 FROM expedientes WHERE id = ?", (id_expediente,)).fetchone():
+        raise DatoInvalido("Ese expediente no existe.")
+    valor = (fecha or "").strip() or None
+    if valor:
+        try:
+            valor = date.fromisoformat(valor).isoformat()
+        except ValueError as exc:
+            raise DatoInvalido("Escribe una fecha válida.", campo="fecha") from exc
+    with transaccion(con):
+        con.execute("UPDATE expedientes SET fecha_visita = ?, modificado = ? WHERE id = ?",
+                    (valor, ahora(), id_expediente))
+
+
 def cambiar_planificacion(con, id_expediente: str, **datos) -> None:
     """Responsable, plazo y opciones de planificación del expediente (P3). Solo cambia lo que se pasa.
 

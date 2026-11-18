@@ -149,6 +149,26 @@ def editar(con, id_expediente: str, filas: list[dict]) -> list[str]:
     return avisos
 
 
+def cambiar_fecha(con, id_hito: str, fecha: str | None) -> None:
+    """P17: fecha prevista de un hito pendiente (vacía = sin fecha)."""
+    from .bd import ahora
+
+    h = con.execute("SELECT * FROM hitos_facturacion WHERE id = ?", (id_hito or "",)).fetchone()
+    if h is None:
+        raise DatoInvalido("Ese hito no existe.")
+    if h["estado"] != "pendiente":
+        raise DatoInvalido("Ese hito ya no está pendiente: su fecha no se cambia.")
+    valor = (fecha or "").strip() or None
+    if valor:
+        try:
+            valor = date.fromisoformat(valor).isoformat()
+        except ValueError as exc:
+            raise DatoInvalido("Escribe una fecha válida.", campo="fecha") from exc
+    with transaccion(con):
+        con.execute("UPDATE hitos_facturacion SET fecha_prevista = ? WHERE id = ?", (valor, id_hito))
+        con.execute("UPDATE expedientes SET modificado = ? WHERE id = ?", (ahora(), h["expediente_id"]))
+
+
 def proxima_entrega(con, id_expediente: str) -> str | None:
     """Fecha prevista del próximo hito pendiente que depende del estudio y lleva trabajo."""
     for h in con.execute("SELECT * FROM hitos_facturacion WHERE expediente_id = ? AND estado = 'pendiente'"

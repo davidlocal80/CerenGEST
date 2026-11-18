@@ -1,0 +1,14 @@
+{# Una línea de la agenda: letra y color de su clase, hora y título; lleva a su origen. #}
+{% macro evento(ev, corto=False, dia=None) %}
+{% set url = url_evento(ev) %}
+{% set clases = 'ev ev-' ~ ev.clase ~ (' tachado' if ev.tachado or ev.estado == 'hecha' else '') ~ (' atrasado' if ev.atrasado else '') %}
+{% set texto %}<span class="letra" title="{{ ev.nombre_clase }}">{{ ev.letra }}</span>{% if ev.hora_inicio and not corto %} {{ ev.hora_inicio }}{% if ev.hora_fin %}–{{ ev.hora_fin }}{% endif %}{% elif ev.hora_inicio %} {{ ev.hora_inicio }}{% endif %} {{ ev.titulo }}{% if ev.atrasado %} <span class="sub-ev">(atrasado)</span>{% endif %}{% endset %}
+{% if url %}<a class="{{ clases }}" href="{{ url }}" title="{{ ev.nombre_clase }}: {{ ev.titulo }}{% if ev.detalle %} · {{ ev.detalle }}{% endif %}">{{ texto }}</a>
+{% else %}<a class="{{ clases }}" href="{{ url_for('agenda_pantalla', vista='dia', fecha=dia or ev.fecha) }}" title="{{ ev.nombre_clase }}: {{ ev.titulo }}">{{ texto }}</a>{% endif %}
+{% endmacro %}
+
+{% macro leyenda() %}
+<p class="leyenda-agenda" aria-label="Leyenda">
+  {% for codigo, (nombre, letra) in CLASES_AGENDA.items() %}<span class="ev ev-{{ codigo }}"><span class="letra">{{ letra }}</span> {{ nombre }}</span>{% endfor %}
+</p>
+{% endmacro %}

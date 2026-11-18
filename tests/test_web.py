@@ -56,7 +56,10 @@ def test_todas_las_pantallas(cliente):
                 "/contabilidad/iva?libro=recibidas", "/contabilidad/modelos", "/contabilidad/modelos/303/2026/2T",
                 "/contabilidad/modelos/111/2026/2T", "/contabilidad/modelos/349/2026/2T", "/contabilidad/modelos/390/2026/0A", "/contabilidad/modelos/190/2026/0A", "/contabilidad/modelos/184/2026/0A", "/contabilidad/modelos/347/2026/0A", "/contabilidad/bolsas",
                 "/usuarios", "/usuarios/david", "/actividad", "/actividad?usuario=david&tabla=terceros", "/mi-contrasena",
-                "/sincronizacion", "/usuarios/equipos", "/copias"]:
+                "/sincronizacion", "/usuarios/equipos", "/copias", "/agenda", "/agenda?vista=semana",
+                "/agenda?vista=lista", "/agenda?vista=dia", "/agenda?vista=mes&fecha=2026-02-10",
+                "/agenda?vista=lista&desde=2026-01-01&hasta=2026-12-31", "/agenda/anotacion/nueva",
+                "/contabilidad/modelos/calendario/2026"]:
         _get(c, url)
     for (id_e,) in con.execute("SELECT id FROM expedientes"):
         for b in ("datos", "presupuestos", "planificacion"):
@@ -64,6 +67,8 @@ def test_todas_las_pantallas(cliente):
         _get(c, f"/expedientes/{id_e}/presupuesto/nuevo")
     for (id_p,) in con.execute("SELECT id FROM presupuestos"):
         _get(c, f"/presupuestos/{id_p}")
+    for (id_a,) in con.execute("SELECT id FROM agenda_eventos"):
+        _get(c, f"/agenda/anotacion/{id_a}")
     # Lo estático sí se guarda en caché, pero lleva igualmente las demás cabeceras.
     r = c.get("/static/formularios.js", headers={"Host": "127.0.0.1"})
     assert r.status_code == 200 and "no-store" not in r.headers.get("Cache-Control", "")

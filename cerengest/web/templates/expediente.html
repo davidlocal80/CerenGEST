@@ -78,6 +78,19 @@
 </details>
 {% endif %}
 
+{% set ag = AGENDA_EXPEDIENTE(e.id) %}
+{% if ag is not none %}
+{% from "_agenda_evento.html" import evento %}
+<details class="panel" {{ 'open' if ag.eventos }}>
+<summary>Agenda del expediente ({{ ag.eventos | length }} fecha{{ 's' if ag.eventos | length != 1 }} de hace un mes a tres meses vista)</summary>
+{% if ag.eventos %}<ul class="lista-agenda">
+  {% for ev in ag.eventos %}<li><span class="sub-ev">{{ ev.fecha | fecha }}</span> {{ evento(ev) }}</li>{% endfor %}
+</ul>{% else %}<p class="sub">Sin fechas próximas.</p>{% endif %}
+{% if ag.sin_fecha %}<p class="sub">Hitos sin fecha prevista: {% for h in ag.sin_fecha %}{{ h.nombre }}{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+{% if puede('agenda') %}<p><a href="{{ url_for('agenda_anotacion_nueva', expediente=e.id) }}">+ Añadir a la agenda</a></p>{% endif %}
+</details>
+{% endif %}
+
 <div class="pestanas" role="tablist">
   {% for b in bloques_permitidos %}<a href="{{ url_for('expediente', id_expediente=e.id, bloque=b) }}" class="{{ 'activa' if bloque == b }}" role="tab">{{ BLOQUES_EXPEDIENTE[b] }}</a>{% endfor %}
 </div>

@@ -39,6 +39,24 @@
   <a href="{{ url_for('presupuestos') }}">Ver cuáles</a></div>
 {% endif %}
 
+{% set ag = AGENDA_INICIO() %}
+{% if ag is not none %}
+{% from "_agenda_evento.html" import evento %}
+{% if ag.avisos.atrasados or ag.avisos.previos or ag.avisos.textos %}
+<div class="aviso importante" style="margin-top:12px">
+  {% if ag.avisos.atrasados %}<strong>Atrasado sin marcar:</strong> {% for ev in ag.avisos.atrasados %}{{ evento(ev) }}{% endfor %}<br>{% endif %}
+  {% if ag.avisos.previos %}<strong>Se acerca:</strong> {% for ev in ag.avisos.previos %}{{ evento(ev) }} <span class="sub-ev">({{ ev.fecha | fecha }})</span>{% endfor %}<br>{% endif %}
+  {% for t in ag.avisos.textos %}{{ t }}<br>{% endfor %}
+</div>
+{% endif %}
+<h2>Hoy y próximos 7 días <a class="sub-ev" href="{{ url_for('agenda_pantalla') }}">Abrir la agenda</a></h2>
+{% if ag.dias %}
+<div class="panel"><ul class="lista-agenda">
+  {% for dia, evs in ag.dias.items() %}<li><strong>{{ dia | fecha }}</strong> {% for ev in evs %}{{ evento(ev, dia=dia) }}{% endfor %}</li>{% endfor %}
+</ul></div>
+{% else %}<p class="sub">Nada tuyo en la agenda estos días.</p>{% endif %}
+{% endif %}
+
 {% if 'expedientes' in resumen %}
 <h2>Últimos expedientes</h2>
 <div class="tabla"><table>

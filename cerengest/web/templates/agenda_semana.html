@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_agenda_evento.html" import evento, leyenda %}
+{% block titulo %}Agenda · semana del {{ dias[0].isoformat() | fecha }}{% endblock %}
+{% block contenido %}
+<h1>Agenda · semana del {{ dias[0].day }} de {{ MESES[dias[0].month - 1] }}</h1>
+{% include "_agenda_cabecera.html" %}
+<div class="tabla"><table class="agenda-semana">
+  <tr><th></th>{% for d in dias %}<th class="{{ 'finde' if d.weekday() >= 5 }}{{ ' hoy' if d == hoy }}"><a href="{{ url_for('agenda_pantalla', vista='dia', fecha=d.isoformat()) }}">{{ DIAS[d.weekday()][:3] | capitalize }} {{ d.day }}</a></th>{% endfor %}</tr>
+  <tr class="sin-hora"><th>Todo el día</th>
+    {% for d in dias %}<td class="{{ 'finde' if d.weekday() >= 5 }}{{ ' festivo' if d.isoformat() in festivos }}">{% for ev in arriba[d.isoformat()] %}{{ evento(ev, dia=d.isoformat()) }}{% endfor %}</td>{% endfor %}</tr>
+  {% for h in por_hora %}
+  <tr><th class="num">{{ '%02d' % h }}:00</th>
+    {% for d in dias %}<td class="{{ 'finde' if d.weekday() >= 5 }}{{ ' festivo' if d.isoformat() in festivos }}">{% for ev in por_hora[h][d.isoformat()] %}{{ evento(ev, corto=True, dia=d.isoformat()) }}{% endfor %}</td>{% endfor %}</tr>
+  {% endfor %}
+</table></div>
+<p class="sub">Lo de antes de las 8 sale en la fila de las 8 y lo de después de las 20, en la de las 19.</p>
+{{ leyenda() }}
+{% endblock %}
