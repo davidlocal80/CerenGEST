@@ -42,7 +42,7 @@ METADATOS_SINCRONIZADOS = ("id", "nombre", "tipo", "creada", "ejercicio_cerrado_
                            "nif", "direccion", "cp", "municipio", "provincia", "telefono", "email", "web", "iban",
                            # Datos para los modelos de la AEAT (fase 8)
                            "iae", "contacto_fiscal", "representante_nif", "representante_nombre",
-                           "url_verifactu")
+                           "url_verifactu", "clausula_rgpd")
 _NOMBRE_VALIDO = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
 

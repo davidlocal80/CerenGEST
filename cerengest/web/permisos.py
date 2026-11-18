@@ -17,7 +17,9 @@ from urllib.parse import urlsplit
 from .. import usuarios as us
 
 # «buscar» (P4) es de todos los módulos: cada resultado se filtra por su módulo y por los expedientes visibles.
-LIBRES = ("static", "entrar", "entrar_nuevo", "salir", "quien", "inicio", "api_aeat_", "mi_contrasena", "buscar")
+LIBRES = ("static", "entrar", "entrar_nuevo", "salir", "quien", "inicio", "api_aeat_", "mi_contrasena", "buscar",
+          # P13: cada empleado ficha su entrada y su salida y ve su registro (la ruta comprueba que tiene ficha)
+          "fichaje_")
 
 # Administrar usuarios, copias, exportaciones y claves: solo socios.
 SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "actividad", "expediente_acceso",
@@ -53,6 +55,9 @@ MODULO_DE_PREFIJO = {
     "modelo": "impuestos",
     # configuración
     "contabilidad_bolsas": "configuracion",
+    # personal y protección de datos (P13)
+    "personal": "personal",
+    "proteccion_datos": "configuracion",
     "calculadora": "configuracion",
     "categorias": "configuracion",
     "procedencias": "configuracion",

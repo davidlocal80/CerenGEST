@@ -10,6 +10,8 @@ Leer antes: `docs/decisiones.md`, sección «P13»; `cerengest/personal.py`.
 ## Reglas
 
 - El cálculo es una propuesta que revisa un socio antes de apuntar la nómina (como todo lo automático).
+- Parte de P13: `empleados` (grupo de cotización, categoría, convenio, salario, situación familiar), «Nómina del mes»
+  con sus importes en `datos` (bruto, SS del trabajador, IRPF, SS de la empresa) y el 190 con clave A.
 - Las tablas (convenio, bases y tipos de cotización, retenciones) son por año y editables: nunca fijas en el código.
 - Lo que se presenta a la Seguridad Social y a Hacienda lo presenta David; CerenGEST prepara los datos.
 

@@ -360,8 +360,33 @@ TIPOS.update({
                 Campo("importe", "Importe", "importe", True, ayuda="vacío: todo"),
                 Campo("banco", "De dónde sale", "banco")]),
 })
-TIPOS_OTROS = ("aplicar_saldo_favor", "devolver_saldo_favor", "rectificativa_emitida", "rectificativa_recibida", "intereses_a_favor", "multa", "prestamo",
-               "prestamo_cuota", "fianza_entregada", "fianza_recibida", "venta_bien")
+# P13: personal (el cálculo está en preparar_personal.py; las nóminas se escriben, P13B las calculará)
+TIPOS.update({
+    "nomina": dict(
+        nombre="Nómina del mes", grupo="Personal",
+        ayuda="La nómina de una persona del estudio: sus importes, tal como vienen en el recibo de salarios.",
+        campos=[FECHA, Campo("empleado", "Persona", "empleado"), Campo("mes", "Mes (AAAA-MM)", "texto"),
+                Campo("bruto", "Total devengado (bruto)", "importe"),
+                Campo("ss_trabajador", "Seguridad Social del trabajador", "importe", True),
+                Campo("irpf", "Retención de IRPF", "importe", True),
+                Campo("ss_empresa", "Seguridad Social a cargo de la empresa", "importe", True)]),
+    "pago_nomina": dict(
+        nombre="Pago de una nómina", grupo="Personal",
+        ayuda="Se paga a la persona el líquido de su nómina.",
+        campos=[FECHA, Campo("nomina", "Nómina", "nomina_pendiente"),
+                Campo("importe", "Importe", "importe", True, ayuda="vacío: todo lo pendiente"),
+                Campo("banco", "De dónde sale", "banco")]),
+    "pago_seguridad_social": dict(
+        nombre="Pago de la Seguridad Social", grupo="Personal",
+        ayuda="El cargo de los seguros sociales (lo del trabajador y lo de la empresa).",
+        campos=[FECHA, Campo("mes", "Mes (AAAA-MM)", "texto", True),
+                Campo("importe", "Importe", "importe", True, ayuda="vacío: todo lo pendiente"),
+                Campo("banco", "De dónde sale", "banco")]),
+})
+TIPOS_PERSONAL = ("nomina", "pago_nomina", "pago_seguridad_social")
+TIPOS_OTROS = ("aplicar_saldo_favor", "devolver_saldo_favor", "rectificativa_emitida", "rectificativa_recibida",
+               "intereses_a_favor", "multa", "prestamo", "prestamo_cuota", "fianza_entregada", "fianza_recibida",
+               "venta_bien")
 
 # Operaciones internacionales (pantalla propia; el cálculo está en internacional.py)
 _MONEDAS = {"EUR": "Euros", "GBP": "Libras (GBP)", "JPY": "Yenes (JPY)", "USD": "Dólares (USD)",

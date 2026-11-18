@@ -27,6 +27,14 @@
       <a href="{{ url_for('mi_contrasena') }}" title="Cambiar mi contraseña">{{ usuario.nombre }}</a>
       <button type="submit" class="enlace">Salir</button>
     </form>
+    {% set fichaje = FICHAJE() %}
+    {% if fichaje %}
+    <form class="usuario-actual" method="post" action="{{ url_for('fichaje_mio') }}">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <button type="submit" class="{{ 'primario' if not fichaje.dentro }}">{{ 'Salir (fichar)' if fichaje.dentro else 'Entrar (fichar)' }}</button>
+      <a href="{{ url_for('fichaje_mio') }}">Mi jornada</a>
+    </form>
+    {% endif %}
     {% endif %}
     {% if usuario %}
     <form class="buscador-general" method="get" action="{{ url_for('buscar') }}" role="search">

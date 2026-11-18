@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}Mi registro de jornada{% endblock %}
+{% block contenido %}
+<h1>Mi registro de jornada</h1>
+<p class="sub">Se ficha con «Entrar» y «Salir» arriba. Si te olvidas o te equivocas, pídeselo a un socio: lo corrige y queda
+  anotado el motivo. Nada se borra.</p>
+<form class="fila" method="get"><label>Mes<input type="month" name="mes" value="{{ mes }}" data-enviar-al-cambiar></label></form>
+<div class="tabla"><table>
+  <tr><th>Día</th><th>Entrada</th><th>Salida</th><th class="num">Pausa</th><th class="num">Horas</th></tr>
+  {% for f in informe.filas %}
+  <tr><td>{{ f.fecha | fecha }}</td><td>{{ f.entrada }}</td><td>{{ f.salida or '—' }}</td><td class="num">{{ f.pausa_min }}′</td>
+    <td class="num">{{ f.minutos // 60 }}:{{ '%02d' % (f.minutos % 60) }}</td></tr>
+  {% else %}<tr><td colspan="5" class="sub">Nada fichado este mes.</td></tr>{% endfor %}
+  <tr><th colspan="4">Total</th><th class="num">{{ informe.minutos // 60 }}:{{ '%02d' % (informe.minutos % 60) }}</th></tr>
+</table></div>
+{% endblock %}

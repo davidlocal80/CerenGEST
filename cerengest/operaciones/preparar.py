@@ -7,6 +7,7 @@ from .comun import Plan, _fecha
 from .preparar_gastos import _PrepararGastos
 from .preparar_ingresos import _PrepararIngresos
 from .preparar_otras import _PrepararOtras
+from .preparar_personal import _PrepararPersonal
 from .preparar_socios_impuestos import _PrepararSociosImpuestos
 from .tipos import TIPOS, TIPOS_INTERNACIONALES
 
@@ -26,5 +27,5 @@ def preparar(con, tipo: str, datos: dict) -> Plan:
 
 
 
-class _Preparar(_PrepararIngresos, _PrepararGastos, _PrepararSociosImpuestos, _PrepararOtras):
+class _Preparar(_PrepararIngresos, _PrepararGastos, _PrepararSociosImpuestos, _PrepararOtras, _PrepararPersonal):
     """Un método por tipo de operación de TIPOS (los internacionales están en internacional.py)."""

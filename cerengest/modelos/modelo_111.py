@@ -17,10 +17,17 @@ def _borrador_111(con, ejercicio: int, periodo: str) -> Borrador:
                               "revisa, «Validar» y «Firmar y enviar».")
     _identificacion(con, b)
     filas = con.execute(
-        """SELECT o.id, o.tercero_id, SUM(ap.haber_cent - ap.debe_cent) AS ret FROM operaciones o
+        """SELECT o.id, o.tipo, o.datos, o.tercero_id, SUM(ap.haber_cent - ap.debe_cent) AS ret FROM operaciones o
            JOIN apuntes ap ON ap.asiento_id = o.asiento_id
            WHERE o.estado = 'activa' AND ap.cuenta = '4751' AND o.tipo <> 'impuesto_111' AND o.fecha BETWEEN ? AND ?
            GROUP BY o.id HAVING ret <> 0""", (desde, hasta)).fetchall()
+    # P13: las nóminas son rendimientos del trabajo (casillas 01 a 03); el resto, de actividades (07 a 09)
+    nominas = [f for f in filas if f["tipo"] == "nomina"]
+    filas_trabajo = {"perceptores": len({json.loads(f["datos"])["empleado"] for f in nominas}),
+                     "bases": sum(int(json.loads(f["datos"])["bruto_cent"]) for f in nominas),
+                     "retenciones": sum(f["ret"] for f in nominas)}
+    todas = filas
+    filas = [f for f in filas if f["tipo"] != "nomina"]
     retenciones = sum(f["ret"] for f in filas)
     bases = 0
     for f in filas:
@@ -36,16 +43,17 @@ def _borrador_111(con, ejercicio: int, periodo: str) -> Borrador:
     if any(not f["tercero_id"] for f in filas):
         b._c("aviso", "Hay retenciones apuntadas sin proveedor: cuentan como un perceptor cada una (y el 190 lo necesita).")
     cuenta = -op._movimiento(con, ["4751"], desde, hasta, sin_liquidaciones=True)
-    if cuenta != retenciones:
+    if cuenta != retenciones + filas_trabajo["retenciones"]:
         b._c("aviso", f"La cuenta de retenciones (4751) suma {op._eur(cuenta)} € y las operaciones {op._eur(retenciones)} €: "
                       "hay asientos manuales que no se reflejan aquí.")
     c = {k: 0 for k in ("01", "02", "03", "04", "05", "06", "10", "11", "12", "13", "14", "15", "16", "17", "18",
                         "19", "20", "21", "22", "23", "24", "25", "26", "27", "29")}
-    c.update({"07": perceptores, "08": bases, "09": retenciones})
+    c.update({"01": filas_trabajo["perceptores"], "02": filas_trabajo["bases"], "03": filas_trabajo["retenciones"],
+              "07": perceptores if filas else 0, "08": bases, "09": retenciones})
     c["28"] = sum(c[k] for k in ("03", "06", "09", "12", "15", "18", "21", "24", "27"))
     c["30"] = c["28"] - c["29"]
     b.casillas = c
-    b.operaciones = [f["id"] for f in filas]
+    b.operaciones = [f["id"] for f in todas]
     b.tipos_declaracion = ([("U", "Domiciliar el pago en una cuenta"), ("I", "Ingreso: pago con NRC o cargo al presentar")]
                            if c["30"] > 0 else [("N", "Negativa: sin retenciones en el trimestre")])
     _avisos_trimestre(con, b)

@@ -44,7 +44,7 @@ from .tipos import (  # noqa: F401
     APARTADOS_184, CLASES_BIEN, CONCEPTO, CUENTAS_184, Campo, ESCASO_VALOR_CENT, FECHA, GRUPOS_GASTO,
     JUSTIFICANTES, LIMITE_ESCASO_VALOR_CENT, LIMITE_MANUTENCION, LIMITE_REPRESENTACION, MANUTENCION, OTROS_184,
     OTROS_TIPOS, REPRESENTACION, SIN_REGULARIZACION, TIPOS, TIPOS_A_PAGAR, TIPOS_CIERRE, TIPOS_CON_OPCIONES, TIPOS_GASTO,
-    TIPOS_INTERNACIONALES, TIPOS_OTROS, TRATAMIENTOS, Tratamiento, VEHICULO, _AFECTACION, _CLASIFICAR, _INVERSION, _MONEDA,
+    TIPOS_INTERNACIONALES, TIPOS_OTROS, TIPOS_PERSONAL, TRATAMIENTOS, Tratamiento, VEHICULO, _AFECTACION, _CLASIFICAR, _INVERSION, _MONEDA,
     _MONEDAS, apartado_184, tratamiento,
 )
 from .comun import (  # noqa: F401
@@ -62,6 +62,9 @@ from .preparar_socios_impuestos import (  # noqa: F401
 )
 from .preparar_otras import (  # noqa: F401
     PLAZOS, _PrepararOtras, facturas_a_favor, prestamos_vivos,
+)
+from .preparar_personal import (  # noqa: F401
+    _PrepararPersonal,
 )
 from .preparar import (  # noqa: F401
     _Preparar, preparar,

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block titulo %}Personal{% endblock %}
+{% block contenido %}
+<h1>Personal</h1>
+<p class="sub">Empleados y becarios del estudio. Solo lo ven los socios, y estos datos no llegan nunca a la copia de un
+  colaborador. Las vacaciones y ausencias son las de «Personas del estudio». Las nóminas se apuntan en Contabilidad
+  («Nómina del mes»); calcularlas llegará con la fase P13B.</p>
+
+<div class="tabla"><table>
+  <tr><th>Persona</th><th>Clase</th><th>Alta</th><th>Baja</th><th>Categoría</th><th></th></tr>
+  {% for e in lista %}
+  <tr><td><a href="{{ url_for('personal_ficha', id_e=e.id) }}">{{ e.nombre }}</a></td><td>{{ CLASES[e.clase] }}</td>
+    <td>{{ e.fecha_alta | fecha }}</td><td>{{ e.fecha_baja | fecha if e.fecha_baja else '—' }}</td><td>{{ e.categoria or '' }}</td>
+    <td>{% if e.fecha_baja and e.fecha_baja < hoy %}<span class="sub">de baja</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="sub">Nadie todavía.</td></tr>{% endfor %}
+</table></div>
+
+<form method="post" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <h2 style="margin-top:0">Nueva ficha</h2>
+  {% if personas %}
+  <div class="campos">
+    <label>Persona del estudio<select name="persona" required>{% for p in personas %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}</select></label>
+    <label>Clase<select name="clase">{% for k, t in CLASES.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></label>
+    <label>Fecha de alta<input type="date" name="fecha_alta" required></label>
+  </div>
+  <p><button class="primario">Crear la ficha</button> <small class="sub">el resto de datos, en la ficha</small></p>
+  {% else %}<p class="sub">Todas las personas del estudio tienen ficha. Para una nueva, añádela antes en
+    <a href="{{ url_for('personas_estudio') }}">Personas del estudio</a>.</p>{% endif %}
+</form>
+
+<h2>Becarios: días de prácticas</h2>
+<form class="fila" method="get"><label>Mes<input type="month" name="mes" value="{{ mes }}" data-enviar-al-cambiar></label></form>
+<div class="tabla"><table>
+  <tr><th>Becario</th><th>NIF</th><th>NSS</th><th class="num">Días de {{ mes[5:] }}/{{ mes[:4] }}</th></tr>
+  {% for b in becarios %}
+  <tr><td><a href="{{ url_for('personal_ficha', id_e=b.empleado.id, mes=mes) }}">{{ b.empleado.nombre }}</a></td>
+    <td>{{ b.empleado.nif or '' }}</td><td>{{ b.empleado.nss or '' }}</td>
+    <td class="num">{{ b.dias if b.dias is not none else '—' }}</td></tr>
+  {% else %}<tr><td colspan="4" class="sub">Ningún becario de alta en ese mes.</td></tr>{% endfor %}
+</table></div>
+<p class="sub">Para la gestoría o SILTRA: desde el 1/1/2024 las prácticas cotizan, remuneradas o no.</p>
+{% endblock %}

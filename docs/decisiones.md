@@ -1400,3 +1400,45 @@ Rama `p11-tesoreria` (desde `p10-cobros`), sin subir ni fusionar. Esquema **M49*
 - Pruebas nuevas: `test_transferencias` (archivo válido contra el XSD, remesa en el extracto de pagos y de cobros,
   pantallas) y `test_tesoreria` (previsión calculada a mano semana a semana con dos cobros, tres pagos, una periódica
   y un 303; colchón y retiradas; impuestos y provisión; presupuesto; M49; pantallas). Suite completa: 837 pruebas.
+
+## P13: personal, registro de jornada y protección de datos (18/11/2026)
+
+Rama `p13-personal` (desde `p11-tesoreria`), sin subir ni fusionar. Esquema **M50** (siguiente libre: **M51**).
+
+- **Respuestas de David:** ahora no hay empleados ni becarios; convenio estatal de empresas de ingeniería y oficinas
+  de estudios técnicos; fichan **solo los empleados** (no los socios), en CerenGEST; quiere **calcular las nóminas
+  él** a partir del convenio, y es autorizado RED → fase nueva **P13B** (`docs/plan/P13B_calculo_nominas.md`),
+  después de P13. En P13 las nóminas se apuntan con sus importes.
+- **Fichas** (Configuración → Personal, módulo `personal`, solo socios): `empleados` colgando de una persona del
+  estudio, con clase (empleado o becario), NIF, NSS, año de nacimiento, CP, situación familiar y contrato (para el
+  190), alta y baja, convenio, categoría, grupo de cotización, jornada, salario y el contrato o el convenio de
+  prácticas en la carpeta nueva «Documentos de personal» de cada equipo (`equipo.RUTAS`, aparte de los
+  expedientes). Compartimento propio `mod:personal` (nunca llega a un colaborador).
+- **Becarios:** días de prácticas por mes (`practicas_dias`, id fijo «empleado:mes») y lista del mes para la gestoría
+  o SILTRA.
+- **Nóminas** (Contabilidad, grupo «Personal»): «Nómina del mes» (640 y 642 contra 476, 4751 y 465; una por persona
+  y mes, dentro de su alta), «Pago de una nómina» (465) y «Pago de la Seguridad Social» (476, por defecto todo lo
+  pendiente). El **111** separa las nóminas en las casillas 01-03 (rendimientos del trabajo); el **190** hace un
+  registro con clave A por persona (sin subclave), con los datos adicionales del diseño de 2025 (comprobado en la
+  sede): año de nacimiento (153-156), situación familiar (157), contrato (168) y gastos deducibles = Seguridad
+  Social del trabajador (184-196); hijos, ascendientes, discapacidad y reducciones a cero hasta P13B (aviso).
+- **Coste hora real:** el coste del año según las nóminas (bruto + SS de la empresa, llevado a 12 meses) se pone en
+  la calculadora con un botón de la ficha (jornada y % facturable los que tuviera; si no, horas × 46 semanas y 85 %).
+- **Registro de jornada** (`jornadas`): botón «Entrar / Salir (fichar)» en la cabecera solo para quien tiene ficha de
+  personal de alta y no es socio (`fichaje_` es ruta libre: la propia ruta lo comprueba), «Mi jornada» para ver lo
+  suyo. Las filas no se modifican ni se borran (disparadores, como los asientos); salir, corregir (con motivo) o
+  añadir un día olvidado crea una fila nueva que sustituye a la anterior y deja el historial. Informe del mes en la
+  ficha, aviso si las horas apuntadas a expedientes superan las fichadas, y exportación a Word (para firmar; el PDF
+  se saca con Word, como los demás documentos) y a Excel.
+- **Protección de datos** (Configuración → Protección de datos, `proteccion_datos.py`), todo como propuesta para la
+  asesoría: cláusula informativa editable en Datos del estudio (`{{ estudio.clausula_rgpd }}` en las plantillas; de
+  partida, una con los datos del estudio); consentimientos y hojas de encargo firmadas en la ficha del cliente;
+  plazos editables (6, 10, 2 y 4 años) y lista de lo que los ha pasado (no se borra nada solo); «Todo lo de esta
+  persona» (derecho de acceso, en Excel); «Anonimizar» (nombre, NIF y contacto fuera, `terceros.anonimizado`),
+  rechazado con explicación si tiene contabilidad o expedientes dentro de plazo; registro de actividades de
+  tratamiento en Word con los encargados (Dropbox, asesoría, gestoría y Anthropic si se usa el lector).
+- **Limitaciones (para la asesoría):** el historial de cambios (P2) guarda los valores anteriores de un tercero
+  anonimizado y no se puede modificar; un empleado que trabaje en un equipo con acceso limitado no tendría la clave
+  de `mod:personal` para fichar (hoy no hay empleados; se resolverá si llega el caso).
+- **No verificado:** el PDF del informe de jornada (necesita Word), y el 190 con una persona real en el formulario de
+  la AEAT.

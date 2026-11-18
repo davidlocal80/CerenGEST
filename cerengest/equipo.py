@@ -47,6 +47,9 @@ RUTAS = [
          "desenchufado), se avisa y se sigue. Vacía: sin segunda carpeta.", None),
     Ruta("exportaciones", "Exportaciones e informes",
          "Libros en Excel, informes de migración, exportaciones en abierto.", RAIZ / "exportaciones"),
+    Ruta("personal", "Documentos de personal",
+         "Contratos y convenios de prácticas (P13). Aparte de las carpetas de los expedientes; mejor fuera de las "
+         "carpetas compartidas.", RAIZ / "personal"),
 ]
 CLAVES = [r.clave for r in RUTAS]
 

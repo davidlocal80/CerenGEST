@@ -22,6 +22,9 @@
     <label>Representante<input name="representante_nombre" value="{{ estudio.representante_nombre or '' }}" placeholder="Apellido1 Apellido2 Nombre"></label>
     <label class="ancho">Aplicación de facturación de la AEAT (dirección)<input name="url_verifactu" value="{{ estudio.url_verifactu or '' }}"
       placeholder="vacío = la página de la AEAT de la aplicación gratuita VERI*FACTU"></label>
+    <label class="ancho">Cláusula de protección de datos (presupuestos y hojas de encargo)
+      <textarea name="clausula_rgpd" rows="5">{{ estudio.clausula_rgpd }}</textarea>
+      <small class="sub">En las plantillas de Word: <code>{{ '{{ estudio.clausula_rgpd }}' }}</code>. Es una propuesta: que la revise la asesoría.</small></label>
   </div>
   <p><button class="primario">Guardar</button></p>
 </form>

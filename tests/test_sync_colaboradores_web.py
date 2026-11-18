@@ -99,7 +99,7 @@ def test_pantallas_del_colaborador_en_su_copia(esc, entrar, tmp_path):
                     carpeta_documentos=tmp_path / "expedientes", carpeta_plantillas=tmp_path / "plantillas")
     c = como(app, entrar, "carla")
     valores = {"id_expediente": esc.e1, "id_usuario": "carla", "id_presupuesto": "x", "id_tercero": "x",
-               "id_op": "x", "id_doc": "x", "id_p": "x", "id_r": "x", "id_adjunto": "x", "modelo": "303", "anio": 2026,
+               "id_op": "x", "id_doc": "x", "id_p": "x", "id_r": "x", "id_e": "x", "id_adjunto": "x", "modelo": "303", "anio": 2026,
                "periodo": "2T", "tipo": "gasto_factura", "id_evento": "x"}
     abiertas = 0
     for endpoint, url in _gets(app, valores):

@@ -84,6 +84,10 @@ MAPA: dict[str, Sitio] = {
     "prestamos": Sitio("contabilidad"), "remesas": Sitio("contabilidad"), "remesa_lineas": Sitio("contabilidad"),
     "reclamaciones": Sitio("contabilidad"), "reclamacion_plantillas": Sitio("contabilidad"),
     "tesoreria_ajustes": Sitio("contabilidad"), "presupuesto_anual": Sitio("contabilidad"),
+    # personal (P13): compartimento propio, que nunca llega a un usuario sin el módulo «personal»
+    "empleados": Sitio("personal"), "practicas_dias": Sitio("personal"), "jornadas": Sitio("personal"),
+    # protección de datos (P13)
+    "consentimientos": Sitio("clientes"), "conservacion_plazos": Sitio("configuracion"),
     # impuestos
     "presentaciones": Sitio("impuestos"),
     # agenda (P17): las anotaciones con expediente, en el de su expediente; las demás y lo de cada usuario, en el

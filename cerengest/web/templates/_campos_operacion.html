@@ -50,6 +50,10 @@
         {% for f in facturas_todas %}<option value="{{ f.id }}" {{ 'selected' if v == f.id }}>{{ f.referencia }} · {{ f.fecha | fecha }} · {{ f.tercero or '' }} · {{ f.importe_cent | euros }}</option>{% endfor %}</select>
     {% elif c.clase == 'factura_a_favor' %}<select name="{{ c.nombre }}"><option value="">— elige —</option>
         {% for f in facturas_a_favor %}<option value="{{ f.id }}" {{ 'selected' if v == f.id }}>{{ f.referencia }} · {{ f.tercero or '' }} · a su favor {{ f.a_favor | euros }}</option>{% endfor %}</select>
+    {% elif c.clase == 'empleado' %}<select name="{{ c.nombre }}"><option value="">— elige —</option>
+        {% for e in empleados %}<option value="{{ e.id }}" {{ 'selected' if v == e.id }}>{{ e.nombre }}{{ ' (becario)' if e.clase == 'becario' }}</option>{% endfor %}</select>
+    {% elif c.clase == 'nomina_pendiente' %}<select name="{{ c.nombre }}"><option value="">— elige —</option>
+        {% for n, p in nominas_pendientes %}<option value="{{ n.id }}" {{ 'selected' if v == n.id }}>{{ n.concepto }} · quedan {{ p | euros }}</option>{% endfor %}</select>
     {% elif c.clase == 'gasto_original' %}<select name="{{ c.nombre }}"><option value="">— elige —</option>
         {% for g in gastos_todos %}<option value="{{ g.id }}" {{ 'selected' if v == g.id }}>{{ g.fecha | fecha }} · {{ g.tercero or '' }} · {{ g.concepto }} · {{ g.importe_cent | euros }}</option>{% endfor %}</select>
     {% elif c.clase == 'prestamo' %}<select name="{{ c.nombre }}"><option value="">— elige —</option>

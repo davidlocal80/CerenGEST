@@ -166,7 +166,8 @@ AREAS = [
         ("Sincronización", "sincronizacion_pantalla", ("sincronizacion",), ""),
         ("Usuarios y permisos", "usuarios_pantalla", ("usuario",), ""),
         ("Actividad (historial)", "actividad", ("actividad",), ""),
-        ("Personal y nóminas", None, (), "fase 10"),
+        ("Personal", "personal_pantalla", ("personal",), ""),
+        ("Protección de datos", "proteccion_datos", ("proteccion_datos",), ""),
     ]),
 ]
 
@@ -211,7 +212,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
               carpeta_plantillas: Path | None = None, carpeta_documentos: Path | None = None,
               carpeta_recibidos: Path | None = None, exigir_sesion: bool = True,
               carpeta_copias2: Path | None = None, puerta=None, con_lanzador: bool = False,
-              sincronizador=None, carpeta_sincronizacion: Path | None = None, enviador_google=None) -> Flask:
+              sincronizador=None, carpeta_sincronizacion: Path | None = None, enviador_google=None,
+              carpeta_personal: Path | None = None) -> Flask:
     from ..demo import ID_DEMO
     from . import permisos, seguridad, sesion
 
@@ -227,6 +229,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     seguridad.instalar_limite_de_subida(app)
     app.config["CARPETA_RECIBIDOS"] = carpeta_recibidos
     app.config["CARPETA_EXPORTACIONES"] = carpeta_exportaciones
+    app.config["CARPETA_PERSONAL"] = carpeta_personal
     token = puerta.token
     estado = {"recuperacion": recuperacion_nueva}
     app.config["CON_LANZADOR"] = con_lanzador
@@ -1141,6 +1144,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import agenda_web
 
     agenda_web.registrar(app, con, ejecutar, volver, carpeta_exportaciones, enviador_google)
+    from . import personal_web
+
+    personal_web.registrar(app, con, ejecutar, volver)
     from . import accesos_web
 
     accesos_web.registrar(app, con, ejecutar, volver)

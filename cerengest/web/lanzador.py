@@ -100,6 +100,7 @@ class Lanzador:
                             carpeta_plantillas=self.rutas.get("plantillas"),
                             carpeta_documentos=self.rutas.get("expedientes"),
                             carpeta_recibidos=self.rutas.get("recibidos"),
+                            carpeta_personal=self.rutas.get("personal"),
                             exigir_sesion=self.exigir or id_entidad != ID_DEMO, puerta=self.puerta, con_lanzador=True,
                             sincronizador=sincronizador, carpeta_sincronizacion=self.rutas.get("sincronizacion"),
                             enviador_google=enviador_google)

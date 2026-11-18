@@ -56,6 +56,30 @@
 </form>
 {% endif %}
 
+{% if t.anonimizado %}<p class="aviso">Anonimizado el {{ t.anonimizado | fecha }}: se quitaron su nombre, NIF y contacto.</p>
+{% else %}
+<details class="panel">
+  <summary>Protección de datos</summary>
+  {% set lista_c = consentimientos_de(t.id) %}
+  {% for c in lista_c %}<div class="fila-pend sub"><span>{{ c.fecha | fecha }} · {{ CLASES_CONSENTIMIENTO[c.clase] }}{% if c.documento %} · {{ c.documento }}{% endif %}</span><span>{{ c.nota or '' }}</span></div>
+  {% else %}<p class="sub">Sin consentimientos ni hojas de encargo anotados.</p>{% endfor %}
+  <form method="post" action="{{ url_for('tercero_consentimiento', id_tercero=t.id) }}" class="fila">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <select name="clase">{% for k, v in CLASES_CONSENTIMIENTO.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    <input type="date" name="fecha" required><input name="documento" placeholder="documento (opcional)"><button>Anotar</button>
+  </form>
+  <div class="fila" style="margin-top:8px">
+    <form method="post" action="{{ url_for('tercero_datos', id_tercero=t.id) }}"><input type="hidden" name="_token" value="{{ token }}">
+      <button>Todo lo de esta persona (Excel)</button></form>
+    {% set razon = puede_anonimizar(t.id) %}
+    <form method="post" action="{{ url_for('tercero_anonimizar', id_tercero=t.id) }}"><input type="hidden" name="_token" value="{{ token }}">
+      <button class="enlace" {{ 'disabled' if razon }} title="{{ razon or 'Quita su nombre, NIF y contacto' }}"
+        data-confirmar="Se quitan su nombre, NIF y datos de contacto y no se pueden recuperar. ¿Seguir?">Anonimizar</button></form>
+    {% if razon %}<small class="sub">{{ razon }}</small>{% endif %}
+  </div>
+</details>
+{% endif %}
+
 {% if puede('expedientes', 1) %}
 <h2>Expedientes</h2>
 <div class="tabla"><table>

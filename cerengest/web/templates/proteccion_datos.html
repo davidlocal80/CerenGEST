@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Protección de datos{% endblock %}
+{% block contenido %}
+<h1>Protección de datos</h1>
+<p class="aviso">Los plazos, la cláusula y el registro de actividades son una propuesta de partida: que los revise la
+  asesoría antes de darlos por buenos.</p>
+
+<div class="dos">
+  <form method="post" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h2 style="margin-top:0">Plazos de conservación</h2>
+    <div class="campos">{% for clase, (anios, nombre) in PLAZOS.items() %}
+      <label>{{ nombre }} (años)<input name="plazo:{{ clase }}" value="{{ plazos[clase] }}" size="3" inputmode="numeric"
+        placeholder="{{ anios }}"></label>{% endfor %}</div>
+    <p><button>Guardar</button> <small class="sub">vacío: el de partida</small></p>
+  </form>
+  <div class="panel">
+    <h2 style="margin-top:0">Documentos</h2>
+    <p class="sub">La cláusula informativa de presupuestos y hojas de encargo se edita en
+      <a href="{{ url_for('estudio') }}">Datos del estudio</a> y se pone en las plantillas con <code>{{ '{{ estudio.clausula_rgpd }}' }}</code>.</p>
+    {% if puede_exportar %}<form method="post"><input type="hidden" name="_token" value="{{ token }}">
+      <button name="accion" value="registro">Generar el registro de actividades de tratamiento (Word)</button></form>{% endif %}
+    <p class="sub">En la ficha de cada cliente: los consentimientos y hojas de encargo firmadas, «Todo lo de esta
+      persona» (derecho de acceso) y «Anonimizar» (supresión, si no hay que conservar sus datos).</p>
+  </div>
+</div>
+
+<h2>Datos que han pasado su plazo</h2>
+<p class="sub">Para que un socio decida qué hacer. CerenGEST no borra nada solo; la contabilidad no se borra nunca.</p>
+{% for clase, (anios, nombre) in PLAZOS.items() %}
+<h3>{{ nombre }} <small class="sub">(más de {{ plazos[clase] }} años)</small></h3>
+{% for x in pasados[clase] %}<div class="fila-pend"><span>{{ x.texto }}</span></div>{% else %}<p class="sub">Nada.</p>{% endfor %}
+{% endfor %}
+{% endblock %}

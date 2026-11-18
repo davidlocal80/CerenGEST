@@ -1671,6 +1671,78 @@ CREATE TABLE presupuesto_anual (
 """
 
 
+# P13: personal (módulo «personal», solo socios), registro de jornada que no admite cambios ni borrados (se corrige
+# con una fila nueva que sustituye a la anterior), consentimientos y plazos de conservación (protección de datos),
+# y terceros anonimizados (no se borran).
+_M50 = """
+CREATE TABLE empleados (
+    id                    TEXT PRIMARY KEY,
+    persona_id            TEXT NOT NULL UNIQUE REFERENCES personas_equipo(id),
+    clase                 TEXT NOT NULL DEFAULT 'empleado' CHECK (clase IN ('empleado', 'becario')),
+    nombre_fiscal         TEXT,                          -- apellidos y nombre, como en el DNI
+    nif                   TEXT,
+    nss                   TEXT,                          -- número de afiliación a la Seguridad Social
+    anio_nacimiento       INTEGER,
+    situacion_familiar    INTEGER NOT NULL DEFAULT 3 CHECK (situacion_familiar IN (1, 2, 3)),   -- modelo 190
+    cp                    TEXT,
+    fecha_alta            TEXT NOT NULL,
+    fecha_baja            TEXT,
+    contrato              INTEGER NOT NULL DEFAULT 1 CHECK (contrato IN (1, 2)),   -- 190: general / menos de un año
+    convenio              TEXT,
+    categoria             TEXT,
+    grupo_cotizacion      INTEGER CHECK (grupo_cotizacion BETWEEN 1 AND 11),
+    jornada_horas_semana  REAL,
+    salario_anual_cent    INTEGER,
+    practicas_remuneradas INTEGER NOT NULL DEFAULT 0,
+    contrato_archivo      TEXT,                          -- en la carpeta de personal de este equipo
+    notas                 TEXT,
+    creado                TEXT NOT NULL,
+    modificado            TEXT NOT NULL
+);
+CREATE TABLE practicas_dias (
+    id           TEXT PRIMARY KEY,                       -- «<empleado>:2026-11»
+    empleado_id  TEXT NOT NULL REFERENCES empleados(id),
+    mes          TEXT NOT NULL,
+    dias         INTEGER NOT NULL CHECK (dias BETWEEN 0 AND 31),
+    modificado   TEXT NOT NULL
+);
+CREATE TABLE jornadas (
+    id           TEXT PRIMARY KEY,
+    empleado_id  TEXT NOT NULL REFERENCES empleados(id),
+    fecha        TEXT NOT NULL,
+    entrada      TEXT NOT NULL,                          -- HH:MM
+    salida       TEXT,                                   -- vacía mientras está dentro
+    pausa_min    INTEGER NOT NULL DEFAULT 0,
+    nota         TEXT,
+    sustituye_a  TEXT REFERENCES jornadas(id),           -- corrección: esta fila sustituye a otra
+    motivo       TEXT,                                   -- por qué se corrige
+    usuario_id   TEXT,
+    creado       TEXT NOT NULL
+);
+CREATE INDEX jornadas_empleado ON jornadas(empleado_id, fecha);
+CREATE TRIGGER jornadas_no_modificar BEFORE UPDATE ON jornadas
+BEGIN SELECT RAISE(ABORT, 'El registro de jornada no se modifica: se corrige con una fila nueva.'); END;
+CREATE TRIGGER jornadas_no_borrar BEFORE DELETE ON jornadas
+BEGIN SELECT RAISE(ABORT, 'El registro de jornada no se borra (hay que conservarlo cuatro años).'); END;
+CREATE TABLE consentimientos (
+    id          TEXT PRIMARY KEY,
+    tercero_id  TEXT NOT NULL REFERENCES terceros(id),
+    fecha       TEXT NOT NULL,
+    clase       TEXT NOT NULL CHECK (clase IN ('informacion', 'hoja_encargo', 'comunicaciones', 'imagenes', 'otro')),
+    documento   TEXT,
+    nota        TEXT,
+    creado      TEXT NOT NULL
+);
+CREATE INDEX consentimientos_tercero ON consentimientos(tercero_id);
+CREATE TABLE conservacion_plazos (
+    clase       TEXT PRIMARY KEY CHECK (clase IN ('contabilidad', 'obra', 'presupuestos', 'personal')),
+    anios       INTEGER NOT NULL CHECK (anios BETWEEN 1 AND 50),
+    modificado  TEXT NOT NULL
+);
+ALTER TABLE terceros ADD COLUMN anonimizado TEXT;
+"""
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1722,6 +1794,7 @@ MIGRACIONES = [
     (_M47, None),
     (_M48, None),
     (_M49, None),
+    (_M50, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

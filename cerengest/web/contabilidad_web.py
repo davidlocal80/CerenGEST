@@ -82,6 +82,10 @@ def registrar(app, con, ejecutar, volver):
             "gastos_todos": _operaciones_de(("gasto_factura",)) if tipo == "rectificativa_recibida" else [],
             "prestamos": op.prestamos_vivos(con) if tipo == "prestamo_cuota" else [],
             "facturas_a_favor": op.facturas_a_favor(con) if tipo.endswith("saldo_favor") else [],
+            # P13: personas con ficha de personal y nóminas sin pagar
+            "empleados": con.execute("SELECT e.id, e.clase, p.nombre FROM empleados e JOIN personas_equipo p"
+                                     " ON p.id = e.persona_id ORDER BY p.nombre").fetchall() if tipo == "nomina" else [],
+            "nominas_pendientes": op.pendientes(con, "nomina") if tipo == "pago_nomina" else [],
             "bienes_activos": [b for b in op.bienes(con) if b["estado"] == "activo"] if tipo == "venta_bien" else [],
         }
 

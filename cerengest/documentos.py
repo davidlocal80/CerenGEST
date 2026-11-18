@@ -27,7 +27,10 @@ DATOS_ESTUDIO = ("nombre", "nif", "direccion", "cp", "municipio", "provincia", "
                  # Para los modelos de la AEAT (fase 8)
                  "iae", "contacto_fiscal", "representante_nif", "representante_nombre",
                  # Enlace a la aplicación de facturación de la AEAT (P3B)
-                 "url_verifactu")
+                 "url_verifactu",
+                 # Cláusula informativa de protección de datos para presupuestos y hojas de encargo (P13):
+                 # en las plantillas, {{ estudio.clausula_rgpd }}
+                 "clausula_rgpd")
 # Página de la Sede de la AEAT con el acceso a su aplicación gratuita de facturación (comprobada el 17/11/2026).
 URL_VERIFACTU = ("https://sede.agenciatributaria.gob.es/Sede/ayuda/consultas-informaticas/"
                  "presentacion-declaraciones-ayuda-tecnica/aplicacion-gratuita-verifactu-aeat.html")
@@ -70,7 +73,12 @@ def fecha_larga(d: date) -> str:
 
 def datos_estudio(con) -> dict:
     meta = dict(con.execute("SELECT clave, valor FROM metadatos").fetchall())
-    return {k: meta.get(k, "") for k in DATOS_ESTUDIO}
+    datos_ = {k: meta.get(k, "") for k in DATOS_ESTUDIO}
+    if not datos_["clausula_rgpd"]:                 # P13: la de partida, con los datos del estudio
+        from .proteccion_datos import clausula
+
+        datos_["clausula_rgpd"] = clausula(con)
+    return datos_
 
 
 def guardar_datos_estudio(con, **datos) -> None:
