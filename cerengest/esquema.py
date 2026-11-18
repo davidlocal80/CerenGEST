@@ -1470,6 +1470,69 @@ def _semillas_m40(con) -> None:
         sync_accesos.anotar_periodo(con, usuario, desde="0000-00-00T00:00:00+00:00")
 
 
+# P17: agenda y dietario. Las fechas de otros módulos no se copian aquí: se leen de su tabla cada vez.
+_M41 = """
+CREATE TABLE agenda_eventos (
+    id            TEXT PRIMARY KEY,
+    clase         TEXT NOT NULL CHECK (clase IN ('reunion', 'visita', 'llamada', 'tarea', 'recordatorio', 'formacion',
+                                                 'otro')),
+    titulo        TEXT NOT NULL,
+    fecha         TEXT NOT NULL,
+    fecha_fin     TEXT,
+    hora_inicio   TEXT,
+    hora_fin      TEXT,
+    lugar         TEXT,
+    nota          TEXT,
+    expediente_id TEXT REFERENCES expedientes(id),
+    tercero_id    TEXT REFERENCES terceros(id),
+    con_quien     TEXT,
+    visibilidad   TEXT NOT NULL DEFAULT 'estudio' CHECK (visibilidad IN ('privado', 'participantes', 'estudio')),
+    repeticion    TEXT NOT NULL DEFAULT '' CHECK (repeticion IN ('', 'semanal', 'mensual', 'anual')),
+    repite_hasta  TEXT,
+    aviso_dias    INTEGER NOT NULL DEFAULT 0 CHECK (aviso_dias >= 0),
+    estado        TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'hecha', 'anulada')),
+    usuario_id    TEXT NOT NULL,
+    creado        TEXT NOT NULL,
+    modificado    TEXT NOT NULL
+);
+CREATE INDEX agenda_eventos_fecha ON agenda_eventos(fecha);
+CREATE INDEX agenda_eventos_expediente ON agenda_eventos(expediente_id);
+CREATE TABLE agenda_participantes (
+    evento_id  TEXT NOT NULL REFERENCES agenda_eventos(id),
+    persona_id TEXT NOT NULL REFERENCES personas_equipo(id),
+    PRIMARY KEY (evento_id, persona_id)
+);
+CREATE TABLE agenda_excepciones (
+    evento_id         TEXT NOT NULL REFERENCES agenda_eventos(id),
+    fecha             TEXT NOT NULL,
+    anulada           INTEGER NOT NULL DEFAULT 0,
+    nueva_fecha       TEXT,
+    nueva_hora_inicio TEXT,
+    nueva_hora_fin    TEXT,
+    nota              TEXT,
+    PRIMARY KEY (evento_id, fecha)
+);
+CREATE TABLE agenda_notas_dia (
+    usuario_id TEXT NOT NULL,
+    fecha      TEXT NOT NULL,
+    texto      TEXT NOT NULL,
+    modificado TEXT NOT NULL,
+    PRIMARY KEY (usuario_id, fecha)
+);
+CREATE TABLE agenda_preferencias (
+    usuario_id TEXT PRIMARY KEY,
+    filtros    TEXT NOT NULL
+);
+CREATE TABLE agenda_calendario_fiscal (
+    anio    INTEGER NOT NULL,
+    modelo  TEXT NOT NULL,
+    periodo TEXT NOT NULL,
+    fecha   TEXT NOT NULL,
+    PRIMARY KEY (anio, modelo, periodo)
+);
+"""
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1512,6 +1575,7 @@ MIGRACIONES = [
     ("", _semillas_m38),
     (_M39, None),
     (_M40, _semillas_m40),
+    (_M41, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

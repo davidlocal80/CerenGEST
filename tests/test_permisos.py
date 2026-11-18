@@ -258,8 +258,8 @@ def test_olvidar_la_sesion_recordada(demo, entrar):
 
 ESPERADO = {     # módulo → nivel por perfil
     "socio": {m: 2 for m in us.MODULOS},
-    "empleado": {"expedientes": 2, "horas": 2, "obra": 2},
-    "colaborador": {"obra": 2, "expedientes": 1, "horas": 2},
+    "empleado": {"expedientes": 2, "horas": 2, "obra": 2, "agenda": 2},
+    "colaborador": {"obra": 2, "expedientes": 1, "horas": 2, "agenda": 1},
     "asesoria": {"contabilidad": 1, "impuestos": 1},
 }
 

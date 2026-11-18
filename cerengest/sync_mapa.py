@@ -83,6 +83,13 @@ MAPA: dict[str, Sitio] = {
     "movimiento_operaciones": Sitio("contabilidad"), "reglas_banco": Sitio("contabilidad"),
     # impuestos
     "presentaciones": Sitio("impuestos"),
+    # agenda (P17): las anotaciones con expediente, en el de su expediente; las demás y lo de cada usuario, en el
+    # del módulo
+    "agenda_eventos": Sitio("agenda", _EXP, opcional=True),
+    "agenda_participantes": Sitio("agenda", "evento_id→agenda_eventos"),
+    "agenda_excepciones": Sitio("agenda", "evento_id→agenda_eventos"),
+    "agenda_notas_dia": Sitio("agenda"), "agenda_preferencias": Sitio("agenda"),
+    "agenda_calendario_fiscal": Sitio("agenda"),
 }
 
 # Columnas que solo tienen sentido juntas: si cambia una, el evento lleva todas y ganan o pierden a la vez.

@@ -27,6 +27,7 @@ MODULOS = {
     "horas": "Horas y planificación",
     "documentos": "Documentos",
     "obra": "Seguimiento de obra",
+    "agenda": "Agenda",
     "contabilidad": "Contabilidad",
     "impuestos": "Impuestos (modelos)",
     "personal": "Personal y nóminas",
@@ -50,8 +51,8 @@ PERMISOS_DE_PERFIL = {
     "socio": ({m: 2 for m in MODULOS}, "todos"),
     # David, 17/11/2026: empleados y colaboradores ven del expediente solo los datos generales, las horas y la
     # planificación (y la agenda, P17); el empleado no genera plantillas ni ve los clientes.
-    "empleado": ({"expedientes": 2, "horas": 2, "obra": 2}, "todos"),
-    "colaborador": ({"expedientes": 1, "horas": 2, "obra": 2}, "asignados"),
+    "empleado": ({"expedientes": 2, "horas": 2, "obra": 2, "agenda": 2}, "todos"),
+    "colaborador": ({"expedientes": 1, "horas": 2, "obra": 2, "agenda": 1}, "asignados"),
     "asesoria": ({"contabilidad": 1, "impuestos": 1}, "todos"),
 }
 # Perfiles de partida hasta P3B: M34 cambia a los nuevos los usuarios que seguían exactamente con estos.

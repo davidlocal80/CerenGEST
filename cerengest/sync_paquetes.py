@@ -246,6 +246,7 @@ def aprobar(con, cfg, dispositivo: str, codigo_tecleado: str, *, quien: str | No
 COMUNES = {
     "categorias_encargo": (), "campos_ficha": (), "tipos_encargo": (), "fases_facturacion": (), "actividades": (),
     "personas_equipo": ("coste_hora_cent",),
+    "festivos": (),     # P17: la agenda los sombrea; las ausencias no viajan (llevan el motivo)
 }
 METADATOS_DEL_PAQUETE = ("id", "nombre", "tipo", "creada")
 

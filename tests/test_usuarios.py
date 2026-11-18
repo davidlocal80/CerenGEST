@@ -53,10 +53,10 @@ def test_perfiles_de_partida(con, socio):
     us.crear(con, "ana", "Ana", "empleado", quien=socio)
     us.crear(con, "colab", "Colaborador", "colaborador", quien=socio)
     us.crear(con, "gestoria", "Asesoría", "asesoria", quien=socio)
-    # P3B (David, 17/11/2026): del expediente, solo datos generales, horas y planificación
-    assert us.permisos(con, "ana") == {**{m: 0 for m in us.MODULOS}, "expedientes": 2, "horas": 2, "obra": 2}
+    # P3B (David, 17/11/2026): del expediente, solo datos generales, horas y planificación (y la agenda, P17)
+    assert us.permisos(con, "ana") == {**{m: 0 for m in us.MODULOS}, "expedientes": 2, "horas": 2, "obra": 2, "agenda": 2}
     assert us.obtener(con, "colab")["alcance"] == "asignados"
-    assert us.permisos(con, "colab") == {**{m: 0 for m in us.MODULOS}, "expedientes": 1, "horas": 2, "obra": 2}
+    assert us.permisos(con, "colab") == {**{m: 0 for m in us.MODULOS}, "expedientes": 1, "horas": 2, "obra": 2, "agenda": 1}
     assert us.permiso(con, "gestoria", "contabilidad") == 1 and not us.puede(con, "gestoria", "contabilidad", 2)
 
 
