@@ -43,7 +43,7 @@
 <div class="tabla"><table>
   <tr><th>Cuenta</th><th class="num">Debe</th><th class="num">Haber</th><th class="num">Saldo</th></tr>
   {% for s in saldos %}
-  <tr><td>{{ s.codigo }} {{ s.nombre }}</td><td class="num">{{ s.debe | euros }}</td>
+  <tr><td><a href="{{ url_for('contabilidad_libros', cuenta=s.codigo) }}">{{ s.codigo }}</a> {{ s.nombre }}</td><td class="num">{{ s.debe | euros }}</td>
       <td class="num">{{ s.haber | euros }}</td><td class="num">{{ (s.debe - s.haber) | euros }}</td></tr>
   {% else %}
   <tr><td colspan="4" class="sub">Sin movimientos.</td></tr>
@@ -52,10 +52,10 @@
 
 <h2>Libro diario</h2>
 <div class="tabla"><table>
-  <tr><th>Fecha</th><th>Concepto / cuenta</th><th class="num">Debe</th><th class="num">Haber</th><th></th></tr>
+  <tr><th>Fecha</th><th>Nº</th><th>Concepto / cuenta</th><th class="num">Debe</th><th class="num">Haber</th><th></th></tr>
   {% for a in asientos %}
   <tr class="{{ 'anulado' if a.anulado }}">
-    <td>{{ a.fecha | fecha }}</td>
+    <td>{{ a.fecha | fecha }}</td><td>{{ numeros.get(a.id, '') }}</td>
     <td><strong>{{ a.concepto }}</strong>
       {% if a.anula_a %} <span class="etiqueta rechazado">anulación</span>{% endif %}
       {% if a.anulado %} <span class="etiqueta">anulado</span>{% endif %}</td>
@@ -71,7 +71,7 @@
       </details>{% endif %}</td>
   </tr>
   {% for l in lineas.get(a.id, []) %}
-  <tr class="{{ 'anulado' if a.anulado }}"><td></td><td style="padding-left:24px">{{ l.cuenta }} {{ l.nombre_cuenta }}</td>
+  <tr class="{{ 'anulado' if a.anulado }}"><td></td><td></td><td style="padding-left:24px">{{ l.cuenta }} {{ l.nombre_cuenta }}</td>
       <td class="num">{{ l.debe_cent | euros if l.debe_cent }}</td><td class="num">{{ l.haber_cent | euros if l.haber_cent }}</td><td></td></tr>
   {% endfor %}
   {% endfor %}

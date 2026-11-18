@@ -51,7 +51,7 @@ def test_todas_las_pantallas(cliente):
     c, con = cliente
     _get = _get_seguro
     for url in ["/", "/terceros", "/personas", "/personas?anio=2027", "/expedientes", "/contabilidad", "/contabilidad?anio=2025", "/presupuestos",
-                "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/calibracion", "/estudio", "/costes-obras", "/contabilidad/diario",
+                "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/calibracion", "/estudio", "/costes-obras", "/contabilidad/diario", "/contabilidad/libros", "/contabilidad/libros?cuenta=572",
                 "/contabilidad/internacional", "/contabilidad/bancos", "/contabilidad/bancos?estado=",
                 "/contabilidad/iva?libro=recibidas", "/contabilidad/modelos", "/contabilidad/modelos/303/2026/2T",
                 "/contabilidad/modelos/111/2026/2T", "/contabilidad/modelos/349/2026/2T", "/contabilidad/modelos/390/2026/0A", "/contabilidad/modelos/190/2026/0A", "/contabilidad/modelos/184/2026/0A", "/contabilidad/modelos/347/2026/0A", "/contabilidad/bolsas", "/configuracion/plan-de-cuentas",
@@ -374,7 +374,7 @@ def test_contabilidad_para_no_contables(cliente):
     from cerengest import operaciones as op
 
     for url in ["/contabilidad", "/contabilidad/movimientos", "/contabilidad/movimientos?bolsa=banco",
-                "/contabilidad/diario", "/contabilidad/bolsas"] + [f"/contabilidad/operacion/{t}" for t in op.TIPOS]:
+                "/contabilidad/diario", "/contabilidad/libros", "/contabilidad/libros?cuenta=572", "/contabilidad/bolsas"] + [f"/contabilidad/operacion/{t}" for t in op.TIPOS]:
         _get(c, url)
     html = _get(c, "/contabilidad")
     assert "¿Qué ha pasado?" in html and "Banco principal" in html and "Socia A" not in html.split("Bolsas")[0]

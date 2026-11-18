@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block titulo %}Mayor, sumas y saldos{% endblock %}
+{% block contenido %}
+<h1>Mayor, sumas y saldos (vista del asesor)</h1>
+<p class="sub">El número de asiento es correlativo en cada ejercicio, por fecha y hora de apunte (se calcula al mostrar).
+  El <a href="{{ url_for('contabilidad_diario') }}">libro diario</a> está aparte.</p>
+
+<form class="fila panel" method="get">
+  <label>Cuenta<input name="cuenta" list="lista-cuentas" value="{{ cuenta }}" size="10" placeholder="430, 5721…"></label>
+  <datalist id="lista-cuentas">{% for c in cuentas %}<option value="{{ c.codigo }}">{{ c.codigo }} {{ c.nombre }}</option>{% endfor %}</datalist>
+  <label>Desde<input type="date" name="desde" value="{{ desde }}"></label>
+  <label>Hasta<input type="date" name="hasta" value="{{ hasta }}"></label>
+  <button>Ver</button>
+</form>
+
+{% if puede_exportar %}
+<div class="fila" style="margin-bottom:12px">
+  <form method="post" action="{{ url_for('contabilidad_libros_exportar') }}" class="fila"><input type="hidden" name="_token" value="{{ token }}">
+    <select name="anio">{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select>
+    <button>Exportar los libros del año a Excel</button></form>
+  <form method="post" action="{{ url_for('contabilidad_libros_bolsas') }}"><input type="hidden" name="_token" value="{{ token }}">
+    <input type="hidden" name="anio" value="{{ anio }}"><button>Bolsas a Excel (archivo fijo)</button></form>
+  <small class="sub">Diario, mayor, sumas y saldos, libros registro de IVA y bienes, en la carpeta de exportaciones.
+    Las bolsas van siempre al mismo archivo, para enlazarlo desde otros Excel.</small>
+</div>
+{% endif %}
+
+{% if mayor %}
+<h2 id="mayor">Mayor de la {{ mayor.cuenta }} {{ mayor.nombre }}</h2>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Nº</th><th>Cuenta</th><th>Concepto</th><th class="num">Debe</th><th class="num">Haber</th><th class="num">Saldo</th></tr>
+  <tr><td>{{ mayor.desde | fecha }}</td><td></td><td></td><td class="sub">Saldo anterior</td><td></td><td></td>
+    <td class="num">{{ mayor.anterior | euros }}</td></tr>
+  {% for f in mayor.filas %}
+  <tr><td>{{ f.fecha | fecha }}</td><td>{{ f.numero or '' }}</td><td class="sub">{{ f.cuenta }}</td><td>{{ f.concepto or f.concepto_asiento }}</td>
+    <td class="num">{{ f.debe_cent | euros if f.debe_cent }}</td><td class="num">{{ f.haber_cent | euros if f.haber_cent }}</td>
+    <td class="num {{ 'sale' if f.saldo < 0 }}">{{ f.saldo | euros }}</td></tr>
+  {% else %}<tr><td colspan="7" class="sub">Sin movimientos en esas fechas.</td></tr>{% endfor %}
+  <tr><th colspan="4">Sumas del periodo</th><th class="num">{{ mayor.debe | euros }}</th><th class="num">{{ mayor.haber | euros }}</th>
+    <th class="num">{{ mayor.saldo | euros }}</th></tr>
+</table></div>
+<p class="sub">Saldo deudor en positivo; acreedor, en negativo.</p>
+{% endif %}
+
+<h2 id="sumas">Sumas y saldos del {{ desde | fecha }} al {{ hasta | fecha }}</h2>
+{% if not sumas.cuadra %}<p class="aviso error">No cuadra: el debe suma {{ sumas.debe | euros }} y el haber {{ sumas.haber | euros }}.</p>{% endif %}
+<div class="tabla"><table>
+  <tr><th>Cuenta</th><th>Nombre</th><th class="num">Debe</th><th class="num">Haber</th><th class="num">Saldo deudor</th><th class="num">Saldo acreedor</th></tr>
+  {% for f in sumas.filas %}
+  <tr><td><a href="{{ url_for('contabilidad_libros', cuenta=f.cuenta, desde=desde, hasta=hasta) }}">{{ f.cuenta }}</a></td><td>{{ f.nombre }}</td>
+    <td class="num">{{ f.debe | euros }}</td><td class="num">{{ f.haber | euros }}</td>
+    <td class="num">{{ f.deudor | euros if f.deudor }}</td><td class="num">{{ f.acreedor | euros if f.acreedor }}</td></tr>
+  {% else %}<tr><td colspan="6" class="sub">Sin movimientos.</td></tr>{% endfor %}
+  <tr><th colspan="2">Total</th><th class="num">{{ sumas.debe | euros }}</th><th class="num">{{ sumas.haber | euros }}</th>
+    <th class="num">{{ sumas.deudor | euros }}</th><th class="num">{{ sumas.acreedor | euros }}</th></tr>
+</table></div>
+{% endblock %}

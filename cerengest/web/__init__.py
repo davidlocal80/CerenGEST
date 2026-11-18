@@ -142,6 +142,7 @@ AREAS = [
         ("Bienes y amortizaciones", "contabilidad_bienes", ("contabilidad_bienes",), ""),
         ("Cierre del ejercicio", "contabilidad_cierre", ("contabilidad_cierre",), ""),
         ("Libro diario (asesor)", "contabilidad_diario", ("contabilidad_diario", "asiento"), ""),
+        ("Mayor, sumas y saldos (asesor)", "contabilidad_libros", ("contabilidad_libros",), ""),
         ("Facturas emitidas", "contabilidad_facturas", ("contabilidad_facturas",), ""),
         ("Facturas y tickets recibidos", "recibidos", ("recibido",), ""),
         ("Operaciones internacionales", "internacional", ("internacional",), ""),
@@ -220,6 +221,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     seguridad.instalar_cabeceras(app)
     seguridad.instalar_limite_de_subida(app)
     app.config["CARPETA_RECIBIDOS"] = carpeta_recibidos
+    app.config["CARPETA_EXPORTACIONES"] = carpeta_exportaciones
     token = puerta.token
     estado = {"recuperacion": recuperacion_nueva}
     app.config["CON_LANZADOR"] = con_lanzador
@@ -1012,7 +1014,13 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         ):
             lineas.setdefault(ap["asiento_id"], []).append(ap)
         cuentas = con.execute("SELECT * FROM cuentas WHERE activa = 1 ORDER BY codigo").fetchall()
-        return render_template("diario.html", saldos=saldos, asientos=asientos, lineas=lineas, cuentas=cuentas)
+        from .. import libros
+
+        numeros = {}                         # P7: número de asiento correlativo por ejercicio
+        for anio in {int(a["fecha"][:4]) for a in asientos}:
+            numeros.update(libros.numeros_asiento(con, anio))
+        return render_template("diario.html", saldos=saldos, asientos=asientos, lineas=lineas, cuentas=cuentas,
+                               numeros=numeros)
 
     @app.post("/contabilidad/asiento")
     def asiento_nuevo():

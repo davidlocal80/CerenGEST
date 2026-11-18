@@ -46,7 +46,7 @@
       <tr><th>{{ masa.nombre }}</th><th class="num">{{ masa.total | euros }}</th></tr>
       {% for e in masa.epigrafes %}
       <tr><td><details><summary>{{ e.nombre }}</summary>
-            {% for c in e.cuentas %}<div class="fila-pend sub"><span>{{ c.cuenta }} · {{ c.nombre }}</span><span>{{ c.importe | euros }}</span></div>{% endfor %}
+            {% for c in e.cuentas %}<div class="fila-pend sub"><span>{% if c.cuenta != '6/7' %}<a href="{{ url_for('contabilidad_libros', cuenta=c.cuenta, anio=balance.fecha[:4], hasta=balance.fecha) }}">{{ c.cuenta }}</a>{% else %}<a href="{{ url_for('contabilidad_libros', anio=balance.fecha[:4]) }}#sumas">6 y 7</a>{% endif %} · {{ c.nombre }}</span><span>{{ c.importe | euros }}</span></div>{% endfor %}
           </details></td>
         <td class="num {{ 'sale' if e.importe < 0 }}">{{ e.importe | euros }}</td></tr>
       {% else %}<tr><td class="sub" colspan="2">Nada.</td></tr>{% endfor %}

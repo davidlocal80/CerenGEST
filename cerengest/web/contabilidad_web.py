@@ -10,6 +10,7 @@ from .. import aeat_extension as aeat
 from .. import ejercicios as ej
 from .. import facturas as fac
 from .. import informes_contables as inf
+from .. import libros
 from .. import operaciones as op
 from .. import plan_cuentas
 from .. import proformas as pf
@@ -76,7 +77,18 @@ def registrar(app, con, ejecutar, volver):
             "trimestres": op.trimestres_recientes(date.today(), 6), "tipos_gasto": op.TIPOS_GASTO,
             "grupos_gasto": op.GRUPOS_GASTO, "proformas": pf.pendientes(con),
             "importaciones": intl.importaciones_sin_despacho(con) if tipo == "despacho_aduana" else [],
+            # P7: facturas y gastos que se pueden rectificar, préstamos vivos y bienes en uso
+            "facturas_todas": _operaciones_de(("factura_emitida",)) if tipo == "rectificativa_emitida" else [],
+            "gastos_todos": _operaciones_de(("gasto_factura",)) if tipo == "rectificativa_recibida" else [],
+            "prestamos": op.prestamos_vivos(con) if tipo == "prestamo_cuota" else [],
+            "bienes_activos": [b for b in op.bienes(con) if b["estado"] == "activo"] if tipo == "venta_bien" else [],
         }
+
+    def _operaciones_de(tipos):
+        return con.execute(
+            f"""SELECT o.*, t.nombre AS tercero FROM operaciones o LEFT JOIN terceros t ON t.id = o.tercero_id
+                WHERE o.estado = 'activa' AND o.tipo IN ({', '.join('?' for _ in tipos)})
+                ORDER BY o.fecha DESC LIMIT 300""", tipos).fetchall()
 
     @app.route("/contabilidad/operacion/<tipo>", methods=["GET", "POST"])
     def contabilidad_operacion(tipo):
@@ -90,6 +102,8 @@ def registrar(app, con, ejecutar, volver):
                 datos["trimestre"] = op.trimestres_recientes(date.today(), 2)[1]
             if tipo == "factura_emitida":
                 datos["numero"] = op.siguiente_factura(con)
+            if tipo == "rectificativa_emitida":
+                datos["numero"] = op.siguiente_factura(con, serie="R")
                 if request.args.get("proforma"):
                     try:
                         datos.update(pf.datos_factura(con, request.args["proforma"]))
@@ -176,6 +190,52 @@ def registrar(app, con, ejecutar, volver):
         return render_template(
             "movimientos.html", filas=filas, f=f, bolsa=bolsa, bolsas=op.bolsas(con),
             expedientes=con.execute("SELECT id, codigo, titulo FROM expedientes ORDER BY codigo DESC").fetchall())
+
+    # --- Libros para la asesoría (P7) ---
+    @app.get("/contabilidad/libros")
+    def contabilidad_libros():
+        hoy = date.today()
+        try:
+            anio = int(request.args.get("anio") or hoy.year)
+        except ValueError:
+            abort(404)
+        desde = request.args.get("desde") or f"{anio}-01-01"
+        hasta = request.args.get("hasta") or f"{anio}-12-31"
+        try:
+            date.fromisoformat(desde), date.fromisoformat(hasta)
+        except ValueError:
+            abort(404)
+        cuenta = (request.args.get("cuenta") or "").strip()
+        return render_template(
+            "libros.html", anio=anio, desde=desde, hasta=hasta, cuenta=cuenta,
+            mayor=libros.mayor(con, cuenta, desde, hasta) if cuenta else None,
+            sumas=libros.sumas_y_saldos(con, desde, hasta),
+            cuentas=con.execute("SELECT codigo, nombre FROM cuentas ORDER BY codigo").fetchall(),
+            puede_exportar=app.config.get("CARPETA_EXPORTACIONES") is not None,
+            anios=range(hoy.year, hoy.year - 6, -1))
+
+    @app.post("/contabilidad/libros/exportar")
+    def contabilidad_libros_exportar():
+        carpeta = app.config.get("CARPETA_EXPORTACIONES")
+        if not carpeta:
+            abort(404)
+        destino, ok = ejecutar(libros.exportar, con, carpeta, int(request.form.get("anio") or date.today().year))
+        if ok:
+            flash(f"Libros exportados a {destino}.", "ok")
+        return volver()
+
+    @app.post("/contabilidad/libros/bolsas")
+    def contabilidad_libros_bolsas():
+        carpeta = app.config.get("CARPETA_EXPORTACIONES")
+        if not carpeta:
+            abort(404)
+        from .. import entidad
+
+        destino, ok = ejecutar(libros.exportar_bolsas, con, carpeta, int(request.form.get("anio") or date.today().year),
+                               entidad.info(con).id)
+        if ok:
+            flash(f"Bolsas exportadas a {destino} (el mismo archivo cada vez, para enlazarlo desde otro Excel).", "ok")
+        return volver()
 
     @app.route("/contabilidad/bolsas", methods=["GET", "POST"])
     @app.route("/configuracion/plan-de-cuentas", methods=["GET", "POST"])
