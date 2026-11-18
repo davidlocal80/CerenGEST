@@ -224,7 +224,7 @@ Detalle en `docs/decisiones.md`, sección «P6, parte A». Lo que hay que saber 
 
 - **Rama:** crear `p06b-…` desde `p06a-sincronizacion`. Esquema en M39 (siguiente libre M40).
 - **Módulos:** `sync_mapa` (compartimentos y claves), `sync_diario` (línea, firma y `Llavero`), `sync_recepcion`
-  (leer, comprobar y aplicar; avisos), `sync_fotos`, `sync_hilo`, `sync_codigos`. `sincronizacion.py` queda en ~650
+  (leer, comprobar y aplicar; avisos), `sync_fotos`, `sync_hilo`, `sync_codigos`. `sincronizacion.py` queda en ~700
   líneas: lo nuevo de la B va en módulos propios (`sync_accesos.py`, paquetes y solicitudes).
 - **Llavero:** `Llavero(maestra)` deriva todo (equipos de socio, `completo = True`: una línea ilegible es error).
   Para un equipo limitado: `Llavero()` y `anadir(compartimento, epoca, clave=...)` con las claves del paquete; con
