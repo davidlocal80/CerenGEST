@@ -15,7 +15,7 @@ from pathlib import Path
 
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 
-from .. import claves, copias, entidad, equipo
+from .. import claves, copias, entidad, equipo, sync_limitado
 from ..terceros import DatoInvalido
 from . import seguridad, sesion
 
@@ -63,8 +63,11 @@ class Lanzador:
             if id_entidad == ID_DEMO and not con.execute("SELECT 1 FROM tipos_encargo").fetchone():
                 completar_demo_fase2(con)  # demo creada antes de la fase 2
             clave = claves.leer_de_almacen(id_entidad)
-            if clave and self.rutas.get("copias"):
-                copia = copias.copia_si_toca(con, self.rutas["copias"], clave)
+            limitada = entidad.es_limitada(con)
+            # Un equipo con acceso limitado no tiene la maestra: su copia diaria va con su clave local (P6 · B3).
+            clave_copias = clave or (claves.leer_local(id_entidad) if limitada else None)
+            if clave_copias and self.rutas.get("copias"):
+                copia = copias.copia_si_toca(con, self.rutas["copias"], clave_copias)
                 if copia:
                     self.avisar(f"Copia de seguridad del día: {copia.ruta}")
                 aviso = copias.duplicar_ultima(self.rutas["copias"], self.rutas.get("copias2"), id_entidad)
@@ -76,8 +79,10 @@ class Lanzador:
             from .. import sincronizacion as sync
             from ..sync_hilo import Sincronizador
 
-            # Sincronización en segundo plano (P6): solo con la maestra; arranca si la entidad ya está vinculada.
-            sincronizador = Sincronizador(entidad.ruta_de(con), id_entidad, clave, avisar=self.avisar) if clave else None
+            # Sincronización en segundo plano (P6): con la maestra o, en un equipo limitado, con su paquete de acceso;
+            # arranca si la entidad ya está vinculada.
+            sincronizador = (Sincronizador(entidad.ruta_de(con), id_entidad, clave, avisar=self.avisar)
+                             if clave or limitada else None)
 
             problemas = salud.comprobar_si_toca(con, self.rutas.get("expedientes"), self.rutas.get("recibidos"))
             if problemas:
@@ -155,7 +160,8 @@ class Lanzador:
                 "entidades.html", token=self.puerta.token, abierta=self.actual["id"] if self.actual else None,
                 con_clave=[b for b in bases if b.nombre], sin_clave=[b for b in bases if not b.nombre], usos=usos,
                 tipos=entidad.TIPOS_ENTIDAD, carpeta=self.carpeta_datos, id_demo=ID_DEMO,
-                carpeta_sync=self.rutas.get("sincronizacion") or "")
+                carpeta_sync=self.rutas.get("sincronizacion") or "", pedidos=sync_limitado.pedidos(),
+                pedido_nuevo=session.pop("pedido_nuevo", None))
 
         @app.post("/entidades/abrir")
         def entidades_abrir():
@@ -211,6 +217,33 @@ class Lanzador:
                 return redirect(url_for("entidades"))
             lanzador.abrir(entidad.info(con).id, con=con)
             return redirect("/")
+
+        # --- Equipo con acceso limitado (P6 · B1, B3) ---
+        @app.post("/entidades/pedir-acceso")
+        def entidades_pedir_acceso():
+            f = request.form
+            pedido, ok = ejecutar(sync_limitado.pedir_acceso, self.carpeta_datos, f.get("carpeta", ""),
+                                  f.get("id", ""), f.get("usuario", ""), f.get("equipo", ""))
+            if ok:
+                session["pedido_nuevo"] = pedido["id"]
+                flash(f"Solicitud enviada. Llama al estudio y léeles este código: {pedido['codigo']}.", "ok")
+            return redirect(url_for("entidades"))
+
+        @app.post("/entidades/acceso/<id_entidad>/crear")
+        def entidades_acceso_crear(id_entidad):
+            lanzador.cerrar()
+            con, ok = ejecutar(sync_limitado.crear_copia, self.carpeta_datos, id_entidad,
+                               request.form.get("codigo", ""))
+            if not ok:
+                return redirect(url_for("entidades"))
+            lanzador.abrir(id_entidad, con=con)
+            return redirect("/")
+
+        @app.post("/entidades/acceso/<id_entidad>/anular")
+        def entidades_acceso_anular(id_entidad):
+            sync_limitado.anular_pedido(id_entidad)
+            flash("Solicitud de acceso anulada en este equipo.", "ok")
+            return redirect(url_for("entidades"))
 
         @app.post("/entidades/recuperar")
         def entidades_recuperar():

@@ -643,6 +643,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                     """SELECT et.papel, t.* FROM expediente_tecnicos et JOIN tecnicos t ON t.id = et.tecnico_id
                        WHERE et.expediente_id = ? ORDER BY et.papel""", (id_expediente,)).fetchall(),
                 version_vista=vista, diferencias=ficha_mod.diferencias(con, vista["id"]) if vista else [],
+                # P6 · B3: lo que ve quien no tiene clientes (en un equipo limitado no hay terceros ni técnicos)
+                contactos_e=con.execute("SELECT * FROM expediente_contactos WHERE expediente_id = ? ORDER BY orden",
+                                        (id_expediente,)).fetchall(),
             )
             from .. import notas as notas_mod
             from .. import superficies as sup_mod
@@ -1083,7 +1086,11 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import copias_web
 
     copias_web.registrar(app, con, ejecutar, volver, clave=clave, carpeta_copias=carpeta_copias,
-                         carpeta_copias2=carpeta_copias2, carpeta_exportaciones=carpeta_exportaciones)
+                         carpeta_copias2=carpeta_copias2, carpeta_exportaciones=carpeta_exportaciones,
+                         sincronizador=sincronizador)
+    from . import accesos_web
+
+    accesos_web.registrar(app, con, ejecutar, volver)
     from . import sincronizacion_web
 
     sincronizacion_web.registrar(app, con, ejecutar, volver, clave=clave, sincronizador=sincronizador,

@@ -18,7 +18,7 @@ INTERVALO = 300          # segundos (por defecto 5 minutos; pendiente de confirm
 
 
 class Sincronizador:
-    def __init__(self, ruta: Path, id_entidad: str, maestra: bytes, *, intervalo: float = INTERVALO,
+    def __init__(self, ruta: Path, id_entidad: str, maestra: bytes | None, *, intervalo: float = INTERVALO,
                  avisar=print) -> None:
         self.ruta, self.id, self._maestra = Path(ruta), id_entidad, maestra
         self.intervalo = intervalo
@@ -55,7 +55,9 @@ class Sincronizador:
                 self.avisar(f"Sincronización: no se ha podido abrir la base: {exc}")
                 return None
             try:
-                informe = sync.sincronizar(con, self._maestra)
+                # La maestra se lee cada vez: tras un cambio de clave (B5) es otra. Un equipo limitado no tiene.
+                maestra = claves.leer_de_almacen(self.id) or self._maestra
+                informe = sync.sincronizar(con, maestra)
             except Exception as exc:
                 sync.anotar_estado(con, error=str(exc) or exc.__class__.__name__)
                 return None

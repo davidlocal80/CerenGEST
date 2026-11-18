@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block titulo %}Equipos{% endblock %}
+{% block contenido %}
+<h1>Equipos</h1>
+<p class="sub">Los ordenadores que trabajan con «{{ info.nombre }}». Los de los socios se unen con la clave de
+  recuperación; los de quien tiene acceso limitado (colaboradores, empleados) piden acceso desde su equipo y un socio
+  lo aprueba aquí. Esos equipos reciben solo las claves de sus módulos y de sus expedientes.
+  <a href="{{ url_for('usuarios_pantalla') }}">Volver a usuarios</a></p>
+
+{% if not cfg %}
+<div class="aviso importante">La entidad no está vinculada a la carpeta de sincronización: primero, Configuración →
+  Sincronización → Vincular.</div>
+{% else %}
+
+<h2>Solicitudes de acceso</h2>
+{% if codigo_propio %}
+<p class="sub">Código de este equipo: <code style="font-size:16px">{{ codigo_propio }}</code>. Tras aprobar un equipo,
+  léeselo a la persona: su pantalla le pide confirmarlo antes de crear su copia.</p>
+{% endif %}
+{% if solicitudes %}
+{% for s in solicitudes %}
+<form class="panel" method="post" action="{{ url_for('usuario_equipo_aprobar') }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <input type="hidden" name="dispositivo" value="{{ s.dispositivo }}">
+  <p style="margin-top:0"><strong>{{ s.nombre }}</strong> · usuario «{{ s.usuario }}» · pedido el {{ s.fecha | fecha }}</p>
+  <p class="sub">Llama por teléfono a la persona y pídele que te lea el código que ve en su pantalla. Escríbelo
+    aquí: si no coincide, no apruebes (alguien podría estar haciéndose pasar por ella).</p>
+  <div class="fila">
+    <label>Código que te lee (8 cifras) <input name="codigo" inputmode="numeric" autocomplete="off" required></label>
+    <button class="primario">Aprobar este equipo</button>
+  </div>
+</form>
+{% endfor %}
+{% else %}
+<p class="sub">No hay solicitudes pendientes en las carpetas de intercambio.</p>
+{% endif %}
+
+<h2>Equipos dados de alta</h2>
+<div class="tabla"><table>
+  <tr><th>Equipo</th><th>Usuario</th><th>Desde</th><th>Aprobado por</th><th>Estado</th><th></th></tr>
+  {% for e in equipos %}
+  <tr class="{{ 'anulado' if not e.activo }}">
+    <td>{{ e.nombre }}{% if e.id == propio %} <span class="etiqueta">este equipo</span>{% endif %}</td>
+    <td>{{ e.persona or e.usuario_id }}{% if e.perfil and e.perfil != 'socio' %} <span class="etiqueta">acceso limitado</span>{% endif %}</td>
+    <td>{{ e.creado | fecha }}</td><td>{{ e.aprobado_por or '' }}</td>
+    <td>{{ "activo" if e.activo else "dado de baja" }}</td>
+    <td>{% if e.activo and e.id != propio %}
+      <form method="post" action="{{ url_for('usuario_equipo_baja', id_equipo=e.id) }}"
+            data-confirmar="¿Dar de baja «{{ e.nombre }}»? Dejará de recibir nada nuevo y lo que escriba se rechazará. Si era de un socio, cambia además la clave maestra (Copias y claves).">
+        <input type="hidden" name="_token" value="{{ token }}"><button>Dar de baja</button></form>
+    {% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+
+<h2>Carpetas de intercambio</h2>
+<p class="sub">Cada persona con acceso limitado tiene su propia carpeta de Dropbox, al lado de la de sincronización
+  (<code>{{ cfg.carpeta }}</code>), compartida solo con ella. Créala y compártela desde Dropbox; aquí se escribe su
+  nombre. CerenGEST no comparte carpetas: compártele también, desde Dropbox, solo las carpetas de sus expedientes.</p>
+{% if limitados %}
+<div class="tabla"><table>
+  <tr><th>Usuario</th><th>Carpeta de intercambio</th><th></th></tr>
+  {% for u in limitados %}
+  <tr><td>{{ u.nombre }} <span class="sub">({{ u.id }})</span></td>
+    <td><form method="post" action="{{ url_for('usuario_intercambio', id_usuario=u.id) }}" class="fila">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <input name="carpeta" value="{{ carpetas.get(u.id, '') }}" placeholder="CerenGEST {{ u.id }}">
+      <button>Guardar</button></form>
+      {% if rutas.get(u.id) %}<span class="sub">{{ rutas[u.id] }}</span>{% endif %}</td>
+    <td></td></tr>
+  {% endfor %}
+</table></div>
+{% else %}
+<p class="sub">No hay usuarios con acceso limitado.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

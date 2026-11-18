@@ -83,6 +83,17 @@
 </div>
 
 {% if bloque == 'datos' %}
+{% if contactos_e and not puede('clientes', 1) %}
+<div class="panel">
+  <h2 style="margin-top:0">Contactos</h2>
+  <div class="tabla"><table>
+    <tr><th>Papel</th><th>Nombre</th><th>Teléfono</th><th>Correo</th></tr>
+    {% for c in contactos_e %}
+    <tr><td>{{ c.papel }}</td><td>{{ c.nombre }}</td><td>{{ c.telefono or '' }}</td><td>{{ c.email or '' }}</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+{% endif %}
 {% if casillas.promotor %}<div class="dos">
   <div class="panel">
     <h2 style="margin-top:0">Promotores</h2>

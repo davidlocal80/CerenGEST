@@ -65,6 +65,50 @@
     <p><button>Unirme</button> <span class="sub">Hace falta que otro equipo ya la haya vinculado y sincronizado.</span></p>
   </form>
 
+  {% if pedidos %}
+  <h2>Accesos pedidos desde este equipo</h2>
+  {% for p in pedidos %}
+  <div class="panel">
+    <p style="margin-top:0"><strong>«{{ p.id }}»</strong> · usuario «{{ p.usuario }}» · pedido el {{ p.fecha[:10] }}</p>
+    {% if not p.paquete %}
+    <p>Código de comprobación de este equipo: <code style="font-size:18px">{{ p.codigo }}</code></p>
+    <p class="sub">Llama al estudio y léeselo a un socio: lo comprueba y aprueba este equipo. Después, cuando su equipo
+      sincronice, aquí aparecerá el paso siguiente (vuelve a cargar esta página).</p>
+    {% else %}
+    <form method="post" action="{{ url_for('entidades_acceso_crear', id_entidad=p.id) }}">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <p>Acceso aprobado por <strong>{{ p.paquete.socio }}</strong>. Pide al socio que te lea el código de su equipo
+        (lo ve en Usuarios → Equipos) y comprueba que es este: <code style="font-size:18px">{{ p.paquete.codigo_socio }}</code>.
+        Si no coincide, no sigas y avisa al estudio.</p>
+      <div class="fila">
+        <label>Escribe el código para confirmar <input name="codigo" inputmode="numeric" autocomplete="off" required></label>
+        <button class="primario">Crear mi copia</button>
+      </div>
+      <p class="sub">La copia de este equipo tendrá solo tus expedientes y tus módulos.</p>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ url_for('entidades_acceso_anular', id_entidad=p.id) }}"
+          data-confirmar="¿Anular esta solicitud en este equipo?">
+      <input type="hidden" name="_token" value="{{ token }}"><button class="enlace">Anular la solicitud</button></form>
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  <h2>Pedir acceso a una entidad</h2>
+  <form method="post" action="{{ url_for('entidades_pedir_acceso') }}" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <p class="sub" style="margin-top:0">Para quien colabora con el estudio y trabaja en su propio equipo: el estudio te
+      comparte por Dropbox tu carpeta de intercambio y te da de alta como usuario. Este equipo recibirá solo tus
+      expedientes y tus módulos.</p>
+    <div class="campos">
+      <label>Tu carpeta de intercambio (en tu Dropbox) <input name="carpeta" required></label>
+      <label>Identificador de la entidad <input name="id" required pattern="[a-z0-9][a-z0-9_-]{1,39}" placeholder="p. ej. ceren"></label>
+      <label>Tu nombre de usuario <input name="usuario" required pattern="[a-z0-9][a-z0-9_-]{0,63}" placeholder="el que te ha dado el estudio"></label>
+      <label>Nombre de este equipo <input name="equipo" placeholder="Portátil"></label>
+    </div>
+    <p><button>Pedir acceso</button> <span class="sub">Verás un código de 8 cifras para leérselo al estudio por teléfono.</span></p>
+  </form>
+
   <h2>Importar una exportación</h2>
   <form method="post" action="/entidades/importar" enctype="multipart/form-data" class="panel">
     <input type="hidden" name="_token" value="{{ token }}">

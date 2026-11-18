@@ -7,10 +7,11 @@
 
 <div class="aviso importante">
   <strong>Qué protege esto y qué no.</strong> En este equipo los permisos impiden el uso normal de lo que no
-  corresponde, pero la base de datos de este equipo lo contiene todo: no protegen frente a alguien que tenga la clave
-  de la entidad. Hasta que esté hecha la sincronización con claves por módulo, un usuario con acceso limitado
-  <strong>no debe trabajar con la entidad completa en su propio equipo</strong>.
+  corresponde, pero la base de datos de este equipo lo contiene todo. Quien tenga acceso limitado y trabaje en su
+  propio ordenador debe hacerlo con un <a href="{{ url_for('usuarios_equipos') }}">equipo aprobado</a>: ese equipo
+  recibe solo las claves de sus módulos y de sus expedientes, nunca la entidad completa.
 </div>
+<p><a href="{{ url_for('usuarios_equipos') }}">Equipos y solicitudes de acceso</a></p>
 
 {% if sin_contrasena %}
 <div class="aviso error">Sin contraseña: {% for u in sin_contrasena %}{{ u.nombre }}{{ ", " if not loop.last }}{% endfor %}.
