@@ -126,6 +126,23 @@ siguientes y el 390. No genera fichero ni asiento de pago (ya están en la conta
 nombres. `modelos.py` → paquete `cerengest/modelos/` (un archivo por modelo y `comun.py`). Condición: **las
 pruebas existentes pasan sin tocarlas**. Un commit por paquete, sin ningún otro cambio dentro.
 
+### Tarea 10 · Remesas de cobro por domiciliación (petición de David, 18/11/2026)
+
+Para cobrar a las comunidades de propietarios: un recibo por factura, de una vez, cargado en la cuenta de la
+comunidad (respuestas de David). Nada sofisticado.
+
+- Datos del cliente: IBAN validado, referencia del mandato SEPA y fecha de firma (sin mandato no entra en remesa).
+- Datos de la entidad: identificador de acreedor SEPA (`ES` + dígitos de control + sufijo `000` + NIF, calculado)
+  y cuenta de abono (un banco de la entidad).
+- Pantalla «Remesas de cobro»: elegir facturas emitidas pendientes de cobro y fecha de cargo → archivo de adeudos
+  directos SEPA básicos (ISO 20022 `pain.008.001.02`, esquema CORE, secuencia «única» `OOFF`) en la carpeta de
+  exportaciones, para subirlo a la banca electrónica. CerenGEST no se conecta al banco.
+- La remesa queda anotada como «preparada» en `remesas` y `remesa_lineas`, con columna `clase` ('cobro', 'pago') para
+  que P11 añada las de pagos sin otra migración. Las facturas **no** se dan por cobradas hasta que el abono aparece
+  en el extracto (se apuntan con el cobro de siempre).
+- Pendiente de confirmar: que BBVA y Arquia tienen contratado el servicio de adeudos (lo pide el banco, no el
+  archivo). Valor por defecto: esquema CORE y secuencia `OOFF`.
+
 ## Esquema
 
 Migraciones (las siguientes libres): `expedientes.fecha_encargo`, `expedientes.fecha_fin`; cuentas nuevas con id
