@@ -109,6 +109,8 @@ class Plan:
     bien: dict | None = None                            # bien de inversión que se da de alta
     datos_extra: dict = field(default_factory=dict)     # se guardan junto a lo escrito en el formulario
     avisos: list[str] = field(default_factory=list)     # se enseñan antes de apuntar (no impiden apuntar)
+    prestamo: dict | None = None                        # préstamo recibido que se da de alta (P7)
+    baja_bien: str | None = None                        # bien que se vende o se da de baja (P7)
 
 
 def _fecha(datos) -> str:

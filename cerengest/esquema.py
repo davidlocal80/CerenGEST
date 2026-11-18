@@ -1573,6 +1573,29 @@ UPDATE expedientes SET fecha_fin = substr(modificado, 1, 10)
 """
 
 
+# P7: tipos de operación que faltan. Las líneas de IVA de una factura rectificativa se marcan (van a las casillas de
+# modificación de bases y cuotas o de rectificación de deducciones); préstamos recibidos; cuentas nuevas.
+_M46 = """
+ALTER TABLE iva_lineas ADD COLUMN rectificacion INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE prestamos (
+    id           TEXT PRIMARY KEY,
+    operacion_id TEXT REFERENCES operaciones(id),     -- la operación con la que se recibió
+    nombre       TEXT NOT NULL,
+    banco        TEXT NOT NULL,                       -- bolsa del banco en que entró
+    fecha        TEXT NOT NULL,
+    capital_cent INTEGER NOT NULL,
+    cuenta       TEXT NOT NULL,                       -- 170 (largo plazo) o 520 (corto plazo)
+    estado       TEXT NOT NULL DEFAULT 'vivo' CHECK (estado IN ('vivo', 'anulado'))
+);
+"""
+
+
+def _semillas_m46(con) -> None:
+    from . import operaciones
+
+    operaciones.sembrar(con)
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1620,6 +1643,7 @@ MIGRACIONES = [
     ("", _semillas_m43),
     (_M44, None),
     (_M45, None),
+    (_M46, _semillas_m46),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

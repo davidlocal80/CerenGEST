@@ -39,12 +39,13 @@ def _sustituir_proforma(con, factura: Plan, id_factura: str, usuario_id) -> None
                            vinculo_id=id_factura, datos_extra={"proforma": id_p}), {}, usuario_id)
 
 
-def siguiente_factura(con, anio: int | None = None) -> str:
-    """Siguiente número de la serie de facturas del año (F26_001, F26_002...)."""
+def siguiente_factura(con, anio: int | None = None, serie: str = "F") -> str:
+    """Siguiente número de la serie de facturas del año (F26_001, F26_002...; rectificativas: R26_001...)."""
     anio = anio or date.today().year
-    prefijo = f"F{anio % 100:02d}_"
+    prefijo = f"{serie}{anio % 100:02d}_"
+    tipo = "rectificativa_emitida" if serie == "R" else "factura_emitida"
     numeros = [int(r[0][len(prefijo):]) for r in con.execute(
-        "SELECT referencia FROM operaciones WHERE tipo = 'factura_emitida' AND referencia LIKE ?", (prefijo + "%",))
+        "SELECT referencia FROM operaciones WHERE tipo = ? AND referencia LIKE ?", (tipo, prefijo + "%"))
         if r[0][len(prefijo):].isdigit()]
     return f"{prefijo}{max(numeros, default=0) + 1:03d}"
 
@@ -67,13 +68,20 @@ def _guardar(con, plan: Plan, datos: dict, usuario_id: str | None = None) -> str
              plan.grupo, usuario_id, ahora()))
         for l in plan.iva:
             con.execute("INSERT INTO iva_lineas (id, operacion_id, lado, fecha, base_cent, pct, cuota_cent, deducible,"
-                        " inversion, regimen) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        " inversion, regimen, rectificacion) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                         (nuevo_id(), id_op, l["lado"], plan.fecha, l["base_cent"], l["pct"], l["cuota_cent"],
-                         l["deducible"], l["inversion"], l.get("regimen", "interior")))
+                         l["deducible"], l["inversion"], l.get("regimen", "interior"), int(l.get("rectificacion", 0))))
         if plan.bien:
             b = plan.bien
             _insertar_bien(con, id_op, b["nombre"], b["cuenta"], b["fecha_alta"], b["valor_cent"],
                            b.get("pct_anual"), b.get("escaso_valor"))
+        if plan.prestamo:
+            p = plan.prestamo
+            con.execute("INSERT INTO prestamos (id, operacion_id, nombre, banco, fecha, capital_cent, cuenta)"
+                        " VALUES (?,?,?,?,?,?,?)", (nuevo_id(), id_op, p["nombre"], p["banco"], plan.fecha,
+                                                     p["capital_cent"], p["cuenta"]))
+        if plan.baja_bien:
+            con.execute("UPDATE bienes SET estado = 'baja', fecha_baja = ? WHERE id = ?", (plan.fecha, plan.baja_bien))
     return id_op
 
 
@@ -92,6 +100,10 @@ def deshacer(con, id_op: str, motivo: str = "", usuario_id: str | None = None, *
             "SELECT 1 FROM operaciones WHERE tipo = 'despacho_aduana' AND estado = 'activa'"
             " AND json_extract(datos, '$.importacion') = ?", (id_op,)).fetchone():
         raise DatoInvalido("Tiene el despacho de aduana apuntado: deshaz antes el despacho.")
+    if op["tipo"] == "prestamo" and con.execute(
+            """SELECT 1 FROM operaciones o JOIN prestamos p ON p.id = json_extract(o.datos, '$.prestamo')
+               WHERE o.tipo = 'prestamo_cuota' AND o.estado = 'activa' AND p.operacion_id = ?""", (id_op,)).fetchone():
+        raise DatoInvalido("El préstamo tiene cuotas apuntadas: deshazlas antes.")
     if op["tipo"] == "cobro_proforma":
         p = con.execute("SELECT numero, estado FROM proformas WHERE id = ?",
                         (json.loads(op["datos"]).get("proforma"),)).fetchone()
@@ -106,6 +118,9 @@ def deshacer(con, id_op: str, motivo: str = "", usuario_id: str | None = None, *
             con.execute("UPDATE operaciones SET estado = 'deshecha' WHERE id = ?", (id_ap,))
         if con.execute("SELECT 1 FROM operaciones WHERE vinculo_id = ? AND estado = 'activa'", (id_op,)).fetchone():
             raise DatoInvalido("Tiene cobros o pagos apuntados: deshaz antes esos.")
+        if con.execute("SELECT 1 FROM operaciones WHERE estado = 'activa' AND json_extract(datos, '$.original') = ?",
+                       (id_op,)).fetchone():
+            raise DatoInvalido("Tiene facturas rectificativas apuntadas: deshaz antes esas.")
         bienes_op = [b["id"] for b in con.execute("SELECT id FROM bienes WHERE operacion_id = ? AND estado <> 'anulado'",
                                                   (id_op,))]
         if any(amortizado(con, b) for b in bienes_op):
@@ -113,6 +128,10 @@ def deshacer(con, id_op: str, motivo: str = "", usuario_id: str | None = None, *
         anular_asiento(con, op["asiento_id"], op["fecha"], motivo or "deshecha", usuario_id)
         con.execute("UPDATE operaciones SET estado = 'deshecha' WHERE id = ?", (id_op,))
         con.execute("UPDATE bienes SET estado = 'anulado' WHERE operacion_id = ?", (id_op,))
+        con.execute("UPDATE prestamos SET estado = 'anulado' WHERE operacion_id = ?", (id_op,))
+        if op["tipo"] == "venta_bien":          # el bien vuelve a estar en uso
+            con.execute("UPDATE bienes SET estado = 'activo', fecha_baja = NULL WHERE id = ? AND estado = 'baja'",
+                        (json.loads(op["datos"]).get("bien"),))
         if op["tipo"] == "factura_emitida":
             from .. import proformas
 

@@ -38,13 +38,23 @@ def _borrador_390(con, ejercicio: int, periodo: str) -> Borrador:
         c[k] = c.get(k, 0) + v
 
     filas = con.execute(
-        """SELECT l.lado, l.pct, l.deducible, l.inversion, l.regimen, SUM(l.base_cent) AS base, SUM(l.cuota_cent) AS cuota
+        """SELECT l.lado, l.pct, l.deducible, l.inversion, l.regimen, l.rectificacion, SUM(l.base_cent) AS base,
+                  SUM(l.cuota_cent) AS cuota
            FROM iva_lineas l JOIN operaciones o ON o.id = l.operacion_id
            WHERE o.estado = 'activa' AND l.fecha BETWEEN ? AND ?
-           GROUP BY l.lado, l.pct, l.deducible, l.inversion, l.regimen""", (desde, hasta)).fetchall()
+           GROUP BY l.lado, l.pct, l.deducible, l.inversion, l.regimen, l.rectificacion""", (desde, hasta)).fetchall()
     otros = no_sujetas = no_deducible = 0
     for f in filas:
         reg, pct = f["regimen"] or "interior", f["pct"]
+        # facturas rectificativas (P7): modificación de bases y cuotas (29-30) y rectificación de deducciones (639-62)
+        if f["rectificacion"] and f["lado"] == "repercutido":
+            suma("29", f["base"])
+            suma("30", f["cuota"])
+            continue
+        if f["rectificacion"] and f["deducible"]:
+            suma("639", f["base"])
+            suma("62", f["cuota"])
+            continue
         if f["lado"] == "repercutido":
             if reg == "interior" and pct == "0":
                 no_sujetas += f["base"]
@@ -71,7 +81,7 @@ def _borrador_390(con, ejercicio: int, periodo: str) -> Borrador:
     if otros:
         b._c("error", "Hay IVA a un tipo distinto del 4, 10 o 21 %: CerenGEST aún no lo lleva al 390.")
     dev = [("01", "02"), ("03", "04"), ("05", "06"), ("21", "22"), ("23", "24"), ("25", "26"), ("545", "546"),
-           ("547", "548"), ("551", "552"), ("27", "28")]
+           ("547", "548"), ("551", "552"), ("27", "28"), ("29", "30")]
     c["33"] = sum(c.get(x, 0) for x, _ in dev)
     c["34"] = sum(c.get(y, 0) for _, y in dev)
     c["47"] = c["34"]
@@ -151,6 +161,8 @@ def _borrador_390(con, ejercicio: int, periodo: str) -> Borrador:
             ("25", "Adquisiciones intracomunitarias de bienes 21 %: base", g("25", 0)), ("26", "… cuota", g("26", 0)),
             ("551", "Adquisiciones intracomunitarias de servicios 21 %: base", g("551", 0)), ("552", "… cuota", g("552", 0)),
             ("27", "IVA devengado por inversión del sujeto pasivo: base", g("27", 0)), ("28", "… cuota", g("28", 0)),
+            ("29", "Modificación de bases y cuotas (facturas rectificativas): base", g("29", 0)),
+            ("30", "… cuota", g("30", 0)),
             ("33", "Total bases", c["33"]), ("34", "Total cuotas", c["34"]),
             ("47", "Total cuotas de IVA y recargo de equivalencia", c["47"])]},
         {"titulo": "IVA deducible", "filas": [
@@ -161,6 +173,8 @@ def _borrador_390(con, ejercicio: int, periodo: str) -> Borrador:
             ("56", "Adquisiciones intracomunitarias de bienes corrientes: base", g("56", 0)), ("57", "… cuota", g("57", 0)),
             ("58", "Adquisiciones intracomunitarias de bienes de inversión: base", g("58", 0)), ("59", "… cuota", g("59", 0)),
             ("597", "Adquisiciones intracomunitarias de servicios: base", g("597", 0)), ("598", "… cuota", g("598", 0)),
+            ("639", "Rectificación de deducciones (facturas rectificativas recibidas): base", g("639", 0)),
+            ("62", "… cuota", g("62", 0)),
             ("64", "Suma de deducciones", c["64"]), ("65", "Resultado del régimen general", c["65"])]},
         {"titulo": "Resultado de las liquidaciones", "filas": [
             ("84", "Suma de resultados", c["84"]), ("85", "Compensación de cuotas del ejercicio anterior", c["85"]),

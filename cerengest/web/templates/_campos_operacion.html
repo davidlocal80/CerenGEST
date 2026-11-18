@@ -46,6 +46,17 @@
         {% for k, n in c.opciones.items() %}<option value="{{ k }}" {{ 'selected' if (v or c.defecto) == k }}>{{ n }}</option>{% endfor %}</select>
     {% elif c.clase == 'importacion' %}<select name="{{ c.nombre }}"><option value="">— elige —</option>
         {% for i in importaciones %}<option value="{{ i.id }}" {{ 'selected' if v == i.id }}>{{ i.fecha | fecha }} · {{ i.tercero or '' }} · {{ i.concepto }} · {{ i.importe_cent | euros }}</option>{% endfor %}</select>
+    {% elif c.clase == 'factura_original' %}<select name="{{ c.nombre }}"><option value="">— elige —</option>
+        {% for f in facturas_todas %}<option value="{{ f.id }}" {{ 'selected' if v == f.id }}>{{ f.referencia }} · {{ f.fecha | fecha }} · {{ f.tercero or '' }} · {{ f.importe_cent | euros }}</option>{% endfor %}</select>
+    {% elif c.clase == 'gasto_original' %}<select name="{{ c.nombre }}"><option value="">— elige —</option>
+        {% for g in gastos_todos %}<option value="{{ g.id }}" {{ 'selected' if v == g.id }}>{{ g.fecha | fecha }} · {{ g.tercero or '' }} · {{ g.concepto }} · {{ g.importe_cent | euros }}</option>{% endfor %}</select>
+    {% elif c.clase == 'prestamo' %}<select name="{{ c.nombre }}"><option value="">— elige —</option>
+        {% for p in prestamos %}<option value="{{ p.id }}" {{ 'selected' if v == p.id }}>{{ p.nombre }} · quedan {{ p.pendiente_cent | euros }}</option>{% endfor %}</select>
+    {% elif c.clase == 'bien' %}<select name="{{ c.nombre }}"><option value="">— elige —</option>
+        {% for b in bienes_activos %}<option value="{{ b.id }}" {{ 'selected' if v == b.id }}>{{ b.nombre }} · {{ b.fecha_alta | fecha }} · {{ b.valor_cent | euros }}</option>{% endfor %}</select>
+    {% elif c.clase == 'devolucion' %}<select name="{{ c.nombre }}">
+        <option value="pendiente" {{ 'selected' if v in ('', 'pendiente') }}>Aún no: se descuenta de lo pendiente o queda a deber</option>
+        <optgroup label="Ya devuelto por el banco">{% for b in bancos %}<option value="{{ b.codigo }}" {{ 'selected' if v == b.codigo }}>{{ b.nombre }}</option>{% endfor %}</optgroup></select>
     {% elif c.clase == 'trimestre' %}<select name="{{ c.nombre }}">
         {% for q in trimestres %}<option {{ 'selected' if v == q }}>{{ q }}</option>{% endfor %}</select>
     {% endif %}

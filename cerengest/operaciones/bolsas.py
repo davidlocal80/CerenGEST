@@ -67,6 +67,17 @@ CUENTAS_NUEVAS = [
     ("2815", "Amortización acumulada de otras instalaciones", "activo"),
     ("4700", "HP deudora por IVA a devolver", "activo"),
     ("668", "Diferencias negativas de cambio", "gasto"),
+    # P7: tipos de operación nuevos (préstamos, intereses, venta de equipos, fianzas, multas)
+    ("170", "Deudas a largo plazo con entidades de crédito", "pasivo"),
+    ("520", "Deudas a corto plazo con entidades de crédito", "pasivo"),
+    ("662", "Intereses de deudas", "gasto"),
+    ("769", "Otros ingresos financieros", "ingreso"),
+    ("671", "Pérdidas procedentes del inmovilizado material", "gasto"),
+    ("771", "Beneficios procedentes del inmovilizado material", "ingreso"),
+    ("260", "Fianzas constituidas a largo plazo", "activo"),
+    ("565", "Fianzas constituidas a corto plazo", "activo"),
+    ("180", "Fianzas recibidas a largo plazo", "pasivo"),
+    ("560", "Fianzas recibidas a corto plazo", "pasivo"),
     ("768", "Diferencias positivas de cambio", "ingreso"),
 ]
 

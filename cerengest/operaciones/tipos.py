@@ -279,6 +279,73 @@ TIPOS = {
         campos=[FECHA, Campo("trimestre", "Trimestre", "trimestre"), Campo("banco", "De dónde sale", "pagador")]),
 }
 
+# P7: tipos de operación que faltan (el cálculo está en preparar_otras.py)
+_PLAZO = {"largo": "A más de un año", "corto": "A un año o menos"}
+TIPOS.update({
+    "rectificativa_emitida": dict(
+        nombre="Factura rectificativa emitida (abono)", grupo="Ingresos",
+        ayuda="Abono a un cliente de toda o parte de una factura (serie R). Se emite en la aplicación de la AEAT; "
+              "aquí se apunta.",
+        campos=[FECHA, Campo("factura", "Factura que se rectifica", "factura_original"),
+                Campo("numero", "Nº de la rectificativa", "texto", ayuda="serie R: R26_001"),
+                Campo("base", "Base que se abona (sin IVA)", "importe", True, ayuda="vacía: toda la factura"),
+                Campo("banco", "Cómo se devuelve", "devolucion", True), Campo("concepto", "Motivo", "texto", True)]),
+    "rectificativa_recibida": dict(
+        nombre="Factura rectificativa recibida", grupo="Gastos",
+        ayuda="Un proveedor nos abona toda o parte de una factura suya.",
+        campos=[FECHA, Campo("gasto", "Factura que rectifica", "gasto_original"),
+                Campo("numero", "Nº de su rectificativa", "texto", True),
+                Campo("total", "Total abonado (IVA incluido)", "importe", True, ayuda="vacío: toda la factura"),
+                Campo("banco", "Cómo nos lo devuelven", "devolucion", True), Campo("concepto", "Motivo", "texto", True)]),
+    "intereses_a_favor": dict(
+        nombre="Intereses y comisiones a favor", grupo="Ingresos",
+        ayuda="El banco nos paga intereses o nos devuelve algo a nuestro favor. No es ingreso de la actividad.",
+        campos=[FECHA, Campo("importe", "Importe bruto", "importe"),
+                Campo("ret_pct", "Retención %", "pct", defecto="19", ayuda="la de los intereses; 0 si no la hay"),
+                Campo("banco", "Dónde entra", "banco"), Campo("concepto", "Concepto", "texto", True)]),
+    "multa": dict(
+        nombre="Multa, sanción o recargo", grupo="Gastos",
+        ayuda="Multas de tráfico, sanciones y recargos de Hacienda o la Seguridad Social. Nunca se deducen.",
+        campos=[FECHA, Campo("concepto", "Concepto", "texto"), Campo("importe", "Importe", "importe"),
+                Campo("banco", "Pagado desde", "pagador")]),
+    "prestamo": dict(
+        nombre="Préstamo recibido", grupo="Préstamos, fianzas y equipos",
+        ayuda="El banco nos presta dinero: entra en la cuenta y queda la deuda.",
+        campos=[FECHA, Campo("nombre", "Nombre del préstamo", "texto", ayuda="Préstamo ICO 2026…"),
+                Campo("importe", "Capital recibido", "importe"), Campo("banco", "Dónde entra", "banco"),
+                Campo("plazo", "Se devuelve", "lista", defecto="largo", opciones=_PLAZO)]),
+    "prestamo_cuota": dict(
+        nombre="Cuota de un préstamo", grupo="Préstamos, fianzas y equipos",
+        ayuda="Cada cuota: la parte que devuelve capital y los intereses (vienen en el recibo del banco).",
+        campos=[FECHA, Campo("prestamo", "Préstamo", "prestamo"), Campo("capital", "Capital devuelto", "importe"),
+                Campo("intereses", "Intereses", "importe", defecto="0"), Campo("banco", "De dónde sale", "banco")]),
+    "fianza_entregada": dict(
+        nombre="Fianza que damos", grupo="Préstamos, fianzas y equipos",
+        ayuda="Fianza de un alquiler, un suministro… que entregamos, o su devolución. No es gasto.",
+        campos=[FECHA, Campo("movimiento", "Qué pasa", "lista", defecto="alta",
+                             opciones={"alta": "La entregamos", "devolucion": "Nos la devuelven"}),
+                Campo("importe", "Importe", "importe"),
+                Campo("plazo", "Para cuánto tiempo", "lista", defecto="largo", opciones=_PLAZO),
+                Campo("banco", "Banco", "banco"), Campo("concepto", "Concepto", "texto", True)]),
+    "fianza_recibida": dict(
+        nombre="Fianza que nos dan", grupo="Préstamos, fianzas y equipos",
+        ayuda="Fianza que nos entrega alguien, o su devolución. No es ingreso.",
+        campos=[FECHA, Campo("movimiento", "Qué pasa", "lista", defecto="alta",
+                             opciones={"alta": "Nos la entregan", "devolucion": "La devolvemos"}),
+                Campo("importe", "Importe", "importe"),
+                Campo("plazo", "Para cuánto tiempo", "lista", defecto="largo", opciones=_PLAZO),
+                Campo("banco", "Banco", "banco"), Campo("concepto", "Concepto", "texto", True)]),
+    "venta_bien": dict(
+        nombre="Venta o baja de un equipo", grupo="Préstamos, fianzas y equipos",
+        ayuda="Se vende, se tira o se pierde un bien de inversión: sale de los bienes con lo que lleva amortizado y "
+              "la diferencia es beneficio o pérdida. Apunta antes las amortizaciones del año.",
+        campos=[FECHA, Campo("bien", "Bien", "bien"),
+                Campo("precio", "Precio de venta sin IVA", "importe", True, ayuda="vacío o 0: se tira o se pierde"),
+                Campo("iva_pct", "IVA %", "pct", defecto="21"), Campo("banco", "Dónde se cobra", "banco", True)]),
+})
+TIPOS_OTROS = ("rectificativa_emitida", "rectificativa_recibida", "intereses_a_favor", "multa", "prestamo",
+               "prestamo_cuota", "fianza_entregada", "fianza_recibida", "venta_bien")
+
 # Operaciones internacionales (pantalla propia; el cálculo está en internacional.py)
 _MONEDAS = {"EUR": "Euros", "GBP": "Libras (GBP)", "JPY": "Yenes (JPY)", "USD": "Dólares (USD)",
             "CHF": "Francos suizos (CHF)", "CNY": "Yuanes (CNY)", "SEK": "Coronas suecas (SEK)",

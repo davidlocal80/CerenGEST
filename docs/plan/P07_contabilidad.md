@@ -172,4 +172,7 @@ hace con `migracion_contable.py`, como 2025). Nóminas (P13). Importar facturas 
 
 ## Ideas para después
 
-(vacío)
+- «Así queda» de un abono: la bolsa de clientes dice «nos pagan» aunque es un abono; un texto propio por tipo.
+- Gasto de vehículo en operaciones internacionales: hoy deduce todo el IVA o nada (el 50 % solo en «Gasto con factura»).
+- Retenciones de los intereses del banco (473): el 184 las suma a las de la actividad; separarlas (capital mobiliario).
+- Reclasificar cada año la parte a corto plazo de un préstamo a largo (170 → 520).

@@ -23,8 +23,11 @@ def operaciones_347(con, ejercicio: int) -> list[dict]:
         """SELECT o.id, o.tipo, o.fecha, o.tercero_id, o.datos,
                   SUM(l.base_cent + l.cuota_cent) AS importe
            FROM operaciones o JOIN iva_lineas l ON l.operacion_id = o.id
-           WHERE o.estado = 'activa' AND o.tipo IN ('factura_emitida', 'gasto_factura') AND substr(o.fecha, 1, 4) = ?
-             AND l.regimen = 'interior' AND l.lado = CASE o.tipo WHEN 'factura_emitida' THEN 'repercutido' ELSE 'soportado' END
+           WHERE o.estado = 'activa' AND substr(o.fecha, 1, 4) = ?
+             AND o.tipo IN ('factura_emitida', 'gasto_factura', 'rectificativa_emitida', 'rectificativa_recibida')
+             AND l.regimen = 'interior'
+             AND l.lado = CASE WHEN o.tipo IN ('factura_emitida', 'rectificativa_emitida') THEN 'repercutido'
+                               ELSE 'soportado' END
            GROUP BY o.id""", (str(ejercicio),)).fetchall()
     por_tercero: dict[tuple, dict] = {}
     for f in filas:
@@ -33,7 +36,7 @@ def operaciones_347(con, ejercicio: int) -> list[dict]:
             continue                                    # con retención: ya está declarado en un 190 (RGAT 33.2.i)
         if datos.get("justificante") == "ticket":
             continue                                    # ticket sin nuestro NIF: no identifica al destinatario (33.2.a)
-        clave = "B" if f["tipo"] == "factura_emitida" else "A"
+        clave = "B" if f["tipo"] in ("factura_emitida", "rectificativa_emitida") else "A"   # los abonos restan
         r = por_tercero.setdefault((f["tercero_id"], clave), {"total": 0, "trimestres": [0, 0, 0, 0]})
         r["total"] += f["importe"]
         r["trimestres"][(int(f["fecha"][5:7]) - 1) // 3] += f["importe"]

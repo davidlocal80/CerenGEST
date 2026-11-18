@@ -78,6 +78,7 @@ def _borrador_303(con, ejercicio: int, periodo: str) -> Borrador:
             ("07", "Base al 21 %", c["07"]), ("09", "Cuota al 21 %", c["09"]),
             ("10", "Adquisiciones intracomunitarias de bienes y servicios: base", c["10"]), ("11", "… cuota", c["11"]),
             ("12", "Otras operaciones con inversión del sujeto pasivo: base", c["12"]), ("13", "… cuota", c["13"]),
+            ("14", "Modificación de bases y cuotas (facturas rectificativas): base", c["14"]), ("15", "… cuota", c["15"]),
             ("27", "Total cuota devengada", c["27"])]},
         {"titulo": "IVA deducible", "filas": [
             ("28", "Operaciones interiores corrientes: base", c["28"]), ("29", "… cuota", c["29"]),
@@ -86,6 +87,8 @@ def _borrador_303(con, ejercicio: int, periodo: str) -> Borrador:
             ("34", "Importaciones de bienes de inversión: base", c["34"]), ("35", "… cuota", c["35"]),
             ("36", "Adquisiciones intracomunitarias corrientes: base", c["36"]), ("37", "… cuota", c["37"]),
             ("38", "Adquisiciones intracomunitarias de bienes de inversión: base", c["38"]), ("39", "… cuota", c["39"]),
+            ("40", "Rectificación de deducciones (facturas rectificativas recibidas): base", c["40"]),
+            ("41", "… cuota", c["41"]),
             ("45", "Total a deducir", c["45"]), ("46", "Resultado del régimen general", c["46"])]},
         {"titulo": "Información adicional", "filas": [
             ("59", "Entregas intracomunitarias de bienes y servicios", c["59"]),

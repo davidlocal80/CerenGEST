@@ -22,6 +22,7 @@ CASILLAS_303 = {
     "07": "Base al 21 %", "09": "Cuota al 21 %",
     "10": "Adquisiciones intracomunitarias de bienes y servicios: base", "11": "… cuota",
     "12": "Otras operaciones con inversión del sujeto pasivo: base", "13": "… cuota",
+    "14": "Modificación de bases y cuotas: base", "15": "… cuota",
     "27": "Total cuota devengada",
     "28": "Operaciones interiores corrientes: base", "29": "… cuota",
     "30": "Operaciones interiores con bienes de inversión: base", "31": "… cuota",
@@ -29,6 +30,7 @@ CASILLAS_303 = {
     "34": "Importaciones de bienes de inversión: base", "35": "… cuota",
     "36": "Adquisiciones intracomunitarias de bienes y servicios corrientes: base", "37": "… cuota",
     "38": "Adquisiciones intracomunitarias de bienes de inversión: base", "39": "… cuota",
+    "40": "Rectificación de deducciones: base", "41": "… cuota",
     "45": "Total a deducir", "46": "Resultado del régimen general",
 }
 _CASILLAS_DEVENGADO = {"4": ("01", "03"), "10": ("04", "06"), "21": ("07", "09")}
@@ -46,13 +48,15 @@ def iva_por_tipos(con, desde: str, hasta: str) -> dict:
 
     Repercutido (devengado): por tipo. Soportado deducible: de gastos corrientes y de bienes
     de inversión (el 390 los separa así); aparte, el no deducible (actividad exenta).
+    Facturas rectificativas (P7): las emitidas, en «modificación de bases y cuotas» (14-15); las recibidas, en
+    «rectificación de deducciones» (40-41); con su signo (en negativo si reducen).
     """
     filas = con.execute(
-        """SELECT l.lado, l.pct, l.deducible, l.inversion, l.regimen, SUM(l.base_cent) AS base,
+        """SELECT l.lado, l.pct, l.deducible, l.inversion, l.regimen, l.rectificacion, SUM(l.base_cent) AS base,
                   SUM(l.cuota_cent) AS cuota, count(*) AS n
            FROM iva_lineas l JOIN operaciones o ON o.id = l.operacion_id
            WHERE o.estado = 'activa' AND l.fecha BETWEEN ? AND ?
-           GROUP BY l.lado, l.pct, l.deducible, l.inversion, l.regimen""", (desde, hasta)).fetchall()
+           GROUP BY l.lado, l.pct, l.deducible, l.inversion, l.regimen, l.rectificacion""", (desde, hasta)).fetchall()
     repercutido: dict[str, dict] = {}
     soportado_tipo: dict[str, dict] = {}
     soportado = {k: {"base": 0, "cuota": 0} for k in ("corrientes", "inversion", "no_deducible")}
@@ -60,7 +64,11 @@ def iva_por_tipos(con, desde: str, hasta: str) -> dict:
     otros_tipos = 0
     for f in filas:
         regimen = f["regimen"] or "interior"
-        if f["lado"] == "repercutido":
+        if f["lado"] == "repercutido" and f["rectificacion"]:
+            casillas["14"] += f["base"]
+            casillas["15"] += f["cuota"]
+            destino = None
+        elif f["lado"] == "repercutido":
             if regimen == "interior":
                 destino = repercutido.setdefault(f["pct"], {"base": 0, "cuota": 0, "n": 0})
                 par = _CASILLAS_DEVENGADO.get(f["pct"])
@@ -79,7 +87,10 @@ def iva_por_tipos(con, desde: str, hasta: str) -> dict:
             soportado[k]["base"] += f["base"]
             soportado[k]["cuota"] += f["cuota"]
             destino = soportado_tipo.setdefault(f["pct"], {"base": 0, "cuota": 0, "n": 0})
-            if f["deducible"]:
+            if f["deducible"] and f["rectificacion"]:
+                casillas["40"] += f["base"]
+                casillas["41"] += f["cuota"]
+            elif f["deducible"]:
                 grupo = {"importacion": "importacion", "ue_bienes": "ue", "ue_servicios": "ue"}.get(regimen, "interior")
                 b, c = _CASILLAS_DEDUCIBLE[(grupo, bool(f["inversion"]))]
                 casillas[b] += f["base"]
@@ -88,10 +99,10 @@ def iva_por_tipos(con, desde: str, hasta: str) -> dict:
             destino["base"] += f["base"]
             destino["cuota"] += f["cuota"]
             destino["n"] += f["n"]
-    total_rep = sum(r["cuota"] for r in repercutido.values()) + casillas["11"] + casillas["13"]
+    total_rep = sum(r["cuota"] for r in repercutido.values()) + casillas["11"] + casillas["13"] + casillas["15"]
     deducible = soportado["corrientes"]["cuota"] + soportado["inversion"]["cuota"]
     casillas["27"] = total_rep
-    casillas["45"] = sum(casillas[c] for c in ("29", "31", "33", "35", "37", "39"))
+    casillas["45"] = sum(casillas[c] for c in ("29", "31", "33", "35", "37", "39", "41"))
     casillas["46"] = casillas["27"] - casillas["45"]
     # Las cuentas 477 y 472 (sin contar la liquidación del 303) incluyen los ajustes manuales del asesor:
     # si no coinciden con las facturas, se avisa.
