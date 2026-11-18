@@ -30,7 +30,7 @@ from dataclasses import asdict, dataclass, field
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 
 from . import estimacion_alta, estimacion_baja, urbanismo
-from .bd import nuevo_id, transaccion
+from .bd import id_fijo, nuevo_id, transaccion
 from .terceros import DatoInvalido
 
 D = Decimal
@@ -805,6 +805,19 @@ def guardar_parametro(con, anio: int, clave: str, valor) -> None:
         )
 
 
+# Ids fijos de la configuración inicial (iguales en todos los equipos; ver `bd.id_fijo`).
+def id_tarea_inicial(categoria: str | None, nombre: str) -> str:
+    return id_fijo("catalogo_tareas", categoria, nombre)
+
+
+def id_coste_personal(anio: int, grupo: str) -> str:
+    return id_fijo("calc_coste_personal", anio, grupo)
+
+
+def id_coste_indirecto(anio: int, concepto: str) -> str:
+    return id_fijo("calc_coste_indirecto", anio, concepto)
+
+
 def cargar_configuracion_inicial(con, anio: int = 2025) -> dict[str, int]:
     """Pone la configuración inicial del programa en lo que falte (no toca lo ya configurado).
 
@@ -825,18 +838,20 @@ def cargar_configuracion_inicial(con, anio: int = 2025) -> dict[str, int]:
         if not con.execute("SELECT 1 FROM calc_coste_personal").fetchone():
             for c in ini.COSTE_PERSONAL:
                 con.execute("INSERT INTO calc_coste_personal VALUES (?, ?, ?, ?, ?, ?, ?)",
-                            (nuevo_id(), anio, c["grupo"], c["coste_anual"], c["jornada_h"], c["pct_facturable"],
-                             c.get("personas", 1)))
+                            (id_coste_personal(anio, c["grupo"]), anio, c["grupo"], c["coste_anual"], c["jornada_h"],
+                             c["pct_facturable"], c.get("personas", 1)))
         if not con.execute("SELECT 1 FROM calc_coste_indirecto").fetchone():
             for c in ini.COSTE_INDIRECTO:
                 con.execute("INSERT INTO calc_coste_indirecto VALUES (?, ?, ?, ?, ?)",
-                            (nuevo_id(), anio, c["concepto"], c["importe"], c["periodicidad"]))
+                            (id_coste_indirecto(anio, c["concepto"]), anio, c["concepto"], c["importe"],
+                             c["periodicidad"]))
         # Catálogo de tareas: solo si está vacío
         ids: dict[int, str] = {}
         if not con.execute("SELECT 1 FROM catalogo_tareas").fetchone():
             for i, (categoria, nombre, unidad, fijas, por_ud, nota) in enumerate(ini.TAREAS):
                 ids[i] = guardar_tarea(con, None, categoria if _categoria_existe(con, categoria) else None,
-                                       nombre, unidad, fijas, por_ud, nota, orden=i + 1)
+                                       nombre, unidad, fijas, por_ud, nota, orden=i + 1,
+                                       id_nuevo=id_tarea_inicial(categoria, nombre))
                 hechos["tareas"] += 1
         # Tipos: los de la configuración, los de urbanismo y los que falten
         tipos = [(c, d, v, u, g) for c, d, v, u, g in ini.TIPOS]
@@ -938,8 +953,12 @@ def guardar_precio(con, anio: int, tipo: str, fijo, por_unidad=0) -> None:
 # --- Catálogo de tareas -----------------------------------------------------------------------
 
 def guardar_tarea(con, id_tarea: str | None, categoria: str | None, nombre: str, unidad: str | None,
-                  horas_fijas, horas_unidad, nota: str | None = None, orden: int | None = None) -> str:
-    """Crea (sin id) o cambia una tarea del catálogo. Los presupuestos hechos no cambian."""
+                  horas_fijas, horas_unidad, nota: str | None = None, orden: int | None = None,
+                  id_nuevo: str | None = None) -> str:
+    """Crea (sin id) o cambia una tarea del catálogo. Los presupuestos hechos no cambian.
+
+    `id_nuevo`: id fijo para las tareas de la configuración inicial (si no, uno nuevo).
+    """
     if not (nombre or "").strip():
         raise DatoInvalido("La tarea necesita un nombre.")
     if categoria and not _categoria_existe(con, categoria):
@@ -959,7 +978,7 @@ def guardar_tarea(con, id_tarea: str | None, categoria: str | None, nombre: str,
             if cur.rowcount == 0:
                 raise DatoInvalido("No existe esa tarea.")
             return id_tarea
-        id_tarea = nuevo_id()
+        id_tarea = id_nuevo or nuevo_id()
         if orden is None:
             orden = con.execute("SELECT COALESCE(MAX(orden), 0) + 1 FROM catalogo_tareas").fetchone()[0]
         con.execute("INSERT INTO catalogo_tareas (id, categoria, nombre, unidad, horas_fijas, horas_unidad, nota,"

@@ -42,6 +42,18 @@ def nuevo_id() -> str:
     return str(uuid.uuid7())
 
 
+# Espacio de nombres propio de los identificadores fijos (no cambiar nunca: cambiaría todos los ids).
+_ESPACIO_IDS = uuid.UUID("6c1f3e4a-9b2d-5e7f-8a10-c3e9b5d2a7f4")
+
+
+def id_fijo(*partes) -> str:
+    """Identificador determinista para los datos iniciales (migraciones y configuración inicial).
+
+    Todos los equipos crean las mismas filas con el mismo id: al sincronizar no se duplican.
+    """
+    return str(uuid.uuid5(_ESPACIO_IDS, "\x1f".join("" if p is None else str(p) for p in partes)))
+
+
 def ahora() -> str:
     """Fecha y hora actual en UTC, formato ISO."""
     return datetime.now(timezone.utc).isoformat(timespec="seconds")

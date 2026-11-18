@@ -74,14 +74,14 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 ## Migraciones del esquema
 
 - Una migración publicada no se edita. Lo nuevo va al final: `_Mnn = """..."""`, función `_semillas_mnn(con)` si
-  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M38**.
+  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M39**.
 - Toda tabla nueva lleva clave primaria de texto y se sincroniza sola (cualquier tabla que no empiece por `sync_`).
   Lo que sea propio de un equipo va en `metadatos` con una clave que no esté en `METADATOS_SINCRONIZADOS`, o en
   `%APPDATA%\CerenGEST\equipo.json` (`equipo.guardar_seccion`).
 - **Datos iniciales con identificador fijo.** Las filas que crea una migración o una configuración inicial llevan un
   id determinista (un código o `uuid5` de un nombre estable), nunca `nuevo_id()`: si no, cada equipo crea las suyas y
-  al sincronizar quedan duplicadas. (Hoy lo incumplen el catálogo de tareas y los costes de la calculadora; se
-  arregla en P6.)
+  al sincronizar quedan duplicadas. Se usa
+  `bd.id_fijo(*partes)` (desde P6).
 - Una migración que cambia datos existentes lo hace solo sobre filas que sigan con el valor de partida, como M30.
 - Cada migración nueva lleva su prueba: base en la versión anterior con datos, migrar y comprobar.
 - Tras cambiar tablas no hay que tocar los disparadores de sincronización: `esquema.migrar` los rehace.

@@ -233,3 +233,95 @@ def test_el_diario_esta_cifrado(entorno):
     texto = sync.configuracion(a).diario_propio.read_text()
     assert "Reconocible" not in texto
     assert "X1234567L" not in texto
+
+
+# --- P6 · A1: datos iniciales iguales en todos los equipos ---------------------------------------
+
+def volcado_completo(con):
+    """Todas las tablas sincronizadas, fila a fila (de `metadatos`, solo lo que se sincroniza)."""
+    datos = {}
+    for t in sync.tablas_sincronizadas(con):
+        filtro = ""
+        if t == "metadatos":
+            filtro = " WHERE clave IN (" + ", ".join(f"'{c}'" for c in sync.METADATOS_SINCRONIZADOS) + ")"
+        datos[t] = sorted(tuple(f) for f in con.execute(f"SELECT * FROM {t}{filtro}").fetchall())
+    return datos
+
+
+def test_al_unirse_todas_las_tablas_quedan_identicas(entorno):
+    a, b = entorno["a"], entorno["b"]
+    sinc(a)                                   # A recibe el usuario y el equipo de B
+    va, vb = volcado_completo(a), volcado_completo(b)
+    distintas = [t for t in va if va[t] != vb[t]]
+    assert distintas == []
+    assert len(va["catalogo_tareas"]) > 100 and len(va["calc_coste_indirecto"]) > 5
+
+
+def _base_en_version(tmp_path, monkeypatch, version, nombre="vieja"):
+    from cerengest import esquema
+
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", version)
+    con, recuperacion = entidad.crear_entidad(tmp_path / nombre, nombre, "Vieja", "comunidad_bienes")
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", len(esquema.MIGRACIONES))
+    return con, recuperacion
+
+
+def test_m38_pasa_a_id_fijo_los_datos_iniciales(tmp_path, monkeypatch):
+    from cerengest import calculadora as calc
+    from cerengest import calculadora_inicial as ini
+    from cerengest import esquema
+
+    # En M37 los datos iniciales tenían ids aleatorios: se simulan cambiándolos.
+    con, _ = _base_en_version(tmp_path, monkeypatch, 37)
+    viejos = {}
+    con.execute("BEGIN")
+    con.execute("PRAGMA defer_foreign_keys = ON")
+    for (id_,) in con.execute("SELECT id FROM catalogo_tareas").fetchall():
+        nuevo = "viejo-" + id_[:8]
+        viejos[id_] = nuevo
+        con.execute("UPDATE catalogo_tareas SET id = ? WHERE id = ?", (nuevo, id_))
+        con.execute("UPDATE tareas_sugeridas SET tarea_id = ? WHERE tarea_id = ?", (nuevo, id_))
+    con.execute("UPDATE calc_coste_indirecto SET id = 'viejo-' || id")
+    con.execute("UPDATE calc_coste_personal SET id = 'viejo-' || id")
+    con.execute("COMMIT")
+    primera = ini.TAREAS[0]
+    id_viejo = con.execute("SELECT id FROM catalogo_tareas WHERE nombre = ?", (primera[1],)).fetchone()[0]
+    # una tarea propia del usuario y un presupuesto que eligió la primera tarea
+    propia = calc.guardar_tarea(con, None, None, "Tarea propia", "", 1, 0)
+    id_e = exp.crear_expediente(con, "E26_001", "Uno")
+    con.execute("INSERT INTO presupuestos (id, expediente_id, version, fecha, entrada, resultado, horas_total,"
+                " base_cent, iva_cent, total_cent, creado, modificado) VALUES ('p1', ?, 1, '2026-01-01', ?, '{}',"
+                " 0, 0, 0, 0, 'x', 'x')", (id_e, f'{{"tareas": [{{"id": "{id_viejo}"}}]}}'))
+
+    esquema.migrar(con)
+
+    fijo = calc.id_tarea_inicial(primera[0], primera[1])
+    assert con.execute("SELECT nombre FROM catalogo_tareas WHERE id = ?", (fijo,)).fetchone()[0] == primera[1]
+    assert not con.execute("SELECT 1 FROM catalogo_tareas WHERE id LIKE 'viejo-%'").fetchone()
+    assert not con.execute("SELECT 1 FROM tareas_sugeridas WHERE tarea_id LIKE 'viejo-%'").fetchone()
+    assert con.execute("SELECT count(*) FROM tareas_sugeridas").fetchone()[0] > 100
+    assert con.execute("SELECT 1 FROM catalogo_tareas WHERE id = ?", (propia,)).fetchone()   # la propia, igual
+    assert fijo in con.execute("SELECT entrada FROM presupuestos WHERE id = 'p1'").fetchone()[0]
+    c = ini.COSTE_INDIRECTO[0]
+    assert con.execute("SELECT 1 FROM calc_coste_indirecto WHERE id = ?",
+                       (calc.id_coste_indirecto(2025, c["concepto"]),)).fetchone()
+    assert not con.execute("SELECT 1 FROM calc_coste_personal WHERE id LIKE 'viejo-%'").fetchone()
+    assert con.execute("PRAGMA foreign_key_check").fetchall() == []
+    con.close()
+
+
+def test_las_migraciones_no_van_al_diario(tmp_path, monkeypatch):
+    from cerengest import esquema
+
+    con, _ = _base_en_version(tmp_path, monkeypatch, 37)
+    dropbox = tmp_path / "Dropbox"
+    dropbox.mkdir()
+    sync.vincular(con, dropbox, "david")
+    sync.sincronizar(con, claves.leer_de_almacen("vieja"))
+    assert con.execute("SELECT count(*) FROM sync_cambios").fetchone()[0] == 0
+    esquema.migrar(con)
+    assert con.execute("SELECT count(*) FROM sync_cambios").fetchone()[0] == 0
+    assert con.execute("SELECT aplicando FROM sync_control").fetchone()[0] == 0
+    ter.crear_tercero(con, codigo="C_001", nombre="Cliente")          # lo de las personas, sí
+    assert con.execute("SELECT count(*) FROM sync_cambios").fetchone()[0] == 1
+    con.close()

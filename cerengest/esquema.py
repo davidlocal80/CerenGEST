@@ -1294,6 +1294,37 @@ def _semillas_m22(con) -> None:
     operaciones.sembrar(con)      # cuentas 668 y 768 (diferencias de cambio)
 
 
+# P6: los datos iniciales de la calculadora pasan a id fijo (iguales en todos los equipos). Solo las filas que
+# coinciden por su clave natural con la configuración inicial; las creadas por el usuario conservan su id.
+def _semillas_m38(con) -> None:
+    from . import calculadora as calc
+    from . import calculadora_inicial as ini
+
+    con.execute("PRAGMA defer_foreign_keys = ON")
+    cambios: list[tuple[str, str, str]] = []      # (tabla, id antiguo, id fijo)
+    for categoria, nombre, *_ in ini.TAREAS:
+        fila = con.execute("SELECT id FROM catalogo_tareas WHERE nombre = ? AND (categoria IS ? OR categoria IS NULL)"
+                           " ORDER BY categoria IS NULL, orden LIMIT 1", (nombre, categoria)).fetchone()
+        if fila:
+            cambios.append(("catalogo_tareas", fila[0], calc.id_tarea_inicial(categoria, nombre)))
+    for tabla, campo, valores, funcion in (
+        ("calc_coste_personal", "grupo", [c["grupo"] for c in ini.COSTE_PERSONAL], calc.id_coste_personal),
+        ("calc_coste_indirecto", "concepto", [c["concepto"] for c in ini.COSTE_INDIRECTO], calc.id_coste_indirecto),
+    ):
+        for valor in valores:
+            for id_viejo, anio in con.execute(f"SELECT id, anio FROM {tabla} WHERE {campo} = ?", (valor,)).fetchall():
+                cambios.append((tabla, id_viejo, funcion(anio, valor)))
+    for tabla, viejo, nuevo in cambios:
+        if viejo == nuevo or con.execute(f"SELECT 1 FROM {tabla} WHERE id = ?", (nuevo,)).fetchone():
+            continue
+        con.execute(f"UPDATE {tabla} SET id = ? WHERE id = ?", (nuevo, viejo))
+        if tabla == "catalogo_tareas":
+            con.execute("UPDATE tareas_sugeridas SET tarea_id = ? WHERE tarea_id = ?", (nuevo, viejo))
+            # los presupuestos guardan en su entrada el id de las tareas elegidas (un UUID no se repite)
+            con.execute("UPDATE presupuestos SET entrada = replace(entrada, ?, ?) WHERE instr(entrada, ?) > 0",
+                        (viejo, nuevo, viejo))
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1333,6 +1364,7 @@ MIGRACIONES = [
     (_M35, _semillas_m35),
     (_M36, _semillas_m36),
     (_M37, _semillas_m37),
+    ("", _semillas_m38),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
@@ -1354,7 +1386,10 @@ def migrar(con) -> int:
     for n in range(actual, VERSION_ACTUAL):
         sql, semillas = MIGRACIONES[n]
         # Cada migración entera en una transacción: o se aplica completa o nada.
+        # Lo que hace una migración no va al diario: todos los equipos aplican las mismas migraciones y
+        # llegan al mismo resultado (el diario lleva solo los cambios de las personas).
         with transaccion(con):
+            captura = _pausar_captura(con)
             for sentencia in _dividir(sql):
                 con.execute(sentencia)
             if semillas:
@@ -1364,12 +1399,22 @@ def migrar(con) -> int:
                 " ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor",
                 (str(n + 1),),
             )
+            if captura:
+                con.execute("UPDATE sync_control SET aplicando = 0 WHERE id = 1")
     if actual < VERSION_ACTUAL:
         # Las tablas o columnas pueden haber cambiado: rehacer la captura de cambios.
         from .sincronizacion import regenerar_disparadores
 
         regenerar_disparadores(con)
     return VERSION_ACTUAL
+
+
+def _pausar_captura(con) -> bool:
+    """Pone `sync_control.aplicando = 1` (los disparadores no anotan nada). False si la base aún no la tiene."""
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'sync_control'").fetchone():
+        return False
+    con.execute("UPDATE sync_control SET aplicando = 1 WHERE id = 1")
+    return True
 
 
 def _dividir(sql: str) -> list[str]:
