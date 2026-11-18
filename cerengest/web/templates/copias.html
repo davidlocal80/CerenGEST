@@ -88,6 +88,20 @@
   {% else %}
   <p class="sub">Este equipo no tiene la clave de recuperación de esta entidad.</p>
   {% endif %}
+  {% if hay_clave and vinculada %}
+  <p><strong>Cambiar la clave de la entidad.</strong> Solo cuando un socio deja la entidad o se pierde el equipo de un
+    socio (tenían la clave de recuperación). Se crea una clave nueva, los diarios empiezan una generación nueva y los
+    demás equipos la reciben al sincronizar; los equipos dados de baja no. Antes, da de baja a ese socio o a ese
+    equipo. Habrá que imprimir la clave de recuperación nueva.</p>
+  {% if rotacion_preparada %}
+  <p class="aviso importante">Hay un cambio de clave preparado y sin terminar.</p>
+  {% endif %}
+  <form method="post" action="{{ url_for('copia_maestra_preparar') }}" class="fila">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>Tu contraseña <input type="password" name="contrasena" autocomplete="current-password"></label>
+    <button>Preparar una clave nueva</button>
+  </form>
+  {% endif %}
   <p><strong>Clave de este equipo.</strong> Cifra la base en este ordenador; no se imprime ni sale de él. Cambiarla no cambia la
     clave de recuperación.</p>
   <form method="post" action="{{ url_for('copias_clave_local') }}"

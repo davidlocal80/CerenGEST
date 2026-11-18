@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Clave nueva de la entidad{% endblock %}
+{% block contenido %}
+<h1>Clave nueva de «{{ info.nombre }}»</h1>
+<div class="panel">
+  <p>Esta es la <strong>clave de recuperación nueva</strong>. Imprímela y guárdala fuera del ordenador antes de seguir:
+    cuando termine el cambio, la anterior ya no servirá para lo nuevo (solo para restaurar copias antiguas).</p>
+  <p><code style="font-size:18px">{{ recuperacion }}</code></p>
+  <p class="sub">Vista el {{ fecha.strftime('%d/%m/%Y a las %H:%M') }}. Esta página no se guarda en el navegador.</p>
+</div>
+<form class="panel no-imprimir" method="post" action="{{ url_for('copia_maestra_confirmar') }}"
+      data-confirmar="Se cambia la clave de la entidad para todos los equipos. ¿Seguir?">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <p style="margin-top:0">Para comprobar que la tienes impresa, escribe su <strong>último grupo</strong> de 4 caracteres.</p>
+  <div class="fila">
+    <label>Último grupo <input name="control" autocomplete="off" maxlength="6" required></label>
+    <button class="primario">Cambiar la clave de la entidad</button>
+  </div>
+</form>
+<form class="no-imprimir" method="post" action="{{ url_for('copia_maestra_anular') }}">
+  <input type="hidden" name="_token" value="{{ token }}"><button class="enlace">Anular y dejar la clave de siempre</button>
+</form>
+{% endblock %}

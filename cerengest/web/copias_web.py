@@ -8,11 +8,13 @@ from pathlib import Path
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
 from .. import bd, claves, copias, entidad
+from .. import sincronizacion as sync
+from .. import sync_rotacion as rotacion
 from .. import usuarios as us
 
 
 def registrar(app, con, ejecutar, volver, *, clave=None, carpeta_copias=None, carpeta_copias2=None,
-              carpeta_exportaciones=None):
+              carpeta_exportaciones=None, sincronizador=None):
     def id_entidad():
         return entidad.info(con).id
 
@@ -36,7 +38,9 @@ def registrar(app, con, ejecutar, volver, *, clave=None, carpeta_copias=None, ca
         return render_template("copias.html", copias=lista, segunda=segunda, avisos=avisos, hay_clave=bool(clave),
                                carpeta_copias=carpeta_copias, carpeta_copias2=carpeta_copias2,
                                carpeta_exportaciones=carpeta_exportaciones, pendiente=copias.pendiente(ident),
-                               probada=copias.fecha_probada(con))
+                               probada=copias.fecha_probada(con),
+                               rotacion_preparada=bool(clave) and rotacion.pendiente(con) is not None,
+                               vinculada=sync.configuracion(con) is not None)
 
     @app.post("/copias/ahora")
     def copia_ahora():
@@ -136,6 +140,64 @@ def registrar(app, con, ejecutar, volver, *, clave=None, carpeta_copias=None, ca
             return redirect(url_for("copias_pantalla"))
         return render_template("recuperacion_imprimir.html", recuperacion=claves.a_recuperacion(clave),
                                fecha=datetime.now())
+
+    # --- Cambiar la clave maestra (P6 · B5) ---
+    def comprobar_contrasena() -> bool:
+        yo = us.obtener(con, bd.usuario_actual.get() or "") or abort(403)
+        if not yo["contrasena"]:
+            flash("Para cambiar la clave de la entidad, ponte antes una contraseña en «Mi contraseña».", "error")
+            return False
+        if not us.comprobar_contrasena(con, yo["id"], request.form.get("contrasena", "")):
+            flash("La contraseña no es correcta.", "error")
+            g.campo_error = "contrasena"
+            flash("contrasena", "campo")
+            return False
+        return True
+
+    @app.post("/copias/clave-maestra/preparar")
+    def copia_maestra_preparar():
+        """Genera la clave nueva y la enseña para imprimirla; aún no cambia nada."""
+        if not clave:
+            abort(404)
+        if not comprobar_contrasena():
+            return redirect(url_for("copias_pantalla"))
+        texto, ok = ejecutar(rotacion.preparar, con, quien=bd.usuario_actual.get())
+        if not ok:
+            return redirect(url_for("copias_pantalla"))
+        return render_template("clave_maestra_nueva.html", recuperacion=texto, fecha=datetime.now())
+
+    @app.post("/copias/clave-maestra/confirmar")
+    def copia_maestra_confirmar():
+        if not clave:
+            abort(404)
+        actual = claves.leer_de_almacen(id_entidad()) or clave
+
+        def cambiar():
+            if sincronizador is not None:
+                with sincronizador._cerrojo:        # nunca a la vez que la sincronización en segundo plano
+                    return rotacion.confirmar(con, actual, request.form.get("control", ""),
+                                              quien=bd.usuario_actual.get())
+            return rotacion.confirmar(con, actual, request.form.get("control", ""), quien=bd.usuario_actual.get())
+
+        resultado, ok = ejecutar(cambiar)
+        if ok:
+            texto = (f"Clave de la entidad cambiada: los diarios siguen en la generación {resultado['generacion']} y "
+                     "los demás equipos de socio pasan a ella al sincronizar. Cierra la entidad y vuelve a abrirla en "
+                     "este equipo para que las copias usen la clave nueva.")
+            if resultado["sin_paquete"]:
+                texto += (" Estos equipos no han podido recibirla y tendrán que unirse con la clave de recuperación "
+                          "nueva: " + ", ".join(resultado["sin_paquete"]) + ".")
+            flash(texto, "ok")
+        else:
+            return render_template("clave_maestra_nueva.html", recuperacion=rotacion.pendiente(con),
+                                   fecha=datetime.now())
+        return redirect(url_for("copias_pantalla"))
+
+    @app.post("/copias/clave-maestra/anular")
+    def copia_maestra_anular():
+        rotacion.anular(con)
+        flash("Cambio de clave anulado: la clave de la entidad sigue siendo la de siempre.", "ok")
+        return redirect(url_for("copias_pantalla"))
 
     @app.post("/copias/clave-local")
     def copias_clave_local():
