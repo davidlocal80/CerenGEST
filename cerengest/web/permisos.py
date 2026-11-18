@@ -20,7 +20,8 @@ from .. import usuarios as us
 LIBRES = ("static", "entrar", "entrar_nuevo", "salir", "quien", "inicio", "api_aeat_", "mi_contrasena", "buscar")
 
 # Administrar usuarios, copias, exportaciones y claves: solo socios.
-SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "actividad", "expediente_acceso")
+SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "actividad", "expediente_acceso",
+               "sincronizacion")
 
 MODULO_DE_PREFIJO = {
     # expedientes
@@ -62,6 +63,7 @@ MODULO_DE_PREFIJO = {
     "usuario": "configuracion",
     "actividad": "configuracion",
     "copia": "configuracion",
+    "sincronizacion": "configuracion",
     "exportar": "configuracion",
     "clave_de_recuperacion": "configuracion",
 }

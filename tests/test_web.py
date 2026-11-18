@@ -55,7 +55,8 @@ def test_todas_las_pantallas(cliente):
                 "/contabilidad/internacional", "/contabilidad/bancos", "/contabilidad/bancos?estado=",
                 "/contabilidad/iva?libro=recibidas", "/contabilidad/modelos", "/contabilidad/modelos/303/2026/2T",
                 "/contabilidad/modelos/111/2026/2T", "/contabilidad/modelos/349/2026/2T", "/contabilidad/modelos/390/2026/0A", "/contabilidad/modelos/190/2026/0A", "/contabilidad/modelos/184/2026/0A", "/contabilidad/modelos/347/2026/0A", "/contabilidad/bolsas",
-                "/usuarios", "/usuarios/david", "/actividad", "/actividad?usuario=david&tabla=terceros", "/mi-contrasena"]:
+                "/usuarios", "/usuarios/david", "/actividad", "/actividad?usuario=david&tabla=terceros", "/mi-contrasena",
+                "/sincronizacion"]:
         _get(c, url)
     for (id_e,) in con.execute("SELECT id FROM expedientes"):
         for b in ("datos", "presupuestos", "planificacion"):

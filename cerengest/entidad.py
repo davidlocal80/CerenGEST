@@ -62,6 +62,8 @@ def _conectar(ruta: Path, clave: bytes) -> sqlcipher3.Connection:
         con.close()
         raise ClaveIncorrecta(f"No se puede abrir {ruta.name}: clave incorrecta o archivo dañado.") from exc
     con.execute("PRAGMA foreign_keys = ON")
+    # La sincronización en segundo plano (P6) abre otra conexión: si una está escribiendo, la otra espera.
+    con.execute("PRAGMA busy_timeout = 5000")
     # WAL: escrituras rápidas y seguras ante cortes de luz. Crea dos archivos
     # auxiliares (-wal, -shm) junto a la base, cifrados igualmente.
     con.execute("PRAGMA journal_mode = WAL")

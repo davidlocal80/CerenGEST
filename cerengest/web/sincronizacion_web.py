@@ -1,0 +1,83 @@
+"""Configuración → Sincronización (P6 · A5.1). Solo socios (endpoints «sincronizacion…»).
+
+Vincular la entidad a la carpeta de sincronización de este equipo (la primera vez sube todo y hace la primera
+foto), ver cómo va (último envío y recepción, cambios pendientes, equipos y avisos) y «Sincronizar ahora».
+Con el lanzador, la sincronización la hace el hilo de `sync_hilo` con su propia conexión; sin él (pruebas), aquí
+mismo con la conexión de la web.
+"""
+
+from __future__ import annotations
+
+from flask import abort, flash, render_template, request
+
+from .. import bd
+from .. import sincronizacion as sync
+from .. import sync_recepcion as recepcion
+
+
+def registrar(app, con, ejecutar, volver, *, clave=None, sincronizador=None, carpeta_sincronizacion=None):
+    def sincronizar_ya():
+        if sincronizador is not None:
+            informe = sincronizador.una_vez()
+            if informe is None:
+                raise ValueError(f"No se ha podido sincronizar: {sync.estado(con)['ultimo_error']}")
+            return informe
+        try:
+            informe = sync.sincronizar(con, clave)
+        except Exception as exc:
+            sync.anotar_estado(con, error=str(exc))
+            raise ValueError(f"No se ha podido sincronizar: {exc}") from exc
+        sync.anotar_estado(con, informe=informe)
+        return informe
+
+    def contar(informe) -> str:
+        texto = f"Sincronizado: {informe.enviados} cambio(s) enviado(s) y {informe.recibidos} recibido(s)."
+        if informe.avisos:
+            texto += f" Hay {len(informe.avisos)} aviso(s) nuevo(s): míralos abajo."
+        return texto
+
+    @app.get("/sincronizacion")
+    def sincronizacion_pantalla():
+        return render_template("sincronizacion.html", estado=sync.estado(con), equipos=sync.equipos(con),
+                               avisos=recepcion.avisos(con), hay_clave=bool(clave),
+                               carpeta_defecto=carpeta_sincronizacion or "",
+                               usuario_defecto=bd.usuario_actual.get() or "")
+
+    @app.post("/sincronizacion/vincular")
+    def sincronizacion_vincular():
+        if not clave:
+            abort(404)
+        f = request.form
+        carpeta = f.get("carpeta", "").strip()
+        if not carpeta:
+            flash("Escribe la carpeta de sincronización (la de Dropbox).", "error")
+            return volver()
+        _, ok = ejecutar(sync.vincular, con, carpeta, f.get("usuario", "").strip(),
+                         nombre_dispositivo=f.get("equipo", "").strip())
+        if ok:
+            informe, ok = ejecutar(sincronizar_ya)
+            if ok:
+                flash("Entidad vinculada: ya está en la carpeta de sincronización y se ha hecho su primera foto. "
+                      + contar(informe), "ok")
+            if sincronizador is not None:
+                sincronizador.arrancar()
+        return volver()
+
+    @app.post("/sincronizacion/ahora")
+    def sincronizacion_ahora():
+        if not clave or sync.configuracion(con) is None:
+            abort(404)
+        informe, ok = ejecutar(sincronizar_ya)
+        if ok:
+            flash(contar(informe), "ok" if not informe.avisos else "error")
+        return volver()
+
+    @app.post("/sincronizacion/avisos/<int:id_aviso>/visto")
+    def sincronizacion_aviso_visto(id_aviso: int):
+        with bd.transaccion(con):
+            cur = con.execute("UPDATE sync_avisos SET revisado = ? WHERE id = ? AND revisado IS NULL",
+                              (bd.ahora(), id_aviso))
+        if not cur.rowcount:
+            abort(404)
+        flash("Aviso dado por visto.", "ok")
+        return volver()

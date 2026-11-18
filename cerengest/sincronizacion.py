@@ -505,6 +505,11 @@ def vincular(con, carpeta: Path | str, usuario: str, *, nombre_dispositivo: str 
     if configuracion(con):
         raise ErrorSincronizacion("Esta entidad ya está vinculada a una carpeta de sincronización.")
     carpeta = Path(carpeta)
+    if not carpeta.is_dir():
+        if not carpeta.parent.is_dir():
+            raise ErrorSincronizacion(f"No se encuentra la carpeta {carpeta.parent}: ¿está bien escrita y está "
+                                      "Dropbox en marcha?")
+        carpeta.mkdir()
     id_entidad = _meta(con, "id")
     carpeta_entidad = carpeta / id_entidad
     if primera_vez and carpeta_entidad.exists() and any(carpeta_entidad.rglob(f"*{EXTENSION_DIARIO}")):
@@ -578,6 +583,50 @@ def sincronizar(con, clave_entidad: bytes) -> Informe:
         except Exception as exc:          # sin foto se sigue sincronizando; se intenta otra vez la próxima
             informe.avisos.append(f"No se ha podido hacer la foto del mes de la entidad: {exc}")
     return informe
+
+
+# --- Estado (para la pantalla y la cabecera; en `metadatos`, propio de este equipo) ----------------------------
+
+def anotar_estado(con, *, informe: Informe | None = None, error: str | None = None) -> None:
+    momento = ahora()
+    with transaccion(con):
+        _fijar_meta(con, "sync_ultimo_intento", momento)
+        if error is not None:
+            _fijar_meta(con, "sync_ultimo_error", error)
+        else:
+            con.execute("DELETE FROM metadatos WHERE clave = 'sync_ultimo_error'")
+            _fijar_meta(con, "sync_ultimo_ok", momento)
+            if informe and informe.enviados:
+                _fijar_meta(con, "sync_ultimo_envio", momento)
+            if informe and informe.recibidos:
+                _fijar_meta(con, "sync_ultima_recepcion", momento)
+
+
+def estado(con) -> dict | None:
+    """Cómo va la sincronización de este equipo (None si la entidad no está vinculada).
+
+    `color`: «bien» (última vuelta sin error y sin avisos), «aviso» (hay avisos sin revisar) o «mal» (la última
+    vuelta falló o nunca ha ido bien).
+    """
+    cfg = configuracion(con)
+    if cfg is None:
+        return None
+    datos = {c: _meta(con, f"sync_{c}") for c in ("ultimo_intento", "ultimo_ok", "ultimo_error", "ultimo_envio",
+                                                    "ultima_recepcion")}
+    avisos = con.execute("SELECT count(*) FROM sync_avisos WHERE revisado IS NULL").fetchone()[0]
+    pendientes = con.execute("SELECT count(*) FROM sync_cambios").fetchone()[0]
+    color = "mal" if datos["ultimo_error"] or not datos["ultimo_ok"] else ("aviso" if avisos else "bien")
+    return {**datos, "config": cfg, "avisos": avisos, "pendientes": pendientes, "color": color}
+
+
+def equipos(con) -> list[dict]:
+    """Equipos dados de alta, con su usuario y su último cambio conocido aquí."""
+    ultimos = dict(con.execute("SELECT dispositivo, max(momento) FROM sync_historial"
+                               " WHERE dispositivo IS NOT NULL GROUP BY dispositivo").fetchall())
+    propio = _meta(con, "sync_dispositivo")
+    return [{"id": f["id"], "usuario": f["usuario_id"], "nombre": f["nombre"], "creado": f["creado"],
+             "ultimo": ultimos.get(f["id"]), "este": f["id"] == propio}
+            for f in con.execute("SELECT * FROM dispositivos ORDER BY creado").fetchall()]
 
 
 def estrenar_equipo(con) -> None:

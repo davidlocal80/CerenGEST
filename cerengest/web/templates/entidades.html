@@ -50,6 +50,21 @@
       <span class="sub">Al crearla se enseña su clave de recuperación: imprímela y guárdala fuera del ordenador.</span></p>
   </form>
 
+  <h2>Unirme a una entidad que ya existe</h2>
+  <form method="post" action="/entidades/unirse" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <p class="sub" style="margin-top:0">Para un socio que empieza a usar en este equipo una entidad que ya se sincroniza
+      desde otro: se trae de la carpeta de sincronización (Dropbox) con la clave de recuperación.</p>
+    <div class="campos">
+      <label>Carpeta de sincronización <input name="carpeta" value="{{ carpeta_sync }}" required></label>
+      <label>Identificador de la entidad <input name="id" required pattern="[a-z0-9][a-z0-9_-]{1,39}" placeholder="p. ej. ceren"></label>
+      <label>Tu nombre de usuario <input name="usuario" required pattern="[a-z0-9][a-z0-9_-]{0,63}" placeholder="p. ej. david"></label>
+      <label>Nombre de este equipo <input name="equipo" placeholder="Portátil"></label>
+      <label class="ancho">Clave de recuperación <input name="recuperacion" required autocomplete="off" placeholder="XXXX-XXXX-…"></label>
+    </div>
+    <p><button>Unirme</button> <span class="sub">Hace falta que otro equipo ya la haya vinculado y sincronizado.</span></p>
+  </form>
+
   <h2>Importar una exportación</h2>
   <form method="post" action="/entidades/importar" enctype="multipart/form-data" class="panel">
     <input type="hidden" name="_token" value="{{ token }}">

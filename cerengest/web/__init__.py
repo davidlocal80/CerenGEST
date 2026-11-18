@@ -17,6 +17,7 @@ from werkzeug.exceptions import HTTPException
 from .. import categorias as cat
 from .. import contabilidad as cont
 from .. import copias, salud, entidad, historial, registro
+from .. import sincronizacion as sync
 from .. import horas as horas_mod
 from .. import personas as personas_mod
 from .. import presupuestos as presupuestos_mod
@@ -88,6 +89,31 @@ def fecha(texto) -> str:
     return f"{t[8:10]}/{t[5:7]}/{t[0:4]}" if len(t) == 10 else t
 
 
+def momento(texto) -> str:
+    """Marca de tiempo UTC (`bd.ahora`) en la hora de este equipo: «18/11/2026 10:42»."""
+    from datetime import datetime
+
+    if not texto:
+        return ""
+    try:
+        return datetime.fromisoformat(str(texto)).astimezone().strftime("%d/%m/%Y %H:%M")
+    except ValueError:
+        return str(texto)
+
+
+def hora(texto) -> str:
+    """Solo la hora si es de hoy; si no, el día y la hora."""
+    from datetime import datetime
+
+    if not texto:
+        return ""
+    try:
+        local = datetime.fromisoformat(str(texto)).astimezone()
+    except ValueError:
+        return str(texto)
+    return local.strftime("%H:%M") if local.date() == datetime.now().date() else local.strftime("%d/%m %H:%M")
+
+
 def opcion(texto) -> str:
     return (texto or "").replace("_", " ").capitalize()
 
@@ -129,6 +155,7 @@ AREAS = [
         ("Costes de obras", "costes_obras", ("costes_obras",), ""),
         ("Este equipo (carpetas)", "este_equipo", ("este_equipo",), ""),
         ("Copias y claves", "copias_pantalla", ("copia", "exportar", "clave_de"), ""),
+        ("Sincronización", "sincronizacion_pantalla", ("sincronizacion",), ""),
         ("Usuarios y permisos", "usuarios_pantalla", ("usuario",), ""),
         ("Actividad (historial)", "actividad", ("actividad",), ""),
         ("Personal y nóminas", None, (), "fase 10"),
@@ -175,7 +202,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
               carpeta_copias: Path | None = None, carpeta_exportaciones: Path | None = None,
               carpeta_plantillas: Path | None = None, carpeta_documentos: Path | None = None,
               carpeta_recibidos: Path | None = None, exigir_sesion: bool = True,
-              carpeta_copias2: Path | None = None, puerta=None, con_lanzador: bool = False) -> Flask:
+              carpeta_copias2: Path | None = None, puerta=None, con_lanzador: bool = False,
+              sincronizador=None, carpeta_sincronizacion: Path | None = None) -> Flask:
     from ..demo import ID_DEMO
     from . import permisos, seguridad, sesion
 
@@ -194,7 +222,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     estado = {"recuperacion": recuperacion_nueva}
     app.config["CON_LANZADOR"] = con_lanzador
 
-    app.jinja_env.filters.update(euros=euros, numero=numero, fecha=fecha, opcion=opcion)
+    app.jinja_env.filters.update(euros=euros, numero=numero, fecha=fecha, opcion=opcion, momento=momento,
+                                 hora=hora)
     app.jinja_env.globals.update(
         ETIQUETAS_ESTADO=ETIQUETAS_ESTADO, ETIQUETAS_PAPEL=ETIQUETAS_PAPEL,
         CATEGORIAS=lambda todas=False: cat.lista(con, todas=todas),
@@ -260,7 +289,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                 "area_activa": area_de(request.endpoint), "opcion_activa": opcion_activa(request.endpoint),
                 "TIPOS_IDENTIFICADOR": nifmod.TIPOS_IDENTIFICADOR,
                 # Lo escrito en un formulario que ha fallado (para no perderlo) y la casilla que hay que corregir
-                "previo": g.get("previo") or {}, "campo_error": g.get("campo_error")}
+                "previo": g.get("previo") or {}, "campo_error": g.get("campo_error"),
+                # Punto de la cabecera (P6): cómo va la sincronización de este equipo (None: sin vincular)
+                "sync_estado": sync.estado(con) if usuario else None}
 
     @app.after_request
     def formularios_solo_consulta(respuesta):
@@ -351,8 +382,6 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                 recibidos_pendientes=con.execute("SELECT count(*) FROM documentos_recibidos"
                                                  " WHERE estado = 'pendiente'").fetchone()[0])
         socio = us.es_socio(con, usuario)
-        if socio:
-            resumen["cambios_sin_enviar"] = con.execute("SELECT count(*) FROM sync_cambios").fetchone()[0]
         return render_template("inicio.html", resumen=resumen, recientes=recientes,
                                recuperacion=bool(estado.get("recuperacion")) and socio,
                                avisos_copias=copias.avisos(con, carpeta_copias, carpeta_copias2) if socio else [],
@@ -1052,4 +1081,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
     copias_web.registrar(app, con, ejecutar, volver, clave=clave, carpeta_copias=carpeta_copias,
                          carpeta_copias2=carpeta_copias2, carpeta_exportaciones=carpeta_exportaciones)
+    from . import sincronizacion_web
+
+    sincronizacion_web.registrar(app, con, ejecutar, volver, clave=clave, sincronizador=sincronizador,
+                                 carpeta_sincronizacion=carpeta_sincronizacion)
     return app

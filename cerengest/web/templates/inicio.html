@@ -52,6 +52,15 @@
 
 {% if es_socio %}
 <h2>Sincronización</h2>
-<p class="sub">Esta entidad de prueba no está conectada a Dropbox. Cambios registrados pendientes de enviar: {{ resumen.cambios_sin_enviar }}.</p>
+{% if not sync_estado %}
+<p class="sub">Esta entidad no está vinculada a la carpeta de sincronización: sus cambios no llegan a otros equipos.
+  <a href="{{ url_for('sincronizacion_pantalla') }}">Vincularla</a>.</p>
+{% else %}
+<p class="sub"><span class="punto-sync {{ sync_estado.color }}" aria-hidden="true"></span>
+  {% if sync_estado.ultimo_ok %}Última sincronización sin errores: {{ sync_estado.ultimo_ok | momento }}.{% else %}Todavía no ha sincronizado.{% endif %}
+  Cambios de este equipo sin enviar: {{ sync_estado.pendientes }}.
+  {% if sync_estado.avisos %}<a href="{{ url_for('sincronizacion_pantalla') }}">{{ sync_estado.avisos }} aviso(s) de la sincronización por revisar</a>.{% endif %}
+  {% if sync_estado.ultimo_error %}<br><span class="aviso error">{{ sync_estado.ultimo_error }}</span>{% endif %}</p>
+{% endif %}
 {% endif %}
 {% endblock %}

@@ -26,7 +26,7 @@ class Lanzador:
         self.exigir = exigir_sesion
         self.avisar = avisar
         self.puerta = sesion.Puerta()
-        self.actual: dict | None = None     # {"id", "con", "app"}
+        self.actual: dict | None = None     # {"id", "con", "app", "sincronizador"}
         self.app = self._crear_app()
 
     # --- WSGI ----------------------------------------------------------------------------------------------------
@@ -73,6 +73,11 @@ class Lanzador:
             if self.rutas.get("plantillas"):
                 crear_si_faltan(self.rutas["plantillas"])
             from .. import salud
+            from .. import sincronizacion as sync
+            from ..sync_hilo import Sincronizador
+
+            # Sincronización en segundo plano (P6): solo con la maestra; arranca si la entidad ya está vinculada.
+            sincronizador = Sincronizador(entidad.ruta_de(con), id_entidad, clave, avisar=self.avisar) if clave else None
 
             problemas = salud.comprobar_si_toca(con, self.rutas.get("expedientes"), self.rutas.get("recibidos"))
             if problemas:
@@ -83,16 +88,22 @@ class Lanzador:
                             carpeta_plantillas=self.rutas.get("plantillas"),
                             carpeta_documentos=self.rutas.get("expedientes"),
                             carpeta_recibidos=self.rutas.get("recibidos"),
-                            exigir_sesion=self.exigir or id_entidad != ID_DEMO, puerta=self.puerta, con_lanzador=True)
+                            exigir_sesion=self.exigir or id_entidad != ID_DEMO, puerta=self.puerta, con_lanzador=True,
+                            sincronizador=sincronizador, carpeta_sincronizacion=self.rutas.get("sincronizacion"))
         except Exception:
             con.close()
             raise
-        self.actual = {"id": id_entidad, "con": con, "app": app}
+        self.actual = {"id": id_entidad, "con": con, "app": app, "sincronizador": sincronizador}
+        if sincronizador is not None and sync.configuracion(con) is not None:
+            sincronizador.arrancar()
         equipo.anotar_uso(id_entidad, datetime.now().isoformat(timespec="minutes"))
 
     def cerrar(self) -> None:
         if self.actual is not None:
             try:
+                sincronizador = self.actual.get("sincronizador")
+                if sincronizador is not None and sincronizador.activo:
+                    sincronizador.parar()        # con una última vuelta, antes de cerrar la base
                 self.actual["con"].close()
             finally:
                 self.actual = None
@@ -143,7 +154,8 @@ class Lanzador:
             return render_template(
                 "entidades.html", token=self.puerta.token, abierta=self.actual["id"] if self.actual else None,
                 con_clave=[b for b in bases if b.nombre], sin_clave=[b for b in bases if not b.nombre], usos=usos,
-                tipos=entidad.TIPOS_ENTIDAD, carpeta=self.carpeta_datos, id_demo=ID_DEMO)
+                tipos=entidad.TIPOS_ENTIDAD, carpeta=self.carpeta_datos, id_demo=ID_DEMO,
+                carpeta_sync=self.rutas.get("sincronizacion") or "")
 
         @app.post("/entidades/abrir")
         def entidades_abrir():
@@ -186,6 +198,18 @@ class Lanzador:
                 return redirect(url_for("entidades"))
             con, recuperacion = importada
             lanzador.abrir(entidad.info(con).id, con=con, recuperacion=recuperacion)
+            return redirect("/")
+
+        @app.post("/entidades/unirse")
+        def entidades_unirse():
+            f = request.form
+            lanzador.cerrar()
+            con, ok = ejecutar(entidad.unirse_a_entidad, self.carpeta_datos, f.get("carpeta", "").strip(),
+                               f.get("id", "").strip(), f.get("recuperacion", ""), f.get("usuario", "").strip(),
+                               f.get("equipo", "").strip())
+            if not ok:
+                return redirect(url_for("entidades"))
+            lanzador.abrir(entidad.info(con).id, con=con)
             return redirect("/")
 
         @app.post("/entidades/recuperar")

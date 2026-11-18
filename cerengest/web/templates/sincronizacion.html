@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block titulo %}Sincronización{% endblock %}
+{% block contenido %}
+<h1>Sincronización</h1>
+<p class="sub">Cómo comparte «{{ info.nombre }}» sus cambios con los demás equipos a través de la carpeta de Dropbox.
+  En esa carpeta solo hay archivos cifrados: cada equipo escribe en el suyo y lee los de los demás.</p>
+
+{% if not estado %}
+<div class="panel">
+  <h2 style="margin-top:0">Esta entidad no está vinculada</h2>
+  {% if hay_clave %}
+  <p class="sub">Al vincularla, este equipo sube todo lo que tiene a la carpeta (cifrado) y hace la primera foto de la
+    entidad. Después, los demás socios se unen desde la pantalla de entidades con «Unirme a una entidad que ya existe».
+    Hazlo solo en <strong>un</strong> equipo.</p>
+  <form method="post" action="{{ url_for('sincronizacion_vincular') }}" class="fila">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>Carpeta de sincronización<input name="carpeta" value="{{ previo.carpeta or carpeta_defecto }}" size="50" required></label>
+    <label>Tu nombre de usuario<input name="usuario" value="{{ previo.usuario or usuario_defecto }}" required></label>
+    <label>Nombre de este equipo<input name="equipo" value="{{ previo.equipo }}" placeholder="PC del estudio"></label>
+    <button class="primario">Vincular</button>
+  </form>
+  {% else %}
+  <p class="sub">Este equipo no tiene la clave de recuperación de la entidad: no puede vincularla.</p>
+  {% endif %}
+</div>
+{% else %}
+{% set cfg = estado.config %}
+<div class="panel">
+  <p style="margin-top:0"><span class="punto-sync {{ estado.color }}" aria-hidden="true"></span>
+    {% if estado.color == 'mal' %}<strong>La última vez no se pudo sincronizar.</strong>
+    {% elif estado.color == 'aviso' %}<strong>Sincroniza, pero hay avisos que revisar.</strong>
+    {% else %}<strong>Todo al día.</strong>{% endif %}</p>
+  {% if estado.ultimo_error %}<p class="aviso error">{{ estado.ultimo_error }}</p>{% endif %}
+  <div class="tabla"><table>
+    <tr><th>Carpeta</th><td><code>{{ cfg.carpeta }}</code></td></tr>
+    <tr><th>Usuario y equipo</th><td>{{ cfg.usuario }} · <span class="sub">{{ cfg.dispositivo }}</span></td></tr>
+    <tr><th>Última vez sin errores</th><td>{{ estado.ultimo_ok | momento if estado.ultimo_ok else "nunca" }}</td></tr>
+    <tr><th>Último envío</th><td>{{ estado.ultimo_envio | momento if estado.ultimo_envio else '—' }}</td></tr>
+    <tr><th>Última recepción</th><td>{{ estado.ultima_recepcion | momento if estado.ultima_recepcion else '—' }}</td></tr>
+    <tr><th>Cambios de este equipo sin enviar</th><td>{{ estado.pendientes }}</td></tr>
+  </table></div>
+  <p class="sub">Se sincroniza sola al abrir la entidad, cada 5 minutos y al cerrarla.</p>
+  {% if hay_clave %}
+  <form method="post" action="{{ url_for('sincronizacion_ahora') }}"><input type="hidden" name="_token" value="{{ token }}">
+    <button class="primario">Sincronizar ahora</button></form>
+  {% endif %}
+</div>
+
+<h2>Equipos</h2>
+<div class="tabla"><table>
+  <tr><th>Equipo</th><th>Usuario</th><th>Dado de alta</th><th>Último cambio</th></tr>
+  {% for e in equipos %}
+  <tr><td>{{ e.nombre }}{% if e.este %} <span class="etiqueta">este</span>{% endif %}</td><td>{{ e.usuario }}</td>
+    <td>{{ e.creado | fecha }}</td><td>{{ e.ultimo | momento if e.ultimo else '—' }}</td></tr>
+  {% endfor %}
+</table></div>
+
+<h2>Avisos</h2>
+{% if avisos %}
+<div class="tabla"><table>
+  <tr><th>Cuándo</th><th>Qué pasa</th><th></th></tr>
+  {% for a in avisos %}
+  <tr><td>{{ a.momento | momento }}</td><td>{{ a.texto }}</td>
+    <td><form method="post" action="{{ url_for('sincronizacion_aviso_visto', id_aviso=a.id) }}">
+      <input type="hidden" name="_token" value="{{ token }}"><button>Visto</button></form></td></tr>
+  {% endfor %}
+</table></div>
+<p class="sub">Un diario con aviso no se aplica hasta que se arregle (por ejemplo, devolviendo el archivo original a la
+  carpeta). «Visto» solo quita el aviso de la lista: si el problema sigue, vuelve a salir.</p>
+{% else %}
+<p class="sub">Ninguno.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -12,7 +12,15 @@
     <div class="marca">CerenGEST</div>
     <div class="entidad">{{ info.nombre }}
       {% if con_lanzador %}<form method="post" action="/entidades/cerrar" class="cambiar-entidad">
-        <input type="hidden" name="_token" value="{{ token }}"><button class="enlace">Cambiar de entidad</button></form>{% endif %}</div>
+        <input type="hidden" name="_token" value="{{ token }}"><button class="enlace">Cambiar de entidad</button></form>{% endif %}
+      {% if sync_estado %}
+      {% set texto_sync = {'bien': 'Sincronizado', 'aviso': 'Sincronizado, con avisos', 'mal': 'Sin sincronizar'}[sync_estado.color] %}
+      <div class="estado-sync" title="{{ texto_sync }}{% if sync_estado.ultimo_error %}: {{ sync_estado.ultimo_error }}{% endif %}">
+        <span class="punto-sync {{ sync_estado.color }}" aria-hidden="true"></span>
+        {% if es_socio %}<a href="{{ url_for('sincronizacion_pantalla') }}">{{ texto_sync }}</a>{% else %}{{ texto_sync }}{% endif %}
+        {% if sync_estado.ultimo_ok %}<span>{{ sync_estado.ultimo_ok | hora }}</span>{% endif %}
+      </div>
+      {% endif %}</div>
     {% if usuario %}
     <form class="usuario-actual" method="post" action="{{ url_for('salir') }}">
       <input type="hidden" name="_token" value="{{ token }}">
