@@ -32,7 +32,9 @@ def registrar(app, con, ejecutar, volver):
 
     app.jinja_env.globals.update(TIPOS_OPERACION=op.TIPOS, CLASES_BOLSA=op.CLASES, nombre_tercero=nombre_tercero,
                                  JUSTIFICANTES=recibidos.JUSTIFICANTES, TIPOS_A_PAGAR=op.TIPOS_A_PAGAR,
-                                 CASILLAS_303=op.CASILLAS_303, REGIMENES_IVA=intl.REGIMENES)
+                                 CASILLAS_303=op.CASILLAS_303, REGIMENES_IVA=intl.REGIMENES,
+                                 TIPOS_CON_OPCIONES=op.TIPOS_CON_OPCIONES,
+                                 abrir_mas_opciones=lambda tipo, datos: op.abrir_mas_opciones(con, tipo, datos))
 
     def grupos_de_tipos():
         """Las operaciones del resumen; las internacionales tienen su propia pantalla."""

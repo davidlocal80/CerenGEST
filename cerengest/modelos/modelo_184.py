@@ -12,12 +12,6 @@ from .modelo_190 import _provincia, _sustitutiva
 
 # --- Modelo 184 y datos del 130 de cada socio --------------------------------------------------------
 
-# Apartados del detalle de gastos de actividades (184, registro de la entidad): cuentas → posición
-APARTADOS_GASTOS = [("Gastos de personal", ("640", "642")), ("Consumos de explotación", ("600",)),
-                    ("Tributos fiscalmente deducibles", ("631",)), ("Arrendamientos y cánones", ("621",)),
-                    ("Reparaciones y conservación", ("622",)), ("Servicios profesionales independientes", ("623",)),
-                    ("Suministros", ("628",)), ("Gastos financieros", ("626", "668")), ("Amortizaciones", ("681",)),
-                    ("Provisiones", ()), ("Otros gastos fiscalmente deducibles", None)]
 LIMITE_DIFICIL_JUSTIFICACION = 200000           # 2.000 € por socio
 INGRESOS_DE_LA_ACTIVIDAD = ("705", "759", "768")
 
@@ -43,15 +37,10 @@ def rendimiento_fiscal(con, desde: str, hasta: str) -> dict:
         d = json.loads(o["datos"])
         cuenta = d.get("tipo_gasto") or "629"
         gastos_cuenta[cuenta] = gastos_cuenta.get(cuenta, 0) - int(d["importe_no_deducible"])
-    apartados = []
-    usadas = set()
-    for nombre, cuentas in APARTADOS_GASTOS:
-        if cuentas is None:
-            importe = sum(v for k, v in gastos_cuenta.items() if k not in usadas)
-        else:
-            importe = sum(v for k, v in gastos_cuenta.items() if k.startswith(cuentas))
-            usadas |= {k for k in gastos_cuenta if k.startswith(cuentas)} if cuentas else set()
-        apartados.append((nombre, importe))
+    por_apartado = dict.fromkeys(op.APARTADOS_184, 0)
+    for cuenta, v in gastos_cuenta.items():
+        por_apartado[op.apartado_184(cuenta)] += v
+    apartados = list(por_apartado.items())
     gastos = sum(v for _, v in apartados)
     retenciones = op._movimiento(con, ["473"], desde, hasta)
     return {"ingresos": ingresos, "gastos": gastos, "rendimiento": ingresos - gastos, "apartados": apartados,

@@ -9,7 +9,8 @@ from ..terceros import DatoInvalido
 from .bolsas import _bolsa, _cuenta_de
 from .calculo import _eur, _importe, _linea_iva, _p, _pct, _r, desglose_desde_total, leer_lineas_iva
 from .comun import Plan, _banco, _expediente, _movimiento, _tercero, pendiente_de
-from .tipos import CLASES_BIEN, ESCASO_VALOR_CENT, GRUPOS_GASTO, IVA_NO_DEDUCIBLE, JUSTIFICANTES, LIMITE_MANUTENCION, LIMITE_REPRESENTACION, MANUTENCION, NO_DEDUCIBLES, TIPOS_A_PAGAR, TIPOS_GASTO
+from .tipos import (CLASES_BIEN, ESCASO_VALOR_CENT, GRUPOS_GASTO, JUSTIFICANTES, LIMITE_MANUTENCION,
+                    LIMITE_REPRESENTACION, MANUTENCION, REPRESENTACION, TIPOS_A_PAGAR, TIPOS_GASTO, TRATAMIENTOS, VEHICULO)
 
 D = Decimal
 
@@ -43,13 +44,25 @@ def _exceso_representacion(con, fecha, coste, detalle) -> int:
     anio = fecha[:4]
     ingresos = -_movimiento(con, ["705"], f"{anio}-01-01", f"{anio}-12-31")
     limite = _r(D(max(ingresos, 0)) * LIMITE_REPRESENTACION)
-    ya = _coste_gastos(con, "6291", f"{anio}-01-01", f"{anio}-12-31")
+    ya = _coste_gastos(con, REPRESENTACION, f"{anio}-01-01", f"{anio}-12-31")
     exceso = min(coste, max(0, ya + coste - limite))
     if exceso:
         detalle.append((f"Pasa del 1 % de la cifra de negocios ({_eur(limite)} € con lo facturado hasta hoy): "
                         "no deducible", exceso))
     return exceso
 
+
+
+def _lineas_iva_gasto(partes, deducible: bool, inversion: bool) -> list[dict]:
+    """Líneas de IVA de un gasto: con deducción parcial, una deducible y otra con el resto (no deducible)."""
+    lineas = []
+    for b, p, c, b_ded, c_ded in partes:
+        if not deducible or (b_ded, c_ded) == (b, c):
+            lineas.append(_linea_iva("soportado", b, p, c, deducible, inversion))
+        else:
+            lineas.append(_linea_iva("soportado", b_ded, p, c_ded, True, inversion))
+            lineas.append(_linea_iva("soportado", b - b_ded, p, c - c_ded, False, inversion))
+    return lineas
 
 
 class _PrepararGastos:
@@ -87,18 +100,31 @@ class _PrepararGastos:
         imputado = d.get("socio_imputado") or None
         if imputado:
             _banco(con, imputado, "Gasto de un socio", ("socio",))
-        no_deducible = bool(d.get("no_deducible")) or tipo_gasto in NO_DEDUCIBLES
+        trat = TRATAMIENTOS[tipo_gasto]
+        # afectación exclusiva (vehículo usado solo en la actividad): se deduce todo, IVA e IRPF
+        exclusivo = bool(d.get("afectacion_exclusiva"))
+        no_deducible = bool(d.get("no_deducible")) or (not trat.irpf_deducible and not exclusivo)
         justificante = d.get("justificante") or ("factura" if con_factura else "recibo")
         if justificante not in JUSTIFICANTES:
             raise DatoInvalido("Tipo de justificante desconocido.")
         # El IVA solo se deduce con factura (o ticket con el NIF de CEREN) y nunca en atenciones a clientes
-        # ni en la actividad exenta: si no, va al gasto.
-        deducible = grupo != "exenta" and justificante != "ticket" and tipo_gasto not in IVA_NO_DEDUCIBLE
-        inversion = tipo_gasto in CLASES_BIEN
-        coste = base + (0 if deducible else cuota_iva)
+        # ni en la actividad exenta: si no, va al gasto. El tipo de gasto puede deducir solo una parte (vehículo).
+        pct_deducible = 100 if exclusivo else trat.iva_deducible
+        deducible = grupo != "exenta" and justificante != "ticket" and pct_deducible > 0
+        inversion = trat.inversion
+        partes = []                    # por tramo: (base, %, cuota, base deducible, cuota deducible)
+        for b, p, c in tramos:
+            if not deducible:
+                partes.append((b, p, c, 0, 0))
+            elif pct_deducible == 100:
+                partes.append((b, p, c, b, c))
+            else:
+                partes.append((b, p, c, _r(Decimal(b) * pct_deducible / 100), _r(Decimal(c) * pct_deducible / 100)))
+        iva_deducido = sum(x[4] for x in partes)
+        coste = base + cuota_iva - iva_deducido
         lineas = [Linea(tipo_gasto, debe_cent=coste, tercero_id=proveedor, expediente_id=id_e)]
-        if cuota_iva and deducible:
-            lineas.append(Linea("472", debe_cent=cuota_iva, tercero_id=proveedor))
+        if iva_deducido:
+            lineas.append(Linea("472", debe_cent=iva_deducido, tercero_id=proveedor))
         if cuota_ret:
             lineas.append(Linea("4751", haber_cent=cuota_ret, tercero_id=proveedor))
         pagador = d.get("banco") or ""
@@ -121,7 +147,8 @@ class _PrepararGastos:
         nombre = concepto or TIPOS_GASTO[tipo_gasto]
         detalle = [("Base" + (" (suma de las bases)" if len(tramos) > 1 else ""), base)]
         if con_factura:
-            nota = "" if deducible else " (no deducible: va al gasto)"
+            nota = ("" if pct_deducible == 100 else
+                    f" (deducible el {pct_deducible} %: el resto va al gasto)") if deducible else " (no deducible: va al gasto)"
             if len(tramos) > 1:
                 detalle += [(f"IVA {_p(p)} % de {_eur(b)} €" + nota, c) for b, p, c in tramos]
             else:
@@ -132,15 +159,18 @@ class _PrepararGastos:
         if imputado:
             detalle.append((f"A nombre de {_bolsa(con, imputado)['nombre']} (lo paga CEREN)", coste))
         importe_no_deducible = coste if no_deducible else 0
-        if tipo_gasto == MANUTENCION and not no_deducible:
+        if trat.limite_irpf == "manutencion" and not no_deducible:
             importe_no_deducible = _exceso_manutencion(con, fecha, coste, imputado, d, detalle)
-        elif tipo_gasto == "6291" and not no_deducible:
+        elif trat.limite_irpf == "representacion" and not no_deducible:
             importe_no_deducible = _exceso_representacion(con, fecha, coste, detalle)
         if cuota_iva and not deducible and con_factura and grupo != "exenta":
             detalle.append(("IVA no deducible: " + ("ticket sin el NIF de CEREN" if justificante == "ticket"
                                                      else "atenciones a clientes"), cuota_iva))
+        elif cuota_iva and deducible and iva_deducido < cuota_iva:
+            detalle.append((f"IVA que va al gasto (se deduce el {pct_deducible} %)", cuota_iva - iva_deducido))
         if no_deducible:
-            detalle.append(("No deducible en el IRPF (cuenta en el resultado, no en los impuestos)", coste))
+            detalle.append(("No deducible en el IRPF (cuenta en el resultado, no en los impuestos)"
+                            + (": vehículo sin uso exclusivo en la actividad" if tipo_gasto == VEHICULO else ""), coste))
         bien = None
         if inversion:
             clase, pct, _ = CLASES_BIEN[tipo_gasto]
@@ -152,7 +182,7 @@ class _PrepararGastos:
         return Plan("gasto_factura" if con_factura else "gasto_sin_factura", fecha,
                     nombre + (f" · factura {numero}" if numero else ""), total, lineas, id_e, proveedor, numero,
                     pendiente=pagador == "pendiente", grupo=grupo, detalle=detalle,
-                    iva=[_linea_iva("soportado", b, p, c, deducible, inversion) for b, p, c in tramos], bien=bien,
+                    iva=_lineas_iva_gasto(partes, deducible, inversion), bien=bien,
                     datos_extra={"socio_imputado": imputado or "", "no_deducible": "1" if no_deducible else "",
                                  "importe_no_deducible": importe_no_deducible, "justificante": justificante})
 

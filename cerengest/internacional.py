@@ -93,7 +93,7 @@ def _clasificacion(con, d: dict):
     if grupo not in op.GRUPOS_GASTO:
         raise DatoInvalido("Grupo de gasto desconocido.")
     e = op._expediente(con, d.get("expediente"))
-    deducible = grupo != "exenta" and tipo_gasto not in op.IVA_NO_DEDUCIBLE
+    deducible = grupo != "exenta" and op.TRATAMIENTOS[tipo_gasto].iva_deducible > 0
     return tipo_gasto, grupo, (e["id"] if e else None), deducible, tipo_gasto in op.CLASES_BIEN
 
 
@@ -247,7 +247,7 @@ def despacho_aduana(con, fecha, concepto, d) -> op.Plan:
     pct_com = op._pct(d.get("comision_iva_pct") or "21", "El IVA de la comisión")
     cuota_com = op._r(D(comision) * pct_com)
     tipo_gasto, grupo, id_e = di.get("tipo_gasto"), imp["grupo"] or "comunes", imp["expediente_id"]
-    deducible = grupo != "exenta" and tipo_gasto not in op.IVA_NO_DEDUCIBLE
+    deducible = grupo != "exenta" and op.TRATAMIENTOS[tipo_gasto].iva_deducible > 0
     inversion = tipo_gasto in op.CLASES_BIEN
     transportista = d.get("tercero") or None
     if transportista:

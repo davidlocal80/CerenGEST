@@ -56,6 +56,7 @@ CUENTAS_NUEVAS = [
     ("438", "Anticipos de clientes", "pasivo"),
     ("6291", "Gastos de representación", "gasto"),
     ("6292", "Gastos de manutención en desplazamientos", "gasto"),
+    ("6295", "Gastos de vehículos", "gasto"),
     ("678", "Gastos excepcionales y donaciones", "gasto"),
     ("4400", "Deudores por suplidos y provisiones de clientes", "activo"),
     ("206", "Aplicaciones informáticas", "activo"),

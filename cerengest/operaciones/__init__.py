@@ -41,10 +41,11 @@ from .bolsas import (  # noqa: F401
     nuevo_socio, participaciones, sembrar, separar_cuentas_socios,
 )
 from .tipos import (  # noqa: F401
-    CLASES_BIEN, CONCEPTO, Campo, ESCASO_VALOR_CENT, FECHA, GRUPOS_GASTO, IVA_NO_DEDUCIBLE, JUSTIFICANTES,
-    LIMITE_ESCASO_VALOR_CENT, LIMITE_MANUTENCION, LIMITE_REPRESENTACION, MANUTENCION, NO_DEDUCIBLES, OTROS_TIPOS,
-    SIN_REGULARIZACION, TIPOS, TIPOS_A_PAGAR, TIPOS_CIERRE, TIPOS_GASTO, TIPOS_INTERNACIONALES, _CLASIFICAR,
-    _MONEDA, _MONEDAS,
+    APARTADOS_184, CLASES_BIEN, CONCEPTO, CUENTAS_184, Campo, ESCASO_VALOR_CENT, FECHA, GRUPOS_GASTO,
+    JUSTIFICANTES, LIMITE_ESCASO_VALOR_CENT, LIMITE_MANUTENCION, LIMITE_REPRESENTACION, MANUTENCION, OTROS_184,
+    OTROS_TIPOS, REPRESENTACION, SIN_REGULARIZACION, TIPOS, TIPOS_A_PAGAR, TIPOS_CIERRE, TIPOS_CON_OPCIONES, TIPOS_GASTO,
+    TIPOS_INTERNACIONALES, TRATAMIENTOS, Tratamiento, VEHICULO, _AFECTACION, _CLASIFICAR, _INVERSION, _MONEDA,
+    _MONEDAS, apartado_184, tratamiento,
 )
 from .comun import (  # noqa: F401
     Plan, _banco, _dia_antes, _expediente, _fecha, _movimiento, _tercero, pendiente_compensar, pendiente_de,
@@ -66,7 +67,7 @@ from .guardar import (  # noqa: F401
     _guardar, _sustituir_proforma, apuntar, deshacer, siguiente_factura,
 )
 from .consultas import (  # noqa: F401
-    _fila, _nombres_cuentas, asi_queda, cobrado_socio, iva_trimestre, movimientos, saldos,
+    _fila, _nombres_cuentas, abrir_mas_opciones, asi_queda, cobrado_socio, iva_trimestre, movimientos, saldos,
 )
 from .iva import (  # noqa: F401
     CASILLAS_303, _CASILLAS_DEDUCIBLE, _CASILLAS_DEVENGADO, _orden_pct, iva_por_tipos, libro_registro,

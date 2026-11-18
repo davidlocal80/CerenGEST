@@ -1541,6 +1541,14 @@ ALTER TABLE agenda_calendario_fiscal ADD COLUMN domiciliacion TEXT;
 """
 
 
+
+# P7: tipo de gasto «Vehículo» (cuenta 6295).
+def _semillas_m43(con) -> None:
+    from . import operaciones
+
+    operaciones.sembrar(con)
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1585,6 +1593,7 @@ MIGRACIONES = [
     (_M40, _semillas_m40),
     (_M41, None),
     (_M42, None),
+    ("", _semillas_m43),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

@@ -6,7 +6,7 @@ from datetime import date
 from ..contabilidad import Linea
 from .bolsas import FRASES_OTRAS, PALABRAS, _bolsa, bolsa_de_cuenta, bolsas, cuenta_resultado
 from .comun import _movimiento, trimestre_fechas
-from .tipos import OTROS_TIPOS, SIN_REGULARIZACION, TIPOS, TIPOS_CIERRE, TIPOS_GASTO
+from .tipos import OTROS_TIPOS, SIN_REGULARIZACION, TIPOS, TIPOS_CIERRE, TIPOS_CON_OPCIONES, TIPOS_GASTO
 
 
 # --- Presentación: entra / sale ---------------------------------------------------------------------
@@ -154,3 +154,21 @@ def _fila(a) -> dict:
     return {"asiento_id": a["id"], "fecha": a["fecha"], "concepto": a["concepto"], "que": que, "op_id": a["op_id"],
             "deshecha": bool(a["anulado"]) or a["estado"] == "deshecha", "es_anulacion": bool(a["anula_a"]),
             "cierre": tipo in TIPOS_CIERRE}
+
+
+def abrir_mas_opciones(con, tipo: str, datos: dict) -> bool:
+    """«Más opciones» se abre sola si algo de dentro está escrito, si el tipo de gasto lo pide (profesional,
+    inversión, comidas, vehículo...) o si el proveedor ya nos facturó con retención."""
+    campos = TIPOS.get(tipo, {}).get("campos", [])
+    if any(c.mas and (datos.get(c.nombre) or "") not in ("", c.defecto) for c in campos):
+        return True
+    if (datos.get("tipo_gasto") or "") in TIPOS_CON_OPCIONES:
+        return True
+    proveedor = datos.get("tercero") or ""
+    if proveedor and any(c.nombre == "ret_pct" for c in campos):
+        return con.execute(
+            """SELECT 1 FROM operaciones WHERE tercero_id = ? AND tipo = 'gasto_factura' AND estado = 'activa'
+               AND REPLACE(COALESCE(json_extract(datos, '$.ret_pct'), '0'), ',', '.') + 0 <> 0 LIMIT 1""",
+            (proveedor,)).fetchone() is not None
+    return False
+

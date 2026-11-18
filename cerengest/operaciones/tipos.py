@@ -20,6 +20,7 @@ TIPOS_GASTO = {
     "631": "Tasas e impuestos propios",
     "6291": "Comida con clientes o proveedores (representación)",
     "6292": "Comida en viaje de trabajo (manutención)",
+    "6295": "Vehículo: combustible, reparaciones, seguro, peajes",
     "678": "Donaciones (no deducibles)",
     "600": "Material y compras",
     "640": "Sueldos",
@@ -40,9 +41,9 @@ CLASES_BIEN = {
     "215": ("Instalaciones", "10", "2815"),
     "214": ("Útiles y herramientas", "30", "2814"),
 }
-NO_DEDUCIBLES = {"678"}            # tipos de gasto que nunca restan en el IRPF
-IVA_NO_DEDUCIBLE = {"6291"}        # atenciones a clientes: su IVA no se deduce nunca (art. 96 LIVA)
 MANUTENCION = "6292"
+REPRESENTACION = "6291"
+VEHICULO = "6295"
 LIMITE_MANUTENCION = {False: 2667, True: 5334}   # €/día en España: sin pernoctar / pernoctando fuera
 LIMITE_REPRESENTACION = Decimal("0.01")          # 1 % de la cifra de negocios del año
 JUSTIFICANTES = {"factura", "ticket_nif", "ticket", "recibo"}
@@ -50,6 +51,89 @@ ESCASO_VALOR_CENT = 30000          # bienes de hasta 300 € (sin IVA): se puede
 LIMITE_ESCASO_VALOR_CENT = 2500000  # con un límite de 25.000 € al año
 GRUPOS_GASTO = {"comunes": "Gastos comunes", "arquitectura": "Gastos de arquitectura",
                 "exenta": "Actividad exenta (docencia): el IVA no se deduce"}
+
+
+# --- Tratamiento fiscal de cada tipo de gasto (P7, tarea 2) -------------------------------------------------------
+
+# Apartados del detalle de gastos del 184 (registro de la entidad), en su orden.
+APARTADOS_184 = ["Gastos de personal", "Consumos de explotación", "Tributos fiscalmente deducibles",
+                 "Arrendamientos y cánones", "Reparaciones y conservación", "Servicios profesionales independientes",
+                 "Suministros", "Gastos financieros", "Amortizaciones", "Provisiones",
+                 "Otros gastos fiscalmente deducibles"]
+OTROS_184 = "Otros gastos fiscalmente deducibles"
+# Cuentas de gasto que no son un tipo de gasto del formulario y su apartado del 184
+CUENTAS_184 = {"668": "Gastos financieros", "681": "Amortizaciones"}
+
+
+@dataclass(frozen=True)
+class Tratamiento:
+    """Cómo cuenta un tipo de gasto en el IVA, en el IRPF y en el 184. Los valores son los de por defecto: el
+    apunte puede cambiarlos (no deducible, afectación exclusiva del vehículo...)."""
+    iva_deducible: int = 100          # % del IVA que se deduce (0: va entero al gasto)
+    irpf_deducible: bool = True       # resta en el IRPF
+    limite_irpf: str = ""             # «manutencion» (por día) o «representacion» (1 % de la cifra de negocios)
+    apartado_184: str | None = OTROS_184   # None: bien de inversión (cuenta en el 184 con su amortización)
+    inversion: bool = False           # bien de inversión: se da de alta y se amortiza
+    con_retencion: bool = False       # suele llevar retención (profesionales): el formulario la enseña
+
+    @property
+    def casillas_303(self) -> tuple[str, str]:
+        """Base y cuota del IVA deducible en operaciones interiores (corrientes o bienes de inversión)."""
+        return ("30", "31") if self.inversion else ("28", "29")
+
+    @property
+    def casillas_390(self) -> tuple[str, str]:
+        return ("50", "51") if self.inversion else ("48", "49")
+
+    @property
+    def con_opciones(self) -> bool:
+        """El formulario abre «Más opciones» al elegirlo: tiene algo que conviene mirar."""
+        return (self.inversion or self.con_retencion or bool(self.limite_irpf) or self.iva_deducible < 100
+                or not self.irpf_deducible)
+
+
+_INVERSION = Tratamiento(apartado_184=None, inversion=True)
+TRATAMIENTOS = {
+    "628": Tratamiento(apartado_184="Suministros"),
+    "629": Tratamiento(),
+    "623": Tratamiento(apartado_184="Servicios profesionales independientes", con_retencion=True),
+    "625": Tratamiento(),
+    "621": Tratamiento(apartado_184="Arrendamientos y cánones"),
+    "622": Tratamiento(apartado_184="Reparaciones y conservación"),
+    "624": Tratamiento(),
+    "626": Tratamiento(apartado_184="Gastos financieros"),
+    "627": Tratamiento(),
+    "631": Tratamiento(apartado_184="Tributos fiscalmente deducibles"),
+    # atenciones a clientes: su IVA no se deduce nunca (art. 96 LIVA); en el IRPF, hasta el 1 % de la cifra de negocios
+    REPRESENTACION: Tratamiento(iva_deducible=0, limite_irpf="representacion"),
+    MANUTENCION: Tratamiento(limite_irpf="manutencion"),
+    # vehículo de un socio usado en la actividad (a confirmar con la asesoría): IVA al 50 % y no deducible en el
+    # IRPF, salvo afectación exclusiva
+    VEHICULO: Tratamiento(iva_deducible=50, irpf_deducible=False),
+    "678": Tratamiento(irpf_deducible=False),
+    "600": Tratamiento(apartado_184="Consumos de explotación"),
+    "640": Tratamiento(apartado_184="Gastos de personal"),
+    "642": Tratamiento(apartado_184="Gastos de personal"),
+    "217": _INVERSION, "206": _INVERSION, "216": _INVERSION, "215": _INVERSION, "214": _INVERSION,
+}
+
+
+def tratamiento(tipo_gasto: str) -> Tratamiento:
+    return TRATAMIENTOS[tipo_gasto]
+
+
+TIPOS_CON_OPCIONES = tuple(k for k, t in TRATAMIENTOS.items() if t.con_opciones)
+
+
+def apartado_184(cuenta: str) -> str:
+    """Apartado de gastos del 184 de una cuenta de gasto (por su prefijo más largo)."""
+    for largo in range(len(cuenta), 2, -1):
+        c = cuenta[:largo]
+        if c in TRATAMIENTOS and TRATAMIENTOS[c].apartado_184:
+            return TRATAMIENTOS[c].apartado_184
+        if c in CUENTAS_184:
+            return CUENTAS_184[c]
+    return OTROS_184
 
 
 # --- Tipos de operación ---------------------------------------------------------------------------
@@ -64,9 +148,12 @@ class Campo:
     ayuda: str = ""
     opciones: dict | None = None   # clase «lista»: valor → texto
     tercero_tipo: str = ""         # clase «tercero»: «clientes» o «proveedores» (qué sale en el desplegable, P3B)
+    mas: bool = False              # va plegado en «Más opciones» (P7)
 
 
 FECHA = Campo("fecha", "Fecha", "fecha")
+_AFECTACION = Campo("afectacion_exclusiva", "Vehículo de uso exclusivo en la actividad (deduce todo el IVA y el IRPF)",
+                    "casilla", True, mas=True)
 CONCEPTO = Campo("concepto", "Concepto", "texto", True)
 
 TIPOS = {
@@ -110,26 +197,33 @@ TIPOS = {
     "gasto_factura": dict(
         nombre="Gasto con factura", grupo="Gastos",
         ayuda="Una factura de un proveedor o colaborador.",
-        campos=[FECHA, Campo("tercero", "Proveedor", "tercero", True, tercero_tipo="proveedores"), Campo("numero", "Nº de su factura", "texto", True),
-                CONCEPTO, Campo("total", "Total a pagar (el total de la factura)", "importe",
-                                ayuda="con varios tipos de IVA puedes dejarlo vacío: se calcula con las bases"),
+        campos=[Campo("tercero", "Proveedor", "tercero", True, tercero_tipo="proveedores"),
+                Campo("numero", "Nº de su factura", "texto", True), FECHA,
+                Campo("total", "Total a pagar (el total de la factura)", "importe",
+                      ayuda="con varios tipos de IVA puedes dejarlo vacío: se calcula con las bases"),
                 Campo("iva_pct", "IVA %", "pct", defecto="21"),
-                Campo("lineas", "La factura tiene varios tipos de IVA", "lineas_iva", True),
-                Campo("ret_pct", "Retención IRPF %", "pct", defecto="0",
-                      ayuda="15 si es un profesional que nos factura (la ingresamos con el 111)"),
-                Campo("tipo_gasto", "Tipo de gasto", "tipo_gasto"), Campo("grupo", "Grupo", "grupo"),
-                Campo("expediente", "Expediente (si es de uno)", "expediente", True),
+                Campo("tipo_gasto", "Tipo de gasto", "tipo_gasto"),
                 Campo("banco", "Pagado desde", "pagador", ayuda="«Pendiente» si aún no se ha pagado"),
-                Campo("asume_socio", "Si lo paga un socio, lo asume él (CEREN no se lo devuelve)", "casilla", True),
-                Campo("socio_imputado", "A nombre de un socio (lo paga CEREN; solo para saberlo)",
-                      "socio_opcional", True),
-                Campo("no_deducible", "No deducible en el IRPF (sin justificante, donación…)", "casilla", True),
-                Campo("justificante", "Justificante", "justificante", True,
+                # Más opciones (plegado; se abre solo si el tipo de gasto o el proveedor lo piden)
+                Campo("concepto", "Concepto", "texto", True, ayuda="si no, el tipo de gasto", mas=True),
+                Campo("ret_pct", "Retención IRPF %", "pct", defecto="0", mas=True,
+                      ayuda="15 si es un profesional que nos factura (la ingresamos con el 111)"),
+                Campo("lineas", "La factura tiene varios tipos de IVA", "lineas_iva", True, mas=True),
+                Campo("grupo", "Grupo", "grupo", mas=True),
+                Campo("expediente", "Expediente (si es de uno)", "expediente", True, mas=True),
+                Campo("justificante", "Justificante", "justificante", True, mas=True,
                       ayuda="un ticket sin el NIF de CEREN no permite deducir el IVA"),
+                Campo("asume_socio", "Si lo paga un socio, lo asume él (CEREN no se lo devuelve)", "casilla", True,
+                      mas=True),
+                Campo("socio_imputado", "A nombre de un socio (lo paga CEREN; solo para saberlo)",
+                      "socio_opcional", True, mas=True),
+                Campo("no_deducible", "No deducible en el IRPF (sin justificante, donación…)", "casilla", True,
+                      mas=True),
+                _AFECTACION,
                 Campo("pago_electronico", "Comida en viaje: pagada con tarjeta, Bizum o transferencia", "casilla", True,
-                      ayuda="en efectivo no es deducible"),
+                      ayuda="en efectivo no es deducible", mas=True),
                 Campo("pernocta", "Comida en viaje: se durmió fuera (límite 53,34 €/día en lugar de 26,67 €)",
-                      "casilla", True)]),
+                      "casilla", True, mas=True)]),
     "gasto_sin_factura": dict(
         nombre="Gasto sin factura", grupo="Gastos",
         ayuda="Comisiones del banco, recibos de seguros, cuotas... sin IVA que deducir.",
@@ -139,7 +233,8 @@ TIPOS = {
                 Campo("banco", "Pagado desde", "pagador"),
                 Campo("socio_imputado", "A nombre de un socio (lo paga CEREN; solo para saberlo)",
                       "socio_opcional", True),
-                Campo("no_deducible", "No deducible en el IRPF (sin justificante, donación…)", "casilla", True)]),
+                Campo("no_deducible", "No deducible en el IRPF (sin justificante, donación…)", "casilla", True),
+                _AFECTACION]),
     "pago_proveedor": dict(
         nombre="Pago de un gasto pendiente", grupo="Gastos",
         ayuda="Pagamos una factura de proveedor que se apuntó como pendiente.",

@@ -1,7 +1,7 @@
-{# Campos de una operación (t = TIPOS[tipo], datos). Lo usan «operación» y «documento recibido». #}
+{# Campos de una operación (t = TIPOS[tipo], datos). Lo usan «operación» y «documento recibido».
+   Los campos marcados «mas» van plegados en «Más opciones» (P7), que se abre sola si hace falta. #}
 {% from "_buscador.html" import buscador_tercero %}
-  <div class="campos">
-  {% for c in t.campos %}
+{% macro campo(c) %}
     {% set v = datos.get(c.nombre, '') %}
     <label class="{{ 'ancho' if c.nombre in ('concepto', 'lineas') }}">{{ c.etiqueta }}{% if c.opcional %} <small class="sub">(opcional)</small>{% endif %}
     {% if c.clase == 'casilla' %}<input type="checkbox" name="{{ c.nombre }}" value="1" {{ 'checked' if v }}>
@@ -51,5 +51,16 @@
     {% endif %}
     {% if c.ayuda %}<small class="sub">{{ c.ayuda }}</small>{% endif %}
     </label>
-  {% endfor %}
+{% endmacro %}
+  <div class="campos">
+  {% for c in t.campos if not c.mas %}{{ campo(c) }}{% endfor %}
   </div>
+  {% set mas = t.campos | selectattr('mas') | list %}
+  {% if mas %}
+  <details class="mas-opciones" data-tipos-con-opciones="{{ TIPOS_CON_OPCIONES | join(' ') }}" {{ 'open' if abrir_mas_opciones(tipo, datos) }}>
+    <summary>Más opciones <small class="sub">(retención, varios tipos de IVA, justificante, expediente, socio, no deducible…)</small></summary>
+    <div class="campos">
+    {% for c in mas %}{{ campo(c) }}{% endfor %}
+    </div>
+  </details>
+  {% endif %}

@@ -54,7 +54,7 @@ from .modelo_190 import (  # noqa: F401
     _borrador_190, _fichero_190, _numero_declaracion, _provincia, _sustitutiva,
 )
 from .modelo_184 import (  # noqa: F401
-    APARTADOS_GASTOS, INGRESOS_DE_LA_ACTIVIDAD, LIMITE_DIFICIL_JUSTIFICACION, _borrador_184, _fichero_184, _pct184,
+    INGRESOS_DE_LA_ACTIVIDAD, LIMITE_DIFICIL_JUSTIFICACION, _borrador_184, _fichero_184, _pct184,
     _signo, atribucion, datos_130, rendimiento_fiscal,
 )
 from .flujo import (  # noqa: F401
