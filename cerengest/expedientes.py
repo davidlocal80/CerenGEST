@@ -81,6 +81,9 @@ def cambiar_estado(con, id_expediente: str, estado: str, fecha: str | None = Non
         if estado == "encargo":
             con.execute("UPDATE expedientes SET fecha_encargo = COALESCE(fecha_encargo, ?), fecha_fin = NULL"
                         " WHERE id = ?", (fecha, id_expediente))
+            from .seguimiento import copiar_pasos
+
+            copiar_pasos(con, id_expediente)          # P9: la lista de pasos de su tipo de encargo
         elif estado in ("terminado", "archivado"):
             con.execute("UPDATE expedientes SET fecha_fin = COALESCE(fecha_fin, ?) WHERE id = ?"
                         " AND fecha_encargo IS NOT NULL", (fecha, id_expediente))

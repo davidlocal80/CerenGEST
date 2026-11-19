@@ -105,6 +105,20 @@
 </details>
 {% endfor %}
 
+<h2 id="pasos">Pasos de cada tipo de encargo</h2>
+<p class="sub">La lista que se copia a un expediente cuando pasa a encargo (un paso por línea). Los encargos que ya tienen
+  sus pasos no cambian. Las categorías sin lista usan la de «Otros».</p>
+{% for c in PLANTILLAS_PASOS() %}
+<details class="panel">
+<summary>{{ c.nombre }} ({{ c.pasos | length }} pasos)</summary>
+<form method="post" action="{{ url_for('estudio_pasos') }}">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="categoria" value="{{ c.codigo }}">
+  <label>Pasos<textarea name="pasos" rows="10" cols="70">{{ c.pasos | join('\n') }}</textarea></label>
+  <p><button class="primario">Guardar</button></p>
+</form>
+</details>
+{% endfor %}
+
 <h2 id="seguimiento">Correo de seguimiento de presupuestos</h2>
 {% set ps = PLANTILLA_SEGUIMIENTO() %}
 <p class="sub">El texto del borrador que deja en Outlook «Borrador de seguimiento» (Presupuestos, los enviados hace más de

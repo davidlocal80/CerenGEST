@@ -1,0 +1,35 @@
+{# P9: pestaña «Seguimiento» del expediente: pasos, plazos, trámites y obra. #}
+{% set editar = puede('obra') %}
+<details class="panel" open>
+{% set lista_pasos = PASOS_EXPEDIENTE(e.id) %}
+<summary>Pasos ({{ lista_pasos | selectattr('hecho') | list | length }} de {{ lista_pasos | length }} hechos)</summary>
+{% if lista_pasos %}
+<div class="tabla"><table>
+  <tr><th>Paso</th><th>Hecho</th><th>Nota</th><th></th></tr>
+  {% for p in lista_pasos %}
+  <tr class="{{ 'sub' if p.hecho }}"><td>{{ p.texto }}</td>
+    <td>{% if p.hecho %}{{ p.fecha | fecha }}{% endif %}</td><td>{{ p.nota or '' }}</td>
+    <td>{% if editar %}
+      <form method="post" action="{{ url_for('encargos_paso', id_paso=p.id) }}" class="fila" style="margin:0">
+        <input type="hidden" name="_token" value="{{ token }}">
+        {% if p.hecho %}<button name="accion" value="pendiente">Volver a pendiente</button>
+        {% else %}<input type="date" name="fecha" value="{{ hoy }}" aria-label="Fecha en que se hizo">
+          <input name="nota" placeholder="Nota (opcional)" aria-label="Nota del paso">
+          <button name="accion" value="hecho" class="primario">Hecho</button>
+          <button name="accion" value="quitar" data-confirmar="¿Quitar este paso de este encargo?">No aplica</button>{% endif %}
+      </form>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}
+<p class="sub">Sin pasos. Se copian solos al pasar el expediente a encargo.</p>
+{% if editar %}<form method="post" action="{{ url_for('encargos_pasos', id_expediente=e.id) }}">
+  <input type="hidden" name="_token" value="{{ token }}"><button name="accion" value="copiar">Poner la lista de su tipo de encargo</button></form>{% endif %}
+{% endif %}
+{% if editar %}
+<form method="post" action="{{ url_for('encargos_pasos', id_expediente=e.id) }}" class="fila" style="margin-top:8px">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Paso propio<input name="texto" size="50" placeholder="Pedir la cédula urbanística…"></label>
+  <button>Añadir</button>
+</form>
+{% endif %}
+</details>

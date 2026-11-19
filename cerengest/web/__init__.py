@@ -129,7 +129,6 @@ AREAS = [
         ("Agenda", "agenda_pantalla", ("agenda",), ""),
         ("Expedientes", "expedientes", ("expediente", "pem_", "proforma", "documento", "entregas"), ""),
         ("Correos", "correos_pantalla", ("correo",), ""),
-        ("Fotos de obra", "fotos_pantalla", ("fotos",), ""),
         ("Chats de WhatsApp", "whatsapp_pantalla", ("whatsapp",), ""),
         ("Presupuestos", "presupuestos", ("presupuesto",), ""),
         ("Clientes y proveedores", "terceros", ("tercero",), ""),
@@ -137,7 +136,11 @@ AREAS = [
         ("Registro de jornada", "horas_jornada", ("horas_jornada", "horas_fichar"), ""),
         ("Calibración", "calibracion_pantalla", ("calibracion",), ""),
         ("Planificación", "planificacion_pantalla", ("planificacion",), ""),
-        ("Control de obra", None, (), "fase 4"),
+    ]),
+    # P9 (David): el seguimiento es de todos los encargos, no solo de las obras: bloque propio.
+    ("Encargos", [
+        ("Control de encargos", "encargos_pantalla", ("encargos",), ""),
+        ("Fotos de obra", "fotos_pantalla", ("fotos",), ""),
     ]),
     ("Contabilidad", [
         ("Resumen y operaciones", "contabilidad", ("contabilidad",), ""),
@@ -633,7 +636,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
     app.jinja_env.globals["LUGARES"] = _lugares
 
-    BLOQUES_EXPEDIENTE = {"datos": "Datos", "presupuestos": "Presupuestos y facturación",
+    BLOQUES_EXPEDIENTE = {"datos": "Datos", "seguimiento": "Seguimiento", "presupuestos": "Presupuestos y facturación",
                           "planificacion": "Planificación"}
 
     def _bloques_permitidos():
@@ -641,6 +644,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         permitidos = ["datos"]
         usuario = bd.usuario_actual.get()
         niveles = us.permisos(con, usuario) if usuario else {}
+        if niveles.get("obra", 0) >= 1:
+            permitidos.append("seguimiento")
         if niveles.get("honorarios", 0) >= 1 or niveles.get("contabilidad", 0) >= 1:
             permitidos.append("presupuestos")
         if niveles.get("horas", 0) >= 1:
@@ -1124,6 +1129,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import entregas_web
 
     entregas_web.registrar(app, con, ejecutar, volver, carpeta_documentos)
+    from . import seguimiento_web
+
+    seguimiento_web.registrar(app, con, ejecutar, volver)
     from . import impresos_web
 
     impresos_web.registrar(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)

@@ -27,6 +27,17 @@ Leer antes: `docs/requisitos.md`, módulo 14 y automatizaciones 8, 10, 11, 12, 1
 4. Si lleva control económico de la obra (certificaciones) en todos los encargos o solo en algunos.
 5. Datos que pide el seguro para la declaración anual de obras.
 
+### Respuestas de David (19/11/2026)
+
+- **Bloque propio:** el seguimiento es de todos los encargos, no solo de las obras: va en un bloque **«Encargos»** del
+  menú, junto a Gestión, Contabilidad y Configuración (Control de encargos, Fotos de obra…), y en la pestaña
+  «Seguimiento» del expediente. El módulo sigue siendo `obra` (código fijo) con el nombre «Seguimiento de encargos».
+- Control de encargos: lista de encargos con su próxima acción, lo vencido arriba.
+- Certificaciones: solo en las obras con «control económico» marcado.
+- Plazos, trámites y visitas van a la **agenda** (y por ella a Google Calendar): sin .ics aparte.
+- Acta de visita: plantilla propia de CerenGEST con el estilo del estudio.
+- Listas de pasos de partida: las propuestas en el plan, aprobadas.
+
 ## Tareas (alcance por defecto)
 
 1. **Lista de pasos por tipo de encargo.** Plantillas por categoría (`pasos_plantilla (id, categoria, orden, texto,

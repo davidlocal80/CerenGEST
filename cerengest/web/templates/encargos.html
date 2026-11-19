@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Control de encargos{% endblock %}
+{% block contenido %}
+<h1>Control de encargos</h1>
+<p class="sub">Los expedientes en encargo con su próxima acción. Arriba, lo que tiene algo vencido.</p>
+<div class="tabla"><table>
+  <tr><th>Expediente</th><th>Próximo paso</th><th class="num">Pasos</th></tr>
+  {% for x in encargos %}
+  <tr><td><a href="{{ url_for('expediente', id_expediente=x.e.id, bloque='seguimiento') }}">{{ x.e.codigo }}</a>
+      {{ x.e.titulo }}<br><span class="sub">{{ x.e.cliente or '' }}</span></td>
+    <td>{{ x.proximo_paso.texto if x.proximo_paso else '—' }}</td>
+    <td class="num">{{ x.hechos }}/{{ x.total }}</td></tr>
+  {% else %}<tr><td colspan="3" class="sub">No hay expedientes en encargo.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

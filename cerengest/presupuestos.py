@@ -147,6 +147,9 @@ def aceptar(con, id_presupuesto: str, fecha: str | None = None) -> None:
         from .carga_trabajo import proponer_al_aceptar
 
         proponer_al_aceptar(con, id_presupuesto)      # responsable y entrega (la del próximo hito), si no los tiene
+        from .seguimiento import copiar_pasos
+
+        copiar_pasos(con, p["expediente_id"])         # P9: la lista de pasos de su tipo de encargo
 
 
 def repartir_por_fases(base_cent: int, fases: list[dict]) -> list[int]:

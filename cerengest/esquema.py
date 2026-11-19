@@ -1920,6 +1920,37 @@ CREATE TABLE entregas (
 CREATE INDEX entregas_expediente ON entregas(expediente_id);
 """
 
+# P9: pasos por tipo de encargo (lista de partida por categoría y pasos de cada expediente).
+_M57 = """
+CREATE TABLE pasos_plantilla (
+    id         TEXT PRIMARY KEY,                -- id_fijo('paso', categoría, posición)
+    categoria  TEXT NOT NULL,
+    orden      INTEGER NOT NULL,
+    texto      TEXT NOT NULL,
+    activo     INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE expediente_pasos (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT NOT NULL REFERENCES expedientes(id),
+    orden          INTEGER NOT NULL,
+    texto          TEXT NOT NULL,
+    hecho          INTEGER NOT NULL DEFAULT 0,
+    fecha          TEXT,
+    usuario_id     TEXT,
+    nota           TEXT,
+    anulado        INTEGER NOT NULL DEFAULT 0,
+    creado         TEXT NOT NULL,
+    modificado     TEXT
+);
+CREATE INDEX expediente_pasos_expediente ON expediente_pasos(expediente_id, orden);
+"""
+
+
+def _semillas_m57(con) -> None:
+    from .seguimiento import sembrar
+
+    sembrar(con)
+
 
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
@@ -1979,6 +2010,7 @@ MIGRACIONES = [
     (_M54, None),
     (_M55, None),
     (_M56, None),
+    (_M57, _semillas_m57),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

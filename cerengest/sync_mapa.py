@@ -56,7 +56,7 @@ MAPA: dict[str, Sitio] = {
     "personas_coste": Sitio("configuracion"), "procedencias": Sitio("configuracion"),
     "actividades_estudio": Sitio("configuracion"), "tipologias_edificio": Sitio("configuracion"),
     "pem_modulos": Sitio("configuracion"), "estructuras_carpeta": Sitio("configuracion"),
-    "plantillas_correo": Sitio("configuracion"),
+    "plantillas_correo": Sitio("configuracion"), "pasos_plantilla": Sitio("configuracion"),
     # clientes y proveedores
     "terceros": Sitio("clientes"), "comprobaciones_vies": Sitio("clientes"),
     # expedientes (por expediente)
@@ -74,6 +74,8 @@ MAPA: dict[str, Sitio] = {
     # documentos
     "documentos": Sitio("documentos", _EXP), "correos": Sitio("documentos", _EXP),
     "whatsapp_chats": Sitio("documentos", _EXP), "entregas": Sitio("documentos", _EXP),
+    # seguimiento de encargos (P9): módulo «obra», por expediente
+    "expediente_pasos": Sitio("obra", _EXP),
     # contabilidad (no por expediente, aunque algunas filas lo citen)
     "cuentas": Sitio("contabilidad"), "bolsas": Sitio("contabilidad"), "asientos": Sitio("contabilidad"),
     "apuntes": Sitio("contabilidad"), "operaciones": Sitio("contabilidad"), "iva_lineas": Sitio("contabilidad"),

@@ -26,7 +26,7 @@ MODULOS = {
     "honorarios": "Honorarios y presupuestos",
     "horas": "Horas y planificación",
     "documentos": "Documentos",
-    "obra": "Seguimiento de obra",
+    "obra": "Seguimiento de encargos",
     "agenda": "Agenda",
     "contabilidad": "Contabilidad",
     "impuestos": "Impuestos (modelos)",

@@ -395,6 +395,8 @@
   </table></div>
 </details>
 
+{% elif bloque == 'seguimiento' %}
+{% include '_seguimiento.html' %}
 {% elif bloque == 'presupuestos' %}
 {% if puede('honorarios', 1) %}
 <h2>Presupuestos</h2>
