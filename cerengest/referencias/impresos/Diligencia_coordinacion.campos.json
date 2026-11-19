@@ -1,0 +1,28 @@
+{
+  "pdf": "Diligencia_coordinacion.pdf",
+  "titulo": "Diligencia de coordinación de proyectos parciales",
+  "momento": "Proyecto",
+  "categorias": [
+    "EDIFICACION",
+    "LICENCIAS"
+  ],
+  "campos": {
+    "Título del proyecto": "{expediente.titulo}",
+    "Emplazamiento": "{emplazamiento.direccion}, {emplazamiento.municipio}",
+    "Promotor": "{promotor.nombre}",
+    "Nombre del redactor": "{proyectista.nombre}",
+    "Titulación": "{proyectista.titulacion}",
+    "Arquitecto": "{proyectista.nombre}",
+    "Colegiado": "{proyectista.num_colegiado}",
+    "Colegio": "{proyectista.colegio}",
+    "Lugar": "{estudio.municipio}",
+    "Día": "{hoy.dia}",
+    "Mes": "{hoy.mes}",
+    "Año": "{hoy.anio}"
+  },
+  "a_mano": [
+    "Título del proyecto parcial o documentación técnica",
+    "Fecha (1)"
+  ],
+  "nota": "«Nombre del redactor» y «Titulación» son del proyecto parcial: se proponen los del proyectista."
+}

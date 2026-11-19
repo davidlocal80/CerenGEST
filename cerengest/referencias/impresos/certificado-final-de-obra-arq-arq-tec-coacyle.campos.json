@@ -1,0 +1,32 @@
+{
+  "pdf": "certificado-final-de-obra-arq-arq-tec-coacyle.pdf",
+  "titulo": "Certificado final de obra COACYLE (arquitecto y arquitecto técnico)",
+  "momento": "Final de obra",
+  "categorias": [
+    "EDIFICACION",
+    "LICENCIAS"
+  ],
+  "campos": {
+    "Texto13.0": "{expediente.titulo}",
+    "Texto13.1": "{emplazamiento.direccion}",
+    "Texto13.2": "{emplazamiento.municipio} ({emplazamiento.provincia})",
+    "Texto13.5": "{promotor.nombre}",
+    "Texto13.8": "{proyectista.nombre}",
+    "Texto13.15": "{director_ejecucion.nombre}",
+    "Texto13.16": "{director_ejecucion.titulacion}",
+    "Texto13.18": "{director_ejecucion.num_colegiado}",
+    "Texto13.17": "{director_ejecucion.colegio}",
+    "Texto13.9": "{estudio.municipio}",
+    "Texto13.10": "{director_obra.nombre}",
+    "Texto13.11": "{director_obra.titulacion}",
+    "Texto13.6": "{director_obra.num_colegiado}",
+    "Texto13.4": "{director_obra.colegio}",
+    "Texto13.19": "{estudio.municipio}"
+  },
+  "a_mano": [
+    "Licencia de obras (Texto13.3)",
+    "Constructor (Texto13.7)",
+    "fecha de terminación (Texto13.12 a 13.14)",
+    "casillas de documentación adjunta"
+  ]
+}

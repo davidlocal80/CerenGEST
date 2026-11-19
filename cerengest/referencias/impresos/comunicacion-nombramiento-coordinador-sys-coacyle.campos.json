@@ -1,0 +1,47 @@
+{
+  "pdf": "comunicacion-nombramiento-coordinador-sys-coacyle.pdf",
+  "titulo": "Comunicación de nombramiento de coordinador de seguridad y salud COACYLE",
+  "momento": "Inicio de obra",
+  "categorias": [
+    "EDIFICACION",
+    "LICENCIAS"
+  ],
+  "campos": {
+    "Casilla de verificación5": "{coordinador_seguridad.nombre}",
+    "1": "{coordinador_seguridad.nombre}",
+    "3": "{coordinador_seguridad.colegio}",
+    "2": "{coordinador_seguridad.num_colegiado}",
+    "13": "{estudio.direccion}, {estudio.cp} {estudio.municipio}",
+    "16": "{representante.nombre|promotor.nombre}",
+    "17": "{representante.nif|promotor.nif}",
+    "18": "{representante.direccion|promotor.direccion}",
+    "19": "{representante.telefono|promotor.telefono}",
+    "20": "{representante.email|promotor.email}",
+    "21": "{representante.municipio|promotor.municipio}",
+    "22": "{representante.provincia|promotor.provincia}",
+    "23": "{representante.cp|promotor.cp}",
+    "Casilla de verificación9": "{no:representante.nombre:promotor.nombre}",
+    "Casilla de verificación10": "{representante.nombre}",
+    "24": "{si:representante.nombre:promotor.nombre}",
+    "25": "{si:representante.nombre:promotor.nif}",
+    "26": "{si:representante.nombre:promotor.direccion}",
+    "27": "{si:representante.nombre:promotor.telefono}",
+    "28": "{si:representante.nombre:promotor.email}",
+    "29": "{si:representante.nombre:promotor.municipio}",
+    "30": "{si:representante.nombre:promotor.provincia}",
+    "31": "{si:representante.nombre:promotor.cp}",
+    "33": "{expediente.titulo}",
+    "34": "{emplazamiento.direccion}",
+    "35": "{emplazamiento.municipio}",
+    "36": "{emplazamiento.provincia}",
+    "40": "{estudio.municipio}",
+    "41": "{fecha}"
+  },
+  "a_mano": [
+    "% de participación y otros técnicos",
+    "sociedad profesional",
+    "representación que ostenta (32)",
+    "autor del estudio de seguridad (37)",
+    "visado: colegio y fecha (38 y 39)"
+  ]
+}

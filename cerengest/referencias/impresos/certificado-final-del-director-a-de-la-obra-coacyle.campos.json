@@ -1,0 +1,28 @@
+{
+  "pdf": "certificado-final-del-director-a-de-la-obra-coacyle.pdf",
+  "titulo": "Certificado final del director de obra COACYLE",
+  "momento": "Final de obra",
+  "categorias": [
+    "EDIFICACION",
+    "LICENCIAS"
+  ],
+  "campos": {
+    "Texto1": "{expediente.titulo}",
+    "Texto02": "{emplazamiento.direccion}",
+    "Texto3": "{emplazamiento.municipio} ({emplazamiento.provincia})",
+    "Texto4": "{promotor.nombre}",
+    "Texto5": "{proyectista.nombre}",
+    "Texto8": "{director_obra.colegio}",
+    "Texto9": "{director_obra.num_colegiado}",
+    "Texto10": "{director_obra.nombre}",
+    "Texto13": "{estudio.municipio}",
+    "Texto14": "{hoy.dia}",
+    "Texto15": "{hoy.mes}",
+    "Texto16": "{hoy.anio}"
+  },
+  "a_mano": [
+    "Constructor (Texto7)",
+    "fecha de terminación (Texto12)"
+  ],
+  "nota": "«Demarcación de» se rellena con el colegio del director de obra de su ficha de técnico."
+}

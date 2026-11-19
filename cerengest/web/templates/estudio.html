@@ -145,6 +145,19 @@
   <tr><th>Plantilla</th></tr>
   {% for p in plantillas %}<tr><td>{{ p.name }}</td></tr>{% else %}<tr><td class="sub">No hay plantillas.</td></tr>{% endfor %}
 </table></div>
+<h2 id="impresos">Impresos de colegios y ayuntamientos</h2>
+<p class="sub">Los PDF rellenables van en <code>{{ CARPETA_IMPRESOS }}</code>. Cada uno necesita sus correspondencias con la
+  ficha (<code>nombre.campos.json</code>); las de los impresos del COACYLE y del COAL ya vienen con CerenGEST. Se ofrecen en
+  el expediente, según su tipo de encargo.</p>
+{% set cat_imp = IMPRESOS_CATALOGO() %}
+<div class="tabla"><table>
+  <tr><th>Impreso</th><th>Cuándo</th><th>Estado</th><th>Se completa a mano</th></tr>
+  {% for i in cat_imp %}
+  <tr><td>{{ i.titulo }}<br><span class="sub">{{ i.pdf }}</span></td><td>{{ i.momento }}</td>
+    <td>{% if i.estado == 'listo' %}Se rellena desde la ficha{% else %}{{ i.motivo }}{% endif %}</td>
+    <td class="sub">{{ (i.a_mano or []) | join(', ') }}{% if i.nota %}<br>{{ i.nota }}{% endif %}</td></tr>
+  {% else %}<tr><td colspan="4" class="sub">No hay impresos en esa carpeta.</td></tr>{% endfor %}
+</table></div>
 <details class="panel" style="margin-top:14px"><summary>Huecos disponibles</summary>
   <p class="sub">Además de los de la ficha (en cada expediente: «Ver los datos tal como los recibirían las plantillas»):</p>
   <p><code>estudio.nombre</code>, <code>estudio.nif</code>, <code>estudio.direccion</code>… · <code>fecha</code> · <code>fecha_corta</code><br>

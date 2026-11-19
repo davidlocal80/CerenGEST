@@ -1,0 +1,27 @@
+{
+  "pdf": "02_Anejo_I_CFO_modificaciones.pdf",
+  "titulo": "Anejo I del certificado final: modificaciones en obra",
+  "momento": "Final de obra",
+  "categorias": [
+    "EDIFICACION",
+    "LICENCIAS"
+  ],
+  "campos": {
+    "Tipo de Obra": "{expediente.titulo}",
+    "Emplazamiento": "{emplazamiento.direccion}",
+    "Localidad": "{emplazamiento.municipio} ({emplazamiento.provincia})",
+    "PROMOTOR": "{promotor.nombre}",
+    "PROYECTISTA": "{proyectista.nombre}",
+    "DIRECTOR DE LA OBRA": "{director_obra.nombre}",
+    "DIRECTOR DE EJECUCIÓN DE LA OBRA": "{director_ejecucion.nombre}",
+    "Lugar": "{estudio.municipio}",
+    "Día": "{hoy.dia}",
+    "Mes": "{hoy.mes}",
+    "Año": "{hoy.anio}"
+  },
+  "a_mano": [
+    "Licencia de obras",
+    "CONSTRUCTOR",
+    "casillas y relación de modificaciones"
+  ]
+}

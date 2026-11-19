@@ -1,0 +1,26 @@
+{
+  "pdf": "certificado-terminacion-obra-legalizacion-arq-arq-tec-coacyle.pdf",
+  "titulo": "Certificado de terminación de obra de legalización COACYLE (arquitecto y arquitecto técnico)",
+  "momento": "Final de obra",
+  "categorias": [
+    "EDIFICACION",
+    "LICENCIAS"
+  ],
+  "campos": {
+    "Texto 20": "{expediente.titulo}",
+    "Texto 21": "{emplazamiento.direccion}",
+    "Texto 22": "{emplazamiento.municipio} ({emplazamiento.provincia})",
+    "Texto 23": "{promotor.nombre}",
+    "Texto 24": "{proyectista.nombre}",
+    "Texto 26": "{director_ejecucion.colegio}",
+    "Texto 27": "{director_ejecucion.num_colegiado}",
+    "Texto 28": "{director_ejecucion.nombre}",
+    "Texto 31": "{director_obra.colegio}",
+    "Texto 32": "{director_obra.num_colegiado}",
+    "Texto 33": "{director_obra.nombre}"
+  },
+  "a_mano": [
+    "Constructor (Texto 25)",
+    "fechas y lugar de las firmas (Texto 29, 30, 34 y 35)"
+  ]
+}

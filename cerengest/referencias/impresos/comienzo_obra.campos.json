@@ -1,0 +1,28 @@
+{
+  "pdf": "comienzo_obra.pdf",
+  "titulo": "Certificado de comienzo de obra (COAL)",
+  "momento": "Inicio de obra",
+  "categorias": [
+    "EDIFICACION",
+    "LICENCIAS"
+  ],
+  "campos": {
+    "arquitecto": "{director_obra.nombre}",
+    "colegiado": "{director_obra.num_colegiado}",
+    "titulo": "{expediente.titulo}",
+    "promotor": "{promotor.nombre}",
+    "situacion": "{emplazamiento.direccion}, {emplazamiento.municipio} ({emplazamiento.provincia})",
+    "arquitecto2": "{proyectista.nombre}",
+    "aparejador": "{director_ejecucion.nombre}",
+    "Coordinador": "{coordinador_seguridad.nombre}",
+    "f": "{estudio.municipio}",
+    "fechas": "{fecha}"
+  },
+  "a_mano": [
+    "fecha de comienzo",
+    "licencia (lic)",
+    "expediente del colegio (exp)",
+    "Constructor",
+    "delegación"
+  ]
+}

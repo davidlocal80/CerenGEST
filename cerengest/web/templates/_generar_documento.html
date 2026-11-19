@@ -16,4 +16,20 @@
   <p class="sub">No hay plantillas Word: ponlas en la carpeta de plantillas (Configuración → Este equipo) o abre la aplicación
     normal, que crea las de ejemplo (presupuesto, hoja de encargo y proforma).</p>
   {% endif %}
+  {% if not p %}
+  {% set imps = IMPRESOS_EXPEDIENTE(e.id) %}
+  {% if imps %}
+  <h3>Impresos de colegios y ayuntamientos</h3>
+  <form class="fila" method="post" action="{{ url_for('documento_impreso', id_expediente=e.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>Impreso<select name="impreso">
+      {% for grupo in imps | groupby('momento') %}<optgroup label="{{ grupo.grouper or 'Otros' }}">
+        {% for i in grupo.list %}<option value="{{ i.pdf }}">{{ i.titulo }}</option>{% endfor %}</optgroup>{% endfor %}
+    </select></label>
+    <button class="primario">Rellenar</button>
+  </form>
+  <p class="sub">Se rellena una copia en PDF con los datos de la ficha y se guarda en la carpeta del expediente. Lo que no
+    está en la ficha (constructor, licencia, fechas de la obra…) se completa a mano en el PDF.</p>
+  {% endif %}
+  {% endif %}
 </div>

@@ -1,0 +1,31 @@
+{
+  "pdf": "ficha_urbanistica.pdf",
+  "titulo": "Ficha urbanística (COAL)",
+  "momento": "Proyecto",
+  "categorias": [
+    "EDIFICACION",
+    "LICENCIAS",
+    "URBANISMO"
+  ],
+  "campos": {
+    "Text2": "{expediente.titulo}",
+    "Text4": "{emplazamiento.direccion}",
+    "Text3": "{emplazamiento.municipio}",
+    "Text5": "{emplazamiento.provincia}",
+    "Text6": "{promotor.nombre}",
+    "Text7": "{proyectista.nombre}",
+    "Text8": "{urbanismo.planeamiento}",
+    "Text10": "{urbanismo.clasificacion}",
+    "Text11": "{urbanismo.calificacion}",
+    "Según ProyectoUsos del suelo": "{obra.uso}",
+    "Según ProyectoN plantas sr": "{obra.plantas_sobre_rasante}",
+    "Text13": "{estudio.municipio}",
+    "Text14": "{fecha}"
+  },
+  "a_mano": [
+    "delegación",
+    "normativa vigente",
+    "servicios urbanísticos",
+    "cuadro según planeamiento"
+  ]
+}

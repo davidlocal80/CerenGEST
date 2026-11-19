@@ -1,0 +1,46 @@
+{
+  "pdf": "comunicacion-nombramiento-direccion-de-obra-coacyle.pdf",
+  "titulo": "Comunicación de nombramiento de dirección de obra COACYLE",
+  "momento": "Inicio de obra",
+  "categorias": [
+    "EDIFICACION",
+    "LICENCIAS"
+  ],
+  "campos": {
+    "Casilla de verificación5": "{director_obra.nombre}",
+    "1": "{director_obra.nombre}",
+    "3": "{director_obra.colegio}",
+    "2": "{director_obra.num_colegiado}",
+    "13": "{estudio.direccion}, {estudio.cp} {estudio.municipio}",
+    "17": "{representante.nombre|promotor.nombre}",
+    "18": "{representante.nif|promotor.nif}",
+    "19": "{representante.direccion|promotor.direccion}",
+    "20": "{representante.telefono|promotor.telefono}",
+    "21": "{representante.email|promotor.email}",
+    "22": "{representante.municipio|promotor.municipio}",
+    "23": "{representante.provincia|promotor.provincia}",
+    "24": "{representante.cp|promotor.cp}",
+    "Casilla de verificación9": "{no:representante.nombre:promotor.nombre}",
+    "Casilla de verificación10": "{representante.nombre}",
+    "25": "{si:representante.nombre:promotor.nombre}",
+    "26": "{si:representante.nombre:promotor.nif}",
+    "27": "{si:representante.nombre:promotor.direccion}",
+    "28": "{si:representante.nombre:promotor.telefono}",
+    "29": "{si:representante.nombre:promotor.email}",
+    "30": "{si:representante.nombre:promotor.municipio}",
+    "31": "{si:representante.nombre:promotor.provincia}",
+    "32": "{si:representante.nombre:promotor.cp}",
+    "34": "{expediente.titulo}",
+    "36": "{emplazamiento.direccion}, {emplazamiento.municipio} ({emplazamiento.provincia})",
+    "37": "{proyectista.nombre}",
+    "41": "{estudio.municipio}",
+    "42": "{fecha}",
+    "43": "{emplazamiento.municipio}"
+  },
+  "a_mano": [
+    "% de participación y otros arquitectos",
+    "sociedad profesional",
+    "representación que ostenta (33)",
+    "visado: demarcación y fecha (39 y 40)"
+  ]
+}

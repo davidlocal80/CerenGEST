@@ -1,0 +1,30 @@
+{
+  "pdf": "06_C_legalizacion.pdf",
+  "titulo": "Certificado de legalización",
+  "momento": "Final de obra",
+  "categorias": [
+    "EDIFICACION",
+    "LICENCIAS"
+  ],
+  "campos": {
+    "Tipo de Obra": "{expediente.titulo}",
+    "Emplazamiento": "{emplazamiento.direccion}",
+    "Localidad": "{emplazamiento.municipio} ({emplazamiento.provincia})",
+    "PROMOTOR": "{promotor.nombre}",
+    "PROYECTISTA": "{proyectista.nombre}",
+    "Nombre DEO": "{director_ejecucion.nombre}",
+    "Titulación DEO": "{director_ejecucion.titulacion}",
+    "DEO del Colegio de": "{director_ejecucion.colegio}",
+    "DEO Colegiado N": "{director_ejecucion.num_colegiado}",
+    "DEO Y para": "{estudio.municipio}",
+    "Nombre DO": "{director_obra.nombre}",
+    "Titulación DO": "{director_obra.titulacion}",
+    "DO del Colegio de": "{director_obra.colegio}",
+    "DO Colegiado N": "{director_obra.num_colegiado}",
+    "DO Y para": "{estudio.municipio}"
+  },
+  "a_mano": [
+    "Licencia de obras (en su caso)",
+    "CONSTRUCTOR"
+  ]
+}

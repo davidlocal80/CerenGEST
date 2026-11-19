@@ -1,0 +1,28 @@
+{
+  "pdf": "05_CFO_Arquitecto_solo.pdf",
+  "titulo": "Certificado final de obra (arquitecto solo)",
+  "momento": "Final de obra",
+  "categorias": [
+    "EDIFICACION",
+    "LICENCIAS"
+  ],
+  "campos": {
+    "Tipo de Obra": "{expediente.titulo}",
+    "Emplazamiento": "{emplazamiento.direccion}",
+    "Localidad": "{emplazamiento.municipio} ({emplazamiento.provincia})",
+    "PROMOTOR": "{promotor.nombre}",
+    "PROYECTISTA": "{proyectista.nombre}",
+    "Nombre": "{director_obra.nombre}",
+    "Titulación": "{director_obra.titulacion}",
+    "del Colegio de": "{director_obra.colegio}",
+    "Colegiado N": "{director_obra.num_colegiado}",
+    "Y para": "{estudio.municipio}",
+    "Día": "{hoy.dia}",
+    "Mes": "{hoy.mes}",
+    "Año": "{hoy.anio}"
+  },
+  "a_mano": [
+    "Licencia de obras",
+    "CONSTRUCTOR"
+  ]
+}

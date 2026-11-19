@@ -30,7 +30,7 @@ exportaciones/
 plantillas/
 
 # Impresos de colegios y ayuntamientos aportados por el estudio (no se versionan)
-impresos/
+/impresos/
 
 # Carpetas por defecto de este equipo (fase 6)
 recibidos/

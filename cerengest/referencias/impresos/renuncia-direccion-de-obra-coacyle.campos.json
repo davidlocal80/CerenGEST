@@ -1,0 +1,32 @@
+{
+  "pdf": "renuncia-direccion-de-obra-coacyle.pdf",
+  "titulo": "Renuncia a la dirección de obra COACYLE",
+  "momento": "Obra",
+  "categorias": [
+    "EDIFICACION",
+    "LICENCIAS"
+  ],
+  "campos": {
+    "D  D": "{director_obra.nombre}",
+    "Colegio": "{director_obra.colegio}",
+    "N colegiadoa": "{director_obra.num_colegiado}",
+    "DNI": "{director_obra.nif}",
+    "Proyectodenominación": "{expediente.titulo}",
+    "Dirección": "{emplazamiento.direccion}",
+    "Municipio": "{emplazamiento.municipio}",
+    "Provincia": "{emplazamiento.provincia}",
+    "Promotor": "{promotor.nombre}",
+    "En": "{estudio.municipio}",
+    "a": "{hoy.dia}",
+    "de": "{hoy.mes}",
+    "de_2": "{hoy.anio}"
+  },
+  "a_mano": [
+    "registro y expediente del colegio",
+    "sociedad profesional",
+    "% de participación",
+    "motivo y estado de la obra (casillas)",
+    "documentación que acompaña",
+    "observaciones"
+  ]
+}

@@ -1124,6 +1124,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import entregas_web
 
     entregas_web.registrar(app, con, ejecutar, volver, carpeta_documentos)
+    from . import impresos_web
+
+    impresos_web.registrar(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
     fase2.registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
     from . import presupuestos_web
 
