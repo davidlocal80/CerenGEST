@@ -38,3 +38,15 @@ def registrar(app, con, ejecutar, volver, carpeta_plantillas=None, carpeta_docum
             if vacios:
                 flash(f"{len(vacios)} casilla(s) se han quedado vacías porque falta el dato en la ficha.", "importante")
         return volver()
+
+    @app.post("/expedientes/<id_expediente>/cajetin")
+    def documento_cajetin(id_expediente):
+        from .. import cajetin
+
+        if not carpeta_documentos:
+            abort(404)
+        ruta, ok = ejecutar(lambda: cajetin.exportar(con, id_expediente,
+                                                     archivo.carpeta_de(con, id_expediente, carpeta_documentos)))
+        if ok:
+            flash(f"Datos del cajetín en {ruta}. En AutoCAD, carga {cajetin.RUTINA} (APPLOAD) y escribe CAJETIN.", "ok")
+        return volver()
