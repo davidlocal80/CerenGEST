@@ -1649,9 +1649,11 @@ Un commit por tarea.
 - **No verificado:** el PDF del acta con Word; «Proponer redacción» contra la API o Claude Code de verdad (en las
   pruebas se sustituye); la captura de fotos desde el móvil (P12). Pasos: en la demo, Encargos → Diario de obra →
   E26_001 → «Acta de esta visita» → Generar el acta con «también en PDF».
-- **Observación fuera de alcance:** la tabla `jornadas` (P13) tiene disparadores que impiden cambiar filas pero no
-  está en `TABLAS_SOLO_ANADIR`: si la sincronización recibe un cambio de una fila de jornada ya existente, el
-  UPDATE fallaría. No se toca aquí; anotado para revisar.
+- **Revisado (19/11/2026): fichajes y sincronización.** La tabla `jornadas` (P13) impide cambiar y borrar filas y no
+  está en `TABLAS_SOLO_ANADIR`. No es un fallo: ningún equipo puede generar un cambio de una fila de jornada (la base
+  lo rechaza), así que al diario solo llegan altas, y una alta repetida no se aplica dos veces (versiones). Prueba
+  nueva `test_jornadas_se_replican_y_siguen_inmutables` (entrada, salida, corrección y un tercer equipo que se une
+  tarde).
 - Pruebas nuevas: `test_seguimiento`, `test_obra` y la del colaborador en `test_permisos`. Comprobado en el navegador
   con la demo: Control de encargos con E26_001 vencido arriba y el diario con fotos y certificaciones (35 %).
   Suite completa: 956 pruebas (927 al empezar).

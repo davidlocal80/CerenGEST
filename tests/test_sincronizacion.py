@@ -324,3 +324,30 @@ def test_las_migraciones_no_van_al_diario(tmp_path, monkeypatch):
     ter.crear_tercero(con, codigo="C_001", nombre="Cliente")          # lo de las personas, sí
     assert con.execute("SELECT count(*) FROM sync_cambios").fetchone()[0] == 1
     con.close()
+
+
+def test_jornadas_se_replican_y_siguen_inmutables(entorno):
+    """Los fichajes (P13) solo se añaden: entrada, salida y corrección llegan al otro equipo y un tercero que se une
+    tarde reconstruye lo mismo, sin que la sincronización intente modificar ninguna fila."""
+    from datetime import datetime
+
+    from cerengest import jornada, personas
+
+    a, b = entorno["a"], entorno["b"]
+    p = personas.crear(a, "Empleada de prueba")
+    jornada.marcar(a, p, True)
+    jornada.fichar(a, p, datetime(2026, 11, 19, 8, 0))
+    _, salida = jornada.fichar(a, p, datetime(2026, 11, 19, 15, 0))
+    sinc(a); sinc(b)
+    jornada.corregir(b, salida, "08:00", "15:30", "30", "Olvidó la pausa")
+    sinc(b); sinc(a); sinc(b); sinc(a)
+    filas = lambda con: sorted(tuple(f) for f in con.execute("SELECT * FROM jornadas"))   # noqa: E731
+    assert len(filas(a)) == 3 and filas(a) == filas(b)
+    equipo_nuevo()
+    c = entidad.unirse_a_entidad(entorno["tmp"] / "pcC", entorno["dropbox"], "ceren",
+                                 entorno["recuperacion"], "david", "Casa")
+    assert filas(c) == filas(a)
+    sinc(c); sinc(a)
+    with pytest.raises(sqlcipher3.IntegrityError):
+        b.execute("UPDATE jornadas SET salida = '23:00'")
+    c.close()
