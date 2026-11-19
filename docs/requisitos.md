@@ -298,3 +298,27 @@ Requisitos:
 - Los colaboradores trabajan en su propio equipo, con una copia que solo contiene lo suyo y sin las claves de lo
   demás. Esto precisa lo dicho en «Altas y bajas de usuarios»: dar acceso ya no es siempre entregar la clave de la
   entidad; a un usuario limitado se le entregan solo las claves de sus módulos y expedientes.
+
+### Módulos 16 y 17 · Tareas y equipo; comercial y relación con el cliente (19/11/2026)
+
+Salen de comparar CerenGEST con un programa comercial de gestión de estudios. Detalle en
+`docs/plan/P18_tareas_equipo.md` y `docs/plan/P19_comercial_cliente.md`.
+
+| # | Módulo | Qué hace | Entra | Sale |
+|---|---|---|---|---|
+| 16 | Tareas, equipo y producción | Reparte el trabajo en tareas con responsable y vencimiento; ordena las ausencias que necesiten visto bueno; anota el avance real de cada trabajo y lo subcontratado | Pasos de los encargos, correos, notas, horas, presupuestos aceptados | Tablero y plan de la semana, saldo de vacaciones, producción del mes frente a lo facturado, seguimiento de subcontratos y hoja de pedido |
+| 17 | Comercial y relación con el cliente | Sigue las oportunidades antes de que sean encargos, genera el currículum de proyectos, informa al cliente del estado de su encargo y responde preguntas sobre los datos del estudio | Expedientes en presupuesto, procedencias, fotos y entregas, consentimientos | Oportunidades por etapas con importe ponderado, currículum en Word y PDF, informe de estado para el cliente, listas para boletines, respuestas en tabla |
+
+Requisitos:
+- Las tareas, la producción y los subcontratos respetan los permisos por módulo y por expediente: un colaborador ve
+  y mueve las tareas de sus expedientes y nada económico.
+- La probabilidad de una oportunidad parte de la tasa de aceptación real del estudio para esa procedencia y tipo.
+- El importe de las oportunidades se enseña aparte: nunca se suma al saldo previsto de tesorería.
+- En documentos que salen del estudio (currículum, web), el nombre de un cliente particular solo aparece con su
+  consentimiento anotado.
+- Nada en línea: no hay portal de clientes ni de proveedores. Se sustituyen por un informe de estado que el estudio
+  comparte por sus medios y por la entrada de facturas por correo.
+- Las preguntas a los datos envían fuera solo la pregunta y los nombres de las columnas, no los datos; la consulta
+  se comprueba y se ejecuta en el equipo, en modo de solo lectura y con los permisos del usuario.
+- Siguen fuera, por decisión: emitir facturas, aplicación nativa para el móvil, conexión directa con el banco y
+  gestor de correo propio.

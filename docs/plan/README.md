@@ -63,12 +63,19 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P15 | `P15_entidades.md` | Personas físicas, economía personal e imputaciones entre entidades | P6, P7 | pendiente |
 | P16 | `P16_instalador_mantenimiento.md` | Instalador de Windows, actualizaciones y tareas de cada enero | P5 | pendiente |
 | P17 | `P17_agenda.md` | Agenda y dietario: fechas de expedientes, hitos, plazos, impuestos y vacaciones, más reuniones y recordatorios | P2, P3 | hecha (18/11/2026) |
+| P18 | `P18_tareas_equipo.md` | Tareas con tablero y plan semanal, ausencias con visto bueno, producción del mes, subcontratos y pedidos (añadida el 19/11/2026) | P3, P9, P17 | pendiente |
+| P19 | `P19_comercial_cliente.md` | Oportunidades, posibles clientes, currículum de proyectos, informe de estado para el cliente y preguntas a los datos (añadida el 19/11/2026) | P4, P8, P9, P13, P17 | pendiente |
 
 P3B y P3C se añadieron el 17/11/2026 tras la revisión de P3 por David (expedientes, calculadora y PEM «algo
 caóticos»): van después de P3 y antes de P4, que se ha aligerado (sus tareas de ficha e hitos pasan a ellas).
 
 P17 se añadió después del resto y no va al final por orden de trabajo: se puede hacer en cuanto estén P2 y P3, y
 lo natural es después de P4. Las fases P9, P10, P11 y P16 le añaden sus fechas cuando se hagan.
+
+P18 y P19 salen de comparar CerenGEST con un programa comercial de gestión de estudios (19/11/2026): recogen lo que
+ese programa tiene y aquí faltaba, adaptado a las reglas de CerenGEST. Lo que choca con decisiones tomadas (emitir
+facturas, portales en línea, aplicación nativa, conexión con el banco) está en su apartado «Descartado». No tienen
+prisa: van después de P12 y P16, salvo que David las adelante. Empiezan también con ronda de definición.
 
 P3–P4 y P7 no dependen de P1–P2: si David quiere avanzar en lo funcional antes, se puede. Lo que no se puede es
 meter datos reales, usar dos equipos o dar acceso a un colaborador sin su hito.

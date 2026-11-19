@@ -1657,3 +1657,25 @@ Un commit por tarea.
 - Pruebas nuevas: `test_seguimiento`, `test_obra` y la del colaborador en `test_permisos`. Comprobado en el navegador
   con la demo: Control de encargos con E26_001 vencido arriba y el diario con fotos y certificaciones (35 %).
   Suite completa: 956 pruebas (927 al empezar).
+
+## Comparación con un programa comercial y fases P18 y P19 (19/11/2026, pendiente de hacer)
+- David pidió comparar CerenGEST con un programa comercial de gestión para estudios de arquitectura e ingeniería
+  (en la nube, de pago mensual por usuario; su web no publica tarifa: consta «a partir de 70 €» por solución).
+- Resultado: ese programa cubre mejor la parte comercial, de equipo y de móvil, y emite facturas; no lleva
+  contabilidad, impuestos ni nóminas, que es lo que distingue a CerenGEST, y guarda los datos en la nube del
+  proveedor.
+- Decidido (David): incorporar al plan lo que le faltaba a CerenGEST. Queda en dos fases:
+  - **P18 · Tareas, equipo y producción:** tareas con responsable, tablero y plan de la semana; ausencias con visto
+    bueno opcional y teletrabajo; producción del mes (avance real frente a lo facturado); subcontratos y hoja de
+    pedido; reserva de recursos solo si se pide.
+  - **P19 · Comercial y relación con el cliente:** oportunidades por etapas con probabilidad e importe ponderado;
+    posibles clientes y acciones comerciales; currículum de proyectos; listas para boletines y petición de
+    consentimiento; informe de estado para el cliente; preguntas a los datos en lenguaje llano.
+  - En P12, modo de pantalla completa del panel y, si existen P18 y P19, sus cifras.
+- Adaptaciones obligadas por las reglas de CerenGEST: no hay portales en línea (se sustituyen por un informe que el
+  estudio comparte y por la entrada de facturas por correo); las conexiones con servicios de boletines y con la web
+  son exportaciones a archivo; las preguntas a los datos envían solo la pregunta y los nombres de las columnas.
+- Descartado por chocar con decisiones tomadas: emitir facturas, presentar en FACe por servicio web, gestor de
+  correo propio, aplicación nativa para el móvil, conexión directa con el banco, clasificar correos y fotos con IA,
+  chat interno y varios idiomas.
+- Orden: después de P12 y P16, salvo que David las adelante.

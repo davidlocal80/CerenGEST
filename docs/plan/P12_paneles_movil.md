@@ -45,6 +45,12 @@ Leer antes: `docs/requisitos.md`, módulo 10, «Android: captura y consulta» y 
    (c) aplazarlo. Por defecto, (a).
 6. **Captura desde el móvil ya existente.** Documentar en una página de ayuda dentro de la aplicación cómo se
    usan las carpetas de entrada desde el móvil (facturas, fotos de obra, notas de voz) con la aplicación de Dropbox.
+7. **Añadidos del 19/11/2026 (comparación con un programa comercial).**
+   - **Modo pantalla:** el panel del estudio a pantalla completa, sin menú, que se refresca solo cada pocos minutos,
+     para dejarlo en un monitor. Solo con la sesión abierta en ese equipo; sin cifras económicas si el usuario no
+     tiene esos módulos.
+   - **Producción y carga:** si P18 está hecha, el panel añade lo producido frente a lo facturado por mes, la obra
+     en curso y las tareas vencidas por persona. Si P19 está hecha, el importe ponderado de las oportunidades.
 
 ## Criterios de aceptación
 
