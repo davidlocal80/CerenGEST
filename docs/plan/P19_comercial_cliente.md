@@ -149,12 +149,13 @@ fijada), `motivos_perdida`, `terceros.estado_comercial`, `curriculum_proyectos` 
 | Emitir facturas (sistema de facturación certificado) | Decisión fija: CerenGEST no emite; se emite en la aplicación de la AEAT |
 | Presentar el Facturae en FACe por servicio web | P14 genera el archivo; firma y subida las hace la persona |
 | Gestor de correo que sustituye a Outlook | Se usa Outlook clásico; P8 archiva los correos en el expediente |
-| Aplicación nativa para el móvil | El móvil captura por las carpetas de entrada y consulta informes (P12) |
 | Portal en línea para clientes y para proveedores | Exigiría un servidor en internet con datos del estudio; se sustituye por las tareas 5 y 6 |
 | Conexión directa con el banco | Se importan extractos (fase 7); P11 lo dejó fuera |
 | Conexión directa con servicios de boletines y con la web | Exportación a archivo (tareas 3 y 4) |
 | Clasificar correos y fotos con IA | Obligaría a enviar su contenido; P8 propone el expediente por código, remitente y fecha |
 | Varios idiomas, países y zonas horarias | No hace falta; la moneda extranjera ya está en las compras |
+
+**El acceso desde el móvil no está descartado:** estaba en el esquema inicial y tiene fase propia, `P20_movil.md`.
 
 ## Fuera de alcance
 

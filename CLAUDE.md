@@ -6,7 +6,7 @@ Documento completo de requisitos: https://claude.ai/artifact/ASGrZWPxf7L8FNn8uie
 Resumen de decisiones: docs/decisiones.md
 
 ## Plan de trabajo (desde el 16/11/2026)
-- Todo el trabajo pendiente está en docs/plan/, por fases P0–P19. Antes de tocar nada, leer docs/plan/README.md
+- Todo el trabajo pendiente está en docs/plan/, por fases P0–P20. Antes de tocar nada, leer docs/plan/README.md
   (orden, estado y cómo trabajar una fase), docs/plan/convenciones.md y el archivo de la fase que toque.
 - Una fase por sesión de trabajo. No ampliar su alcance ni reabrir lo ya decidido.
 - Al cerrar una fase: anotar lo hecho en docs/decisiones.md y actualizar la tabla de estado de docs/plan/README.md.

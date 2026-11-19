@@ -23,6 +23,9 @@ Leer antes: `docs/requisitos.md`, módulo 10, «Android: captura y consulta» y 
 
 ## Tareas (alcance por defecto)
 
+**El móvil pasa a `P20_movil.md` (19/11/2026):** las tareas 5 y 6 de abajo se hacen allí, con más alcance. Aquí
+quedan los paneles, la rentabilidad y los informes en archivo.
+
 1. **Panel del estudio** («Inicio» para los socios): tesorería (saldo y previsión a 3 meses), IVA del trimestre,
    pendiente de cobro por antigüedad, resultado del año frente al anterior, beneficio y saldo de cada socio,
    presupuestos en curso y tasa de aceptación, carga de trabajo de las próximas 8 semanas, obras en marcha y
@@ -61,7 +64,7 @@ Leer antes: `docs/requisitos.md`, módulo 10, «Android: captura y consulta» y 
 
 ## Fuera de alcance
 
-Aplicación nativa para Android. Edición desde el móvil. Paneles configurables por el usuario.
+Paneles configurables por el usuario. (El acceso desde el móvil, en `P20_movil.md`.)
 
 ## Ideas para después
 

@@ -56,7 +56,7 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P9 | `P09_obra.md` | Seguimiento de encargos (bloque «Encargos»): pasos, plazos, trámites, diario de obra, actas, certificaciones, RC | P2, P8 | hecha (19/11/2026) |
 | P10 | `P10_emitidas_cobros.md` | Importar facturas de la AEAT, vencimientos y reclamación de cobros | P7 | hecha (18/11/2026), salvo importar de la AEAT (aplazada: aún no se emite con VERI*FACTU) |
 | P11 | `P11_tesoreria_pagos.md` | Previsión de tesorería e impuestos, remesas de pagos, presupuesto anual | P10 | hecha (18/11/2026) |
-| P12 | `P12_paneles_movil.md` | Paneles e informes; captura y consulta desde el móvil | P9, P11 | pendiente |
+| P12 | `P12_paneles_movil.md` | Paneles e informes (el móvil, en P20) | P9, P11 | pendiente |
 | P13 | `P13_personal_rgpd.md` | Personal, nóminas, registro de jornada y protección de datos | P2, P7 | hecha (18/11/2026); el cálculo de nóminas, en P13B |
 | P13B | `P13B_calculo_nominas.md` | Cálculo de nóminas desde el convenio (añadida por David el 18/11/2026) | P13 | hecha (18/11/2026) |
 | P14 | `P14_facturae.md` | Facturae para administraciones | P10 | pendiente (bloqueada: duda legal) |
@@ -65,6 +65,7 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P17 | `P17_agenda.md` | Agenda y dietario: fechas de expedientes, hitos, plazos, impuestos y vacaciones, más reuniones y recordatorios | P2, P3 | hecha (18/11/2026) |
 | P18 | `P18_tareas_equipo.md` | Tareas con tablero y plan semanal, ausencias con visto bueno, producción del mes, subcontratos y pedidos (añadida el 19/11/2026) | P3, P9, P17 | pendiente |
 | P19 | `P19_comercial_cliente.md` | Oportunidades, posibles clientes, currículum de proyectos, informe de estado para el cliente y preguntas a los datos (añadida el 19/11/2026) | P4, P8, P9, P13, P17 | pendiente |
+| P20 | `P20_movil.md` | Acceso desde el móvil (estaba en el esquema inicial): carpetas e informes, y aplicación que funciona sin conexión como un equipo limitado más | P2, P6 | pendiente (parte 1 sin dependencias nuevas) |
 
 P3B y P3C se añadieron el 17/11/2026 tras la revisión de P3 por David (expedientes, calculadora y PEM «algo
 caóticos»): van después de P3 y antes de P4, que se ha aligerado (sus tareas de ficha e hitos pasan a ellas).
@@ -74,8 +75,12 @@ lo natural es después de P4. Las fases P9, P10, P11 y P16 le añaden sus fechas
 
 P18 y P19 salen de comparar CerenGEST con un programa comercial de gestión de estudios (19/11/2026): recogen lo que
 ese programa tiene y aquí faltaba, adaptado a las reglas de CerenGEST. Lo que choca con decisiones tomadas (emitir
-facturas, portales en línea, aplicación nativa, conexión con el banco) está en su apartado «Descartado». No tienen
+facturas, portales en línea, conexión con el banco) está en su apartado «Descartado». No tienen
 prisa: van después de P12 y P16, salvo que David las adelante. Empiezan también con ronda de definición.
+
+P20 reúne el acceso desde el móvil, que **estaba en el esquema inicial** y en el plan había quedado reducido a dos
+tareas de P12. No está descartado nada: David elige el camino en su ronda de definición (carpetas e informes, web en
+la red del estudio o aplicación sin conexión). Su parte 1 se puede hacer ya; conviene antes de P12.
 
 P3–P4 y P7 no dependen de P1–P2: si David quiere avanzar en lo funcional antes, se puede. Lo que no se puede es
 meter datos reales, usar dos equipos o dar acceso a un colaborador sin su hito.

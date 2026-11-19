@@ -1679,3 +1679,16 @@ Un commit por tarea.
   correo propio, aplicación nativa para el móvil, conexión directa con el banco, clasificar correos y fotos con IA,
   chat interno y varios idiomas.
 - Orden: después de P12 y P16, salvo que David las adelante.
+
+## Corrección: el móvil estaba en el esquema inicial (19/11/2026)
+- David corrige: la aplicación o el acceso desde el móvil **sí estaba en el esquema inicial** (equipos «PCs Windows +
+  Android», captura y consulta, partes de horas y fotos desde el móvil, informes legibles en el móvil; y la
+  «aplicación web» como evolución posible).
+- En la sección anterior se anotó por error «aplicación nativa para el móvil» entre lo descartado. **Queda sin
+  efecto:** nunca fue una decisión de David. Se ha quitado de P19, de P12, del índice y de los requisitos.
+- El móvil pasa a tener fase propia, `docs/plan/P20_movil.md`: tabla de lo que pedían los requisitos y cómo está
+  hoy (hechas las fotos de facturas y de obra y la agenda por Google Calendar; sin hacer los partes de horas, el
+  fichaje, la consulta y el diario de obra desde el móvil), y tres caminos para que David elija: A, carpetas e
+  informes; B, web para el teléfono en la red del estudio; C, aplicación que funciona sin conexión y sincroniza por
+  Dropbox como un equipo con acceso limitado. Recomendación: A ahora y C después.
+- Sigue en pie de los requisitos: el móvil no edita la contabilidad.

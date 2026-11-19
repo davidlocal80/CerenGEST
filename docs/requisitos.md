@@ -320,5 +320,6 @@ Requisitos:
   comparte por sus medios y por la entrada de facturas por correo.
 - Las preguntas a los datos envían fuera solo la pregunta y los nombres de las columnas, no los datos; la consulta
   se comprueba y se ejecuta en el equipo, en modo de solo lectura y con los permisos del usuario.
-- Siguen fuera, por decisión: emitir facturas, aplicación nativa para el móvil, conexión directa con el banco y
-  gestor de correo propio.
+- Siguen fuera, por decisión: emitir facturas, conexión directa con el banco y gestor de correo propio.
+- El acceso desde el móvil no está fuera: es un requisito del documento original («Android: captura y consulta») y
+  se desarrolla en `docs/plan/P20_movil.md`, incluida la «aplicación web» que aquel documento dejaba como evolución.
