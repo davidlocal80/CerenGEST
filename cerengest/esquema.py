@@ -1904,6 +1904,22 @@ CREATE TABLE whatsapp_chats (
 CREATE INDEX whatsapp_chats_expediente ON whatsapp_chats(expediente_id);
 """
 
+# P8: registro de entregas del expediente (Entregas/vNN_AAAA-MM-DD/).
+_M56 = """
+CREATE TABLE entregas (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT NOT NULL REFERENCES expedientes(id),
+    fecha          TEXT NOT NULL,
+    version        INTEGER NOT NULL,
+    descripcion    TEXT NOT NULL,
+    carpeta        TEXT NOT NULL,              -- relativa a la carpeta del expediente
+    archivos       TEXT NOT NULL DEFAULT '',   -- nombres copiados, uno por línea
+    usuario_id     TEXT,
+    creado         TEXT NOT NULL
+);
+CREATE INDEX entregas_expediente ON entregas(expediente_id);
+"""
+
 
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
@@ -1962,6 +1978,7 @@ MIGRACIONES = [
     (_M53, _semillas_m53),
     (_M54, None),
     (_M55, None),
+    (_M56, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

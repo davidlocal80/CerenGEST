@@ -130,6 +130,11 @@
 </table></div>
 {% endif %}
 <p class="sub"><a href="{{ url_for('whatsapp_pantalla', expediente=e.id) }}">Archivar un chat de WhatsApp exportado</a></p>
+{% set ents = ENTREGAS_EXPEDIENTE(e.id) %}
+<h3>Entregas ({{ ents | length }})</h3>
+{% if ents %}<ul>{% for x in ents %}<li>v{{ '%02d' % x.version }} · {{ x.fecha | fecha }} · {{ x.descripcion }}
+  <span class="sub">({{ x.archivos.splitlines() | length }} archivo{{ 's' if x.archivos.splitlines() | length != 1 }})</span></li>{% endfor %}</ul>{% endif %}
+<p class="sub"><a href="{{ url_for('entregas_expediente', id_expediente=e.id) }}">Nueva entrega o ver las anteriores</a></p>
 {% endif %}
 </details>
 {% endif %}

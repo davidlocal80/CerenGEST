@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titulo %}Entregas · {{ e.codigo }}{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('expediente', id_expediente=e.id) }}">← {{ e.codigo }} · {{ e.titulo }}</a></p>
+<h1>Entregas</h1>
+<p class="sub">Cada entrega copia los archivos marcados a <code>Entregas/vNN_AAAA-MM-DD/</code>. Los originales se quedan
+  donde están y las entregas anteriores no se tocan nunca.</p>
+
+<h2>Entregas hechas</h2>
+{% if anteriores %}
+<div class="tabla"><table>
+  <tr><th>Versión</th><th>Fecha</th><th>Qué y a quién</th><th>Archivos</th></tr>
+  {% for x in anteriores %}
+  <tr><td>v{{ '%02d' % x.version }}</td><td>{{ x.fecha | fecha }}</td><td>{{ x.descripcion }}</td>
+    <td>{% for a in x.archivos.splitlines() %}{{ a }}<br>{% endfor %}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}<p class="sub">Ninguna todavía.</p>{% endif %}
+
+<h2>Nueva entrega</h2>
+{% if not hay_carpeta %}<div class="aviso importante">Este equipo no tiene carpeta de expedientes.</div>
+{% elif not archivos %}<p class="sub">No hay archivos de entrega (PDF, DWG, Word, Excel, BC3…) en la carpeta del expediente.</p>
+{% else %}
+<form method="post" action="{{ url_for('entregas_nueva', id_expediente=e.id) }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="fila">
+    <label>Qué se entrega y a quién<input name="descripcion" size="50" placeholder="Básico al Ayuntamiento, planos al cliente…"></label>
+    <label>Fecha<input type="date" name="fecha"></label>
+  </div>
+  {% if archivos | length >= maximo %}<p class="sub">Solo se enseñan los {{ maximo }} archivos más recientes.</p>{% endif %}
+  <div class="tabla"><table>
+    <tr><th></th><th>Archivo</th><th class="num">Tamaño</th></tr>
+    {% for a in archivos %}
+    <tr><td><input type="checkbox" name="archivo" value="{{ a.ruta }}" aria-label="Entregar {{ a.ruta }}"></td>
+      <td>{{ a.ruta }}</td><td class="num">{{ (a.tamano / 1048576) | round(1) }} MB</td></tr>
+    {% endfor %}
+  </table></div>
+  <p><button class="primario">Guardar la entrega</button></p>
+</form>
+{% endif %}
+{% endblock %}

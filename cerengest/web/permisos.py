@@ -45,6 +45,7 @@ MODULO_DE_PREFIJO = {
     "correo": "documentos",
     "fotos": "documentos",
     "whatsapp": "documentos",
+    "entregas": "documentos",
     # contabilidad
     "contabilidad": "contabilidad",
     "asiento": "contabilidad",

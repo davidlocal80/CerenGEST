@@ -66,6 +66,7 @@ def test_todas_las_pantallas(cliente):
         for b in ("datos", "presupuestos", "planificacion"):
             _get(c, f"/expedientes/{id_e}?bloque={b}")
         _get(c, f"/expedientes/{id_e}/presupuesto/nuevo")
+        _get(c, f"/entregas/{id_e}")
     for (id_p,) in con.execute("SELECT id FROM presupuestos"):
         _get(c, f"/presupuestos/{id_p}")
     for (id_a,) in con.execute("SELECT id FROM agenda_eventos"):
