@@ -138,6 +138,7 @@ AREAS = [
         ("Horas desde el móvil", "horas_movil", ("horas_movil",), ""),
         ("Calibración", "calibracion_pantalla", ("calibracion",), ""),
         ("Planificación", "planificacion_pantalla", ("planificacion",), ""),
+        ("Desde el móvil", "movil_guia", ("movil_guia",), ""),
     ]),
     # P9 (David): el seguimiento es de todos los encargos, no solo de las obras: bloque propio.
     ("Encargos", [

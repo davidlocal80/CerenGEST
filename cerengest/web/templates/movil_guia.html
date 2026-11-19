@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block titulo %}Desde el móvil{% endblock %}
+{% block contenido %}
+<h1>Desde el móvil</h1>
+<p class="sub">Desde el móvil se captura y se consulta; lo demás se hace en el PC. El móvil deja archivos en las
+  carpetas de Dropbox y CerenGEST los recoge aquí: nada se apunta hasta que alguien lo confirma en su pantalla.
+  Solo salen los apartados de lo que tú puedes hacer.</p>
+
+<div class="panel">
+  <h2>Antes de empezar (una vez)</h2>
+  <ol>
+    <li>Instala la aplicación de Dropbox en el móvil y entra con la cuenta que tiene las carpetas del estudio.</li>
+    <li>Busca en ella la carpeta de entrada{% if rutas.entrada %}: en este equipo es <code>{{ rutas.entrada }}</code>{% endif %}
+      y márcala como favorita para tenerla a mano.</li>
+    <li>Sin cobertura (en la obra) puedes hacer fotos y guardarlas igual: Dropbox las sube cuando vuelve la conexión.</li>
+  </ol>
+  {% if not rutas.entrada %}<p class="aviso importante">Este equipo no tiene carpeta de recibidos configurada (Configuración → Este equipo).</p>{% endif %}
+</div>
+
+{% if niveles.get('contabilidad', 0) >= 2 %}
+<div class="panel">
+  <h2>Facturas y tiques</h2>
+  <ol>
+    <li>En Dropbox, pulsa «+» y «Escanear documento» (o sube la foto o el PDF).</li>
+    <li>Guárdalo en la carpeta de entrada{% if rutas.entrada %} (<code>{{ rutas.entrada }}</code>){% endif %}, sin subcarpeta.</li>
+    <li>En el PC: <a href="{{ url_for('recibidos') }}">Contabilidad → Facturas y tickets recibidos</a>, «Recoger», revisar y validar.</li>
+  </ol>
+</div>
+{% endif %}
+
+{% if niveles.get('documentos', 0) >= 2 %}
+<div class="panel">
+  <h2>Fotos de obra al expediente</h2>
+  <ol>
+    <li>Sube las fotos a la subcarpeta <code>Fotos</code> de la entrada{% if rutas.fotos %} (<code>{{ rutas.fotos }}</code>){% endif %}.</li>
+    <li>En el PC: <a href="{{ url_for('fotos_pantalla') }}">Encargos → Fotos de obra</a>, elige el expediente y recógelas.
+      Van a su carpeta de fotos, ordenadas por día.</li>
+  </ol>
+  <h2>Chats de WhatsApp de un cliente</h2>
+  <ol>
+    <li>En el chat: menú → Más → «Exportar chat» (con archivos si quieres las fotos) → Dropbox.</li>
+    <li>Guárdalo en la subcarpeta <code>WhatsApp</code> de la entrada{% if rutas.whatsapp %} (<code>{{ rutas.whatsapp }}</code>){% endif %}.</li>
+    <li>En el PC: <a href="{{ url_for('whatsapp_pantalla') }}">Gestión → Chats de WhatsApp</a>.</li>
+  </ol>
+</div>
+{% endif %}
+
+{% if niveles.get('obra', 0) >= 2 %}
+<div class="panel">
+  <h2>Visita de obra: fotos y notas de voz al diario</h2>
+  <ol>
+    <li>Haz las fotos y graba las notas de voz con la grabadora del móvil.</li>
+    <li>Súbelo todo a la subcarpeta <code>Visitas</code> de la entrada{% if rutas.visitas %} (<code>{{ rutas.visitas }}</code>){% endif %}.</li>
+    <li>En el PC: <a href="{{ url_for('encargos_visitas_movil') }}">Encargos → Visitas desde el móvil</a>: eliges los archivos,
+      el expediente y el día, escribes lo visto y queda como una visita del diario de obra con sus adjuntos.</li>
+  </ol>
+  <p class="sub">El audio se guarda tal cual: no se transcribe. Las entradas del diario no se cambian ni se borran.</p>
+</div>
+{% endif %}
+
+{% if niveles.get('horas', 0) >= 2 %}
+<div class="panel">
+  <h2>Partes de horas</h2>
+  <ol>
+    <li>En el PC, una vez al mes: <a href="{{ url_for('horas_movil') }}">Gestión → Horas desde el móvil</a> → «Crear el archivo de este mes».
+      Lleva arriba tus expedientes abiertos.</li>
+    <li>En el móvil, abre en Dropbox <code>Horas/{{ archivo_horas }}</code> y pulsa «Editar». Añade una línea por parte:<br>
+      <code>fecha; expediente o actividad; horas; nota</code> · por ejemplo <code>3; GESTION; 1,5; Correo y llamadas</code></li>
+    <li>En el PC, en la misma pantalla: revisa la propuesta (los errores salen con su número de línea) y pulsa «Apuntar».
+      Lo ya apuntado no se apunta otra vez, así que no hace falta borrar nada del archivo.</li>
+  </ol>
+  <h2>Registro de jornada (quien ficha)</h2>
+  <ol>
+    <li>Igual, con el archivo <code>Horas/{{ archivo_jornada }}</code> y una línea por día:<br>
+      <code>fecha; entrada; salida; pausa en minutos</code> · por ejemplo <code>3; 09:00; 17:30; 30</code></li>
+    <li>Lo pasa al registro un socio, como los días olvidados en el PC. El registro no se cambia ni se borra: si
+      corriges un día, la versión anterior queda en el historial.</li>
+  </ol>
+  <p class="sub">Si estás delante del PC, es más rápido el botón «Entrar / Salir (fichar)».</p>
+</div>
+{% endif %}
+
+{% if niveles.get('agenda', 0) >= 1 %}
+<div class="panel">
+  <h2>Consultar: la hoja del día</h2>
+  <ol>
+    <li>En el PC: <a href="{{ url_for('agenda_hoja') }}">Gestión → Hoja del día</a> → «Hacer la hoja del día».</li>
+    <li>En el móvil, abre en Dropbox {% if rutas.hoja %}<code>{{ rutas.hoja }}</code>{% else %}la carpeta <code>Informes</code> de las exportaciones{% endif %}.
+      Para leerla sin cobertura, márcala en Dropbox como «Disponible sin conexión».</li>
+  </ol>
+  <p class="sub">Es una copia del momento en que se hizo y sale sin el cifrado de CerenGEST; de partida no lleva
+    cifras económicas. La carpeta de exportaciones tiene que estar dentro de Dropbox para verla en el móvil.</p>
+  <h2>La agenda en el calendario del móvil</h2>
+  <p><a href="{{ url_for('agenda_google') }}">Agenda → Google Calendar</a> pone tu agenda en un calendario «CerenGEST» de tu
+    cuenta, con sus recordatorios. Si no quieres conectar, la agenda se exporta a un archivo de calendario.</p>
+</div>
+{% endif %}
+
+<div class="panel">
+  <h2>Lo que no se hace desde el móvil</h2>
+  <p>Apuntar contabilidad, presentar impuestos y nóminas: solo en el PC. Las facturas se emiten en la aplicación de
+    la AEAT, también desde el navegador del móvil; CerenGEST no emite facturas.</p>
+</div>
+{% endblock %}

@@ -4,6 +4,9 @@
 - Encargos → «Visitas desde el móvil»: fotos y notas de voz al diario de obra. Módulo `obra` (endpoints
   «encargos_…»); el expediente elegido va en el campo `expediente`, que la protección de peticiones comprueba.
 
+- Agenda → «Hoja del día»: un archivo HTML para consultar en el móvil. Módulo `agenda`.
+- Gestión → «Desde el móvil»: la guía con los pasos de cada cosa. Libre, como Inicio.
+
 Cada uno ve y apunta solo su archivo; los socios, el de cualquiera. Los `GET` solo leen la carpeta de entrada.
 """
 
@@ -103,6 +106,22 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None):
                 flash(f"«{nombre}» está en el diario, pero no se ha podido apartar de la carpeta de entrada: "
                       "quítalo a mano para no recogerlo otra vez.", "error")
         return volver()
+
+    # --- Guía «Desde el móvil»: libre como Inicio (solo pasos; cada apartado, si se tiene su módulo) ---
+
+    @app.get("/movil")
+    def movil_guia():
+        usuario = bd.usuario_actual.get() or ""
+        recibidos = _recibidos()
+        mes = date.today().strftime("%Y-%m")
+        niveles = us.permisos(con, usuario) if usuario else {}
+        entrada = (ma.carpeta(recibidos).parent if recibidos else None)
+        rutas_equipo = {"entrada": entrada, "fotos": fotos.entrada(recibidos), "visitas": vm.entrada(recibidos),
+                        "whatsapp": entrada / "WhatsApp" if entrada else None,
+                        "hoja": hoja_dia.estado(con, current_app.config.get("CARPETA_EXPORTACIONES"), usuario)["ruta"]
+                        if niveles.get("agenda", 0) >= 1 else None}
+        return render_template("movil_guia.html", rutas=rutas_equipo,
+                               archivo_horas=f"horas_{usuario}_{mes}.txt", archivo_jornada=f"jornada_{usuario}_{mes}.txt")
 
     # --- Hoja del día (módulo agenda) ---
 
