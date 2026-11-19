@@ -225,7 +225,8 @@ def registro_actividades(con, carpeta: Path | str) -> Path:
     doc.add_paragraph("Propuesta generada por CerenGEST: revísela la asesoría antes de darla por buena.")
     actividades = [
         ("Clientes y encargos profesionales", "Clientes, promotores y sus representantes",
-         "Identificación, contacto, datos del inmueble, facturación", "Ejecución del contrato; obligación legal",
+         "Identificación, contacto, datos del inmueble, facturación; correos y conversaciones de WhatsApp "
+         "archivados en el expediente", "Ejecución del contrato; obligación legal",
          f"{p['obra']} años desde el final de la obra; contabilidad, {p['contabilidad']} años"),
         ("Contabilidad y fiscalidad", "Clientes y proveedores", "Identificación, facturación, cuentas bancarias",
          "Obligación legal", f"{p['contabilidad']} años"),

@@ -1888,6 +1888,22 @@ CREATE TABLE plantillas_correo (
 );
 """
 
+# P8 (añadido por David): chats de WhatsApp exportados y archivados en el expediente. El texto está en
+# <expediente>/<carpeta>/chat.txt; aquí, solo el resumen para la ficha.
+_M55 = """
+CREATE TABLE whatsapp_chats (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT NOT NULL REFERENCES expedientes(id),
+    nombre         TEXT NOT NULL,              -- nombre del chat (contacto o número)
+    carpeta        TEXT NOT NULL,              -- relativa a la carpeta del expediente
+    mensajes       INTEGER NOT NULL DEFAULT 0,
+    primero        TEXT,
+    ultimo         TEXT,
+    importado      TEXT NOT NULL
+);
+CREATE INDEX whatsapp_chats_expediente ON whatsapp_chats(expediente_id);
+"""
+
 
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
@@ -1945,6 +1961,7 @@ MIGRACIONES = [
     (_M52, _semillas_m52),
     (_M53, _semillas_m53),
     (_M54, None),
+    (_M55, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

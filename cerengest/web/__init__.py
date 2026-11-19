@@ -130,6 +130,7 @@ AREAS = [
         ("Expedientes", "expedientes", ("expediente", "pem_", "proforma", "documento"), ""),
         ("Correos", "correos_pantalla", ("correo",), ""),
         ("Fotos de obra", "fotos_pantalla", ("fotos",), ""),
+        ("Chats de WhatsApp", "whatsapp_pantalla", ("whatsapp",), ""),
         ("Presupuestos", "presupuestos", ("presupuesto",), ""),
         ("Clientes y proveedores", "terceros", ("tercero",), ""),
         ("Horas", "horas_pantalla", ("horas",), ""),
@@ -1117,6 +1118,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import fotos_web
 
     fotos_web.registrar(app, con, ejecutar, volver, carpeta_documentos)
+    from . import whatsapp_web
+
+    whatsapp_web.registrar(app, con, ejecutar, volver, carpeta_documentos)
     fase2.registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
     from . import presupuestos_web
 

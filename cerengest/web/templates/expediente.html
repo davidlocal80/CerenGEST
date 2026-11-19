@@ -118,6 +118,18 @@
   {% endfor %}
 </table></div>
 {% else %}<p class="sub">Se archivan desde <a href="{{ url_for('correos_pantalla') }}">Gestión → Correos</a>.</p>{% endif %}
+{% set chats = WHATSAPP_EXPEDIENTE(e.id) %}
+<h3>Chats de WhatsApp ({{ chats | length }})</h3>
+{% if chats %}
+<div class="tabla"><table>
+  <tr><th>Chat</th><th class="num">Mensajes</th><th>Desde</th><th>Hasta</th><th>Carpeta</th></tr>
+  {% for w in chats %}
+  <tr><td>{{ w.nombre }}</td><td class="num">{{ w.mensajes }}</td><td>{{ (w.primero or '')[:10] | fecha }}</td>
+    <td>{{ (w.ultimo or '')[:10] | fecha }}</td><td><code>{{ w.carpeta }}</code></td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+<p class="sub"><a href="{{ url_for('whatsapp_pantalla', expediente=e.id) }}">Archivar un chat de WhatsApp exportado</a></p>
 {% endif %}
 </details>
 {% endif %}
