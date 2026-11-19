@@ -35,3 +35,6 @@ plantillas/
 # Carpetas por defecto de este equipo (fase 6)
 recibidos/
 sincronizacion/
+
+# Capturas y pruebas a mano de David: pueden enseñar claves de recuperación. Nunca al historial.
+/prueba/
