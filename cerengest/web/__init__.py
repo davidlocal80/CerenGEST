@@ -140,6 +140,7 @@ AREAS = [
     # P9 (David): el seguimiento es de todos los encargos, no solo de las obras: bloque propio.
     ("Encargos", [
         ("Control de encargos", "encargos_pantalla", ("encargos",), ""),
+        ("Plazos y trámites", "encargos_plazos", ("encargos_plazos",), ""),
         ("Fotos de obra", "fotos_pantalla", ("fotos",), ""),
     ]),
     ("Contabilidad", [

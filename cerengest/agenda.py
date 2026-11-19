@@ -26,6 +26,7 @@ CLASES = {
     "entrega": ("Entrega", "E"), "fin_previsto": ("Fin previsto", "P"), "hito": ("Hito de facturación", "H"),
     "presupuesto": ("Presupuesto", "S"), "ausencia": ("Ausencia", "A"), "festivo": ("Festivo", "F"),
     "impuesto": ("Impuestos", "I"), "recurrente": ("Factura que falta", "G"),
+    "plazo": ("Plazo", "Z"), "tramite": ("Trámite", "X"),
 }
 CLASES_PROPIAS = ("reunion", "visita", "llamada", "tarea", "recordatorio", "formacion", "otro")
 MOTIVOS = {"vacaciones": "vacaciones", "baja": "baja", "formacion": "formación", "otro": "otro motivo"}
@@ -298,6 +299,39 @@ def _recurrentes(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
     return eventos
 
 
+def _plazos(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    """P9: plazos de licencias, visados, caducidades… Atrasado si sigue pendiente pasada la fecha."""
+    from .seguimiento import CLASES_PLAZO
+
+    sql, params = _alcance(ctx)
+    filas = con.execute(
+        f"""SELECT p.*, e.codigo, e.titulo, e.responsable_id FROM plazos p JOIN expedientes e ON e.id = p.expediente_id
+            WHERE p.estado <> 'anulado' AND p.fecha BETWEEN ? AND ?{sql}""", [_iso(desde), _iso(hasta), *params])
+    return [Evento(f["fecha"], f"{CLASES_PLAZO[f['clase']]} · {f['codigo']} {f['descripcion']}", "plazo", "plazo",
+                   f["id"], "obra", expediente_id=f["expediente_id"], codigo=f["codigo"],
+                   personas=(f["responsable_id"],) if f["responsable_id"] else (),
+                   estado="hecha" if f["estado"] == "cumplido" else "pendiente", aviso_dias=f["aviso_dias"],
+                   destino=("expediente", {"id_expediente": f["expediente_id"], "bloque": "seguimiento"}),
+                   atrasado=f["estado"] == "pendiente" and f["fecha"] < _iso(ctx.hoy), detalle=f["nota"] or "")
+            for f in filas]
+
+
+def _tramites(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    """P9: «Revisar: …» en la fecha de próxima revisión de los trámites abiertos."""
+    sql, params = _alcance(ctx)
+    filas = con.execute(
+        f"""SELECT t.*, e.codigo, e.responsable_id FROM tramites t JOIN expedientes e ON e.id = t.expediente_id
+            WHERE t.estado IN ('preparando', 'presentado', 'requerimiento') AND t.proxima_revision BETWEEN ? AND ?{sql}""",
+        [_iso(desde), _iso(hasta), *params])
+    return [Evento(f["proxima_revision"], f"Revisar: {f['asunto']} ({f['organismo']}) · {f['codigo']}", "tramite",
+                   "tramite", f["id"], "obra", expediente_id=f["expediente_id"], codigo=f["codigo"],
+                   personas=(f["responsable_id"],) if f["responsable_id"] else (),
+                   destino=("expediente", {"id_expediente": f["expediente_id"], "bloque": "seguimiento"}),
+                   atrasado=f["proxima_revision"] < _iso(ctx.hoy),
+                   detalle=f"Registro {f['numero_registro']}" if f["numero_registro"] else "")
+            for f in filas]
+
+
 # (módulo del origen, función). Las fases P8–P16 añaden aquí las suyas (entregas, plazos, trámites, visitas de
 # obra, cobros, pagos, tareas de enero).
 FUENTES = [
@@ -310,6 +344,8 @@ FUENTES = [
     ("agenda", _festivos),
     ("impuestos", _impuestos),
     ("contabilidad", _recurrentes),
+    ("obra", _plazos),
+    ("obra", _tramites),
 ]
 
 
@@ -619,7 +655,7 @@ def avisos(con, hoy: date, usuario: str | None) -> Avisos:
     a.atrasados = [ev for ev in eventos(con, hoy - timedelta(days=60), hoy - timedelta(days=1), usuario, mio, ctx=ctx)
                    if ev.atrasado]
     a.previos = [ev for ev in eventos(con, hoy + timedelta(days=1), hoy + timedelta(days=365), usuario, mio, ctx=ctx)
-                 if ev.origen == "anotacion" and ev.aviso_dias and ev.estado == "pendiente"
+                 if ev.origen in ("anotacion", "plazo") and ev.aviso_dias and ev.estado == "pendiente"
                  and date.fromisoformat(ev.fecha) - timedelta(days=ev.aviso_dias) <= hoy]
     if ctx.puede("expedientes"):
         nombres = dict(con.execute("SELECT id, nombre FROM personas_equipo"))

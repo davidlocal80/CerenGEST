@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Plazos y trámites{% endblock %}
+{% block contenido %}
+<h1>Plazos y trámites</h1>
+<p class="sub">Los plazos pendientes hasta tres meses vista (y los vencidos) y los trámites abiertos de todos los encargos.
+  También salen en la agenda.</p>
+<h2>Plazos</h2>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Expediente</th><th>Clase</th><th>Qué</th></tr>
+  {% for z in plazos %}
+  <tr><td>{{ z.fecha | fecha }}{% if z.fecha < hoy %} <strong class="error">vencido</strong>{% endif %}</td>
+    <td><a href="{{ url_for('expediente', id_expediente=z.expediente_id, bloque='seguimiento') }}">{{ z.codigo }}</a> {{ z.titulo }}</td>
+    <td>{{ CLASES_PLAZO[z.clase] }}</td><td>{{ z.descripcion }}</td></tr>
+  {% else %}<tr><td colspan="4" class="sub">Ningún plazo pendiente.</td></tr>{% endfor %}
+</table></div>
+<h2>Trámites abiertos</h2>
+<div class="tabla"><table>
+  <tr><th>Revisar el</th><th>Expediente</th><th>Organismo</th><th>Asunto</th><th>Estado</th><th>Registro</th></tr>
+  {% for t in tramites %}
+  <tr><td>{{ t.proxima_revision | fecha if t.proxima_revision else '—' }}{% if t.proxima_revision and t.proxima_revision < hoy %} <strong class="error">vencida</strong>{% endif %}</td>
+    <td><a href="{{ url_for('expediente', id_expediente=t.expediente_id, bloque='seguimiento') }}">{{ t.codigo }}</a> {{ t.titulo }}</td>
+    <td>{{ t.organismo }}</td><td>{{ t.asunto }}</td><td>{{ ESTADOS_TRAMITE[t.estado] }}</td><td>{{ t.numero_registro or '' }}</td></tr>
+  {% else %}<tr><td colspan="6" class="sub">Ningún trámite abierto.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

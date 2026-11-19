@@ -1946,6 +1946,40 @@ CREATE INDEX expediente_pasos_expediente ON expediente_pasos(expediente_id, orde
 """
 
 
+_M58 = """
+CREATE TABLE plazos (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT NOT NULL REFERENCES expedientes(id),
+    clase          TEXT NOT NULL CHECK (clase IN ('licencia', 'visado', 'caducidad', 'entrega', 'requerimiento',
+                                                  'otro')),
+    descripcion    TEXT NOT NULL,
+    fecha          TEXT NOT NULL,
+    aviso_dias     INTEGER NOT NULL DEFAULT 7,
+    estado         TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'cumplido', 'anulado')),
+    nota           TEXT,
+    creado         TEXT NOT NULL,
+    modificado     TEXT
+);
+CREATE INDEX plazos_expediente ON plazos(expediente_id);
+CREATE INDEX plazos_fecha ON plazos(fecha);
+CREATE TABLE tramites (
+    id                  TEXT PRIMARY KEY,
+    expediente_id       TEXT NOT NULL REFERENCES expedientes(id),
+    organismo           TEXT NOT NULL,
+    asunto              TEXT NOT NULL,
+    estado              TEXT NOT NULL DEFAULT 'preparando'
+                        CHECK (estado IN ('preparando', 'presentado', 'requerimiento', 'resuelto', 'archivado')),
+    fecha_presentacion  TEXT,
+    numero_registro     TEXT,
+    proxima_revision    TEXT,
+    nota                TEXT,
+    creado              TEXT NOT NULL,
+    modificado          TEXT
+);
+CREATE INDEX tramites_expediente ON tramites(expediente_id);
+"""
+
+
 def _semillas_m57(con) -> None:
     from .seguimiento import sembrar
 
@@ -2011,6 +2045,7 @@ MIGRACIONES = [
     (_M55, None),
     (_M56, None),
     (_M57, _semillas_m57),
+    (_M58, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

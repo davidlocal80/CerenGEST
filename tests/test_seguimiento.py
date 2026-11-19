@@ -116,3 +116,91 @@ def test_pantallas_de_pasos(web):
     assert "Pasos de cada tipo de encargo" in html
     c.post("/estudio/pasos", data={"_token": _token(html), "categoria": "CEE", "pasos": "Uno\nDos"}, headers=H)
     assert seg.plantilla(con, "CEE") == ["Uno", "Dos"]
+
+
+# --- Plazos y trámites -------------------------------------------------------------------------------------------------
+
+def test_plazos_y_su_aviso_en_la_agenda(con):
+    from datetime import date
+
+    from cerengest import agenda
+    from cerengest import usuarios as us
+
+    us.asegurar_primero(con)
+    socio = con.execute("SELECT id FROM usuarios LIMIT 1").fetchone()[0]
+    e = exp.crear_expediente(con, "E26_050", "Vivienda", categoria="EDIFICACION", estado="encargo")
+    id_p = seg.crear_plazo(con, e, "licencia", "Licencia de obra concedida", "2026-12-01", "10")
+    seg.crear_plazo(con, e, "requerimiento", "Contestar requerimiento", "2026-11-10", 3)
+    hoy = date(2026, 11, 22)
+    evs = {ev.titulo: ev for ev in agenda.eventos(con, date(2026, 11, 1), date(2026, 12, 31), socio, hoy=hoy)}
+    assert "Licencia · E26_050 Licencia de obra concedida" in evs
+    assert evs["Requerimiento · E26_050 Contestar requerimiento"].atrasado
+    avisos = agenda.avisos(con, hoy, socio)
+    assert [ev.titulo for ev in avisos.previos] == ["Licencia · E26_050 Licencia de obra concedida"]
+    assert any("Contestar requerimiento" in ev.titulo for ev in avisos.atrasados)
+    seg.cambiar_plazo(con, id_p, "cumplido")
+    assert [z["estado"] for z in seg.plazos(con, e)] == ["pendiente", "cumplido"]
+    for clase, desc, fecha, aviso, campo in (("x", "a", "2026-12-01", 7, "clase"), ("otro", "", "2026-12-01", 7,
+                                             "descripcion"), ("otro", "a", "1/12/2026", 7, "fecha"),
+                                            ("otro", "a", "2026-12-01", "mucho", "aviso_dias")):
+        with pytest.raises(DatoInvalido) as ex:
+            seg.crear_plazo(con, e, clase, desc, fecha, aviso)
+        assert ex.value.campo == campo
+
+
+def test_tramites(con):
+    from datetime import date
+
+    from cerengest import agenda
+    from cerengest import usuarios as us
+
+    us.asegurar_primero(con)
+    socio = con.execute("SELECT id FROM usuarios LIMIT 1").fetchone()[0]
+    e = exp.crear_expediente(con, "E26_051", "Local", categoria="LICENCIAS", estado="encargo")
+    id_t = seg.crear_tramite(con, e, "Ayuntamiento de Cabrerizos", "Licencia de actividad", estado="presentado",
+                             fecha_presentacion="2026-10-01", numero_registro="2026/1234",
+                             proxima_revision="2026-11-15")
+    (t,) = seg.tramites_abiertos(con)
+    assert t["codigo"] == "E26_051"
+    evs = agenda.eventos(con, date(2026, 11, 1), date(2026, 11, 30), socio, hoy=date(2026, 11, 20))
+    (ev,) = [x for x in evs if x.origen == "tramite"]
+    assert ev.atrasado and ev.titulo.startswith("Revisar: Licencia de actividad (Ayuntamiento de Cabrerizos)")
+    seg.actualizar_tramite(con, id_t, estado="resuelto", numero_registro="2026/1234", proxima_revision="2026-12-01")
+    assert not seg.tramites_abiertos(con) and seg.tramites(con, e)[0]["proxima_revision"] is None
+    with pytest.raises(DatoInvalido) as ex:
+        seg.crear_tramite(con, e, "", "x")
+    assert ex.value.campo == "organismo"
+
+
+def test_migracion_m58(tmp_path, monkeypatch):
+    from cerengest import entidad, esquema
+
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", 57)
+    con, _ = entidad.crear_entidad(tmp_path, "m58", "M58", "comunidad_bienes")
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", len(esquema.MIGRACIONES))
+    esquema.migrar(con)
+    assert con.execute("SELECT count(*) FROM plazos").fetchone()[0] == 0
+    assert con.execute("SELECT count(*) FROM tramites").fetchone()[0] == 0
+    con.close()
+
+
+def test_pantallas_de_plazos_y_tramites(web):
+    c, con = web
+    e = con.execute("SELECT id, codigo FROM expedientes WHERE estado = 'encargo' LIMIT 1").fetchone()
+    html = c.get(f"/expedientes/{e['id']}?bloque=seguimiento", headers=H).get_data(as_text=True)
+    t = _token(html)
+    c.post(f"/encargos/{e['id']}/plazos", data={"_token": t, "clase": "visado", "descripcion": "Visar el proyecto",
+                                               "fecha": "2030-01-10", "aviso_dias": "5"}, headers=H)
+    c.post(f"/encargos/{e['id']}/tramites", data={"_token": t, "organismo": "Colegio", "asunto": "Visado",
+                                                 "estado": "presentado", "proxima_revision": "2020-01-01"}, headers=H)
+    (z,) = seg.plazos(con, e["id"])
+    (tr,) = seg.tramites(con, e["id"])
+    c.post(f"/encargos/plazo/{z['id']}", data={"_token": t, "estado": "cumplido"}, headers=H)
+    c.post(f"/encargos/tramite/{tr['id']}", data={"_token": t, "estado": "requerimiento",
+                                                  "proxima_revision": "2020-02-01"}, headers=H)
+    assert seg.plazos(con, e["id"])[0]["estado"] == "cumplido"
+    assert seg.tramites(con, e["id"])[0]["estado"] == "requerimiento"
+    html = c.get(f"/expedientes/{e['id']}?bloque=seguimiento", headers=H).get_data(as_text=True)
+    assert "Visar el proyecto" in html and "revisión vencida" in html
+    html = c.get("/encargos/plazos", headers=H).get_data(as_text=True)
+    assert "Visado" in html and "vencida" in html

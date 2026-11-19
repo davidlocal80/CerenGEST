@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from flask import abort, render_template, request
 
 from .. import bd, seguimiento
@@ -17,7 +19,10 @@ def registrar(app, con, ejecutar, volver):
     @app.context_processor
     def seguimiento_ctx():
         return {"PASOS_EXPEDIENTE": lambda id_e: seguimiento.pasos(con, id_e),
-                "PLANTILLAS_PASOS": lambda: seguimiento.plantillas(con)}
+                "PLANTILLAS_PASOS": lambda: seguimiento.plantillas(con),
+                "PLAZOS_EXPEDIENTE": lambda id_e: seguimiento.plazos(con, id_e),
+                "TRAMITES_EXPEDIENTE": lambda id_e: seguimiento.tramites(con, id_e),
+                "CLASES_PLAZO": seguimiento.CLASES_PLAZO, "ESTADOS_TRAMITE": seguimiento.ESTADOS_TRAMITE}
 
     # --- Pasos ---
     @app.post("/encargos/<id_expediente>/pasos")
@@ -52,6 +57,47 @@ def registrar(app, con, ejecutar, volver):
         ejecutar(seguimiento.guardar_plantilla, con, request.form.get("categoria", ""), request.form.get("pasos", ""),
                  ok="Lista de pasos guardada. Vale para los encargos nuevos; los que ya tienen pasos no cambian.")
         return volver()
+
+    # --- Plazos ---
+    @app.post("/encargos/<id_expediente>/plazos")
+    def encargos_plazos_nuevo(id_expediente):
+        existe(id_expediente)
+        f = request.form
+        ejecutar(seguimiento.crear_plazo, con, id_expediente, f.get("clase", ""), f.get("descripcion", ""),
+                 f.get("fecha", ""), f.get("aviso_dias", "7"), f.get("nota"), ok="Plazo anotado: sale en la agenda.")
+        return volver()
+
+    @app.post("/encargos/plazo/<id_plazo>")
+    def encargos_plazo(id_plazo):
+        ejecutar(seguimiento.cambiar_plazo, con, id_plazo, request.form.get("estado", ""))
+        return volver()
+
+    # --- Trámites ---
+    def _datos_tramite(f):
+        return dict(estado=f.get("estado", "preparando"), fecha_presentacion=f.get("fecha_presentacion"),
+                    numero_registro=f.get("numero_registro"), proxima_revision=f.get("proxima_revision"),
+                    nota=f.get("nota"))
+
+    @app.post("/encargos/<id_expediente>/tramites")
+    def encargos_tramites_nuevo(id_expediente):
+        existe(id_expediente)
+        f = request.form
+        ejecutar(seguimiento.crear_tramite, con, id_expediente, f.get("organismo", ""), f.get("asunto", ""),
+                 **_datos_tramite(f), ok="Trámite anotado.")
+        return volver()
+
+    @app.post("/encargos/tramite/<id_tramite>")
+    def encargos_tramite(id_tramite):
+        ejecutar(seguimiento.actualizar_tramite, con, id_tramite, **_datos_tramite(request.form),
+                 ok="Trámite actualizado.")
+        return volver()
+
+    @app.get("/encargos/plazos")
+    def encargos_plazos():
+        filtro, params = us.filtro_expedientes(con, bd.usuario_actual.get())
+        return render_template("encargos_plazos.html", plazos=seguimiento.plazos_pendientes(con, filtro, params),
+                               tramites=seguimiento.tramites_abiertos(con, filtro, params),
+                               hoy=date.today().isoformat())
 
     # --- Control de encargos ---
     @app.get("/encargos")

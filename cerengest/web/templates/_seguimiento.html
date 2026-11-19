@@ -33,3 +33,62 @@
 </form>
 {% endif %}
 </details>
+
+{% set lista_plazos = PLAZOS_EXPEDIENTE(e.id) %}
+<details class="panel" {{ 'open' if lista_plazos }}>
+<summary>Plazos ({{ lista_plazos | selectattr('estado', 'equalto', 'pendiente') | list | length }} pendientes)</summary>
+{% if lista_plazos %}
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Clase</th><th>Qué</th><th>Aviso</th><th></th></tr>
+  {% for z in lista_plazos %}
+  <tr class="{{ 'sub' if z.estado == 'cumplido' }}"><td>{{ z.fecha | fecha }}{% if z.estado == 'pendiente' and z.fecha < hoy %} <strong class="error">vencido</strong>{% endif %}</td>
+    <td>{{ CLASES_PLAZO[z.clase] }}</td><td>{{ z.descripcion }}{% if z.nota %}<br><span class="sub">{{ z.nota }}</span>{% endif %}</td>
+    <td>{{ z.aviso_dias }} días antes</td>
+    <td>{% if editar %}<form method="post" action="{{ url_for('encargos_plazo', id_plazo=z.id) }}" class="fila" style="margin:0">
+      <input type="hidden" name="_token" value="{{ token }}">
+      {% if z.estado == 'pendiente' %}<button name="estado" value="cumplido">Cumplido</button>
+        <button name="estado" value="anulado" data-confirmar="¿Anular este plazo?">Anular</button>
+      {% else %}<button name="estado" value="pendiente">Volver a pendiente</button>{% endif %}
+    </form>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+{% if editar %}
+<form method="post" action="{{ url_for('encargos_plazos_nuevo', id_expediente=e.id) }}" class="fila">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Clase<select name="clase">{% for k, v in CLASES_PLAZO.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+  <label>Qué<input name="descripcion" size="30" placeholder="Contestar requerimiento del Ayuntamiento"></label>
+  <label>Fecha<input type="date" name="fecha"></label>
+  <label>Avisar<input name="aviso_dias" value="7" size="3" inputmode="numeric"> días antes</label>
+  <button>Añadir plazo</button>
+</form>
+{% endif %}
+</details>
+
+{% set lista_tramites = TRAMITES_EXPEDIENTE(e.id) %}
+<details class="panel" {{ 'open' if lista_tramites }}>
+<summary>Trámites ({{ lista_tramites | selectattr('estado', 'in', ['preparando', 'presentado', 'requerimiento']) | list | length }} abiertos)</summary>
+{% for t in lista_tramites %}
+<form method="post" action="{{ url_for('encargos_tramite', id_tramite=t.id) }}" class="fila">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <strong>{{ t.organismo }}</strong> · {{ t.asunto }}
+  <label>Estado<select name="estado" {{ 'disabled' if not editar }}>{% for k, v in ESTADOS_TRAMITE.items() %}<option value="{{ k }}" {{ 'selected' if t.estado == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Presentado<input type="date" name="fecha_presentacion" value="{{ t.fecha_presentacion or '' }}" {{ 'disabled' if not editar }}></label>
+  <label>Nº registro<input name="numero_registro" value="{{ t.numero_registro or '' }}" size="12" {{ 'disabled' if not editar }}></label>
+  <label>Revisar el<input type="date" name="proxima_revision" value="{{ t.proxima_revision or '' }}" {{ 'disabled' if not editar }}></label>
+  <label>Nota<input name="nota" value="{{ t.nota or '' }}" size="20" {{ 'disabled' if not editar }}></label>
+  {% if editar %}<button>Guardar</button>{% endif %}
+  {% if t.proxima_revision and t.proxima_revision < hoy %}<strong class="error">revisión vencida</strong>{% endif %}
+</form>
+{% endfor %}
+{% if editar %}
+<form method="post" action="{{ url_for('encargos_tramites_nuevo', id_expediente=e.id) }}" class="fila">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Organismo<input name="organismo" size="22" placeholder="Ayuntamiento de…"></label>
+  <label>Asunto<input name="asunto" size="26" placeholder="Licencia de obra mayor"></label>
+  <label>Estado<select name="estado">{% for k, v in ESTADOS_TRAMITE.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+  <label>Revisar el<input type="date" name="proxima_revision"></label>
+  <button>Añadir trámite</button>
+</form>
+{% endif %}
+</details>

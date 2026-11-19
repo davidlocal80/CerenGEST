@@ -12,7 +12,7 @@ expediente asignado lo ve y lo lleva en su propio equipo.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from .bd import ahora, id_fijo, nuevo_id, transaccion, usuario_actual
 from .terceros import DatoInvalido
@@ -152,3 +152,131 @@ def resumen(con, id_expediente: str, hoy: date | None = None) -> dict:
     todos = pasos(con, id_expediente)
     return {"proximo_paso": proximo_paso(con, id_expediente), "hechos": sum(1 for p in todos if p["hecho"]),
             "total": len(todos), "orden": 1}
+
+
+# --- Plazos ----------------------------------------------------------------------------------------------------------
+
+CLASES_PLAZO = {"licencia": "Licencia", "visado": "Visado", "caducidad": "Caducidad", "entrega": "Entrega",
+                "requerimiento": "Requerimiento", "otro": "Otro"}
+ESTADOS_PLAZO = {"pendiente": "Pendiente", "cumplido": "Cumplido", "anulado": "Anulado"}
+
+
+def _fecha(texto: str | None, campo: str, obligatoria: bool = True) -> str | None:
+    texto = (texto or "").strip()
+    if not texto:
+        if obligatoria:
+            raise DatoInvalido("Falta la fecha.", campo=campo)
+        return None
+    try:
+        return date.fromisoformat(texto).isoformat()
+    except ValueError as ex:
+        raise DatoInvalido("Fecha no válida.", campo=campo) from ex
+
+
+def _expediente(con, id_expediente: str) -> None:
+    if not con.execute("SELECT 1 FROM expedientes WHERE id = ?", (id_expediente,)).fetchone():
+        raise DatoInvalido("No existe ese expediente.")
+
+
+def crear_plazo(con, id_expediente: str, clase: str, descripcion: str, fecha: str, aviso_dias=7,
+                nota: str | None = None) -> str:
+    _expediente(con, id_expediente)
+    if clase not in CLASES_PLAZO:
+        raise DatoInvalido("Elige la clase de plazo.", campo="clase")
+    descripcion = (descripcion or "").strip()
+    if not descripcion:
+        raise DatoInvalido("Di de qué es el plazo.", campo="descripcion")
+    try:
+        aviso = int(str(aviso_dias).strip() or 0)
+    except ValueError as ex:
+        raise DatoInvalido("Los días de aviso son un número.", campo="aviso_dias") from ex
+    if not 0 <= aviso <= 365:
+        raise DatoInvalido("Los días de aviso van de 0 a 365.", campo="aviso_dias")
+    id_p = nuevo_id()
+    with transaccion(con):
+        con.execute("INSERT INTO plazos (id, expediente_id, clase, descripcion, fecha, aviso_dias, estado, nota,"
+                    " creado) VALUES (?, ?, ?, ?, ?, ?, 'pendiente', ?, ?)",
+                    (id_p, id_expediente, clase, descripcion, _fecha(fecha, "fecha"), aviso,
+                     (nota or "").strip() or None, ahora()))
+    return id_p
+
+
+def cambiar_plazo(con, id_plazo: str, estado: str) -> None:
+    if estado not in ESTADOS_PLAZO:
+        raise DatoInvalido("Estado de plazo desconocido.")
+    if not con.execute("SELECT 1 FROM plazos WHERE id = ?", (id_plazo,)).fetchone():
+        raise DatoInvalido("No existe ese plazo.")
+    with transaccion(con):
+        con.execute("UPDATE plazos SET estado = ?, modificado = ? WHERE id = ?", (estado, ahora(), id_plazo))
+
+
+def plazos(con, id_expediente: str):
+    return con.execute("SELECT * FROM plazos WHERE expediente_id = ? AND estado <> 'anulado'"
+                       " ORDER BY estado = 'cumplido', fecha", (id_expediente,)).fetchall()
+
+
+# --- Trámites --------------------------------------------------------------------------------------------------------
+
+ESTADOS_TRAMITE = {"preparando": "Preparando", "presentado": "Presentado", "requerimiento": "Con requerimiento",
+                   "resuelto": "Resuelto", "archivado": "Archivado"}
+ABIERTOS = ("preparando", "presentado", "requerimiento")
+
+
+def crear_tramite(con, id_expediente: str, organismo: str, asunto: str, *, estado: str = "preparando",
+                  fecha_presentacion: str | None = None, numero_registro: str | None = None,
+                  proxima_revision: str | None = None, nota: str | None = None) -> str:
+    _expediente(con, id_expediente)
+    organismo, asunto = (organismo or "").strip(), (asunto or "").strip()
+    if not organismo:
+        raise DatoInvalido("¿Ante qué organismo? (Ayuntamiento de…, colegio, Junta…)", campo="organismo")
+    if not asunto:
+        raise DatoInvalido("Di qué se tramita.", campo="asunto")
+    if estado not in ESTADOS_TRAMITE:
+        raise DatoInvalido("Estado de trámite desconocido.", campo="estado")
+    id_t = nuevo_id()
+    with transaccion(con):
+        con.execute("INSERT INTO tramites (id, expediente_id, organismo, asunto, estado, fecha_presentacion,"
+                    " numero_registro, proxima_revision, nota, creado) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (id_t, id_expediente, organismo, asunto, estado,
+                     _fecha(fecha_presentacion, "fecha_presentacion", False), (numero_registro or "").strip() or None,
+                     _fecha(proxima_revision, "proxima_revision", False), (nota or "").strip() or None, ahora()))
+    return id_t
+
+
+def actualizar_tramite(con, id_tramite: str, *, estado: str, fecha_presentacion: str | None = None,
+                       numero_registro: str | None = None, proxima_revision: str | None = None,
+                       nota: str | None = None) -> None:
+    if not con.execute("SELECT 1 FROM tramites WHERE id = ?", (id_tramite,)).fetchone():
+        raise DatoInvalido("No existe ese trámite.")
+    if estado not in ESTADOS_TRAMITE:
+        raise DatoInvalido("Estado de trámite desconocido.", campo="estado")
+    revision = _fecha(proxima_revision, "proxima_revision", False)
+    with transaccion(con):
+        con.execute("UPDATE tramites SET estado = ?, fecha_presentacion = ?, numero_registro = ?,"
+                    " proxima_revision = ?, nota = ?, modificado = ? WHERE id = ?",
+                    (estado, _fecha(fecha_presentacion, "fecha_presentacion", False),
+                     (numero_registro or "").strip() or None, revision if estado in ABIERTOS else None,
+                     (nota or "").strip() or None, ahora(), id_tramite))
+
+
+def tramites(con, id_expediente: str):
+    return con.execute("SELECT * FROM tramites WHERE expediente_id = ?"
+                       " ORDER BY estado NOT IN ('preparando', 'presentado', 'requerimiento'), proxima_revision, creado",
+                       (id_expediente,)).fetchall()
+
+
+# --- Pendientes de todos los encargos (pantalla «Plazos y trámites») -------------------------------------------------
+
+def plazos_pendientes(con, filtro: str = "", params=(), hasta: date | None = None):
+    hasta = hasta or date.today() + timedelta(days=90)
+    return con.execute(
+        f"""SELECT p.*, e.codigo, e.titulo FROM plazos p JOIN expedientes e ON e.id = p.expediente_id
+            WHERE p.estado = 'pendiente' AND p.fecha <= ?{filtro} ORDER BY p.fecha""",
+        [hasta.isoformat(), *params]).fetchall()
+
+
+def tramites_abiertos(con, filtro: str = "", params=()):
+    return con.execute(
+        f"""SELECT t.*, e.codigo, e.titulo FROM tramites t JOIN expedientes e ON e.id = t.expediente_id
+            WHERE t.estado IN ('preparando', 'presentado', 'requerimiento'){filtro}
+            ORDER BY t.proxima_revision IS NULL, t.proxima_revision, e.codigo""", list(params)).fetchall()
