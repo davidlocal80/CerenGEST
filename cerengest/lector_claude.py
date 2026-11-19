@@ -240,6 +240,56 @@ def _por_claude_code(ruta: Path, ruta_claude: str) -> tuple[dict, int]:
     return _json(salida.get("result", "")), coste
 
 
+def redactar(con, instrucciones: str, texto: str, referencia: str) -> str:
+    """P9: propone un texto corto (el cuerpo de un acta) con la misma configuración, aviso y tope que el lector.
+
+    Solo sale `texto` (lo escrito por el usuario); lo que vuelve es una propuesta que una persona revisa."""
+    motivo = disponible()
+    if motivo:
+        raise DatoInvalido(motivo.replace("Leer con Claude", "Usar Claude"))
+    c = config()
+    if c["forma"] == "api":
+        if gasto_mes(con) >= c["tope"]:
+            raise DatoInvalido(f"Alcanzado el tope de {c['tope']} € de este mes para usar Claude.")
+        import anthropic
+
+        cliente = anthropic.Anthropic(api_key=_clave())
+        try:
+            respuesta = cliente.messages.create(
+                model=MODELO, max_tokens=4000, output_config={"effort": "low"}, system=instrucciones,
+                messages=[{"role": "user", "content": texto}])
+        except anthropic.AuthenticationError as exc:
+            raise DatoInvalido("La clave de la API no es válida.") from exc
+        except anthropic.RateLimitError as exc:
+            raise DatoInvalido("La API está ocupada: prueba dentro de un rato.") from exc
+        except anthropic.APIStatusError as exc:
+            raise DatoInvalido(f"La API ha devuelto un error ({exc.status_code}).") from exc
+        except anthropic.APIConnectionError as exc:
+            raise DatoInvalido("No hay conexión con la API de Anthropic.") from exc
+        if respuesta.stop_reason == "refusal":
+            raise DatoInvalido("Claude no ha querido redactar este texto.")
+        _anotar_uso(con, referencia, "api", respuesta.usage.input_tokens, respuesta.usage.output_tokens,
+                    coste_microdolares(respuesta.usage.input_tokens, respuesta.usage.output_tokens))
+        return "".join(b.text for b in respuesta.content if b.type == "text").strip()
+    exe = ejecutable_claude(c["claude"])
+    aislada = Path(tempfile.mkdtemp(prefix="cerengest_redactar_"))      # sin acceso a ningún archivo del estudio
+    try:
+        r = subprocess.run([exe, "-p", f"{instrucciones}\n\n---\n{texto}", "--output-format", "json"],
+                           cwd=aislada, capture_output=True, text=True, encoding="utf-8", timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise DatoInvalido(f"No se ha podido ejecutar Claude Code ({exc}).") from exc
+    finally:
+        shutil.rmtree(aislada, ignore_errors=True)
+    try:
+        salida = json.loads(r.stdout)
+    except json.JSONDecodeError as exc:
+        raise DatoInvalido("Claude Code no ha devuelto una respuesta válida: " + (r.stderr or r.stdout)[:300]) from exc
+    if salida.get("is_error"):
+        raise DatoInvalido("Claude Code no ha podido redactar el texto: " + str(salida.get("result", ""))[:300])
+    _anotar_uso(con, referencia, "claude_code", 0, 0, int(Decimal(str(salida.get("total_cost_usd") or 0)) * 1_000_000))
+    return str(salida.get("result", "")).strip()
+
+
 def _json(texto: str) -> dict:
     """El JSON de la respuesta (Claude Code puede envolverlo en un bloque de código)."""
     inicio, fin = texto.find("{"), texto.rfind("}")

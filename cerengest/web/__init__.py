@@ -1136,7 +1136,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     seguimiento_web.registrar(app, con, ejecutar, volver)
     from . import obra_web
 
-    obra_web.registrar(app, con, ejecutar, volver, carpeta_documentos)
+    obra_web.registrar(app, con, ejecutar, volver, carpeta_documentos, carpeta_plantillas)
     from . import impresos_web
 
     impresos_web.registrar(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)

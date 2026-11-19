@@ -24,6 +24,34 @@
 </form>
 </details>
 
+{% if datos and datos.control_economico %}
+{% set cert = CERTIFICACIONES(e.id) %}
+<details class="panel" open>
+<summary>Certificaciones: {{ cert.acumulado_cent | euros }}{% if cert.contrata_cent %} de {{ cert.contrata_cent | euros }} ({{ cert.pct | numero }} % ejecutado){% endif %}</summary>
+{% for a in cert.avisos %}<p class="aviso importante">{{ a }}</p>{% endfor %}
+{% if cert.filas %}
+<div class="tabla"><table>
+  <tr><th class="num">Nº</th><th>Fecha</th><th class="num">Importe</th><th class="num">A origen</th><th>Nota</th><th></th></tr>
+  {% for c in cert.filas %}
+  <tr><td class="num">{{ c.numero }}</td><td>{{ c.fecha | fecha }}</td><td class="num">{{ c.importe_cent | euros }}</td>
+    <td class="num">{{ c.acumulado_cent | euros }}</td><td>{{ c.nota or '' }}</td>
+    <td>{% if editar %}<form method="post" action="{{ url_for('encargos_certificacion', id_certificacion=c.id) }}" style="margin:0" data-confirmar="¿Anular la certificación nº {{ c.numero }}?">
+      <input type="hidden" name="_token" value="{{ token }}"><button>Anular</button></form>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+{% if editar %}
+<form method="post" action="{{ url_for('encargos_certificaciones', id_expediente=e.id) }}" class="fila">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Fecha<input type="date" name="fecha" value="{{ hoy }}"></label>
+  <label>Importe de esta certificación<input name="importe" size="12" inputmode="decimal"></label>
+  <label>Nota<input name="nota" size="30"></label>
+  <button>Anotar certificación</button>
+</form>
+{% endif %}
+</details>
+{% endif %}
+
 {% if editar %}
 <form method="post" action="{{ url_for('encargos_diario_nuevo', id_expediente=e.id) }}" enctype="multipart/form-data" class="panel">
   <input type="hidden" name="_token" value="{{ token }}">
@@ -62,6 +90,7 @@
     {% elif a.clase == 'audio' %}<audio controls src="{{ url_for('encargos_adjunto', id_adjunto_obra=a.id) }}"></audio>
     {% else %}<a href="{{ url_for('encargos_adjunto', id_adjunto_obra=a.id) }}">{{ a.archivo.split('/')[-1] }}</a>{% endif %}
   {% endfor %}</p>{% endif %}
+  {% if d.clase in ('visita', 'reunion') %}<p><a href="{{ url_for('encargos_acta', id_entrada=d.id) }}">Acta de esta {{ 'visita' if d.clase == 'visita' else 'reunión' }}</a></p>{% endif %}
   {% if editar %}
   <details><summary>Corregir</summary>
     <form method="post" action="{{ url_for('encargos_diario_nuevo', id_expediente=e.id) }}" class="fila">

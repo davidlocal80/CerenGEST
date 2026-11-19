@@ -12,7 +12,7 @@ from .. import usuarios as us
 from ..terceros import DatoInvalido
 
 
-def registrar(app, con, ejecutar, volver, carpeta_documentos=None):
+def registrar(app, con, ejecutar, volver, carpeta_documentos=None, carpeta_plantillas=None):
 
     def expediente_o_404(id_expediente):
         return con.execute("SELECT * FROM expedientes WHERE id = ?", (id_expediente,)).fetchone() or abort(404)
@@ -21,7 +21,9 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None):
     def obra_ctx():
         return {"CLASES_DIARIO": obra.CLASES, "ESTADOS_OBRA": obra.ESTADOS,
                 "OBRA_EXPEDIENTE": lambda id_e: obra.datos(con, id_e),
-                "DIARIO_RECIENTE": lambda id_e: obra.diario(con, id_e)[:5]}
+                "DIARIO_RECIENTE": lambda id_e: obra.diario(con, id_e)[:5],
+                "CERTIFICACIONES": lambda id_e: obra.certificaciones(con, id_e),
+                "ACTAS_OBRA": lambda id_e: obra.actas(con, id_e)}
 
     @app.get("/encargos/obras")
     def encargos_obras():
@@ -88,3 +90,72 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None):
         r.headers["Content-Security-Policy"] = "sandbox"
         return r
 
+
+    # --- Acta de visita ---
+    @app.get("/encargos/entrada/<id_entrada>/acta")
+    def encargos_acta(id_entrada):
+        d = con.execute("SELECT * FROM obra_diario WHERE id = ?", (id_entrada,)).fetchone() or abort(404)
+        e = expediente_o_404(d["expediente_id"])
+        from .. import lector_claude
+
+        borrador = obra.acta(con, id_entrada)
+        return render_template("acta_visita.html", e=e, d=d, borrador=borrador,
+                               fotos=con.execute("SELECT * FROM obra_adjuntos WHERE entrada_id = ? AND clase = 'foto'",
+                                                 (id_entrada,)).fetchall(),
+                               claude_no=lector_claude.disponible(),
+                               actas=[a for a in obra.actas(con, d["expediente_id"]) if a["entrada_id"] == id_entrada],
+                               hay_plantilla=bool(carpeta_plantillas and carpeta_documentos))
+
+    @app.post("/encargos/entrada/<id_entrada>/acta")
+    def encargos_acta_accion(id_entrada):
+        f = request.form
+        accion = f.get("accion")
+        if accion == "borrador":
+            ejecutar(obra.guardar_borrador, con, id_entrada, f.get("cuerpo", ""), ok="Borrador guardado.")
+        elif accion == "proponer":
+            ejecutar(obra.proponer_acta, con, id_entrada,
+                     ok="Claude ha propuesto una redacción: revísala antes de generar el acta.")
+        elif accion == "generar":
+            archivos, ok = ejecutar(obra.generar_acta, con, id_entrada, carpeta_plantillas, carpeta_documentos,
+                                    cuerpo=f.get("cuerpo"), fotos=f.getlist("foto"), pdf=bool(f.get("pdf")))
+            if ok:
+                from flask import flash
+
+                flash("Acta guardada: " + ", ".join(a.name for a in archivos), "ok")
+        else:
+            abort(404)
+        return volver()
+
+    @app.get("/encargos/acta/<id_acta>")
+    def encargos_acta_archivo(id_acta):
+        if not carpeta_documentos:
+            abort(404)
+        try:
+            ruta = obra.ruta_acta(con, id_acta, carpeta_documentos, pdf=request.args.get("pdf") == "1")
+        except DatoInvalido:
+            abort(404)
+        if not ruta.is_file():
+            abort(404)
+        r = send_file(ruta, as_attachment=ruta.suffix.lower() != ".pdf", download_name=ruta.name,
+                      mimetype=mimetypes.guess_type(ruta.name)[0] or "application/octet-stream")
+        r.headers["Content-Security-Policy"] = "sandbox"
+        return r
+
+    # --- Certificaciones ---
+    @app.post("/encargos/<id_expediente>/certificaciones")
+    def encargos_certificaciones(id_expediente):
+        expediente_o_404(id_expediente)
+        f = request.form
+
+        def anadir():
+            importe = f.get("importe", "").strip()
+            return obra.anadir_certificacion(con, id_expediente, f.get("fecha", ""),
+                                             contabilidad.a_centimos(importe) if importe else None, f.get("nota"))
+
+        ejecutar(anadir, ok="Certificación anotada.")
+        return volver()
+
+    @app.post("/encargos/certificacion/<id_certificacion>")
+    def encargos_certificacion(id_certificacion):
+        ejecutar(obra.anular_certificacion, con, id_certificacion, ok="Certificación anulada.")
+        return volver()

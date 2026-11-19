@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}Acta de visita · {{ e.codigo }}{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('encargos_diario', id_expediente=e.id) }}">← Diario de obra de {{ e.codigo }}</a></p>
+<h1>Acta de la visita del {{ d.fecha | fecha }}</h1>
+{% if d.asistentes %}<p class="sub">Asistentes: {{ d.asistentes }}</p>{% endif %}
+<details class="panel"><summary>Lo anotado en el diario</summary><p class="texto-largo">{{ d.texto }}</p></details>
+
+{% if actas %}
+<h2>Actas hechas</h2>
+<ul>{% for a in actas %}<li>{{ a.archivo.split('/')[-1] }} ·
+  <a href="{{ url_for('encargos_acta_archivo', id_acta=a.id) }}">Word</a>
+  {% if a.pdf %} · <a href="{{ url_for('encargos_acta_archivo', id_acta=a.id, pdf='1') }}">PDF</a>{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+
+{% if puede('obra') %}
+<form method="post" action="{{ url_for('encargos_acta_accion', id_entrada=d.id) }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <h2 style="margin-top:0">Texto del acta</h2>
+  <p class="sub">Estado de la obra y lo tratado. Las órdenes del día, los asistentes, la próxima visita y la firma se ponen
+    solos. Es un borrador hasta que generas el acta.</p>
+  <label>Texto<textarea name="cuerpo" rows="12" cols="90">{{ borrador.cuerpo if borrador and not borrador.archivo else d.texto }}</textarea></label>
+  {% if fotos %}
+  <p>Fotos que van en el acta:</p>
+  <p>{% for f in fotos %}<label class="check"><input type="checkbox" name="foto" value="{{ f.id }}" checked>
+    <img src="{{ url_for('encargos_adjunto', id_adjunto_obra=f.id) }}" alt="Foto {{ loop.index }}" class="miniatura"></label>{% endfor %}</p>
+  {% endif %}
+  <div class="fila">
+    <button name="accion" value="borrador">Guardar el borrador</button>
+    {% if not claude_no %}
+    <button name="accion" value="proponer" data-confirmar="Se enviarán a Claude (Anthropic) las notas de esta visita, los asistentes y las órdenes de ese día para que proponga la redacción. Cuenta en el tope mensual del lector. ¿Seguir?">Proponer redacción con Claude</button>
+    {% endif %}
+    {% if hay_plantilla %}
+    <label class="check"><input type="checkbox" name="pdf" value="1" checked> también en PDF</label>
+    <button name="accion" value="generar" class="primario">Generar el acta</button>
+    {% endif %}
+  </div>
+  {% if claude_no %}<p class="sub">Proponer la redacción con Claude: {{ claude_no }}</p>{% endif %}
+  {% if not hay_plantilla %}<p class="sub">Para generar el acta, este equipo necesita la carpeta de plantillas y la de expedientes.</p>{% endif %}
+</form>
+{% endif %}
+{% endblock %}

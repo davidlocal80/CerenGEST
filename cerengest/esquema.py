@@ -2026,6 +2026,34 @@ BEGIN SELECT RAISE(ABORT, 'Los adjuntos del diario de obra no se borran.'); END;
 """
 
 
+# P9: actas de visita (borrador y documento generado) y certificaciones de las obras con control económico.
+_M60 = """
+CREATE TABLE obra_actas (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT NOT NULL REFERENCES expedientes(id),
+    entrada_id     TEXT NOT NULL REFERENCES obra_diario(id),
+    cuerpo         TEXT NOT NULL,
+    archivo        TEXT,                       -- .docx relativo a la carpeta de obra (vacío = borrador)
+    pdf            INTEGER NOT NULL DEFAULT 0,
+    usuario_id     TEXT,
+    creado         TEXT NOT NULL,
+    modificado     TEXT
+);
+CREATE INDEX obra_actas_entrada ON obra_actas(entrada_id);
+CREATE TABLE certificaciones (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT NOT NULL REFERENCES expedientes(id),
+    numero         INTEGER NOT NULL,
+    fecha          TEXT NOT NULL,
+    importe_cent   INTEGER NOT NULL,
+    nota           TEXT,
+    anulada        INTEGER NOT NULL DEFAULT 0,
+    creado         TEXT NOT NULL
+);
+CREATE INDEX certificaciones_expediente ON certificaciones(expediente_id);
+"""
+
+
 def _semillas_m57(con) -> None:
     from .seguimiento import sembrar
 
@@ -2093,6 +2121,7 @@ MIGRACIONES = [
     (_M57, _semillas_m57),
     (_M58, None),
     (_M59, None),
+    (_M60, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

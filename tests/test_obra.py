@@ -152,3 +152,123 @@ def test_pantallas(tmp_path, copia_demo, entrar):
     html = c.get(f"/expedientes/{e['id']}?bloque=seguimiento", headers=H).get_data(as_text=True)
     assert "Orden de prueba" in html
 
+
+
+# --- Acta de visita y certificaciones (tareas 5 y 6) -------------------------------------------------------------------
+
+def _png_real():
+    from PIL import Image
+
+    b = io.BytesIO()
+    Image.new("RGB", (20, 20), "gray").save(b, "PNG")
+    return b.getvalue()
+
+
+def test_acta_borrador_propuesta_y_documento(base, tmp_path, monkeypatch):
+    from docx import Document
+
+    from cerengest import lector_claude
+    from cerengest.plantillas_ejemplo import crear_si_faltan
+
+    con, e, carpeta = base
+    plantillas = tmp_path / "plantillas"
+    crear_si_faltan(plantillas)
+    id_v = obra.anotar(con, e, clase="visita", texto="Forjado de planta primera hormigonado.", fecha="2026-09-10",
+                       asistentes="Jefe de obra", proxima_visita="2026-09-17",
+                       adjuntos=[("forjado.png", _png_real())], carpeta_expedientes=carpeta)
+    obra.anotar(con, e, clase="orden", texto="Curar el hormigón siete días", fecha="2026-09-10")
+    texto = obra.texto_para_claude(con, id_v)
+    assert "Forjado de planta primera" in texto and "Jefe de obra" in texto and "Curar el hormigón" in texto
+    enviado = {}
+
+    def falso(con_, instrucciones, texto_, referencia):
+        enviado.update(texto=texto_, referencia=referencia)
+        return "La estructura avanza según lo previsto.\nSe revisa el forjado de planta primera."
+
+    monkeypatch.setattr(lector_claude, "redactar", falso)
+    obra.proponer_acta(con, id_v)
+    assert enviado["referencia"] == id_v and obra.acta(con, id_v)["cuerpo"].startswith("La estructura")
+    obra.guardar_borrador(con, id_v, "Texto revisado por David.")
+    (foto,) = obra.diario(con, e, "visita")[0]["adjuntos"]
+    (docx,) = obra.generar_acta(con, id_v, plantillas, carpeta, fotos=[foto["id"]], pdf=False,
+                                hoy=date(2026, 9, 11))
+    assert docx.name == "20260910_E26_060_acta.docx" and docx.parent.name == "Actas"
+    contenido = "\n".join(p.text for p in Document(str(docx)).paragraphs)
+    assert "Texto revisado por David." in contenido and "Curar el hormigón siete días" in contenido
+    assert "Jefe de obra" in contenido and "17 de septiembre de 2026" in contenido
+    (a,) = obra.actas(con, e)
+    assert obra.ruta_acta(con, a["id"], carpeta) == docx
+    # Una entrada que no es visita no tiene acta; una foto de otra entrada no vale.
+    id_o = obra.diario(con, e, "orden")[0]["id"]
+    with pytest.raises(DatoInvalido, match="desde una visita"):
+        obra.guardar_borrador(con, id_o, "x")
+    with pytest.raises(DatoInvalido, match="no es de esta visita"):
+        otra = obra.anotar(con, e, clase="visita", texto="Otra", fecha="2026-09-17")
+        obra.generar_acta(con, otra, plantillas, carpeta, fotos=[foto["id"]], pdf=False)
+
+
+def test_sin_claude_configurado_lo_dice(base):
+    con, e, _ = base
+    id_v = obra.anotar(con, e, clase="visita", texto="Visita")
+    with pytest.raises(DatoInvalido, match="Claude"):
+        obra.proponer_acta(con, id_v)
+
+
+def test_certificaciones(base):
+    con, e, _ = base
+    with pytest.raises(DatoInvalido, match="control económico"):
+        obra.anadir_certificacion(con, e, "2026-10-01", 100000)
+    obra.guardar_datos(con, e, fecha_inicio="2026-09-01", fecha_fin_prevista="2026-12-31",
+                       importe_contrata_cent=10000000, control_economico=True)
+    c1 = obra.anadir_certificacion(con, e, "2026-10-01", 4000000)
+    obra.anadir_certificacion(con, e, "2026-11-01", 5000000, "Estructura")
+    r = obra.certificaciones(con, e, hoy=date(2026, 11, 20))
+    assert [(f["numero"], f["acumulado_cent"]) for f in r["filas"]] == [(1, 4000000), (2, 9000000)]
+    assert str(r["pct"]) == "90.0" and not r["avisos"]
+    obra.anadir_certificacion(con, e, "2026-12-01", 2000000)
+    r = obra.certificaciones(con, e, hoy=date(2027, 1, 10))
+    assert "supera el importe de contrata en 10.000,00 €" in r["avisos"][0] and "pasa del plazo" in r["avisos"][1]
+    obra.anular_certificacion(con, c1)
+    assert obra.certificaciones(con, e)["acumulado_cent"] == 7000000
+    with pytest.raises(DatoInvalido):
+        obra.anadir_certificacion(con, e, "2026-12-01", 0)
+
+
+def test_migracion_m60(tmp_path, monkeypatch):
+    from cerengest import entidad, esquema
+
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", 59)
+    con, _ = entidad.crear_entidad(tmp_path, "m60", "M60", "comunidad_bienes")
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", len(esquema.MIGRACIONES))
+    esquema.migrar(con)
+    assert con.execute("SELECT count(*) FROM certificaciones").fetchone()[0] == 0
+    assert con.execute("SELECT count(*) FROM obra_actas").fetchone()[0] == 0
+    con.close()
+
+
+def test_pantallas_de_acta_y_certificaciones(tmp_path, copia_demo, entrar):
+    from cerengest.plantillas_ejemplo import crear_si_faltan
+    from cerengest.web import crear_app
+
+    con, rec = copia_demo(tmp_path / "e")
+    carpeta = tmp_path / "1_ACTIVIDAD"
+    carpeta.mkdir()
+    plantillas = tmp_path / "plantillas"
+    crear_si_faltan(plantillas)
+    c = entrar(crear_app(con, rec, carpeta_documentos=carpeta, carpeta_plantillas=plantillas))
+    e = con.execute("SELECT id FROM expedientes WHERE estado = 'encargo' LIMIT 1").fetchone()[0]
+    obra.guardar_datos(con, e, importe_contrata_cent=10000000, control_economico=True)
+    id_v = obra.anotar(con, e, clase="visita", texto="Visita de prueba", fecha="2026-09-10")
+    html = c.get(f"/encargos/{e}/diario", headers=H).get_data(as_text=True)
+    assert "Certificaciones" in html and "Acta de esta visita" in html
+    t = _token(html)
+    c.post(f"/encargos/{e}/certificaciones", data={"_token": t, "fecha": "2026-10-01", "importe": "1.500,00"},
+           headers=H)
+    assert obra.certificaciones(con, e)["acumulado_cent"] == 150000
+    html = c.get(f"/encargos/entrada/{id_v}/acta", headers=H).get_data(as_text=True)
+    assert "Texto del acta" in html and "Proponer redacción con Claude" not in html     # sin Claude configurado
+    c.post(f"/encargos/entrada/{id_v}/acta", data={"_token": t, "accion": "generar", "cuerpo": "Todo bien."},
+           headers=H)
+    (a,) = obra.actas(con, e)
+    r = c.get(f"/encargos/acta/{a['id']}", headers=H)
+    assert r.status_code == 200 and r.headers["Content-Security-Policy"] == "sandbox"

@@ -341,8 +341,51 @@ def crear_autopromocion(destino: Path, logo: Path | None = None) -> None:
     doc.save(destino)
 
 
+def crear_acta_visita(destino: Path, logo: Path | None = None) -> None:
+    """P9: acta de visita de obra (modelo propio de CerenGEST, con el estilo del estudio)."""
+    doc = _documento(logo)
+    _p(doc, "ACTA DE VISITA DE OBRA\t\t\t\t{{ acta.fecha }}", negrita=True, justificado=False, antes=6)
+    _apartado(doc, "OBRA:")
+    _p(doc, "{{ expediente.codigo }} · {{ expediente.titulo }}")
+    _p(doc, "{{ emplazamiento.direccion }}{% if emplazamiento.municipio %}, {{ emplazamiento.municipio }}{% endif %}"
+            "{% if emplazamiento.provincia %} ({{ emplazamiento.provincia }}){% endif %}")
+    _p(doc, "{%p if promotor.nombre %}")
+    _p(doc, "Promotor: {{ promotor.nombre }}")
+    _p(doc, "{%p endif %}")
+    _p(doc, "{%p if acta.contratista %}")
+    _p(doc, "Contratista: {{ acta.contratista }}")
+    _p(doc, "{%p endif %}")
+    _apartado(doc, "ASISTENTES:")
+    _p(doc, "{{ acta.asistentes or '—' }}")
+    _apartado(doc, "ESTADO DE LA OBRA Y LO TRATADO:")
+    _p(doc, "{%p for parrafo in acta.parrafos %}")
+    _p(doc, "{{ parrafo }}")
+    _p(doc, "{%p endfor %}")
+    _p(doc, "{%p if acta.ordenes %}")
+    _apartado(doc, "ÓRDENES DADAS:")
+    _p(doc, "{%p for o in acta.ordenes %}")
+    doc.add_paragraph("{{ o }}", style="List Bullet")
+    _p(doc, "{%p endfor %}")
+    _p(doc, "{%p endif %}")
+    _p(doc, "{%p if acta.fotos %}")
+    _apartado(doc, "FOTOGRAFÍAS:")
+    _p(doc, "{%p for f in acta.fotos %}")
+    _p(doc, "{{ f }}", justificado=False)
+    _p(doc, "{%p endfor %}")
+    _p(doc, "{%p endif %}")
+    _p(doc, "{%p if acta.proxima_visita %}")
+    _p(doc, "Próxima visita prevista: {{ acta.proxima_visita }}.", antes=6)
+    _p(doc, "{%p endif %}")
+    lugar = _p(doc, "En {{ estudio.municipio }}, a {{ acta.fecha }}", justificado=False, antes=18)
+    lugar.paragraph_format.keep_with_next = True
+    firma = _p(doc, "\n\nLa dirección facultativa\n{{ director_obra.nombre or estudio.nombre }}", justificado=False)
+    firma.paragraph_format.keep_together = True
+    doc.save(destino)
+
+
 PLANTILLAS = (("presupuesto.docx", crear_presupuesto), ("hoja_encargo.docx", crear_hoja_encargo),
-              ("proforma.docx", crear_proforma), ("autopromocion.docx", crear_autopromocion))
+              ("proforma.docx", crear_proforma), ("autopromocion.docx", crear_autopromocion),
+              ("acta_visita.docx", crear_acta_visita))
 
 
 def crear_si_faltan(carpeta: Path | str) -> list[Path]:

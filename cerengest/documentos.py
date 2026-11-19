@@ -283,6 +283,7 @@ def generar(con, plantilla: Path | str, id_expediente: str, carpeta_salida: Path
 
 PLANTILLA_PROFORMA = "proforma.docx"
 PLANTILLA_AUTOPROMOCION = "autopromocion.docx"
+PLANTILLA_ACTA = "acta_visita.docx"            # P9: se usa desde el diario de obra
 
 
 def plantillas_disponibles(carpeta: Path | str) -> list[Path]:
@@ -291,7 +292,7 @@ def plantillas_disponibles(carpeta: Path | str) -> list[Path]:
     if not carpeta.exists():
         return []
     return sorted(p for p in carpeta.glob("*.docx") if not p.name.startswith("~$")
-                  and p.name not in (PLANTILLA_PROFORMA, PLANTILLA_AUTOPROMOCION))
+                  and p.name not in (PLANTILLA_PROFORMA, PLANTILLA_AUTOPROMOCION, PLANTILLA_ACTA))
 
 
 EXTENSIONES_ADJUNTO = {".pdf", ".docx", ".doc", ".odt"}

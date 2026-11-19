@@ -191,3 +191,210 @@ def obras(con, filtro: str = "", params=()):
             WHERE (o.expediente_id IS NOT NULL OR EXISTS (SELECT 1 FROM obra_diario d WHERE d.expediente_id = e.id))
               {filtro}
             ORDER BY o.estado = 'terminada', e.codigo DESC""", list(params)).fetchall()
+
+
+# --- Acta de visita (tarea 5) -------------------------------------------------------------------------------------------
+
+INSTRUCCIONES_ACTA = (
+    "Eres el arquitecto director de una obra en España. Con las notas de la visita que siguen, redacta el cuerpo del "
+    "acta de visita: estado de la obra y lo tratado, en párrafos breves, en español, en tono profesional y sin "
+    "inventar nada que no esté en las notas (si falta un dato, no lo supongas). No pongas encabezado, fecha, "
+    "asistentes, firma ni lista de órdenes: eso ya va en el acta. Devuelve solo el texto.")
+
+
+def _entrada_visita(con, id_entrada: str):
+    d = con.execute("SELECT * FROM obra_diario WHERE id = ?", (id_entrada,)).fetchone()
+    if d is None:
+        raise DatoInvalido("No existe esa entrada del diario.")
+    if d["clase"] not in ("visita", "reunion"):
+        raise DatoInvalido("El acta se hace desde una visita (o una reunión) del diario.")
+    return d
+
+
+def acta(con, id_entrada: str):
+    return con.execute("SELECT * FROM obra_actas WHERE entrada_id = ? ORDER BY creado DESC LIMIT 1",
+                       (id_entrada,)).fetchone()
+
+
+def guardar_borrador(con, id_entrada: str, cuerpo: str) -> str:
+    d = _entrada_visita(con, id_entrada)
+    cuerpo = (cuerpo or "").strip()
+    if not cuerpo:
+        raise DatoInvalido("El acta necesita un texto.", campo="cuerpo")
+    previa = acta(con, id_entrada)
+    with transaccion(con):
+        if previa and not previa["archivo"]:
+            con.execute("UPDATE obra_actas SET cuerpo = ?, modificado = ? WHERE id = ?", (cuerpo, ahora(), previa["id"]))
+            return previa["id"]
+        id_a = nuevo_id()
+        con.execute("INSERT INTO obra_actas (id, expediente_id, entrada_id, cuerpo, usuario_id, creado, modificado)"
+                    " VALUES (?,?,?,?,?,?,?)", (id_a, d["expediente_id"], id_entrada, cuerpo, usuario_actual.get(),
+                                                ahora(), ahora()))
+        return id_a
+
+
+def _ordenes_del_dia(con, d) -> list[str]:
+    return [o["texto"] for o in con.execute("SELECT texto FROM obra_diario WHERE expediente_id = ? AND fecha = ?"
+                                            " AND clase = 'orden' ORDER BY creado", (d["expediente_id"], d["fecha"]))]
+
+
+def texto_para_claude(con, id_entrada: str) -> str:
+    """Lo único que sale hacia Claude: las notas de la visita, los asistentes y las órdenes de ese día."""
+    d = _entrada_visita(con, id_entrada)
+    ordenes = _ordenes_del_dia(con, d)
+    partes = [f"Notas de la visita:\n{d['texto']}"]
+    if d["asistentes"]:
+        partes.append(f"Asistentes: {d['asistentes']}")
+    if ordenes:
+        partes.append("Órdenes dadas ese día:\n" + "\n".join(f"- {o}" for o in ordenes))
+    return "\n\n".join(partes)
+
+
+def proponer_acta(con, id_entrada: str) -> str:
+    """Pide a Claude la redacción (a petición, con el aviso en la pantalla y el tope del lector) y la deja como
+    borrador para revisar."""
+    from . import lector_claude
+
+    propuesta = lector_claude.redactar(con, INSTRUCCIONES_ACTA, texto_para_claude(con, id_entrada), id_entrada)
+    if not propuesta:
+        raise DatoInvalido("Claude no ha devuelto ningún texto.")
+    guardar_borrador(con, id_entrada, propuesta)
+    return propuesta
+
+
+def generar_acta(con, id_entrada: str, carpeta_plantillas, carpeta_expedientes, *, cuerpo: str | None = None,
+                 fotos=(), pdf: bool = True, hoy: date | None = None) -> list[Path]:
+    """Word (y PDF con Word) del acta en `<obra>/Actas/`. Las fotos elegidas van dentro del acta."""
+    from docx.shared import Mm
+    from docxtpl import DocxTemplate, InlineImage
+    from jinja2 import ChainableUndefined, Environment
+
+    from . import documentos as docs
+
+    d = _entrada_visita(con, id_entrada)
+    if not (carpeta_plantillas and carpeta_expedientes):
+        raise DatoInvalido("Faltan la carpeta de plantillas o la de expedientes en este equipo.")
+    plantilla = Path(carpeta_plantillas) / docs.PLANTILLA_ACTA
+    if not plantilla.exists():
+        raise DatoInvalido(f"No está la plantilla {docs.PLANTILLA_ACTA} en la carpeta de plantillas.")
+    if cuerpo is not None and cuerpo.strip():
+        guardar_borrador(con, id_entrada, cuerpo)
+    borrador = acta(con, id_entrada)
+    texto = (borrador["cuerpo"] if borrador and not borrador["archivo"] else "") or d["texto"]
+    id_e = d["expediente_id"]
+    datos_obra = datos(con, id_e)
+    tpl = DocxTemplate(str(plantilla))
+    imagenes = []
+    for id_adj in fotos:
+        a = con.execute("SELECT 1 FROM obra_adjuntos WHERE id = ? AND entrada_id = ? AND clase = 'foto'",
+                        (id_adj, id_entrada)).fetchone()
+        if a is None:
+            raise DatoInvalido("Esa foto no es de esta visita.")
+        ruta = ruta_adjunto(con, id_adj, carpeta_expedientes)
+        if ruta.suffix.lower() in (".jpg", ".jpeg", ".png") and ruta.is_file():
+            imagenes.append(InlineImage(tpl, str(ruta), width=Mm(80)))
+    contexto = docs.datos(con, id_e, hoy=hoy)
+    contexto["acta"] = {"fecha": docs.fecha_larga(date.fromisoformat(d["fecha"])), "asistentes": d["asistentes"] or "",
+                        "parrafos": [p.strip() for p in texto.split("\n") if p.strip()],
+                        "ordenes": _ordenes_del_dia(con, d), "fotos": imagenes,
+                        "contratista": (datos_obra["contratista"] or "") if datos_obra else "",
+                        "proxima_visita": docs.fecha_larga(date.fromisoformat(d["proxima_visita"]))
+                        if d["proxima_visita"] else ""}
+    try:
+        tpl.render(contexto, jinja_env=Environment(undefined=ChainableUndefined, autoescape=True))
+    except Exception as exc:
+        raise DatoInvalido(f"La plantilla {docs.PLANTILLA_ACTA} tiene un hueco mal escrito: {exc}") from exc
+    obra_dir = rutas.dentro_de(archivo.carpeta_de(con, id_e, carpeta_expedientes), carpeta_obra(con, id_e))
+    carpeta = obra_dir / "Actas"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    codigo = archivo.nombre_seguro(con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_e,)).fetchone()[0])
+    base, n = f"{d['fecha'].replace('-', '')}_{codigo}_acta", 1
+    while (carpeta / f"{base}.docx").exists():
+        n += 1
+        base = f"{d['fecha'].replace('-', '')}_{codigo}_acta_{n}"
+    docx = carpeta / f"{base}.docx"
+    tpl.save(str(docx))
+    archivos = [docx]
+    if pdf:
+        archivos.append(docs.a_pdf(docx))
+    rel = docx.relative_to(obra_dir).as_posix()
+    with transaccion(con):
+        if borrador and not borrador["archivo"]:
+            con.execute("UPDATE obra_actas SET cuerpo = ?, archivo = ?, pdf = ?, modificado = ? WHERE id = ?",
+                        (texto, rel, int(pdf), ahora(), borrador["id"]))
+        else:
+            con.execute("INSERT INTO obra_actas (id, expediente_id, entrada_id, cuerpo, archivo, pdf, usuario_id,"
+                        " creado, modificado) VALUES (?,?,?,?,?,?,?,?,?)",
+                        (nuevo_id(), id_e, id_entrada, texto, rel, int(pdf), usuario_actual.get(), ahora(), ahora()))
+    return archivos
+
+
+def actas(con, id_expediente: str):
+    return con.execute("SELECT a.*, d.fecha FROM obra_actas a JOIN obra_diario d ON d.id = a.entrada_id"
+                       " WHERE a.expediente_id = ? AND a.archivo IS NOT NULL ORDER BY d.fecha DESC, a.creado DESC",
+                       (id_expediente,)).fetchall()
+
+
+def ruta_acta(con, id_acta: str, carpeta_expedientes, pdf: bool = False) -> Path:
+    a = con.execute("SELECT * FROM obra_actas WHERE id = ? AND archivo IS NOT NULL", (id_acta,)).fetchone()
+    if a is None:
+        raise DatoInvalido("No existe esa acta.")
+    base = rutas.dentro_de(archivo.carpeta_de(con, a["expediente_id"], carpeta_expedientes),
+                           carpeta_obra(con, a["expediente_id"]))
+    ruta = rutas.dentro_de(base, a["archivo"])
+    return ruta.with_suffix(".pdf") if pdf else ruta
+
+
+# --- Certificaciones (tarea 6; solo con «control económico») ----------------------------------------------------------
+
+def anadir_certificacion(con, id_expediente: str, fecha: str, importe_cent: int | None, nota: str | None = None) -> str:
+    o = datos(con, id_expediente)
+    if o is None or not o["control_economico"]:
+        raise DatoInvalido("Esta obra no lleva control económico: márcalo en los datos de la obra.")
+    fecha = _fecha(fecha, "fecha", obligatoria=True)
+    if importe_cent is None or importe_cent <= 0:
+        raise DatoInvalido("El importe de la certificación es mayor que cero.", campo="importe")
+    id_c = nuevo_id()
+    with transaccion(con):
+        numero = con.execute("SELECT COALESCE(MAX(numero), 0) + 1 FROM certificaciones WHERE expediente_id = ?",
+                             (id_expediente,)).fetchone()[0]
+        con.execute("INSERT INTO certificaciones (id, expediente_id, numero, fecha, importe_cent, nota, anulada, creado)"
+                    " VALUES (?,?,?,?,?,?,0,?)", (id_c, id_expediente, numero, fecha, importe_cent,
+                                                  (nota or "").strip() or None, ahora()))
+    return id_c
+
+
+def anular_certificacion(con, id_certificacion: str) -> None:
+    if not con.execute("SELECT 1 FROM certificaciones WHERE id = ?", (id_certificacion,)).fetchone():
+        raise DatoInvalido("No existe esa certificación.")
+    with transaccion(con):
+        con.execute("UPDATE certificaciones SET anulada = 1 WHERE id = ?", (id_certificacion,))
+
+
+def _euros(cent: int) -> str:
+    entero, dec = divmod(abs(int(cent)), 100)
+    return ("-" if cent < 0 else "") + f"{entero:,}".replace(",", ".") + f",{dec:02d} €"
+
+
+def certificaciones(con, id_expediente: str, hoy: date | None = None) -> dict:
+    """Lista con el acumulado, el % ejecutado frente a la contrata y los avisos de importe y de plazo."""
+    from decimal import ROUND_HALF_UP, Decimal
+
+    o = datos(con, id_expediente)
+    filas, acumulado = [], 0
+    for c in con.execute("SELECT * FROM certificaciones WHERE expediente_id = ? AND anulada = 0"
+                         " ORDER BY numero", (id_expediente,)):
+        acumulado += c["importe_cent"]
+        filas.append({**dict(c), "acumulado_cent": acumulado})
+    contrata = o["importe_contrata_cent"] if o else None
+    pct = (Decimal(acumulado * 100) / Decimal(contrata)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP) \
+        if contrata else None
+    avisos = []
+    if contrata and acumulado > contrata:
+        avisos.append(f"Lo certificado supera el importe de contrata en {_euros(acumulado - contrata)}.")
+    hoy = hoy or date.today()
+    if o and o["fecha_fin_prevista"] and o["estado"] != "terminada" and o["fecha_fin_prevista"] < hoy.isoformat():
+        avisos.append("La obra pasa del plazo: el fin previsto era el "
+                      f"{date.fromisoformat(o['fecha_fin_prevista']):%d/%m/%Y}.")
+    return {"filas": filas, "acumulado_cent": acumulado, "contrata_cent": contrata, "pct": pct, "avisos": avisos,
+            "activo": bool(o and o["control_economico"])}
