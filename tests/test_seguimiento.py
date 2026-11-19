@@ -100,7 +100,7 @@ def web(tmp_path, copia_demo, entrar):
 
 def test_pantallas_de_pasos(web):
     c, con = web
-    e = con.execute("SELECT id, codigo FROM expedientes WHERE estado = 'encargo' LIMIT 1").fetchone()
+    e = con.execute("SELECT id, codigo FROM expedientes WHERE estado = 'encargo' AND codigo <> 'E26_001' ORDER BY codigo LIMIT 1").fetchone()
     html = c.get(f"/expedientes/{e['id']}?bloque=seguimiento", headers=H).get_data(as_text=True)
     assert "Pasos (" in html
     c.post(f"/encargos/{e['id']}/pasos", data={"_token": _token(html), "accion": "copiar"}, headers=H)
@@ -186,7 +186,7 @@ def test_migracion_m58(tmp_path, monkeypatch):
 
 def test_pantallas_de_plazos_y_tramites(web):
     c, con = web
-    e = con.execute("SELECT id, codigo FROM expedientes WHERE estado = 'encargo' LIMIT 1").fetchone()
+    e = con.execute("SELECT id, codigo FROM expedientes WHERE estado = 'encargo' AND codigo <> 'E26_001' ORDER BY codigo LIMIT 1").fetchone()
     html = c.get(f"/expedientes/{e['id']}?bloque=seguimiento", headers=H).get_data(as_text=True)
     t = _token(html)
     c.post(f"/encargos/{e['id']}/plazos", data={"_token": t, "clase": "visado", "descripcion": "Visar el proyecto",
@@ -302,9 +302,9 @@ def test_pantallas_de_hitos_y_rc(web):
     c.post(f"/encargos/{e}/rc", data={"_token": t, "anio": "2026", "accion": "proponer"}, headers=H)
     html = c.get("/encargos/rc?anio=2026", headers=H).get_data(as_text=True)
     assert "Obras para el seguro" in html or "seguro de responsabilidad" in html
-    (r,) = seg.obras_rc(con, 2026)
+    (r,) = [x for x in seg.obras_rc(con, 2026) if x["expediente_id"] == e]
     c.post(f"/encargos/{e}/rc", data={"_token": t, "anio": "2026", "id_rc": r["id"], "pem": "100.000,00",
                                       "coautoria_pct": "100"}, headers=H)
-    assert seg.obras_rc(con, 2026)[0]["pem_cent"] == 10000000
+    assert [x for x in seg.obras_rc(con, 2026) if x["expediente_id"] == e][0]["pem_cent"] == 10000000
     r2 = c.get("/encargos/rc/excel?anio=2026", headers=H)
     assert r2.status_code == 200 and r2.data[:2] == b"PK"

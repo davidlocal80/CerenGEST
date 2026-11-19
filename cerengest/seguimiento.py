@@ -148,10 +148,20 @@ def proximo_paso(con, id_expediente: str):
 
 def resumen(con, id_expediente: str, hoy: date | None = None) -> dict:
     """Próxima acción del encargo. `orden` pone arriba lo que tiene algo vencido."""
-    hoy = hoy or date.today()
+    hoy_iso = (hoy or date.today()).isoformat()
     todos = pasos(con, id_expediente)
+    plazo = con.execute("SELECT * FROM plazos WHERE expediente_id = ? AND estado = 'pendiente' ORDER BY fecha LIMIT 1",
+                        (id_expediente,)).fetchone()
+    tramite = con.execute("SELECT * FROM tramites WHERE expediente_id = ? AND estado IN ('preparando', 'presentado',"
+                          " 'requerimiento') AND proxima_revision IS NOT NULL ORDER BY proxima_revision LIMIT 1",
+                          (id_expediente,)).fetchone()
+    visita = con.execute("SELECT fecha, proxima_visita FROM obra_diario WHERE expediente_id = ? AND clase = 'visita'"
+                         " ORDER BY fecha DESC, creado DESC LIMIT 1", (id_expediente,)).fetchone()
+    vencido = bool(plazo and plazo["fecha"] < hoy_iso or tramite and tramite["proxima_revision"] < hoy_iso
+                   or visita and visita["proxima_visita"] and visita["proxima_visita"] < hoy_iso)
     return {"proximo_paso": proximo_paso(con, id_expediente), "hechos": sum(1 for p in todos if p["hecho"]),
-            "total": len(todos), "orden": 1}
+            "total": len(todos), "plazo": plazo, "tramite": tramite, "visita": visita, "vencido": vencido,
+            "orden": 0 if vencido else 1}
 
 
 # --- Plazos ----------------------------------------------------------------------------------------------------------

@@ -129,7 +129,7 @@ def test_pantallas(tmp_path, copia_demo, entrar):
     carpeta = tmp_path / "1_ACTIVIDAD"
     carpeta.mkdir()
     c = entrar(crear_app(con, rec, carpeta_documentos=carpeta))
-    e = con.execute("SELECT id, codigo FROM expedientes WHERE estado = 'encargo' LIMIT 1").fetchone()
+    e = con.execute("SELECT id, codigo FROM expedientes WHERE estado = 'encargo' AND codigo <> 'E26_001' ORDER BY codigo LIMIT 1").fetchone()
     html = c.get(f"/encargos/{e['id']}/diario", headers=H).get_data(as_text=True)
     assert "Datos de la obra" in html and "Nada anotado" in html
     t = _token(html)
@@ -256,7 +256,7 @@ def test_pantallas_de_acta_y_certificaciones(tmp_path, copia_demo, entrar):
     plantillas = tmp_path / "plantillas"
     crear_si_faltan(plantillas)
     c = entrar(crear_app(con, rec, carpeta_documentos=carpeta, carpeta_plantillas=plantillas))
-    e = con.execute("SELECT id FROM expedientes WHERE estado = 'encargo' LIMIT 1").fetchone()[0]
+    e = con.execute("SELECT id FROM expedientes WHERE estado = 'encargo' AND codigo <> 'E26_001' ORDER BY codigo LIMIT 1").fetchone()[0]
     obra.guardar_datos(con, e, importe_contrata_cent=10000000, control_economico=True)
     id_v = obra.anotar(con, e, clase="visita", texto="Visita de prueba", fecha="2026-09-10")
     html = c.get(f"/encargos/{e}/diario", headers=H).get_data(as_text=True)

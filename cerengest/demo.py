@@ -14,8 +14,10 @@ from .contabilidad import Linea
 ID_DEMO = "demo"
 
 
-def crear_demo(carpeta: Path | str):
-    """Crea la entidad «demo» con datos de ejemplo. Devuelve (conexión, clave de recuperación)."""
+def crear_demo(carpeta: Path | str, carpeta_expedientes: Path | str | None = None):
+    """Crea la entidad «demo» con datos de ejemplo. Devuelve (conexión, clave de recuperación).
+
+    Con `carpeta_expedientes`, el diario de obra de la demo lleva también fotos (P9)."""
     con, recuperacion = entidad.crear_entidad(carpeta, ID_DEMO, "Estudio de demostración C.B.", "comunidad_bienes")
 
     c1 = ter.crear_tercero(con, codigo="C_001", nombre="María López García", nif="12345678Z",
@@ -69,6 +71,7 @@ def crear_demo(carpeta: Path | str):
     completar_demo_planificacion(con)
     completar_demo_superficies(con)
     completar_demo_agenda(con)
+    completar_demo_seguimiento(con, carpeta_expedientes)
 
     # Contabilidad con operaciones guiadas (como la haría alguien sin formación contable)
     from . import operaciones as op
@@ -321,3 +324,69 @@ def completar_demo_superficies(con) -> None:
         if fila:
             sup.guardar_filas(con, fila[0], [sup.Fila(t, c, "obra_nueva", D(m2.replace(",", ".")), concepto=n)
                                              for t, c, m2, n in filas])
+
+
+def completar_demo_seguimiento(con, carpeta_expedientes: Path | str | None = None) -> None:
+    """P9: pasos de los encargos y un expediente de dirección de obra (E26_001) con plazos, un trámite, cinco
+    entradas del diario (con fotos si hay carpeta de expedientes), dos certificaciones, un hito ligado a un paso y
+    su fila para el seguro de RC."""
+    from datetime import date, timedelta
+
+    from . import obra
+    from . import seguimiento as seg
+
+    for (id_e,) in con.execute("SELECT id FROM expedientes WHERE estado = 'encargo'").fetchall():
+        seg.copiar_pasos(con, id_e)
+    fila = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()
+    if fila is None:
+        return
+    e = fila[0]
+    hoy = date.today()
+    dia = lambda n: (hoy + timedelta(days=n)).isoformat()           # noqa: E731
+    pasos = seg.pasos(con, e)
+    for p in pasos[:9]:
+        seg.marcar_paso(con, p["id"], True, dia(-120 + 10 * pasos.index(p)))
+    seg.crear_plazo(con, e, "caducidad", "Caducidad de la licencia: empezar las obras", dia(20), 15)
+    seg.crear_plazo(con, e, "requerimiento", "Aportar el certificado de eficiencia energética del proyecto",
+                    dia(-3), 5, "Lo pide el Ayuntamiento antes de la primera ocupación")
+    seg.crear_tramite(con, e, "Ayuntamiento de Ogíjares", "Licencia de obra mayor", estado="resuelto",
+                      fecha_presentacion=dia(-90), numero_registro="2026/00123")
+    seg.crear_tramite(con, e, "Compañía eléctrica", "Suministro provisional de obra", estado="presentado",
+                      fecha_presentacion=dia(-20), proxima_revision=dia(5))
+    obra.guardar_datos(con, e, fecha_inicio=dia(-30), fecha_fin_prevista=dia(300), contratista="Construcciones Ejemplo SL",
+                       importe_contrata_cent=24500000, control_economico=True)
+    foto = None
+    if carpeta_expedientes:
+        try:
+            import io
+
+            from PIL import Image
+
+            b = io.BytesIO()
+            Image.new("RGB", (320, 240), (150, 140, 120)).save(b, "JPEG")
+            foto = b.getvalue()
+        except ImportError:
+            foto = None
+    entradas = [
+        ("visita", -28, "Replanteo de la vivienda con el constructor. Se comprueban alineaciones y cotas.",
+         "Jefe de obra, promotora", dia(-21)),
+        ("orden", -28, "Ejecutar la cimentación según el plano E-01, con hormigón HA-25.", None, None),
+        ("visita", -21, "Cimentación terminada. Se revisan las armaduras de las zapatas antes de hormigonar.",
+         "Jefe de obra", dia(-7)),
+        ("asistencia", -14, "Asistencia a la recepción del hormigón de la cimentación.", None, None),
+        ("visita", -7, "Estructura de planta baja en curso. Sin incidencias.", "Jefe de obra, aparejadora", dia(7)),
+    ]
+    for clase, n, texto, asistentes, proxima in entradas:
+        adjuntos = [(f"foto_{clase}.jpg", foto)] if foto and clase == "visita" else []
+        obra.anotar(con, e, clase=clase, texto=texto, fecha=dia(n), asistentes=asistentes, proxima_visita=proxima,
+                    adjuntos=adjuntos, carpeta_expedientes=carpeta_expedientes if adjuntos else None)
+    ultima = obra.diario(con, e, "visita")[0]
+    obra.guardar_borrador(con, ultima["id"], "La estructura de planta baja avanza según lo previsto.")
+    obra.anadir_certificacion(con, e, dia(-15), 3675000, "Movimiento de tierras y cimentación")
+    obra.anadir_certificacion(con, e, dia(-1), 4900000, "Estructura de planta baja")
+    hito = con.execute("SELECT id FROM hitos_facturacion WHERE expediente_id = ? AND estado = 'pendiente'"
+                       " ORDER BY orden LIMIT 1", (e,)).fetchone()
+    pendiente = seg.proximo_paso(con, e)
+    if hito and pendiente:
+        seg.ligar_hito(con, hito[0], pendiente["id"])
+    seg.guardar_rc(con, e, seg.propuesta_rc(con, e, hoy.year))

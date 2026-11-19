@@ -261,3 +261,4 @@ pre.texto-correo { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 3
 /* P9: diario de obra */
 .texto-largo { white-space: pre-wrap; overflow-wrap: anywhere; }
 img.miniatura { max-height: 110px; max-width: 160px; border-radius: var(--radio); margin: 2px; vertical-align: top; }
+tr.fila-vencida td:first-child { border-left: 4px solid var(--error); }

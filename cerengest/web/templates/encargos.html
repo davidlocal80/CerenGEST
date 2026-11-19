@@ -2,14 +2,22 @@
 {% block titulo %}Control de encargos{% endblock %}
 {% block contenido %}
 <h1>Control de encargos</h1>
-<p class="sub">Los expedientes en encargo con su próxima acción. Arriba, lo que tiene algo vencido.</p>
+<p class="sub">Los expedientes en encargo con su próxima acción: paso pendiente, plazo más cercano, trámite por revisar y
+  última visita de obra. Arriba, los que tienen algo vencido.</p>
 <div class="tabla"><table>
-  <tr><th>Expediente</th><th>Próximo paso</th><th class="num">Pasos</th></tr>
+  <tr><th>Expediente</th><th>Próximo paso</th><th>Plazo</th><th>Trámite</th><th>Visita de obra</th></tr>
   {% for x in encargos %}
-  <tr><td><a href="{{ url_for('expediente', id_expediente=x.e.id, bloque='seguimiento') }}">{{ x.e.codigo }}</a>
+  <tr class="{{ 'fila-vencida' if x.vencido }}">
+    <td><a href="{{ url_for('expediente', id_expediente=x.e.id, bloque='seguimiento') }}">{{ x.e.codigo }}</a>
       {{ x.e.titulo }}<br><span class="sub">{{ x.e.cliente or '' }}</span></td>
-    <td>{{ x.proximo_paso.texto if x.proximo_paso else '—' }}</td>
-    <td class="num">{{ x.hechos }}/{{ x.total }}</td></tr>
-  {% else %}<tr><td colspan="3" class="sub">No hay expedientes en encargo.</td></tr>{% endfor %}
+    <td>{{ x.proximo_paso.texto if x.proximo_paso else '—' }}<br><span class="sub">{{ x.hechos }} de {{ x.total }} hechos</span></td>
+    <td>{% if x.plazo %}{{ x.plazo.fecha | fecha }}{% if x.plazo.fecha < hoy %} <strong class="error">vencido</strong>{% endif %}
+      <br><span class="sub">{{ CLASES_PLAZO[x.plazo.clase] }}: {{ x.plazo.descripcion }}</span>{% else %}—{% endif %}</td>
+    <td>{% if x.tramite %}Revisar el {{ x.tramite.proxima_revision | fecha }}{% if x.tramite.proxima_revision < hoy %} <strong class="error">vencida</strong>{% endif %}
+      <br><span class="sub">{{ x.tramite.organismo }}: {{ x.tramite.asunto }}</span>{% else %}—{% endif %}</td>
+    <td>{% if x.visita %}Última: {{ x.visita.fecha | fecha }}
+      {% if x.visita.proxima_visita %}<br><span class="sub">Próxima: {{ x.visita.proxima_visita | fecha }}</span>{% if x.visita.proxima_visita < hoy %} <strong class="error">pasada</strong>{% endif %}{% endif %}
+      {% else %}—{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5" class="sub">No hay expedientes en encargo.</td></tr>{% endfor %}
 </table></div>
 {% endblock %}

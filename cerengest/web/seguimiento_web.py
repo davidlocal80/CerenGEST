@@ -109,7 +109,7 @@ def registrar(app, con, ejecutar, volver):
                 WHERE e.estado = 'encargo'{filtro} ORDER BY e.codigo DESC""", params).fetchall()
         encargos = [{"e": f, **seguimiento.resumen(con, f["id"])} for f in filas]
         encargos.sort(key=lambda x: (x["orden"], x["e"]["codigo"]))
-        return render_template("encargos.html", encargos=encargos)
+        return render_template("encargos.html", encargos=encargos, hoy=date.today().isoformat())
 
 
 def registrar_hitos_y_rc(app, con, ejecutar, volver):

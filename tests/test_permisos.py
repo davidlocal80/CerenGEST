@@ -345,3 +345,26 @@ def test_cada_perfil_en_un_post_de_cada_modulo(cuatro, entrar, perfil, usuario):
     # administrar copias y exportar: solo socios
     r = c.post("/copias/ahora", data={"_token": t})
     assert (r.status_code == 403) == (perfil != "socio")
+
+
+def test_colaborador_en_el_seguimiento_de_su_encargo(colaborador, entrar):
+    """P9 (criterio de aceptación): el colaborador con E26_001 asignado escribe en su diario y ve pasos y plazos; no ve
+    honorarios, clientes, contabilidad ni otros expedientes."""
+    from cerengest import obra
+
+    app, con = colaborador[0], colaborador[1]
+    e1 = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
+    e2 = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_002'").fetchone()[0]
+    c = como(app, entrar, "colab")
+    t = _token(c, f"/encargos/{e1}/diario")
+    r = c.post(f"/encargos/{e1}/diario", data={"_token": t, "clase": "visita", "texto": "Visita del colaborador"})
+    assert r.status_code == 302 and obra.diario(con, e1)[0]["texto"] == "Visita del colaborador"
+    html = c.get(f"/expedientes/{e1}?bloque=seguimiento").get_data(as_text=True)
+    assert "Pasos (" in html and "Plazos (" in html and "Facturar al hacer un paso" not in html
+    html = c.get("/encargos").get_data(as_text=True)
+    assert "E26_001" in html and "E26_002" not in html
+    assert c.get(f"/encargos/{e2}/diario").status_code in (403, 404)
+    assert c.post(f"/encargos/{e2}/diario", data={"_token": t, "clase": "nota", "texto": "x"}).status_code in (403, 404)
+    for ruta in ("/contabilidad", "/terceros", "/presupuestos"):
+        assert c.get(ruta).status_code in (302, 403), ruta
+    assert "Presupuestos y facturación" not in c.get(f"/expedientes/{e1}").get_data(as_text=True)
