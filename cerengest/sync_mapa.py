@@ -55,7 +55,7 @@ MAPA: dict[str, Sitio] = {
     "tecnicos": Sitio("configuracion"), "festivos": Sitio("configuracion"), "ausencias": Sitio("configuracion"),
     "personas_coste": Sitio("configuracion"), "procedencias": Sitio("configuracion"),
     "actividades_estudio": Sitio("configuracion"), "tipologias_edificio": Sitio("configuracion"),
-    "pem_modulos": Sitio("configuracion"),
+    "pem_modulos": Sitio("configuracion"), "estructuras_carpeta": Sitio("configuracion"),
     # clientes y proveedores
     "terceros": Sitio("clientes"), "comprobaciones_vies": Sitio("clientes"),
     # expedientes (por expediente)

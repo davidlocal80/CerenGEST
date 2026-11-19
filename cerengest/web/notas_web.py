@@ -7,7 +7,7 @@ from pathlib import Path
 
 from flask import abort, request, send_file
 
-from .. import notas, rutas
+from .. import archivo, notas, rutas
 from ..terceros import DatoInvalido
 
 
@@ -17,10 +17,9 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None):
     def carpeta_de(id_expediente):
         if not carpeta_documentos:
             return None
-        fila = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_expediente,)).fetchone()
-        if fila is None:
+        if not con.execute("SELECT 1 FROM expedientes WHERE id = ?", (id_expediente,)).fetchone():
             abort(404)
-        return rutas.dentro_de(carpeta_documentos, fila[0])
+        return archivo.carpeta_de(con, id_expediente, carpeta_documentos)
 
     def adjuntos_del_formulario():
         return [(f.filename, f.read()) for f in request.files.getlist("adjuntos") if f and f.filename]

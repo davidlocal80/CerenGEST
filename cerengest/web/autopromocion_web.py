@@ -93,9 +93,11 @@ def registrar(app, con, ejecutar, volver, carpeta_plantillas=None, carpeta_docum
         plantilla = Path(carpeta_plantillas) / docs.PLANTILLA_AUTOPROMOCION
         if not plantilla.exists():
             abort(404)
-        codigo = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (cuadro["expediente_id"],)).fetchone()[0]
+        from .. import archivo
+
         archivos, ok = ejecutar(docs.generar, con, plantilla, cuadro["expediente_id"],
-                                rutas.dentro_de(carpeta_documentos, codigo), id_autopromocion=id_cuadro,
+                                archivo.carpeta_de(con, cuadro["expediente_id"], carpeta_documentos),
+                                id_autopromocion=id_cuadro,
                                 pdf=bool(request.form.get("pdf")))
         if ok:
             flash("Generado: " + ", ".join(a.name for a in archivos), "ok")

@@ -46,7 +46,7 @@ def comprobar(con, carpeta_documentos: Path | str | None = None,
         problemas.append(f"{sin_asiento} operación(es) activa(s) sin su asiento.")
     if carpeta_documentos and Path(carpeta_documentos).is_dir():
         faltan = []
-        for d in con.execute("""SELECT d.archivo, e.codigo FROM documentos d
+        for d in con.execute("""SELECT d.archivo, COALESCE(e.carpeta, e.codigo) AS codigo FROM documentos d
                                 JOIN expedientes e ON e.id = d.expediente_id"""):
             try:
                 existe = dentro_de(carpeta_documentos, Path(d["codigo"]) / d["archivo"]).exists()

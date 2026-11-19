@@ -232,6 +232,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     app.config["CARPETA_RECIBIDOS"] = carpeta_recibidos
     app.config["CARPETA_EXPORTACIONES"] = carpeta_exportaciones
     app.config["CARPETA_PERSONAL"] = carpeta_personal
+    app.config["CARPETA_EXPEDIENTES"] = carpeta_documentos
     token = puerta.token
     estado = {"recuperacion": recuperacion_nueva}
     app.config["CON_LANZADOR"] = con_lanzador
@@ -1105,6 +1106,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import notas_web
 
     notas_web.registrar(app, con, ejecutar, volver, carpeta_documentos)
+    from . import archivo_web
+
+    archivo_web.registrar(app, con, ejecutar, volver, carpeta_documentos)
     fase2.registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
     from . import presupuestos_web
 

@@ -1844,6 +1844,25 @@ def _semillas_m52(con) -> None:
     cargar_referencia(con)
 
 
+# P8: carpeta de cada expediente (ruta relativa a la carpeta de expedientes de cada equipo) y estructura de
+# subcarpetas por categoría de encargo.
+_M53 = """
+ALTER TABLE expedientes ADD COLUMN carpeta TEXT;
+CREATE TABLE estructuras_carpeta (
+    categoria      TEXT PRIMARY KEY,           -- código de categorias_encargo
+    raiz           TEXT NOT NULL,              -- carpeta raíz de la categoría; admite {anio} y un «*»
+    subcarpetas    TEXT NOT NULL DEFAULT '',   -- una por línea, con «/» para anidar
+    carpeta_fotos  TEXT NOT NULL DEFAULT 'Fotos'
+);
+"""
+
+
+def _semillas_m53(con) -> None:
+    from .archivo import sembrar
+
+    sembrar(con)
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1898,6 +1917,7 @@ MIGRACIONES = [
     (_M50, None),
     (_M51, None),
     (_M52, _semillas_m52),
+    (_M53, _semillas_m53),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

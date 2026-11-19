@@ -30,6 +30,22 @@ Preguntar, con una propuesta concreta para cada punto:
 4. Un plano real con el cajetín para la prueba de AutoCAD.
 5. Fotos: ¿se quiere asignación automática por posición, o basta con elegir el expediente al recogerlas?
 
+### Respuestas de David (18–19/11/2026)
+
+- **Carpetas:** la carpeta de expedientes de cada equipo es `1_ACTIVIDAD` (Dropbox), con una carpeta raíz por
+  categoría (`102_EDIFICACIÓN`, `104_CERTIFICACIONES/<nnnn>_<año>_CERTIS`, `105_INFORMES`, `106_LICENCIAS`,
+  `107_ITE_IEE`, `113_URBANISMO`, `101_DOCENCIA`, `103_CONCURSOS`, `108_OTROS`). Nombre `<código>_<título>`. La
+  carpeta y sus subcarpetas (según la categoría; Edificación, las de `PBE PLANTILLA`) se crean **al aceptar el
+  presupuesto**; no hay paso por `Presupuestos/`.
+- **Versiones:** `Entregas/vNN_AAAA-MM-DD/`, sin renombrar los planos.
+- **Impresos:** todos los PDF rellenables de `impresos/` (19).
+- **Fotos:** se elige el expediente al recogerlas (sin posición).
+- **Añadido:** filtros contra spam y suplantación en los correos (remitente conocido, firma SPF/DKIM, dominios
+  parecidos, adjuntos con lista cerrada, texto plano, aviso si cambia el IBAN de un proveedor) y **chats de WhatsApp
+  exportados** desde el móvil (`.zip` o `.txt` en `Entrada/WhatsApp`): se reconoce al cliente por su teléfono, se
+  archivan en el expediente y una nueva exportación solo añade los mensajes nuevos.
+- Cajetín: sin plano real todavía.
+
 ## Tareas (alcance por defecto si David no cambia nada)
 
 1. **Carpeta del expediente con nombre y estructura.**

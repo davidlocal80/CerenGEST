@@ -83,6 +83,28 @@
   <button>Añadir</button>
 </form>
 
+<h2 id="carpetas">Carpetas de los encargos</h2>
+<p class="sub">Al aceptar un presupuesto, CerenGEST crea la carpeta del encargo dentro de la carpeta de expedientes de cada
+  equipo: <code>&lt;raíz&gt;/&lt;código&gt;_&lt;título&gt;</code>, con estas subcarpetas (una por línea; «/» para anidar).
+  En la raíz, <code>{anio}</code> es el año del encargo y <code>*</code> un número que va delante
+  (<code>*_{anio}_CERTIS</code> → la carpeta de ese año o, si no hay, el número siguiente al del año anterior).
+  Las categorías sin fila usan la de «Otros».</p>
+{% for s in ESTRUCTURAS_CARPETA() %}
+<details class="panel">
+<summary>{{ s.nombre }}: <code>{{ s.raiz or '(la de Otros)' }}</code></summary>
+<form method="post" action="{{ url_for('estudio_carpetas') }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <input type="hidden" name="categoria" value="{{ s.codigo }}">
+  <div class="fila">
+    <label>Carpeta raíz<input name="raiz" value="{{ s.raiz or '' }}" size="40"></label>
+    <label>Carpeta de las fotos de obra<input name="carpeta_fotos" value="{{ s.carpeta_fotos or 'Fotos' }}"></label>
+  </div>
+  <label>Subcarpetas<textarea name="subcarpetas" rows="8" cols="60">{{ s.subcarpetas or '' }}</textarea></label>
+  <p><button class="primario">Guardar</button></p>
+</form>
+</details>
+{% endfor %}
+
 <h2 id="procedencias">Procedencia de los encargos</h2>
 <p class="sub">El desplegable del alta y de la cabecera del expediente. Al renombrar una, los expedientes que la tenían pasan al
   nombre nuevo; una desmarcada deja de ofrecerse, pero los expedientes la conservan.</p>

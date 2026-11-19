@@ -78,6 +78,30 @@
 </details>
 {% endif %}
 
+{% set cp = CARPETA_EXPEDIENTE(e.id) if puede('expedientes', 1) else none %}
+{% if cp is not none %}
+<details class="panel">
+<summary>Carpeta: <code>{{ cp.relativa }}</code>{% if not cp.definitiva %} (provisional){% endif %}{% if not cp.existe %} · aún no existe en este equipo{% endif %}</summary>
+{% if not cp.definitiva %}
+<p class="sub">Al aceptar el presupuesto se creará la carpeta del encargo en <code>{{ cp.propuesta }}</code>, con sus
+  subcarpetas, y se moverá allí lo que haya en la provisional.</p>
+{% else %}
+<p class="sub">En este equipo: <code>{{ cp.ruta }}</code></p>
+{% endif %}
+<div class="fila">
+  {% if puede('expedientes', 2) %}
+  <form method="post" action="{{ url_for('expediente_carpeta', id_expediente=e.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <button>{% if cp.definitiva %}Añadir las subcarpetas que falten{% else %}Crear ya la carpeta del encargo{% endif %}</button></form>
+  {% endif %}
+  {% if cp.existe %}
+  <form method="post" action="{{ url_for('expediente_carpeta_abrir', id_expediente=e.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}"><button>Abrir la carpeta</button></form>
+  {% endif %}
+</div>
+</details>
+{% endif %}
+
 {% set ag = AGENDA_EXPEDIENTE(e.id) %}
 {% if ag is not none %}
 {% from "_agenda_evento.html" import evento %}

@@ -6,7 +6,7 @@ import json
 from datetime import date
 from decimal import Decimal
 
-from flask import abort, flash, redirect, render_template, request, url_for
+from flask import abort, current_app, flash, redirect, render_template, request, url_for
 
 from .. import calculadora as calc
 from .. import estimacion_alta as alta
@@ -413,8 +413,13 @@ def registrar(app, con, ejecutar, volver):
             ejecutar(pres.enviar, con, id_presupuesto, request.form.get("fecha") or None,
                      ok="Marcado como enviado. Te avisaré si pasan 15 días sin respuesta.")
         elif accion == "aceptar":
-            ejecutar(pres.aceptar, con, id_presupuesto, request.form.get("fecha") or None,
-                     ok="Aceptado: el expediente pasa a encargo y se han creado los hitos de facturación.")
+            _, ok = ejecutar(pres.aceptar, con, id_presupuesto, request.form.get("fecha") or None,
+                             ok="Aceptado: el expediente pasa a encargo y se han creado los hitos de facturación.")
+            if ok:
+                from .archivo_web import al_aceptar
+
+                id_e = con.execute("SELECT expediente_id FROM presupuestos WHERE id = ?", (id_presupuesto,)).fetchone()[0]
+                al_aceptar(con, id_e, current_app.config.get("CARPETA_EXPEDIENTES"))
         elif accion == "rechazar":
             ejecutar(pres.rechazar, con, id_presupuesto, request.form.get("fecha") or None,
                      request.form.get("motivo") or None, ok="Marcado como rechazado.")
@@ -586,9 +591,10 @@ def registrar_documentos(app, con, ejecutar, volver, carpeta_plantillas=None, ca
     from .. import documentos as docs
 
     def carpeta_de(id_expediente):
-        # El código llega de la base (y, sincronizando, de otro equipo): la carpeta no puede salirse de su sitio.
-        codigo = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_expediente,)).fetchone()[0]
-        return rutas.dentro_de(carpeta_documentos, codigo)
+        # La ruta llega de la base (y, sincronizando, de otro equipo): la carpeta no puede salirse de su sitio.
+        from .. import archivo
+
+        return archivo.carpeta_de(con, id_expediente, carpeta_documentos)
 
     @app.context_processor
     def plantillas_ctx():
@@ -769,6 +775,7 @@ def registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas=None, car
 
     from .. import contabilidad as cont
     from .. import documentos as docs
+    from .. import archivo
     from .. import proformas as pf
 
     app.jinja_env.globals.update(ESTADOS_PROFORMA=pf.ESTADOS)
@@ -833,9 +840,8 @@ def registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas=None, car
         if not ok:
             return volver()
         if plantilla() is not None:
-            codigo = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_expediente,)).fetchone()[0]
             archivos, generado = ejecutar(docs.generar, con, plantilla(), id_expediente,
-                                          Path(carpeta_documentos) / codigo, id_proforma=id_p,
+                                          archivo.carpeta_de(con, id_expediente, carpeta_documentos), id_proforma=id_p,
                                           pdf=bool(f.get("pdf")))
             if generado:
                 flash("Generado: " + ", ".join(a.name for a in archivos), "ok")
@@ -852,9 +858,9 @@ def registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas=None, car
                      ok="Anotada la factura que sustituye a la proforma.")
         elif accion == "documento" and plantilla() is not None:
             p = con.execute("SELECT * FROM proformas WHERE id = ?", (id_proforma,)).fetchone() or abort(404)
-            codigo = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (p["expediente_id"],)).fetchone()[0]
             archivos, ok = ejecutar(docs.generar, con, plantilla(), p["expediente_id"],
-                                    Path(carpeta_documentos) / codigo, id_proforma=id_proforma, pdf=True)
+                                    archivo.carpeta_de(con, p["expediente_id"], carpeta_documentos),
+                                    id_proforma=id_proforma, pdf=True)
             if ok:
                 flash("Generado: " + ", ".join(a.name for a in archivos), "ok")
         return volver()
