@@ -2077,6 +2077,23 @@ CREATE TABLE obras_rc (
 CREATE INDEX obras_rc_anio ON obras_rc(anio);
 """
 
+# P20, parte 1: lo que llega del móvil en un archivo de texto (partes de horas y fichajes). Una fila por línea ya
+# apuntada, con su huella, para no apuntarla dos veces al volver a recoger el mismo archivo.
+_M62 = """
+CREATE TABLE importaciones_movil (
+    id          TEXT PRIMARY KEY,
+    clase       TEXT NOT NULL CHECK (clase IN ('horas', 'jornada')),
+    persona_id  TEXT NOT NULL REFERENCES personas_equipo(id),
+    archivo     TEXT NOT NULL,
+    linea       INTEGER NOT NULL,
+    huella      TEXT NOT NULL,
+    resultado   TEXT,
+    usuario_id  TEXT,
+    creado      TEXT NOT NULL
+);
+CREATE INDEX importaciones_movil_huella ON importaciones_movil(clase, persona_id, huella);
+"""
+
 
 def _semillas_m57(con) -> None:
     from .seguimiento import sembrar
@@ -2147,6 +2164,7 @@ MIGRACIONES = [
     (_M59, None),
     (_M60, None),
     (_M61, None),
+    (_M62, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

@@ -98,6 +98,8 @@ MAPA: dict[str, Sitio] = {
     "nomina_parametros": Sitio("personal"), "convenios": Sitio("personal"), "convenio_tablas": Sitio("personal"),
     # registro de jornada (P13, corregido): con las horas, para fichar desde cada equipo sin la clave de personal
     "jornadas": Sitio("horas"),
+    # P20: líneas ya apuntadas de los archivos del móvil (horas y fichajes); sin expediente, como los fichajes
+    "importaciones_movil": Sitio("horas"),
     # protección de datos (P13)
     "consentimientos": Sitio("clientes"), "conservacion_plazos": Sitio("configuracion"),
     # impuestos

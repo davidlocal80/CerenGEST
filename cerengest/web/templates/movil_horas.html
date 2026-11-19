@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block titulo %}Horas desde el móvil{% endblock %}
+{% macro tabla_lineas(p, columnas) %}
+<div class="tabla"><table>
+  <tr><th class="num">Línea</th><th>Escrito en el archivo</th>{% for c in columnas %}<th>{{ c }}</th>{% endfor %}<th>Qué se hará</th></tr>
+  {% for x in p.lineas %}
+  <tr>
+    <td class="num">{{ x.numero }}</td><td><code>{{ x.texto }}</code></td>
+    {{ caller(x) }}
+    <td>{% if x.estado == 'nueva' %}<strong>{{ ESTADOS[x.estado] }}</strong>{% if x.mensaje %}<br><span class="sub">{{ x.mensaje }}</span>{% endif %}
+      {% elif x.estado == 'importada' %}<span class="sub">{{ ESTADOS[x.estado] }}</span>
+      {% else %}<span class="error">{{ x.mensaje }}</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% endmacro %}
+{% block contenido %}
+<h1>Horas desde el móvil</h1>
+<p class="sub">Cada persona apunta sus horas en un archivo de texto del mes, desde el móvil, con la aplicación de
+  Dropbox. Aquí se recoge: se revisa cada línea y no se apunta nada hasta que lo confirmas.</p>
+{% if carpeta %}<p class="sub">Carpeta de entrada en este equipo: <code>{{ carpeta }}</code></p>
+{% else %}<div class="aviso importante">Este equipo no tiene carpeta de recibidos: no hay de dónde recoger archivos.</div>{% endif %}
+
+<form method="get" action="{{ url_for('horas_movil') }}" class="panel fila">
+  <label>Mes<input type="month" name="mes" value="{{ mes }}" required data-enviar-al-cambiar></label>
+  {% if socio %}<label>De quién<select name="de" data-enviar-al-cambiar>
+    {% for u in usuarios %}<option value="{{ u.id }}" {{ 'selected' if u.id == de }}>{{ u.nombre }}</option>{% endfor %}</select></label>{% endif %}
+  <button>Ver</button>
+</form>
+
+<h2>Partes de horas</h2>
+{% if error_horas %}<div class="aviso importante">{{ error_horas }}</div>
+{% elif not horas.existe %}
+<form method="post" action="{{ url_for('horas_movil_crear') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <input type="hidden" name="mes" value="{{ mes }}"><input type="hidden" name="de" value="{{ de }}">
+  <p>No está el archivo <code>{{ horas.archivo }}</code> en la carpeta de entrada.</p>
+  <p class="sub">Al crearlo lleva arriba, como ayuda, los expedientes abiertos de esa persona y las actividades.
+    Cada línea: <code>fecha; expediente o actividad; horas; nota</code>.</p>
+  <button class="primario">Crear el archivo de este mes</button>
+</form>
+{% else %}
+<div class="panel">
+  <p>Archivo <code>{{ horas.archivo }}</code>: <strong>{{ horas.nueva }}</strong> parte(s) por apuntar,
+    {{ horas.importada }} ya apuntado(s){% if horas.error or horas.repetida %},
+    <strong class="error">{{ horas.error + horas.repetida }} línea(s) que no se apuntan</strong>{% endif %}.</p>
+  {% if horas.lineas %}
+  {% call(x) tabla_lineas(horas, ['Día', 'Expediente o actividad', 'Horas', 'Nota']) %}
+    {% if x.datos %}<td>{{ x.datos.fecha | fecha }}</td><td>{{ x.datos.destino }}</td><td class="num">{{ x.datos.horas | replace('.', ',') }}</td><td>{{ x.datos.nota }}</td>
+    {% else %}<td colspan="4"></td>{% endif %}
+  {% endcall %}
+  {% else %}<p class="sub">El archivo todavía no tiene ninguna línea.</p>{% endif %}
+  {% if horas.nueva %}
+  <form method="post" action="{{ url_for('horas_movil_apuntar') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <input type="hidden" name="mes" value="{{ mes }}"><input type="hidden" name="de" value="{{ de }}">
+    <input type="hidden" name="huella" value="{{ horas.huella }}">
+    <button class="primario">Apuntar {{ horas.nueva }} parte(s)</button>
+    {% if horas.error or horas.repetida %}<span class="sub">Las líneas con error se quedan sin apuntar: corrígelas en el archivo y vuelve a esta pantalla.</span>{% endif %}
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+{% block jornada %}{% endblock %}
+{% endblock %}

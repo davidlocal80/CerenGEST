@@ -134,6 +134,7 @@ AREAS = [
         ("Clientes y proveedores", "terceros", ("tercero",), ""),
         ("Horas", "horas_pantalla", ("horas",), ""),
         ("Registro de jornada", "horas_jornada", ("horas_jornada", "horas_fichar"), ""),
+        ("Horas desde el móvil", "horas_movil", ("horas_movil",), ""),
         ("Calibración", "calibracion_pantalla", ("calibracion",), ""),
         ("Planificación", "planificacion_pantalla", ("planificacion",), ""),
     ]),
@@ -1130,6 +1131,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import fotos_web
 
     fotos_web.registrar(app, con, ejecutar, volver, carpeta_documentos)
+    from . import movil_web
+
+    movil_web.registrar(app, con, ejecutar, volver, carpeta_documentos)
     from . import whatsapp_web
 
     whatsapp_web.registrar(app, con, ejecutar, volver, carpeta_documentos)
