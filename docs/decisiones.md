@@ -1593,3 +1593,65 @@ Un commit por tarea.
   `test_cajetin`. Comprobado en el navegador con la demo: aceptar un presupuesto crea `107_ITE_IEE/E26_005_…` con
   sus subcarpetas, y el botón de seguimiento sale en Presupuestos. Los 19 impresos reales se rellenan sin error con
   un expediente de la demo. Suite completa: 927 pruebas (869 al empezar).
+
+## P9: seguimiento de encargos — pasos, plazos, trámites, diario de obra, actas, certificaciones y RC (19/11/2026)
+
+Rama `p09-obra` (desde `p08-archivo`), sin subir ni fusionar. Esquema **M57–M61** (siguiente libre: **M62**).
+Un commit por tarea.
+
+- **Ronda de definición (David, 19/11/2026):** Control de encargos con la próxima acción; certificaciones solo si
+  se activan en la obra; plazos, trámites y visitas a la **agenda** (y por ella a Google Calendar), sin .ics aparte;
+  acta con un modelo propio. Al ver el plan, David pidió que fuera un **bloque propio, «Encargos»**, porque el
+  seguimiento es de todos los encargos y no solo de las obras.
+- **Bloque «Encargos»** en el menú (Control de encargos, Plazos y trámites, Diario de obra, Obras para el seguro de
+  RC y Fotos de obra, que se mueve aquí desde Gestión) y pestaña **«Seguimiento»** en el expediente. Todo es del
+  módulo `obra` (código fijo), que pasa a llamarse «Seguimiento de encargos»; los endpoints empiezan por
+  `encargos_`. Un colaborador con el expediente asignado lo ve y lo lleva; no ve honorarios, clientes, contabilidad
+  ni otros expedientes (prueba en `test_permisos`).
+- **Pasos (M57, `seguimiento.py`).** Lista de partida por categoría (`pasos_plantilla`, con ids fijos), editable en
+  Datos del estudio: Edificación (14 pasos, de la toma de datos al libro del edificio), CEE, ITE-IEE, Licencias y
+  una genérica para el resto. Se copia a `expediente_pasos` al pasar a encargo (al aceptar el presupuesto o al
+  cambiar el estado), una sola vez; se marcan con fecha y nota, se añaden propios y se quitan los que no aplican
+  (no se borran). Los encargos de antes no reciben pasos solos: botón «Poner la lista de su tipo de encargo».
+- **Plazos y trámites (M58).** Plazos con clase (licencia, visado, caducidad, entrega, requerimiento, otro) y aviso
+  previo: salen en la agenda (clase «Plazo», letra Z), en sus avisos previos y en rojo si vencen sin cumplir.
+  Trámites con organismo, asunto, estado, fecha de presentación, nº de registro y próxima revisión: «Revisar: …»
+  en la agenda ese día (clase «Trámite», X). Pantalla «Plazos y trámites» con todos los pendientes.
+- **Diario de obra (M59, `obra.py`).** Datos de la obra (estado, fechas, contratista, importe de contrata, casilla
+  de control económico) y entradas de visita, orden, asistencia, incidencia, reunión y nota, con asistentes,
+  próxima visita y fotos, audio o PDF en `<carpeta de obra>/Diario/AAAA-MM-DD/` (la carpeta de obra es la de
+  `05_OBRA` en Edificación; en las demás, `Obra`). **Disparadores** que impiden cambiar o borrar entradas y adjuntos,
+  y la sincronización los trata como de solo añadir (`TABLAS_SOLO_ANADIR`); se corrigen con otra entrada que cita a
+  la anterior. «Libro de órdenes y asistencias» numerado para imprimir. Las visitas hechas y la próxima prevista
+  salen en la agenda. El formulario admite la cámara del móvil.
+- **Acta de visita (M60).** Desde una visita (o reunión) del diario: borrador editable; **«Proponer redacción con
+  Claude»** a petición y con aviso: solo salen las notas de la visita, los asistentes y las órdenes del día, con la
+  misma configuración y tope mensual del lector (función nueva `lector_claude.redactar`, API o Claude Code); y
+  documento Word/PDF con la plantilla nueva `acta_visita.docx` (Courier y cabecera del estudio: obra, asistentes,
+  texto, órdenes del día, fotos elegidas, próxima visita y firma de la dirección facultativa) en
+  `<obra>/Actas/AAAAMMDD_<código>_acta.docx`.
+- **Certificaciones (M60).** Solo en las obras con control económico: nº, fecha e importe, a origen, % ejecutado
+  frente a la contrata y avisos si se pasa del importe o del plazo previsto. Se anulan, no se borran.
+- **Facturar por hitos (M61).** Cada hito pendiente se liga a un paso desde la pestaña Seguimiento (con el módulo
+  de honorarios); al marcar el paso sale «Toca facturar el hito X (importe + IVA)» en Inicio, en Seguimiento y en
+  Cobros → Por facturar (lo que P10 dejó para P9; un hito no sale dos veces). Nada se crea solo.
+- **Obras para el seguro de RC (M61).** Por año: candidatas (obra con actividad o visado ese año), «Añadir con lo de
+  la ficha» (PEM, tipo de intervención, uso, superficie, municipio, visado del plazo cumplido o del paso «Visado»,
+  inicio y fin de la obra, coautoría 100 %), corrección a mano y Excel para el seguro.
+- **Control de encargos:** encargos con próximo paso, plazo más cercano, trámite por revisar y última y próxima
+  visita; arriba, los que tienen algo vencido.
+- Demo: pasos en todos los encargos y E26_001 como dirección de obra completa (dos plazos, dos trámites, cinco
+  entradas del diario con fotos si se crea con carpeta de expedientes, borrador de acta, dos certificaciones, hito
+  ligado y fila de RC). `crear_demo(carpeta, carpeta_expedientes=None)`.
+- **Pendiente de confirmar:** las listas de pasos (aprobadas como propuesta; se cambian en Datos del estudio); qué
+  datos pide de verdad el seguro (de partida, los del Excel); si el acta debe firmarla también el director de
+  ejecución.
+- **No verificado:** el PDF del acta con Word; «Proponer redacción» contra la API o Claude Code de verdad (en las
+  pruebas se sustituye); la captura de fotos desde el móvil (P12). Pasos: en la demo, Encargos → Diario de obra →
+  E26_001 → «Acta de esta visita» → Generar el acta con «también en PDF».
+- **Observación fuera de alcance:** la tabla `jornadas` (P13) tiene disparadores que impiden cambiar filas pero no
+  está en `TABLAS_SOLO_ANADIR`: si la sincronización recibe un cambio de una fila de jornada ya existente, el
+  UPDATE fallaría. No se toca aquí; anotado para revisar.
+- Pruebas nuevas: `test_seguimiento`, `test_obra` y la del colaborador en `test_permisos`. Comprobado en el navegador
+  con la demo: Control de encargos con E26_001 vencido arriba y el diario con fotos y certificaciones (35 %).
+  Suite completa: 956 pruebas (927 al empezar).

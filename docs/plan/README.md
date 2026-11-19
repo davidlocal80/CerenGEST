@@ -53,7 +53,7 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P6 | `P06_sincronizacion.md` | Sincronización real (parte A: socios) y claves por módulo y expediente para colaboradores (parte B) | P2, P5 | hecha (18/11/2026) |
 | P7 | `P07_contabilidad.md` | Pulido de la contabilidad y tipos de operación que faltan; remesas de cobro (añadidas por David) | P0 | hecha (18/11/2026) |
 | P8 | `P08_archivo.md` | Carpetas, correos de Outlook, fotos, versiones, impresos colegiales (y chats de WhatsApp) | P4 | hecha (19/11/2026) |
-| P9 | `P09_obra.md` | Seguimiento de proyecto y obra: diario de obra, actas, plazos, trámites, RC | P2, P8 | pendiente |
+| P9 | `P09_obra.md` | Seguimiento de encargos (bloque «Encargos»): pasos, plazos, trámites, diario de obra, actas, certificaciones, RC | P2, P8 | hecha (19/11/2026) |
 | P10 | `P10_emitidas_cobros.md` | Importar facturas de la AEAT, vencimientos y reclamación de cobros | P7 | hecha (18/11/2026), salvo importar de la AEAT (aplazada: aún no se emite con VERI*FACTU) |
 | P11 | `P11_tesoreria_pagos.md` | Previsión de tesorería e impuestos, remesas de pagos, presupuesto anual | P10 | hecha (18/11/2026) |
 | P12 | `P12_paneles_movil.md` | Paneles e informes; captura y consulta desde el móvil | P9, P11 | pendiente |

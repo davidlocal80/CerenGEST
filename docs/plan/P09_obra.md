@@ -93,4 +93,6 @@ de actas.
 
 ## Ideas para después
 
-(vacío)
+- Cambiar la fecha de un plazo o de una revisión de trámite arrastrándolo en la agenda (hoy solo desde la ficha).
+- Transcribir el audio de la visita para el acta cuando se decida lo del audio de P4.
+- Firma del acta también por el director de ejecución, si David lo quiere.
