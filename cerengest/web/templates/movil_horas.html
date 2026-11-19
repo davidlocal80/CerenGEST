@@ -61,5 +61,41 @@
   {% endif %}
 </div>
 {% endif %}
-{% block jornada %}{% endblock %}
+
+<h2>Registro de jornada</h2>
+{% if error_jornada %}<p class="sub">{{ error_jornada }}</p>
+{% elif not jornada.existe %}
+<form method="post" action="{{ url_for('horas_movil_jornada_crear') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <input type="hidden" name="mes" value="{{ mes }}"><input type="hidden" name="de" value="{{ de }}">
+  <p>No está el archivo <code>{{ jornada.archivo }}</code> en la carpeta de entrada.</p>
+  <p class="sub">Una línea por día: <code>fecha; entrada; salida; pausa en minutos</code>.</p>
+  <button class="primario">Crear el archivo de jornada de este mes</button>
+</form>
+{% else %}
+<div class="panel">
+  <p>Archivo <code>{{ jornada.archivo }}</code>: <strong>{{ jornada.nueva }}</strong> día(s) por pasar al registro,
+    {{ jornada.importada }} ya recogido(s){% if jornada.error %},
+    <strong class="error">{{ jornada.error }} línea(s) que no se entienden</strong>{% endif %}.</p>
+  {% if jornada.lineas %}
+  {% call(x) tabla_lineas(jornada, ['Día', 'Entrada', 'Salida', 'Pausa']) %}
+    {% if x.datos %}<td>{{ x.datos.fecha | fecha }}</td><td>{{ x.datos.entrada }}</td><td>{{ x.datos.salida or '—' }}</td><td class="num">{{ x.datos.pausa_min }} min</td>
+    {% else %}<td colspan="4"></td>{% endif %}
+  {% endcall %}
+  {% else %}<p class="sub">El archivo todavía no tiene ninguna línea.</p>{% endif %}
+  {% if jornada.nueva and socio %}
+  <form method="post" action="{{ url_for('horas_movil_jornada_apuntar') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <input type="hidden" name="mes" value="{{ mes }}"><input type="hidden" name="de" value="{{ de }}">
+    <input type="hidden" name="huella" value="{{ jornada.huella }}">
+    <button class="primario">Pasar {{ jornada.nueva }} día(s) al registro de jornada</button>
+    <span class="sub">No se cambia ni se borra ningún fichaje: cada día entra con el motivo «Archivo del móvil» y,
+      si corrige a otro, el anterior queda en el historial.</span>
+  </form>
+  {% elif jornada.nueva %}
+  <p class="sub">Como los días olvidados y las correcciones en el PC, esto lo pasa al registro un socio: avísale
+    cuando el archivo esté al día.</p>
+  {% endif %}
+</div>
+{% endif %}
 {% endblock %}

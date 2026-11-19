@@ -269,3 +269,131 @@ def test_cada_uno_su_archivo_y_los_socios_el_de_todos(web, entrar):
     assert len(horas.partes(con, persona_id=d["ana"])) == 1
     assert s.get(f"/horas/movil?mes={MES}&de=nadie").status_code == 404
     assert s.get("/horas/movil?mes=2026-99").status_code == 200                  # mes mal escrito: aviso, no error
+
+
+# --- Fichaje de la jornada por archivo (tarea 2) ------------------------------------------------------------------------
+
+def _vigentes(con, persona):
+    from cerengest import jornada
+
+    return [(j["fecha"], j["entrada"], j["salida"], j["pausa_min"], j["motivo"])
+            for j in jornada.vigentes(con, persona, f"{MES}-01", f"{MES}-31")]
+
+
+@pytest.fixture
+def ficha(estudio):
+    """Ana ficha la jornada y ya tiene dos días fichados en el PC."""
+    from datetime import datetime
+
+    from cerengest import jornada
+
+    con = estudio["con"]
+    jornada.marcar(con, estudio["ana"], True)
+    for dia, entrada, salida in [(1, (9, 0), (17, 0)), (2, (9, 5), (17, 30))]:
+        jornada.fichar(con, estudio["ana"], datetime(2026, 10, dia, *entrada))
+        jornada.fichar(con, estudio["ana"], datetime(2026, 10, dia, *salida))
+    return estudio
+
+
+def test_jornada_por_archivo_anade_corrige_y_deja_el_historial(ficha):
+    from cerengest import jornada
+
+    con, rec, ana = ficha["con"], ficha["recibidos"], ficha["ana"]
+    ruta = ma.crear_archivo_jornada(con, rec, "ana", MES)
+    assert ruta.name == "jornada_ana_2026-10.txt" and "fecha; entrada; salida; pausa" in ruta.read_text("utf-8")
+    escribir(ficha, "ana", clase="jornada", lineas=[
+        "2026-10-01; 09:00; 17:00",                 # 1: igual que lo fichado
+        "02/10; 9:05; 18:00; 30",                   # 2: corrige lo fichado (17:30 sin pausa)
+        "5; 08:30; 15:00; 20 min",                  # 3: día sin fichar
+        "2026-10-06; 9; 17:00",                     # 4: MAL (hora)
+        "2026-10-07; 10:00; 09:00",                 # 5: MAL (salida antes que entrada)
+        "2026-10-05; 16:00; 18:00",                 # 6: MAL (otra línea del mismo día)
+        "2026-10-08; 09:00; 14:00; mucha",          # 7: MAL (pausa)
+        "2026-10-09; 09:00",                        # 8: entrada sin salida todavía
+    ])
+    antes = con.execute("SELECT count(*) FROM jornadas").fetchone()[0]
+    p = ma.leer_jornada(con, rec, "ana", MES, HOY)
+    assert [(x.numero, x.estado) for x in p["lineas"]] == [
+        (1, "importada"), (2, "nueva"), (3, "nueva"), (4, "error"), (5, "error"), (6, "error"), (7, "error"),
+        (8, "nueva")]
+    mensajes = {x.numero: x.mensaje for x in p["lineas"]}
+    assert mensajes[2] == "Corrige lo fichado (09:05–17:30); lo anterior queda en el historial."
+    assert mensajes[3] == "Día sin fichar: se añade." and "no es una hora" in mensajes[4]
+    assert "anterior a la entrada" in mensajes[5] and "ya hay otra línea del 05/10/2026 (la 3)" in mensajes[6]
+    assert "va en minutos" in mensajes[7]
+    assert con.execute("SELECT count(*) FROM jornadas").fetchone()[0] == antes          # leer no ficha nada
+
+    r = ma.apuntar_jornada(con, rec, "ana", MES, p["huella"], HOY)
+    assert r == {"anadidos": 2, "corregidos": 1, "errores": 4}
+    assert _vigentes(con, ana) == [
+        ("2026-10-01", "09:00", "17:00", 0, "salida"),
+        ("2026-10-02", "09:05", "18:00", 30, "Archivo del móvil"),
+        ("2026-10-05", "08:30", "15:00", 20, "Archivo del móvil"),
+        ("2026-10-09", "09:00", None, 0, "Archivo del móvil")]
+    # El registro no se borra: la versión anterior del día 2 sigue en el historial de la vigente.
+    vigente = jornada.vigentes(con, ana, "2026-10-02", "2026-10-02")[0]
+    cadena = jornada.historial(con, vigente["id"])
+    assert [(j["entrada"], j["salida"]) for j in cadena] == [("09:05", None), ("09:05", "17:30"), ("09:05", "18:00")]
+    assert con.execute("SELECT count(*) FROM jornadas").fetchone()[0] == antes + 3      # solo filas nuevas
+    with pytest.raises(Exception):
+        con.execute("DELETE FROM jornadas WHERE id = ?", (cadena[0]["id"],))
+
+    # Al volver a recogerlo no hay nada nuevo.
+    p2 = ma.leer_jornada(con, rec, "ana", MES, HOY)
+    assert (p2["nueva"], p2["importada"], p2["error"]) == (0, 4, 4)
+    with pytest.raises(DatoInvalido, match="nada nuevo"):
+        ma.apuntar_jornada(con, rec, "ana", MES, p2["huella"], HOY)
+    # Si después un socio corrige en el PC un día que vino del archivo, el archivo no lo vuelve a pisar.
+    jornada.corregir(con, vigente["id"], "09:05", "18:15", 30, "Se quedó a una reunión")
+    assert ma.leer_jornada(con, rec, "ana", MES, HOY)["nueva"] == 0
+    # La persona completa la salida del día 9: entra como corrección del fichaje abierto.
+    texto = ruta.read_text(encoding="utf-8").replace("2026-10-09; 09:00", "2026-10-09; 09:00; 14:00")
+    ruta.write_text(texto, encoding="utf-8")
+    p3 = ma.leer_jornada(con, rec, "ana", MES, HOY)
+    assert [(x.numero, x.datos["corrige"] is not None) for x in p3["lineas"] if x.estado == "nueva"] == [(8, True)]
+    assert ma.apuntar_jornada(con, rec, "ana", MES, p3["huella"], HOY) == {"anadidos": 0, "corregidos": 1,
+                                                                           "errores": 4}
+    assert _vigentes(con, ana)[-1] == ("2026-10-09", "09:00", "14:00", 0, "Archivo del móvil")
+
+
+def test_jornada_solo_de_quien_ficha_y_hasta_su_baja(ficha):
+    from cerengest import jornada
+
+    con, rec = ficha["con"], ficha["recibidos"]
+    with pytest.raises(DatoInvalido, match="no ficha la jornada"):          # los socios no fichan
+        ma.crear_archivo_jornada(con, rec, "david", MES)
+    escribir(ficha, "david", ["2026-10-01; 09:00; 17:00"], clase="jornada")
+    with pytest.raises(DatoInvalido, match="no ficha la jornada"):
+        ma.leer_jornada(con, rec, "david", MES, HOY)
+    jornada.marcar(con, ficha["ana"], True, hasta="2026-10-15")
+    escribir(ficha, "ana", ["2026-10-14; 09:00; 17:00", "2026-10-16; 09:00; 17:00"], clase="jornada")
+    p = ma.leer_jornada(con, rec, "ana", MES, HOY)
+    assert [x.estado for x in p["lineas"]] == ["nueva", "error"] and "dejó de fichar el 15/10/2026" in p["lineas"][1].mensaje
+
+
+def test_pantalla_de_jornada_la_confirma_un_socio(web, entrar, ficha):
+    app, d = web
+    con = d["con"]
+    escribir(d, "ana", ["2026-10-05; 08:30; 15:00; 20", "2026-10-02; 09:05; 18:00"], clase="jornada")
+    c = como(app, entrar, "ana")
+    html = c.get(f"/horas/movil?mes={MES}").get_data(as_text=True)
+    assert "jornada_ana_2026-10.txt" in html and "Día sin fichar: se añade." in html
+    assert "Corrige lo fichado (09:05–17:30)" in html
+    assert "lo pasa al registro un socio" in html and "horas_movil_jornada_apuntar" not in html
+    assert "/horas/movil/jornada/apuntar" not in html                           # la empleada no tiene el botón
+    huella = ma.leer_jornada(con, d["recibidos"], "ana", MES)["huella"]
+    antes = _vigentes(con, d["ana"])
+    r = c.post("/horas/movil/jornada/apuntar", data={"_token": _token(html), "mes": MES, "huella": huella})
+    assert r.status_code == 403 and _vigentes(con, d["ana"]) == antes           # ni enviándolo a mano
+    s = como(app, entrar, "david")
+    html = s.get(f"/horas/movil?mes={MES}&de=ana").get_data(as_text=True)
+    assert "Pasar 2 día(s) al registro de jornada" in html
+    assert s.get(f"/horas/movil?mes={MES}&de=ana").status_code == 200 and _vigentes(con, d["ana"]) == antes   # GET
+    r = s.post("/horas/movil/jornada/apuntar", data={"_token": _token(html), "mes": MES, "de": "ana",
+                                                     "huella": huella})
+    assert r.status_code == 302
+    assert [(f, e, sa) for f, e, sa, _, _ in _vigentes(con, d["ana"])] == [
+        ("2026-10-01", "09:00", "17:00"), ("2026-10-02", "09:05", "18:00"), ("2026-10-05", "08:30", "15:00")]
+    # y la empleada crea su archivo del mes siguiente (solo una plantilla vacía)
+    assert c.post("/horas/movil/jornada/crear", data={"_token": _token(html), "mes": "2026-09"}).status_code == 302
+    assert ma.ruta_archivo(d["recibidos"], "jornada", "ana", "2026-09").is_file()

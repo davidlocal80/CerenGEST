@@ -270,3 +270,133 @@ def apuntar_horas(con, recibidos, usuario: str, mes: str, huella_vista: str, hoy
                                        actividad=d["actividad"], nota=d["nota"] or None)
             _anotar_importada(con, "horas", p["id"], propuesta["archivo"], x, id_parte)
     return {"apuntadas": len(nuevas), "errores": propuesta["error"], "repetidas": propuesta["repetida"]}
+
+
+# --- Fichaje de la jornada (tarea 2) ------------------------------------------------------------------------------------
+# `jornada_<usuario>_AAAA-MM.txt`, una línea por día: `fecha; entrada; salida; pausa` (la pausa, en minutos). El
+# registro de jornada no se cambia ni se borra: un día nuevo entra como «fichaje añadido después» y un día que ya
+# tenía fichaje, como corrección (fila nueva que sustituye a la anterior, que queda en el historial), las dos con el
+# motivo «Archivo del móvil». Como en el PC, lo confirma un socio (lo comprueba la ruta).
+
+MOTIVO_ARCHIVO = "Archivo del móvil"
+
+
+def persona_que_ficha(con, usuario: str):
+    p = persona_de(con, usuario)
+    if not p["ficha_jornada"]:
+        raise DatoInvalido(f"{p['nombre']} no ficha la jornada (se marca en su ficha de personal; los socios no "
+                           "fichan).")
+    return p
+
+
+def crear_archivo_jornada(con, recibidos, usuario: str, mes: str) -> Path:
+    ruta = ruta_archivo(recibidos, "jornada", usuario, mes)
+    p = persona_que_ficha(con, usuario)
+    return _crear(ruta, [
+        f"# Registro de jornada de {p['nombre']} · {_titulo_mes(mes)}",
+        "# Una línea por día:   fecha; entrada; salida; pausa en minutos",
+        f"# Ejemplo:   {mes}-03; 09:00; 17:30; 30",
+        f"# La fecha vale también como 03/{mes[5:]} o solo el día (3). La pausa se puede dejar sin poner.",
+        "# Lo que empieza por # no se lee. Si cambias un día ya recogido, entra como corrección y la versión",
+        "# anterior queda en el historial. Lo confirma un socio en el PC.",
+        "#", ""])
+
+
+def _hora(texto: str, que: str) -> str:
+    m = re.fullmatch(r"(\d{1,2})[:.h](\d{2})", texto.strip().lower())
+    if not m or int(m[1]) > 23 or int(m[2]) > 59:
+        raise DatoInvalido(f"la {que} «{texto.strip()}» no es una hora (por ejemplo 09:00)")
+    return f"{int(m[1]):02d}:{m[2]}"
+
+
+def _minutos_entre(entrada: str, salida: str) -> int:
+    (h1, m1), (h2, m2) = (map(int, x.split(":")) for x in (entrada, salida))
+    return (h2 * 60 + m2) - (h1 * 60 + m1)
+
+
+def _texto_fichaje(j) -> str:
+    return f"{j['entrada']}–{j['salida'] or '…'}" + (f", pausa {j['pausa_min']} min" if j["pausa_min"] else "")
+
+
+def leer_jornada(con, recibidos, usuario: str, mes: str, hoy: date | None = None) -> dict:
+    """La propuesta de fichajes del archivo: días nuevos, correcciones, lo ya recogido y los errores. No escribe."""
+    from . import jornada
+
+    hoy = hoy or date.today()
+    ruta = ruta_archivo(recibidos, "jornada", usuario, mes)
+    p = persona_que_ficha(con, usuario)
+    if not ruta.is_file():
+        return _resumen(ruta.name, False, [])
+    textos, huella_archivo = _leer_texto(ruta)
+    importadas = _importadas(con, "jornada", p["id"])
+    del_dia: dict[str, list] = {}
+    for j in jornada.vigentes(con, p["id"], f"{mes}-01", f"{mes}-31"):
+        del_dia.setdefault(j["fecha"], []).append(j)
+    vistos: dict[str, int] = {}
+    lineas = []
+    for numero, texto in enumerate(textos, start=1):
+        limpio = texto.strip()
+        if not limpio or limpio.startswith("#"):
+            continue
+        try:
+            partes = [x.strip() for x in limpio.split(";")]
+            if len(partes) < 2 or len(partes) > 4 or not all(partes[:2]):
+                raise DatoInvalido("no se entiende (fecha; entrada; salida; pausa en minutos)")
+            dia = _fecha(partes[0], mes, hoy).isoformat()
+            if p["ficha_hasta"] and dia > p["ficha_hasta"]:
+                raise DatoInvalido(f"{p['nombre']} dejó de fichar el "
+                                   f"{date.fromisoformat(p['ficha_hasta']).strftime('%d/%m/%Y')}")
+            entrada = _hora(partes[1], "entrada")
+            salida = _hora(partes[2], "salida") if len(partes) > 2 and partes[2] else None
+            pausa_txt = (partes[3] if len(partes) > 3 else "").lower().removesuffix("min").strip() or "0"
+            if not pausa_txt.isdigit():
+                raise DatoInvalido(f"la pausa «{partes[3]}» va en minutos (por ejemplo 30)")
+            pausa = int(pausa_txt)
+            if salida and salida < entrada:
+                raise DatoInvalido("la salida es anterior a la entrada")
+            if salida and pausa and pausa >= _minutos_entre(entrada, salida):
+                raise DatoInvalido("la pausa es tan larga como la jornada")
+            if dia in vistos:
+                raise DatoInvalido(f"ya hay otra línea del {date.fromisoformat(dia).strftime('%d/%m/%Y')} (la "
+                                   f"{vistos[dia]}): va una línea por día, con la pausa en minutos")
+            vistos[dia] = numero
+            huella = _huella(p["id"], dia, entrada, salida or "", pausa)
+            datos = {"fecha": dia, "entrada": entrada, "salida": salida, "pausa_min": pausa, "corrige": None}
+            fichados = del_dia.get(dia, [])
+            igual = any((j["entrada"], j["salida"], j["pausa_min"] or 0) == (entrada, salida, pausa) for j in fichados)
+            if huella in importadas or igual:
+                lineas.append(Linea(numero, limpio, "importada", "", datos, huella))
+            elif not fichados:
+                lineas.append(Linea(numero, limpio, "nueva", "Día sin fichar: se añade.", datos, huella))
+            elif len(fichados) == 1:
+                datos["corrige"] = fichados[0]["id"]
+                lineas.append(Linea(numero, limpio, "nueva", f"Corrige lo fichado ({_texto_fichaje(fichados[0])}); "
+                                    "lo anterior queda en el historial.", datos, huella))
+            else:
+                raise DatoInvalido("ese día tiene varios fichajes: se corrige a mano en Registro de jornada")
+        except DatoInvalido as exc:
+            lineas.append(Linea(numero, limpio, "error", f"Línea {numero}: {exc}."))
+    return _resumen(ruta.name, True, lineas, huella_archivo)
+
+
+def apuntar_jornada(con, recibidos, usuario: str, mes: str, huella_vista: str, hoy: date | None = None) -> dict:
+    """Pasa al registro de jornada las líneas nuevas de la propuesta vista. Nunca cambia ni borra un fichaje: añade
+    filas (las correcciones sustituyen a la anterior, que se queda en el historial)."""
+    from . import jornada
+
+    propuesta = leer_jornada(con, recibidos, usuario, mes, hoy)
+    nuevas = _comprobar_vista(propuesta, huella_vista)
+    p = persona_que_ficha(con, usuario)
+    anadidos = corregidos = 0
+    with transaccion(con):
+        for x in nuevas:
+            d = x.datos
+            if d["corrige"]:
+                id_j = jornada.corregir(con, d["corrige"], d["entrada"], d["salida"], d["pausa_min"], MOTIVO_ARCHIVO)
+                corregidos += 1
+            else:
+                id_j = jornada.anadir(con, p["id"], d["fecha"], d["entrada"], d["salida"], d["pausa_min"],
+                                      MOTIVO_ARCHIVO)
+                anadidos += 1
+            _anotar_importada(con, "jornada", p["id"], propuesta["archivo"], x, id_j)
+    return {"anadidos": anadidos, "corregidos": corregidos, "errores": propuesta["error"]}

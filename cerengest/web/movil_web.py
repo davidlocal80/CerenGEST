@@ -47,9 +47,11 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None):
         usuario, socio = _quien()
         mes = _mes()
         horas, error_horas = _propuesta(ma.leer_horas, usuario, mes)
+        jornada, error_jornada = _propuesta(ma.leer_jornada, usuario, mes)
         con_persona = {f[0] for f in con.execute("SELECT usuario_id FROM personas_equipo WHERE usuario_id IS NOT NULL")}
         return render_template(
             "movil_horas.html", mes=mes, de=usuario, socio=socio, horas=horas, error_horas=error_horas,
+            jornada=jornada, error_jornada=error_jornada,
             carpeta=ma.carpeta(_recibidos()), ESTADOS=ma.ESTADOS,
             usuarios=[u for u in us.lista(con, activos=True) if u["id"] in con_persona or u["id"] == usuario]
             if socio else [])
@@ -70,4 +72,23 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None):
             flash(f"{res['apuntadas']} parte(s) de horas apuntados."
                   + (f" Quedan {res['errores']} línea(s) sin entender: corrígelas en el archivo." if res["errores"]
                      else ""), "ok")
+        return volver()
+
+    @app.post("/horas/movil/jornada/crear")
+    def horas_movil_jornada_crear():
+        usuario, _ = _quien()
+        res, ok = ejecutar(ma.crear_archivo_jornada, con, _recibidos(), usuario, _mes())
+        if ok:
+            flash(f"Creado {res.name} en la carpeta de entrada.", "ok")
+        return volver()
+
+    @app.post("/horas/movil/jornada/apuntar")
+    def horas_movil_jornada_apuntar():
+        usuario, socio = _quien()
+        if not socio:               # como en «Registro de jornada»: añadir o corregir un fichaje después es de un socio
+            abort(403)
+        res, ok = ejecutar(ma.apuntar_jornada, con, _recibidos(), usuario, _mes(), request.form.get("huella", ""))
+        if ok:
+            flash(f"Registro de jornada: {res['anadidos']} día(s) añadidos y {res['corregidos']} corregidos. "
+                  "Lo anterior queda en el historial.", "ok")
         return volver()
