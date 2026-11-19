@@ -261,6 +261,30 @@ def registrar(app, con, ejecutar, volver):
 
         from .. import cobros
 
+        if request.form.get("como") == "outlook":
+            # P8: el borrador va directamente a Outlook clásico (nunca se envía).
+            def a_outlook():
+                from email import message_from_bytes, policy
+
+                from .. import correo, outlook
+                from ..bd import transaccion
+
+                disponible, motivo = outlook.disponible()
+                if not disponible:
+                    raise DatoInvalido(motivo + " Usa «Descargar .eml».")
+                id_r, _, contenido = cobros.preparar_reclamacion(con, request.form.get("factura", ""),
+                                                                 request.form.get("nivel") or None,
+                                                                 request.form.get("nota"))
+                m = message_from_bytes(contenido, policy=policy.default)
+                try:
+                    correo.borrador(str(m["To"] or ""), str(m["Subject"] or ""), m.get_content())
+                except DatoInvalido:
+                    with transaccion(con):          # sin borrador no hay reclamación que anotar
+                        con.execute("DELETE FROM reclamaciones WHERE id = ?", (id_r,))
+                    raise
+
+            ejecutar(a_outlook, ok="Reclamación en los borradores de Outlook: revísala y envíala tú.")
+            return volver()
         res, ok = ejecutar(cobros.preparar_reclamacion, con, request.form.get("factura", ""),
                            request.form.get("nivel") or None, request.form.get("nota"))
         if not ok:

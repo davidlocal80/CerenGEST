@@ -251,3 +251,7 @@ a.boton { border: 1px solid var(--borde); border-radius: 6px; padding: 4px 10px;
   .ev { border: 1px solid #999; white-space: normal; }
   .agenda-mes td { height: auto; }
 }
+
+/* P8: correos de Outlook */
+.panel.peligro { border-left: 4px solid var(--error); }
+pre.texto-correo { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; font-size: 0.9em; }

@@ -128,6 +128,7 @@ AREAS = [
         ("Inicio", "inicio", ("inicio",), ""),
         ("Agenda", "agenda_pantalla", ("agenda",), ""),
         ("Expedientes", "expedientes", ("expediente", "pem_", "proforma", "documento"), ""),
+        ("Correos", "correos_pantalla", ("correo",), ""),
         ("Presupuestos", "presupuestos", ("presupuesto",), ""),
         ("Clientes y proveedores", "terceros", ("tercero",), ""),
         ("Horas", "horas_pantalla", ("horas",), ""),
@@ -1109,6 +1110,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import archivo_web
 
     archivo_web.registrar(app, con, ejecutar, volver, carpeta_documentos)
+    from . import correos_web
+
+    correos_web.registrar(app, con, ejecutar, volver, carpeta_documentos)
     fase2.registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
     from . import presupuestos_web
 

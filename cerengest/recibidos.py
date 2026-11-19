@@ -248,9 +248,31 @@ def propuesta(con, doc, tercero_id: str | None = None) -> dict:
     elif lectura.get("nif"):
         datos["_proveedor_nuevo"] = {"nif": lectura["nif"], "nombre": lectura.get("nombre", "")}
     datos["_fuente"] = lectura.get("fuente", "")
-    datos["_avisos"] = lectura.get("avisos", [])
+    datos["_avisos"] = list(lectura.get("avisos", []))
+    aviso = aviso_cuenta(con, tercero_id, lectura.get("ibanes") or [])
+    if aviso:
+        datos["_avisos"].append(aviso)
     datos["_verifactu"] = lectura.get("verifactu", "")
     return datos
+
+
+def aviso_cuenta(con, tercero_id: str | None, ibanes: list[str]) -> str | None:
+    """P8: el fraude más corriente en facturas es cambiar la cuenta de pago. Si la factura trae un IBAN y ninguno es
+    el anotado del proveedor (ni uno nuestro), se avisa."""
+    if not tercero_id or not ibanes:
+        return None
+    fila = con.execute("SELECT iban FROM terceros WHERE id = ?", (tercero_id,)).fetchone()
+    anotado = re.sub(r"\s", "", (fila["iban"] if fila else "") or "").upper()
+    if not anotado:
+        return None
+    propio = con.execute("SELECT valor FROM metadatos WHERE clave = 'iban'").fetchone()
+    propios = {re.sub(r"\s", "", propio[0]).upper()} if propio and propio[0] else set()
+    ajenos = [i for i in ibanes if i not in propios]
+    if not ajenos or anotado in ajenos:
+        return None
+    return (f"La cuenta de esta factura (…{ajenos[0][-4:]}) no es la que tenemos anotada del proveedor "
+            f"(…{anotado[-4:]}). Puede ser un intento de fraude: confírmalo por teléfono con el proveedor antes de "
+            "pagar.")
 
 
 def es_extranjero(con, datos: dict) -> bool:

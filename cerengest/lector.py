@@ -324,4 +324,23 @@ def interpretar_texto(texto: str, nif_propio: str | None = None) -> dict | None:
     r["avisos"] = avisos
     if iva_pct is not None:
         r["iva_pct"] = _pct(iva_pct)
+    ibanes = ibanes_del_texto(texto)
+    if ibanes:
+        r["ibanes"] = ibanes
     return r
+
+
+def ibanes_del_texto(texto: str) -> list[str]:
+    """IBAN válidos que aparecen en el texto (P8: para avisar si la cuenta de una factura no es la del proveedor)."""
+    from .remesas import validar_iban
+    from .terceros import DatoInvalido
+
+    encontrados = []
+    for m in re.finditer(r"\b([A-Z]{2}\d{2}(?:[ \-]?[A-Z0-9]{4}){4,7}(?:[ \-]?[A-Z0-9]{1,4})?)\b", texto.upper()):
+        try:
+            iban = validar_iban(m.group(1).replace("-", ""))
+        except DatoInvalido:
+            continue
+        if iban not in encontrados:
+            encontrados.append(iban)
+    return encontrados

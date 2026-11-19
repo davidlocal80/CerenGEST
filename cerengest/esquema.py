@@ -1863,6 +1863,32 @@ def _semillas_m53(con) -> None:
     sembrar(con)
 
 
+# P8: correos archivados en el expediente (sin UNIQUE en id_outlook: dos equipos podrían archivar el mismo a la vez y
+# la sincronización no debe atascarse; el programa no deja archivarlo dos veces) y plantillas de correo editables.
+_M54 = """
+CREATE TABLE correos (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT NOT NULL REFERENCES expedientes(id),
+    fecha          TEXT NOT NULL,
+    de             TEXT,
+    para           TEXT,
+    asunto         TEXT,
+    carpeta        TEXT NOT NULL,              -- relativa a <expediente>/Correos
+    id_outlook     TEXT NOT NULL,              -- Message-ID de internet (o EntryID)
+    sentido        TEXT NOT NULL DEFAULT 'recibido' CHECK (sentido IN ('recibido', 'enviado')),
+    adjuntos       TEXT,                       -- nombres de los adjuntos guardados, uno por línea
+    creado         TEXT NOT NULL
+);
+CREATE INDEX correos_expediente ON correos(expediente_id);
+CREATE INDEX correos_id_outlook ON correos(id_outlook);
+CREATE TABLE plantillas_correo (
+    clave   TEXT PRIMARY KEY,
+    asunto  TEXT NOT NULL,
+    cuerpo  TEXT NOT NULL
+);
+"""
+
+
 # (sql, función de datos iniciales o None)
 MIGRACIONES = [
     (_M1, _semillas_m1),
@@ -1918,6 +1944,7 @@ MIGRACIONES = [
     (_M51, None),
     (_M52, _semillas_m52),
     (_M53, _semillas_m53),
+    (_M54, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

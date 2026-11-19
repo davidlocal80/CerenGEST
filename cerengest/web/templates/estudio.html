@@ -105,6 +105,17 @@
 </details>
 {% endfor %}
 
+<h2 id="seguimiento">Correo de seguimiento de presupuestos</h2>
+{% set ps = PLANTILLA_SEGUIMIENTO() %}
+<p class="sub">El texto del borrador que deja en Outlook «Borrador de seguimiento» (Presupuestos, los enviados hace más de
+  15 días sin respuesta). Huecos: {% for h in HUECOS_SEGUIMIENTO %}<code>{{ '{' ~ h ~ '}' }}</code>{{ ', ' if not loop.last }}{% endfor %}.</p>
+<form method="post" action="{{ url_for('estudio_plantilla_seguimiento') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Asunto<input name="asunto" value="{{ ps[0] }}" size="60"></label>
+  <label>Texto<textarea name="cuerpo" rows="9" cols="70">{{ ps[1] }}</textarea></label>
+  <p><button class="primario">Guardar</button></p>
+</form>
+
 <h2 id="procedencias">Procedencia de los encargos</h2>
 <p class="sub">El desplegable del alta y de la cabecera del expediente. Al renombrar una, los expedientes que la tenían pasan al
   nombre nuevo; una desmarcada deja de ofrecerse, pero los expedientes la conservan.</p>

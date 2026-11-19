@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block titulo %}Correos{% endblock %}
+{% block contenido %}
+<h1>Correos de Outlook</h1>
+<p class="sub">Los mensajes de la bandeja de entrada y de enviados de los últimos días. Se archivan en el expediente
+  (<code>Correos/AAAAMMDD_asunto/</code>, con el mensaje .msg y sus adjuntos) solo cuando pulsas «Archivar». Nada se envía
+  ni se borra en Outlook. Lo que Outlook ha llevado a «correo no deseado» no aparece aquí.</p>
+
+{% if not disponible %}
+<div class="aviso importante">
+  <p>{{ motivo }}</p>
+  <p>Alternativa: arrastra los correos desde Outlook a la carpeta <code>Correos/Entrada</code> del expediente (se guardan
+    como archivos .msg). La carpeta del expediente se abre desde su ficha, en el bloque «Carpeta».</p>
+</div>
+{% else %}
+<form class="fila" method="get" style="margin-bottom:12px">
+  <label>Últimos<select name="dias" data-enviar-al-cambiar>
+    {% for d in (3, 7, 15, 30, 60) %}<option value="{{ d }}" {{ 'selected' if d == dias }}>{{ d }} días</option>{% endfor %}</select></label>
+</form>
+{% if error %}<div class="aviso error">{{ error }}</div>{% endif %}
+{% if not hay_carpeta %}<div class="aviso importante">Este equipo no tiene carpeta de expedientes: se pueden ver los correos, pero no archivarlos.</div>{% endif %}
+
+{% for m, a in filas %}
+<div class="panel{{ ' peligro' if a.peligro }}">
+  <p><strong>{{ m.asunto or '(sin asunto)' }}</strong><br>
+    <span class="sub">{{ m.fecha | momento }} ·
+    {% if a.enviado %}enviado a {{ m.para }}{% else %}de {{ m.de_nombre }} &lt;{{ m.de_direccion }}&gt;{% endif %}
+    {% if a.remitente %} · <strong>{{ a.remitente.nombre }}</strong>{% endif %}</span></p>
+  {% for av in a.avisos %}<p class="aviso {{ 'error' if a.peligro else 'importante' }}">{{ av }}</p>{% endfor %}
+  {% if a.adjuntos %}<p class="sub">Adjuntos: {% for x in a.adjuntos %}{{ x.nombre }}{% if not x.se_guarda %} (no se guarda){% endif %}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  <details><summary>Texto del mensaje</summary><pre class="texto-correo">{{ m.cuerpo[:3000] }}</pre></details>
+  {% if a.archivado %}
+  <p class="sub">Ya archivado en {{ codigos.get(a.archivado, '?') }}.</p>
+  {% elif hay_carpeta %}
+  <form method="post" action="{{ url_for('correos_archivar') }}" class="fila">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <input type="hidden" name="entry_id" value="{{ m.entry_id }}"><input type="hidden" name="carpeta" value="{{ m.carpeta }}">
+    <label>Expediente<select name="expediente" required><option value="">— elige —</option>
+      {% for e in expedientes %}<option value="{{ e.id }}" {{ 'selected' if e.id == a.propuesto }}>{{ e.codigo }} · {{ e.titulo }}</option>{% endfor %}</select></label>
+    <button class="primario">Archivar</button>
+    {% if a.propuesto %}<span class="sub">Propuesto porque {{ a.motivo }}.</span>{% endif %}
+  </form>
+  {% endif %}
+</div>
+{% else %}
+<p class="sub">No hay correos en esos días.</p>
+{% endfor %}
+{% endif %}
+{% endblock %}

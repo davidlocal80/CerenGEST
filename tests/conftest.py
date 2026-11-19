@@ -162,3 +162,19 @@ def almacen_memoria():
     keyring.set_keyring(almacen)
     yield almacen
     keyring.set_keyring(anterior)
+
+
+@pytest.fixture(autouse=True)
+def _sin_outlook(monkeypatch):
+    """Las pruebas nunca abren el Outlook de este equipo (P8): como si no estuviera. `test_correo` pone uno falso."""
+    from contextlib import contextmanager
+
+    from cerengest import outlook
+    from cerengest.terceros import DatoInvalido
+
+    @contextmanager
+    def no_disponible():
+        raise DatoInvalido(outlook.NO_DISPONIBLE)
+        yield  # pragma: no cover
+
+    monkeypatch.setattr(outlook, "_sesion", no_disponible)

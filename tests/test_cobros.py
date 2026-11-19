@@ -150,7 +150,7 @@ def test_pantallas(base, entrar):
     id_f = _factura(con, "F26_001", "2026-01-10", t["a"])
     c = entrar(crear_app(con))
     html = c.get("/contabilidad/cobros").get_data(as_text=True)
-    assert "Por antigüedad" in html and "F26_001" in html and "Preparar reclamación" in html
+    assert "Por antigüedad" in html and "F26_001" in html and "Borrador en Outlook" in html
     assert "vencida" in c.get("/").get_data(as_text=True)
     token = re.search(r'name="_token" value="([^"]+)"', html).group(1)
     r = c.post("/contabilidad/cobros/reclamar", data={"_token": token, "factura": id_f, "nivel": "1"})

@@ -36,12 +36,14 @@
     <td><form method="post" action="{{ url_for('contabilidad_cobros_reclamar') }}" class="fila" style="margin:0">
       <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="factura" value="{{ p.factura.id }}">
       <select name="nivel">{% for n, t in NIVELES.items() %}<option value="{{ n }}" {{ 'selected' if n == p.siguiente_nivel }}>{{ t }}</option>{% endfor %}</select>
-      <button>Preparar reclamación</button></form></td></tr>
+      <button name="como" value="outlook">Borrador en Outlook</button>
+      <button name="como" value="eml">Descargar .eml</button></form></td></tr>
   {% endfor %}{% endfor %}
   {% if not d.vencido %}<tr><td colspan="7" class="sub">Ninguna factura vencida.</td></tr>{% endif %}
 </table></div>
-<p class="sub">«Preparar reclamación» descarga un borrador de correo (.eml) con el texto de la plantilla: ábrelo con Outlook,
-  revísalo y envíalo tú. Queda anotada en la ficha del cliente.</p>
+<p class="sub">«Borrador en Outlook» deja la reclamación, con el texto de la plantilla, en los borradores de Outlook y la
+  abre: revísala y envíala tú. Sin Outlook clásico, «Descargar .eml» da el mismo borrador como archivo. En los dos casos
+  queda anotada en la ficha del cliente; nunca se envía nada.</p>
 
 <h2 id="por-facturar">Por facturar</h2>
 <div class="tabla"><table>

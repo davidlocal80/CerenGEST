@@ -42,6 +42,7 @@ MODULO_DE_PREFIJO = {
     "horas": "horas",
     # documentos
     "documento": "documentos",
+    "correo": "documentos",
     # contabilidad
     "contabilidad": "contabilidad",
     "asiento": "contabilidad",
@@ -149,6 +150,7 @@ _EXPEDIENTE_DE = {
     "id_parte": "SELECT expediente_id FROM partes_horas WHERE id = ?",
     "id_nota": "SELECT expediente_id FROM notas_expediente WHERE id = ?",
     "id_cuadro": "SELECT expediente_id FROM autopromocion WHERE id = ?",
+    "id_correo": "SELECT expediente_id FROM correos WHERE id = ?",
     "id_evento": "SELECT expediente_id FROM agenda_eventos WHERE id = ?",
     "id_adjunto": "SELECT n.expediente_id FROM notas_adjuntos a JOIN notas_expediente n ON n.id = a.nota_id"
                   " WHERE a.id = ?",

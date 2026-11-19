@@ -8,7 +8,9 @@
 <div class="aviso importante">
   <strong>{{ pendientes | length }} presupuesto{{ 's' if pendientes | length > 1 }} enviado{{ 's' if pendientes | length > 1 }} hace más de 15 días sin respuesta:</strong>
   {% for p in pendientes %}<br><a href="{{ url_for('presupuesto', id_presupuesto=p.id) }}">{{ p.codigo }} v{{ p.version }}</a>
-    · {{ p.cliente or 'sin cliente' }}{% if p.telefono %} · {{ p.telefono }}{% endif %} · enviado {{ p.fecha_envio | fecha }}{% endfor %}
+    · {{ p.cliente or 'sin cliente' }}{% if p.telefono %} · {{ p.telefono }}{% endif %} · enviado {{ p.fecha_envio | fecha }}
+    {% if puede('honorarios') %}<form method="post" action="{{ url_for('presupuesto_seguimiento', id_presupuesto=p.id) }}" style="display:inline">
+      <input type="hidden" name="_token" value="{{ token }}"><button title="Deja un borrador en Outlook con la plantilla de Datos del estudio; no se envía">Borrador de seguimiento en Outlook</button></form>{% endif %}{% endfor %}
 </div>
 {% endif %}
 
