@@ -2054,6 +2054,30 @@ CREATE INDEX certificaciones_expediente ON certificaciones(expediente_id);
 """
 
 
+# P9: aviso de facturación al hacer un paso (hito ligado a un paso) y obras declaradas al seguro de RC.
+_M61 = """
+ALTER TABLE hitos_facturacion ADD COLUMN paso_id TEXT;
+CREATE TABLE obras_rc (
+    id                  TEXT PRIMARY KEY,
+    expediente_id       TEXT NOT NULL REFERENCES expedientes(id),
+    anio                INTEGER NOT NULL,
+    pem_cent            INTEGER,
+    fecha_visado        TEXT,
+    fecha_inicio        TEXT,
+    fecha_fin           TEXT,
+    coautoria_pct       TEXT NOT NULL DEFAULT '100',
+    clase_intervencion  TEXT,
+    uso                 TEXT,
+    superficie          TEXT,
+    municipio           TEXT,
+    nota                TEXT,
+    creado              TEXT NOT NULL,
+    modificado          TEXT
+);
+CREATE INDEX obras_rc_anio ON obras_rc(anio);
+"""
+
+
 def _semillas_m57(con) -> None:
     from .seguimiento import sembrar
 
@@ -2122,6 +2146,7 @@ MIGRACIONES = [
     (_M58, None),
     (_M59, None),
     (_M60, None),
+    (_M61, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

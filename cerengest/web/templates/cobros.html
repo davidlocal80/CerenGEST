@@ -53,6 +53,11 @@
     {% if h.cliente %}<span class="sub">· {{ h.cliente }}</span>{% endif %}</td><td>{{ h.fecha | fecha }}</td>
     <td class="num">{{ h.total_cent | euros }}</td><td><span class="sub">fecha prevista ya pasada</span></td></tr>
   {% endfor %}
+  {% for h in por_facturar.hitos_paso %}
+  <tr><td>Hito: {{ h.hito }}</td><td><a href="{{ url_for('expediente', id_expediente=h.expediente_id, bloque='seguimiento') }}">{{ h.codigo }}</a>
+    {% if h.cliente %}<span class="sub">· {{ h.cliente }}</span>{% endif %}</td><td>{{ h.fecha | fecha }}</td>
+    <td class="num">{{ h.total_cent | euros }}</td><td><span class="sub">hecho el paso «{{ h.paso }}»</span></td></tr>
+  {% endfor %}
   {% for p in por_facturar.proformas %}
   <tr><td>Proforma {{ p.numero }}{% if p.cobrado %} <span class="etiqueta rechazado">cobrada {{ p.cobrado | euros }}</span>{% endif %}</td>
     <td>{{ p.expediente }}</td><td>{{ p.fecha | fecha }}</td><td class="num">{{ p.total_cent | euros }}</td>

@@ -280,3 +280,165 @@ def tramites_abiertos(con, filtro: str = "", params=()):
         f"""SELECT t.*, e.codigo, e.titulo FROM tramites t JOIN expedientes e ON e.id = t.expediente_id
             WHERE t.estado IN ('preparando', 'presentado', 'requerimiento'){filtro}
             ORDER BY t.proxima_revision IS NULL, t.proxima_revision, e.codigo""", list(params)).fetchall()
+
+
+# --- Facturación por hitos ligados a pasos (tarea 7) -------------------------------------------------------------------
+
+def ligar_hito(con, id_hito: str, id_paso: str | None) -> None:
+    """Liga un hito de facturación a un paso: al marcar el paso sale «Toca facturar el hito». Nada se crea solo."""
+    h = con.execute("SELECT expediente_id FROM hitos_facturacion WHERE id = ?", (id_hito,)).fetchone()
+    if h is None:
+        raise DatoInvalido("No existe ese hito.")
+    if id_paso:
+        p = con.execute("SELECT expediente_id FROM expediente_pasos WHERE id = ?", (id_paso,)).fetchone()
+        if p is None or p[0] != h[0]:
+            raise DatoInvalido("Ese paso no es de este expediente.", campo="paso")
+    with transaccion(con):
+        con.execute("UPDATE hitos_facturacion SET paso_id = ? WHERE id = ?", (id_paso or None, id_hito))
+
+
+def hitos_del_expediente(con, id_expediente: str):
+    return con.execute("SELECT h.*, p.texto AS paso, p.hecho AS paso_hecho FROM hitos_facturacion h"
+                       " LEFT JOIN expediente_pasos p ON p.id = h.paso_id"
+                       " WHERE h.expediente_id = ? AND h.estado = 'pendiente' ORDER BY h.orden",
+                       (id_expediente,)).fetchall()
+
+
+def hitos_por_facturar(con, filtro: str = "", params=()) -> list[dict]:
+    """Hitos pendientes cuyo paso ya está hecho: «Toca facturar el hito X (importe)», con su IVA."""
+    from decimal import ROUND_HALF_UP, Decimal
+
+    filas = con.execute(
+        f"""SELECT h.id, h.nombre AS hito, h.importe_cent, h.expediente_id, e.codigo, e.titulo, t.nombre AS cliente,
+                   p.texto AS paso, p.fecha, pr.base_cent AS p_base, pr.iva_cent AS p_iva
+            FROM hitos_facturacion h JOIN expediente_pasos p ON p.id = h.paso_id
+            JOIN expedientes e ON e.id = h.expediente_id LEFT JOIN terceros t ON t.id = e.cliente_id
+            LEFT JOIN presupuestos pr ON pr.id = h.presupuesto_id
+            WHERE h.estado = 'pendiente' AND p.hecho = 1 AND p.anulado = 0{filtro}
+            ORDER BY p.fecha, e.codigo""", list(params)).fetchall()
+    resultado = []
+    for f in filas:
+        tipo = Decimal(f["p_iva"]) / Decimal(f["p_base"]) if f["p_base"] else Decimal("0.21")
+        iva = int((Decimal(f["importe_cent"]) * tipo).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+        resultado.append({**dict(f), "iva_cent": iva, "total_cent": f["importe_cent"] + iva})
+    return resultado
+
+
+# --- Obras para el seguro de RC (tarea 8) -------------------------------------------------------------------------------
+
+def _texto_ficha(valor: str | None) -> str:
+    return (valor or "").replace("_", " ").strip()
+
+
+def propuesta_rc(con, id_expediente: str, anio: int) -> dict:
+    """Lo que se sabe para la declaración: de la ficha (PEM, intervención, uso, superficie, municipio), del visado
+    (plazo de visado cumplido o paso «Visado» hecho) y de las fechas de la obra."""
+    from decimal import Decimal, InvalidOperation
+
+    from . import ficha
+
+    f = ficha.vigentes(con, id_expediente)
+    o = con.execute("SELECT * FROM obras WHERE expediente_id = ?", (id_expediente,)).fetchone()
+    visado = con.execute("SELECT fecha FROM plazos WHERE expediente_id = ? AND clase = 'visado' AND estado = 'cumplido'"
+                         " ORDER BY fecha DESC LIMIT 1", (id_expediente,)).fetchone()
+    if visado is None:
+        visado = con.execute("SELECT fecha FROM expediente_pasos WHERE expediente_id = ? AND hecho = 1 AND anulado = 0"
+                             " AND lower(texto) LIKE '%visado%' ORDER BY fecha DESC LIMIT 1",
+                             (id_expediente,)).fetchone()
+    try:
+        pem = int(Decimal(str(f.get("obra.pem") or "")).scaleb(2)) if f.get("obra.pem") else None
+    except InvalidOperation:
+        pem = None
+    return {"anio": anio, "pem_cent": pem, "fecha_visado": visado[0] if visado else None,
+            "fecha_inicio": o["fecha_inicio"] if o else None, "fecha_fin": o["fecha_fin"] if o else None,
+            "coautoria_pct": "100", "clase_intervencion": _texto_ficha(f.get("obra.tipo_intervencion")),
+            "uso": _texto_ficha(f.get("obra.uso")), "superficie": f.get("obra.sup_construida") or "",
+            "municipio": f.get("emplazamiento.municipio") or ""}
+
+
+def guardar_rc(con, id_expediente: str, datos: dict, id_rc: str | None = None) -> str:
+    """Crea o corrige la fila de una obra en la declaración del año."""
+    from decimal import Decimal, InvalidOperation
+
+    if not con.execute("SELECT 1 FROM expedientes WHERE id = ?", (id_expediente,)).fetchone():
+        raise DatoInvalido("No existe ese expediente.")
+    try:
+        anio = int(datos.get("anio") or 0)
+    except (TypeError, ValueError) as ex:
+        raise DatoInvalido("Año no válido.", campo="anio") from ex
+    if not 2000 <= anio <= 2100:
+        raise DatoInvalido("Año no válido.", campo="anio")
+    try:
+        pct = Decimal(str(datos.get("coautoria_pct") or "100").replace(",", "."))
+    except InvalidOperation as ex:
+        raise DatoInvalido("El % de coautoría es un número.", campo="coautoria_pct") from ex
+    if not 0 < pct <= 100:
+        raise DatoInvalido("El % de coautoría va de 0 a 100.", campo="coautoria_pct")
+    valores = {"anio": anio, "pem_cent": datos.get("pem_cent"), "coautoria_pct": format(pct.normalize(), "f"),
+               **{c: _fecha(datos.get(c), c, False) for c in ("fecha_visado", "fecha_inicio", "fecha_fin")},
+               **{c: (str(datos.get(c) or "")).strip() or None
+                  for c in ("clase_intervencion", "uso", "superficie", "municipio", "nota")}}
+    with transaccion(con):
+        if id_rc:
+            if not con.execute("SELECT 1 FROM obras_rc WHERE id = ? AND expediente_id = ?",
+                               (id_rc, id_expediente)).fetchone():
+                raise DatoInvalido("No existe esa obra en la declaración.")
+            con.execute(f"UPDATE obras_rc SET {', '.join(f'{c} = ?' for c in valores)}, modificado = ? WHERE id = ?",
+                        [*valores.values(), ahora(), id_rc])
+            return id_rc
+        if con.execute("SELECT 1 FROM obras_rc WHERE expediente_id = ? AND anio = ?", (id_expediente, anio)).fetchone():
+            raise DatoInvalido(f"Esta obra ya está en la declaración de {anio}: corrígela allí.")
+        id_rc = nuevo_id()
+        con.execute(f"INSERT INTO obras_rc (id, expediente_id, {', '.join(valores)}, creado)"
+                    f" VALUES (?, ?, {', '.join('?' for _ in valores)}, ?)",
+                    [id_rc, id_expediente, *valores.values(), ahora()])
+        return id_rc
+
+
+def quitar_rc(con, id_rc: str) -> None:
+    with transaccion(con):
+        con.execute("DELETE FROM obras_rc WHERE id = ?", (id_rc,))
+
+
+def obras_rc(con, anio: int, filtro: str = "", params=()):
+    return con.execute(f"""SELECT r.*, e.codigo, e.titulo FROM obras_rc r JOIN expedientes e ON e.id = r.expediente_id
+                           WHERE r.anio = ?{filtro} ORDER BY e.codigo""", [anio, *params]).fetchall()
+
+
+def candidatas_rc(con, anio: int, filtro: str = "", params=()):
+    """Obras con actividad ese año (inicio, fin o visado) que aún no están en su declaración."""
+    a = str(anio)
+    return con.execute(
+        f"""SELECT e.id, e.codigo, e.titulo FROM expedientes e LEFT JOIN obras o ON o.expediente_id = e.id
+            WHERE NOT EXISTS (SELECT 1 FROM obras_rc r WHERE r.expediente_id = e.id AND r.anio = ?)
+              AND (substr(o.fecha_inicio, 1, 4) <= ? AND (o.fecha_fin IS NULL OR substr(o.fecha_fin, 1, 4) >= ?)
+                   OR EXISTS (SELECT 1 FROM plazos z WHERE z.expediente_id = e.id AND z.clase = 'visado'
+                              AND z.estado = 'cumplido' AND substr(z.fecha, 1, 4) = ?)){filtro}
+            ORDER BY e.codigo""", [anio, a, a, a, *params]).fetchall()
+
+
+COLUMNAS_RC = ("Expediente", "Obra", "Municipio", "Tipo de intervención", "Uso", "Superficie (m²)", "PEM (€)",
+               "Visado", "Inicio", "Fin", "% coautoría", "Nota")
+
+
+def excel_rc(con, anio: int, filtro: str = "", params=()) -> bytes:
+    """Listado del año para el seguro, en Excel (en memoria: no se escribe nada en el disco)."""
+    import io
+
+    from openpyxl import Workbook
+
+    from . import excel
+
+    libro = Workbook()
+    hoja = libro.active
+    hoja.title = f"Obras {anio}"
+    excel.anadir_fila(hoja, COLUMNAS_RC)
+    for r in obras_rc(con, anio, filtro, params):
+        excel.anadir_fila(hoja, [r["codigo"], r["titulo"], r["municipio"] or "", r["clase_intervencion"] or "",
+                                 r["uso"] or "", r["superficie"] or "",
+                                 r["pem_cent"] / 100 if r["pem_cent"] is not None else "",
+                                 r["fecha_visado"] or "", r["fecha_inicio"] or "", r["fecha_fin"] or "",
+                                 r["coautoria_pct"], r["nota"] or ""])
+    salida = io.BytesIO()
+    libro.save(salida)
+    return salida.getvalue()

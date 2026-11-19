@@ -204,3 +204,107 @@ def test_pantallas_de_plazos_y_tramites(web):
     assert "Visar el proyecto" in html and "revisión vencida" in html
     html = c.get("/encargos/plazos", headers=H).get_data(as_text=True)
     assert "Visado" in html and "vencida" in html
+
+
+# --- Hitos ligados a pasos y obras para el seguro de RC -----------------------------------------------------------------
+
+def test_hito_ligado_a_un_paso_avisa_al_hacerlo(copia_demo, tmp_path):
+    from cerengest import cobros
+    from cerengest import presupuestos as pres
+
+    con, _ = copia_demo(tmp_path)
+    p = con.execute("SELECT id, expediente_id FROM presupuestos WHERE estado = 'enviado' LIMIT 1").fetchone()
+    pres.aceptar(con, p["id"])
+    e = p["expediente_id"]
+    (h, *_) = seg.hitos_del_expediente(con, e)
+    paso = seg.pasos(con, e)[0]
+    seg.ligar_hito(con, h["id"], paso["id"])
+    assert not seg.hitos_por_facturar(con)
+    seg.marcar_paso(con, paso["id"], True, "2026-11-19")
+    (x,) = seg.hitos_por_facturar(con)
+    assert (x["id"], x["paso"], x["importe_cent"]) == (h["id"], paso["texto"], h["importe_cent"])
+    assert x["total_cent"] > x["importe_cent"]                               # con su IVA
+    pf = cobros.por_facturar(con)                                   # sale una vez (por fecha o por el paso)
+    assert [y["id"] for y in pf["hitos"] + pf["hitos_paso"]].count(h["id"]) == 1
+    otro = con.execute("SELECT id FROM expedientes WHERE id <> ? LIMIT 1", (e,)).fetchone()[0]
+    paso_otro = seg.anadir_paso(con, otro, "Paso de otro")
+    with pytest.raises(DatoInvalido, match="no es de este expediente"):
+        seg.ligar_hito(con, h["id"], paso_otro)
+    seg.ligar_hito(con, h["id"], None)
+    assert not seg.hitos_por_facturar(con)
+    con.close()
+
+
+def test_obras_rc(con):
+    from cerengest import obra
+
+    e = exp.crear_expediente(con, "E26_070", "Vivienda unifamiliar", categoria="EDIFICACION", estado="encargo")
+    for campo, valor in (("obra.pem", "185000"), ("obra.tipo_intervencion", "obra_nueva"), ("obra.uso", "residencial"),
+                         ("obra.sup_construida", "210"), ("emplazamiento.municipio", "Cabrerizos")):
+        con.execute("INSERT INTO expediente_datos (expediente_id, campo, fase, valor, modificado) VALUES (?, ?, '', ?, '')",
+                    (e, campo, valor))
+    obra.guardar_datos(con, e, fecha_inicio="2026-03-01")
+    id_z = seg.crear_plazo(con, e, "visado", "Visado", "2026-02-10")
+    seg.cambiar_plazo(con, id_z, "cumplido")
+    assert [c["codigo"] for c in seg.candidatas_rc(con, 2026)] == ["E26_070"]
+    assert not seg.candidatas_rc(con, 2025)
+    p = seg.propuesta_rc(con, e, 2026)
+    assert (p["pem_cent"], p["fecha_visado"], p["fecha_inicio"], p["clase_intervencion"], p["municipio"]) == (
+        18500000, "2026-02-10", "2026-03-01", "obra nueva", "Cabrerizos")
+    id_rc = seg.guardar_rc(con, e, p)
+    assert not seg.candidatas_rc(con, 2026)
+    with pytest.raises(DatoInvalido, match="ya está en la declaración"):
+        seg.guardar_rc(con, e, p)
+    seg.guardar_rc(con, e, {**p, "coautoria_pct": "50,5"}, id_rc)
+    (r,) = seg.obras_rc(con, 2026)
+    assert r["coautoria_pct"] == "50.5"
+    with pytest.raises(DatoInvalido) as ex:
+        seg.guardar_rc(con, e, {**p, "coautoria_pct": "150"}, id_rc)
+    assert ex.value.campo == "coautoria_pct"
+    from openpyxl import load_workbook
+    import io as _io
+
+    hoja = load_workbook(_io.BytesIO(seg.excel_rc(con, 2026))).active
+    assert [c.value for c in hoja[1]][:3] == ["Expediente", "Obra", "Municipio"]
+    assert hoja.cell(2, 1).value == "E26_070" and hoja.cell(2, 7).value == 185000
+    seg.quitar_rc(con, id_rc)
+    assert not seg.obras_rc(con, 2026)
+
+
+def test_migracion_m61(tmp_path, monkeypatch):
+    from cerengest import entidad, esquema
+
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", 60)
+    con, _ = entidad.crear_entidad(tmp_path, "m61", "M61", "comunidad_bienes")
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", len(esquema.MIGRACIONES))
+    esquema.migrar(con)
+    assert "paso_id" in [c[1] for c in con.execute("PRAGMA table_info(hitos_facturacion)")]
+    assert con.execute("SELECT count(*) FROM obras_rc").fetchone()[0] == 0
+    con.close()
+
+
+def test_pantallas_de_hitos_y_rc(web):
+    c, con = web
+    from cerengest import presupuestos as pres
+
+    p = con.execute("SELECT id, expediente_id FROM presupuestos WHERE estado = 'enviado' LIMIT 1").fetchone()
+    pres.aceptar(con, p["id"])
+    e = p["expediente_id"]
+    html = c.get(f"/expedientes/{e}?bloque=seguimiento", headers=H).get_data(as_text=True)
+    assert "Facturar al hacer un paso" in html
+    t = _token(html)
+    (h, *_) = seg.hitos_del_expediente(con, e)
+    paso = seg.pasos(con, e)[0]
+    c.post(f"/presupuestos/hito/{h['id']}/paso", data={"_token": t, "paso": paso["id"]}, headers=H)
+    seg.marcar_paso(con, paso["id"], True)
+    assert "Toca facturar el hito" in c.get(f"/expedientes/{e}?bloque=seguimiento", headers=H).get_data(as_text=True)
+    assert "Toca facturar el hito" in c.get("/", headers=H).get_data(as_text=True)
+    c.post(f"/encargos/{e}/rc", data={"_token": t, "anio": "2026", "accion": "proponer"}, headers=H)
+    html = c.get("/encargos/rc?anio=2026", headers=H).get_data(as_text=True)
+    assert "Obras para el seguro" in html or "seguro de responsabilidad" in html
+    (r,) = seg.obras_rc(con, 2026)
+    c.post(f"/encargos/{e}/rc", data={"_token": t, "anio": "2026", "id_rc": r["id"], "pem": "100.000,00",
+                                      "coautoria_pct": "100"}, headers=H)
+    assert seg.obras_rc(con, 2026)[0]["pem_cent"] == 10000000
+    r2 = c.get("/encargos/rc/excel?anio=2026", headers=H)
+    assert r2.status_code == 200 and r2.data[:2] == b"PK"

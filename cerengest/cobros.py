@@ -184,8 +184,8 @@ def historial(con, id_tercero: str) -> list:
 def por_facturar(con, hoy: date | None = None) -> dict:
     """Hitos cuya fecha prevista ya ha llegado, proformas emitidas sin factura y anticipos cobrados sin factura.
 
-    Cuando exista el seguimiento de obra (P9), también los hitos cuya fase ya está hecha."""
-    from . import facturas, hitos, proformas
+    Desde P9, también los hitos ligados a un paso del encargo que ya está hecho."""
+    from . import facturas, hitos, proformas, seguimiento
 
     hoy = hoy or date.today()
     esperados = hitos.cobros_esperados(con, hoy)
@@ -193,5 +193,6 @@ def por_facturar(con, hoy: date | None = None) -> dict:
                 if linea["fecha"] and linea["fecha"] <= hoy.isoformat() and not linea["estimada"]]
     pend_proformas = proformas.pendientes(con)
     anticipos = facturas.anticipos_sin_proforma(con)
-    return {"hitos": llegados, "proformas": pend_proformas, "anticipos": anticipos,
-            "n": len(llegados) + len(pend_proformas) + len(anticipos)}
+    por_paso = [h for h in seguimiento.hitos_por_facturar(con) if h["id"] not in {x["id"] for x in llegados}]
+    return {"hitos": llegados, "hitos_paso": por_paso, "proformas": pend_proformas, "anticipos": anticipos,
+            "n": len(llegados) + len(por_paso) + len(pend_proformas) + len(anticipos)}

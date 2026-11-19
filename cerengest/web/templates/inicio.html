@@ -38,6 +38,12 @@
 <div class="aviso importante" style="margin-top:12px">{{ resumen.vencidas }} factura{{ 's' if resumen.vencidas > 1 }} vencida{{ 's' if resumen.vencidas > 1 }}
   sin cobrar: {{ resumen.vencido | euros }}. <a href="{{ url_for('contabilidad_cobros') }}">Cobros pendientes</a></div>
 {% endif %}
+{% for h in resumen.hitos_paso or [] %}
+<div class="aviso importante" style="margin-top:12px">Toca facturar el hito «{{ h.hito }}» de
+  <a href="{{ url_for('expediente', id_expediente=h.expediente_id, bloque='seguimiento') }}">{{ h.codigo }}</a>
+  ({{ h.importe_cent | euros }} + IVA): ya está hecho el paso «{{ h.paso }}».
+  {% if puede('contabilidad') %}<a href="{{ url_for('contabilidad_facturas') }}">Hacer la proforma</a>{% endif %}</div>
+{% endfor %}
 {% if resumen.avisos_tesoreria %}
 <div class="aviso importante" style="margin-top:12px">{% for a in resumen.avisos_tesoreria %}{{ a }}{{ ' ' if not loop.last }}{% endfor %}
   <a href="{{ url_for('contabilidad_prevision') }}">Previsión de tesorería</a></div>

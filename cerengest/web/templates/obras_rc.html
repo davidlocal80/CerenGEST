@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block titulo %}Obras para el seguro de RC{% endblock %}
+{% block contenido %}
+<h1>Obras para el seguro de responsabilidad civil</h1>
+<form class="fila" method="get" style="margin-bottom:12px">
+  <label>Año<input name="anio" value="{{ anio }}" size="5" inputmode="numeric" data-enviar-al-cambiar></label>
+  <a href="{{ url_for('encargos_rc_excel', anio=anio) }}">Descargar en Excel</a>
+</form>
+<p class="sub">Las obras firmadas que se declaran al seguro ese año, con lo que pide: PEM, fechas de visado, inicio y fin, tipo de
+  intervención, uso, superficie y % de coautoría. Se proponen desde la ficha, los plazos y el diario; revísalas antes de enviar.</p>
+
+{% for r in obras %}
+<form method="post" action="{{ url_for('encargos_rc_guardar', id_expediente=r.expediente_id) }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="id_rc" value="{{ r.id }}">
+  <input type="hidden" name="anio" value="{{ anio }}">
+  <p><strong><a href="{{ url_for('expediente', id_expediente=r.expediente_id, bloque='seguimiento') }}">{{ r.codigo }}</a> {{ r.titulo }}</strong></p>
+  <div class="fila">
+    <label>PEM<input name="pem" size="12" inputmode="decimal" value="{{ (r.pem_cent / 100) | numero if r.pem_cent is not none }}"></label>
+    <label>Visado<input type="date" name="fecha_visado" value="{{ r.fecha_visado or '' }}"></label>
+    <label>Inicio<input type="date" name="fecha_inicio" value="{{ r.fecha_inicio or '' }}"></label>
+    <label>Fin<input type="date" name="fecha_fin" value="{{ r.fecha_fin or '' }}"></label>
+    <label>% coautoría<input name="coautoria_pct" size="5" value="{{ r.coautoria_pct }}"></label>
+  </div>
+  <div class="fila">
+    <label>Intervención<input name="clase_intervencion" value="{{ r.clase_intervencion or '' }}"></label>
+    <label>Uso<input name="uso" value="{{ r.uso or '' }}"></label>
+    <label>Superficie (m²)<input name="superficie" size="7" value="{{ r.superficie or '' }}"></label>
+    <label>Municipio<input name="municipio" value="{{ r.municipio or '' }}"></label>
+    <label>Nota<input name="nota" value="{{ r.nota or '' }}"></label>
+  </div>
+  {% if puede('obra') %}<div class="fila"><button class="primario">Guardar</button>
+    <button formaction="{{ url_for('encargos_rc_quitar', id_rc=r.id) }}" data-confirmar="¿Quitar esta obra de la declaración de {{ anio }}?">Quitar</button></div>{% endif %}
+</form>
+{% else %}<p class="sub">Ninguna obra en la declaración de {{ anio }}.</p>{% endfor %}
+
+{% if candidatas and puede('obra') %}
+<h2>Obras con actividad en {{ anio }} que aún no están</h2>
+<div class="tabla"><table>
+  {% for c in candidatas %}
+  <tr><td><a href="{{ url_for('expediente', id_expediente=c.id, bloque='seguimiento') }}">{{ c.codigo }}</a> {{ c.titulo }}</td>
+    <td><form method="post" action="{{ url_for('encargos_rc_guardar', id_expediente=c.id) }}" style="margin:0">
+      <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="anio" value="{{ anio }}">
+      <button name="accion" value="proponer">Añadir con lo de la ficha</button></form></td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

@@ -100,3 +100,25 @@
 {% for d in recientes %}<p><strong>{{ d.fecha | fecha }} · {{ CLASES_DIARIO[d.clase] }}</strong> {{ d.texto | truncate(160) }}</p>{% endfor %}
 <p><a href="{{ url_for('encargos_diario', id_expediente=e.id) }}">{{ 'Abrir el diario de obra' if datos_obra or recientes else 'Empezar el diario de obra' }}</a></p>
 </details>
+
+{% if puede('honorarios', 1) or puede('contabilidad', 1) %}
+{% set por_facturar_e = HITOS_POR_FACTURAR(e.id) %}
+{% for h in por_facturar_e %}<p class="aviso importante">Toca facturar el hito «{{ h.hito }}» ({{ h.importe_cent | euros }} + IVA = {{ h.total_cent | euros }}): ya está hecho el paso «{{ h.paso }}».
+  {% if puede('contabilidad') %}<a href="{{ url_for('contabilidad_facturas') }}">Hacer la proforma</a>{% endif %}</p>{% endfor %}
+{% set hitos_e = HITOS_EXPEDIENTE(e.id) %}
+{% if hitos_e and puede('honorarios') %}
+<details class="panel">
+<summary>Facturar al hacer un paso ({{ hitos_e | selectattr('paso_id') | list | length }} de {{ hitos_e | length }} hitos ligados)</summary>
+<p class="sub">Liga cada hito pendiente al paso que lo dispara («al entregar el básico»). Al marcar el paso sale el aviso; la
+  factura no se crea sola.</p>
+{% for h in hitos_e %}
+<form method="post" action="{{ url_for('presupuesto_hito_paso', id_hito=h.id) }}" class="fila">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <span>{{ h.nombre }} · {{ h.importe_cent | euros }}</span>
+  <label>Paso<select name="paso" data-enviar-al-cambiar><option value="">— ninguno —</option>
+    {% for p in lista_pasos %}<option value="{{ p.id }}" {{ 'selected' if h.paso_id == p.id }}>{{ p.texto }}</option>{% endfor %}</select></label>
+</form>
+{% endfor %}
+</details>
+{% endif %}
+{% endif %}

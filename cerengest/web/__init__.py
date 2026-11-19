@@ -142,6 +142,7 @@ AREAS = [
         ("Control de encargos", "encargos_pantalla", ("encargos",), ""),
         ("Plazos y trámites", "encargos_plazos", ("encargos_plazos",), ""),
         ("Diario de obra", "encargos_obras", ("encargos_obras", "encargos_diario", "encargos_libro"), ""),
+        ("Obras para el seguro de RC", "encargos_rc", ("encargos_rc",), ""),
         ("Fotos de obra", "fotos_pantalla", ("fotos",), ""),
     ]),
     ("Contabilidad", [
@@ -394,6 +395,10 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         if puede["clientes"]:
             resumen["clientes"] = con.execute("SELECT count(*) FROM terceros WHERE es_cliente = 1 AND baja = 0"
                                               ).fetchone()[0]
+        if puede["honorarios"] or puede["contabilidad"]:
+            from .. import seguimiento as _seg    # P9: «Toca facturar el hito X» al hacer su paso
+
+            resumen["hitos_paso"] = _seg.hitos_por_facturar(con, filtro.replace("e.id", "h.expediente_id"), params)
         if puede["honorarios"]:
             visibles = us.expedientes_visibles(con, usuario)
             resumen["sin_respuesta"] = len([p for p in presupuestos_mod.pendientes_respuesta(con, 15)
@@ -1134,6 +1139,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import seguimiento_web
 
     seguimiento_web.registrar(app, con, ejecutar, volver)
+    seguimiento_web.registrar_hitos_y_rc(app, con, ejecutar, volver)
     from . import obra_web
 
     obra_web.registrar(app, con, ejecutar, volver, carpeta_documentos, carpeta_plantillas)

@@ -110,3 +110,73 @@ def registrar(app, con, ejecutar, volver):
         encargos = [{"e": f, **seguimiento.resumen(con, f["id"])} for f in filas]
         encargos.sort(key=lambda x: (x["orden"], x["e"]["codigo"]))
         return render_template("encargos.html", encargos=encargos)
+
+
+def registrar_hitos_y_rc(app, con, ejecutar, volver):
+    """P9, tareas 7 y 8: hitos ligados a pasos y obras para el seguro de RC."""
+    from datetime import date as _date
+
+    from flask import Response
+
+    from .. import contabilidad
+
+    @app.context_processor
+    def hitos_rc_ctx():
+        return {"HITOS_EXPEDIENTE": lambda id_e: seguimiento.hitos_del_expediente(con, id_e),
+                "HITOS_POR_FACTURAR": lambda id_e: seguimiento.hitos_por_facturar(con, " AND e.id = ?", [id_e]),
+                "RC_EXPEDIENTE": lambda id_e: con.execute("SELECT * FROM obras_rc WHERE expediente_id = ?"
+                                                          " ORDER BY anio DESC", (id_e,)).fetchall()}
+
+    @app.post("/presupuestos/hito/<id_hito>/paso")
+    def presupuesto_hito_paso(id_hito):
+        ejecutar(seguimiento.ligar_hito, con, id_hito, request.form.get("paso") or None,
+                 ok="Hito ligado: cuando se haga el paso, saldrá el aviso de facturarlo.")
+        return volver()
+
+    def _anio():
+        try:
+            return int(request.values.get("anio") or _date.today().year - 1)
+        except ValueError:
+            return _date.today().year - 1
+
+    @app.get("/encargos/rc")
+    def encargos_rc():
+        anio = _anio()
+        filtro, params = us.filtro_expedientes(con, bd.usuario_actual.get())
+        return render_template("obras_rc.html", anio=anio, obras=seguimiento.obras_rc(con, anio, filtro, params),
+                               candidatas=seguimiento.candidatas_rc(con, anio, filtro, params))
+
+    @app.get("/encargos/rc/excel")
+    def encargos_rc_excel():
+        anio = _anio()
+        filtro, params = us.filtro_expedientes(con, bd.usuario_actual.get())
+        contenido = seguimiento.excel_rc(con, anio, filtro, params)
+        return Response(contenido, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": f'attachment; filename="obras_rc_{anio}.xlsx"',
+                                 "Content-Security-Policy": "sandbox"})
+
+    @app.post("/encargos/<id_expediente>/rc")
+    def encargos_rc_guardar(id_expediente):
+        f = request.form
+        anio = _anio()
+        if f.get("accion") == "proponer":
+            ejecutar(lambda: seguimiento.guardar_rc(con, id_expediente, seguimiento.propuesta_rc(con, id_expediente,
+                                                                                                  anio)),
+                     ok=f"Añadida a la declaración de {anio} con los datos de la ficha: revísala.")
+            return volver()
+
+        def guardar():
+            pem = f.get("pem", "").strip()
+            datos = {k: f.get(k) for k in ("fecha_visado", "fecha_inicio", "fecha_fin", "coautoria_pct",
+                                           "clase_intervencion", "uso", "superficie", "municipio", "nota")}
+            return seguimiento.guardar_rc(con, id_expediente,
+                                          {**datos, "anio": anio, "pem_cent": contabilidad.a_centimos(pem) if pem else None},
+                                          f.get("id_rc") or None)
+
+        ejecutar(guardar, ok="Obra guardada en la declaración.")
+        return volver()
+
+    @app.post("/encargos/rc/<id_rc>/quitar")
+    def encargos_rc_quitar(id_rc):
+        ejecutar(seguimiento.quitar_rc, con, id_rc, ok="Quitada de la declaración.")
+        return volver()
