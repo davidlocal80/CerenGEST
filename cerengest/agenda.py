@@ -332,6 +332,33 @@ def _tramites(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
             for f in filas]
 
 
+def _visitas_obra(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    """P9: visitas de obra hechas (diario) y la próxima prevista (la de la última visita, si aún no se ha hecho)."""
+    sql, params = _alcance(ctx)
+    eventos_: list[Evento] = []
+    for f in con.execute(
+            f"""SELECT d.id, d.fecha, d.expediente_id, e.codigo, e.titulo, e.responsable_id FROM obra_diario d
+                JOIN expedientes e ON e.id = d.expediente_id
+                WHERE d.clase = 'visita' AND d.fecha BETWEEN ? AND ?{sql}""", [_iso(desde), _iso(hasta), *params]):
+        eventos_.append(Evento(f["fecha"], f"Visita de obra · {f['codigo']} {f['titulo']}", "visita", "visita_obra",
+                               f["id"], "obra", expediente_id=f["expediente_id"], codigo=f["codigo"], estado="hecha",
+                               personas=(f["responsable_id"],) if f["responsable_id"] else (),
+                               destino=("encargos_diario", {"id_expediente": f["expediente_id"]})))
+    for f in con.execute(
+            f"""SELECT d.id, d.proxima_visita, d.expediente_id, e.codigo, e.titulo, e.responsable_id
+                FROM obra_diario d JOIN expedientes e ON e.id = d.expediente_id
+                WHERE d.clase = 'visita' AND d.proxima_visita BETWEEN ? AND ?
+                  AND NOT EXISTS (SELECT 1 FROM obra_diario x WHERE x.expediente_id = d.expediente_id
+                                  AND x.clase = 'visita' AND x.fecha > d.fecha){sql}""",
+            [_iso(desde), _iso(hasta), *params]):
+        eventos_.append(Evento(f["proxima_visita"], f"Visita de obra prevista · {f['codigo']} {f['titulo']}", "visita",
+                               "visita_obra_prevista", f["id"], "obra", expediente_id=f["expediente_id"],
+                               codigo=f["codigo"], personas=(f["responsable_id"],) if f["responsable_id"] else (),
+                               destino=("encargos_diario", {"id_expediente": f["expediente_id"]}),
+                               atrasado=f["proxima_visita"] < _iso(ctx.hoy)))
+    return eventos_
+
+
 # (módulo del origen, función). Las fases P8–P16 añaden aquí las suyas (entregas, plazos, trámites, visitas de
 # obra, cobros, pagos, tareas de enero).
 FUENTES = [
@@ -346,6 +373,7 @@ FUENTES = [
     ("contabilidad", _recurrentes),
     ("obra", _plazos),
     ("obra", _tramites),
+    ("obra", _visitas_obra),
 ]
 
 

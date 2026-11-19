@@ -1980,6 +1980,52 @@ CREATE INDEX tramites_expediente ON tramites(expediente_id);
 """
 
 
+# P9: diario de obra. Las entradas y sus adjuntos no se cambian ni se borran (se corrigen con otra entrada).
+_M59 = """
+CREATE TABLE obras (
+    expediente_id          TEXT PRIMARY KEY REFERENCES expedientes(id),
+    fecha_inicio           TEXT,
+    fecha_fin_prevista     TEXT,
+    fecha_fin              TEXT,
+    contratista            TEXT,
+    importe_contrata_cent  INTEGER,
+    control_economico      INTEGER NOT NULL DEFAULT 0,
+    estado                 TEXT NOT NULL DEFAULT 'en_curso'
+                           CHECK (estado IN ('preparacion', 'en_curso', 'parada', 'terminada')),
+    modificado             TEXT
+);
+CREATE TABLE obra_diario (
+    id              TEXT PRIMARY KEY,
+    expediente_id   TEXT NOT NULL REFERENCES expedientes(id),
+    fecha           TEXT NOT NULL,
+    clase           TEXT NOT NULL CHECK (clase IN ('visita', 'orden', 'asistencia', 'incidencia', 'reunion', 'nota')),
+    texto           TEXT NOT NULL,
+    asistentes      TEXT,
+    proxima_visita  TEXT,
+    corrige_a       TEXT REFERENCES obra_diario(id),
+    usuario_id      TEXT,
+    creado          TEXT NOT NULL
+);
+CREATE INDEX obra_diario_expediente ON obra_diario(expediente_id, fecha);
+CREATE TABLE obra_adjuntos (
+    id          TEXT PRIMARY KEY,
+    entrada_id  TEXT NOT NULL REFERENCES obra_diario(id),
+    archivo     TEXT NOT NULL,                 -- relativo a la carpeta de obra del expediente
+    clase       TEXT NOT NULL CHECK (clase IN ('foto', 'audio', 'documento')),
+    creado      TEXT NOT NULL
+);
+CREATE INDEX obra_adjuntos_entrada ON obra_adjuntos(entrada_id);
+CREATE TRIGGER obra_diario_no_modificar BEFORE UPDATE ON obra_diario
+BEGIN SELECT RAISE(ABORT, 'El diario de obra no se modifica: se corrige con una entrada nueva.'); END;
+CREATE TRIGGER obra_diario_no_borrar BEFORE DELETE ON obra_diario
+BEGIN SELECT RAISE(ABORT, 'El diario de obra no se borra: se corrige con una entrada nueva.'); END;
+CREATE TRIGGER obra_adjuntos_no_modificar BEFORE UPDATE ON obra_adjuntos
+BEGIN SELECT RAISE(ABORT, 'Los adjuntos del diario de obra no se modifican.'); END;
+CREATE TRIGGER obra_adjuntos_no_borrar BEFORE DELETE ON obra_adjuntos
+BEGIN SELECT RAISE(ABORT, 'Los adjuntos del diario de obra no se borran.'); END;
+"""
+
+
 def _semillas_m57(con) -> None:
     from .seguimiento import sembrar
 
@@ -2046,6 +2092,7 @@ MIGRACIONES = [
     (_M56, None),
     (_M57, _semillas_m57),
     (_M58, None),
+    (_M59, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

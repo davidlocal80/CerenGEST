@@ -92,3 +92,11 @@
 </form>
 {% endif %}
 </details>
+
+{% set datos_obra = OBRA_EXPEDIENTE(e.id) %}
+{% set recientes = DIARIO_RECIENTE(e.id) %}
+<details class="panel" {{ 'open' if datos_obra or recientes }}>
+<summary>Obra{% if datos_obra %}: {{ ESTADOS_OBRA[datos_obra.estado] }}{% endif %} ({{ recientes | length }}{{ '+' if recientes | length == 5 }} anotaciones)</summary>
+{% for d in recientes %}<p><strong>{{ d.fecha | fecha }} · {{ CLASES_DIARIO[d.clase] }}</strong> {{ d.texto | truncate(160) }}</p>{% endfor %}
+<p><a href="{{ url_for('encargos_diario', id_expediente=e.id) }}">{{ 'Abrir el diario de obra' if datos_obra or recientes else 'Empezar el diario de obra' }}</a></p>
+</details>

@@ -34,7 +34,7 @@ from . import sync_mapa as mapa
 from .bd import ahora, nuevo_id, transaccion
 
 EXTENSION_DIARIO = ".cglog"
-TABLAS_SOLO_ANADIR = {"asientos", "apuntes"}
+TABLAS_SOLO_ANADIR = {"asientos", "apuntes", "obra_diario", "obra_adjuntos"}
 # Datos de `metadatos` que son de la entidad (se sincronizan). El resto es
 # configuración local de cada equipo (carpeta, dispositivo, versión...).
 METADATOS_SINCRONIZADOS = ("id", "nombre", "tipo", "creada", "ejercicio_cerrado_hasta",

@@ -141,6 +141,7 @@ AREAS = [
     ("Encargos", [
         ("Control de encargos", "encargos_pantalla", ("encargos",), ""),
         ("Plazos y trámites", "encargos_plazos", ("encargos_plazos",), ""),
+        ("Diario de obra", "encargos_obras", ("encargos_obras", "encargos_diario", "encargos_libro"), ""),
         ("Fotos de obra", "fotos_pantalla", ("fotos",), ""),
     ]),
     ("Contabilidad", [
@@ -1133,6 +1134,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import seguimiento_web
 
     seguimiento_web.registrar(app, con, ejecutar, volver)
+    from . import obra_web
+
+    obra_web.registrar(app, con, ejecutar, volver, carpeta_documentos)
     from . import impresos_web
 
     impresos_web.registrar(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)

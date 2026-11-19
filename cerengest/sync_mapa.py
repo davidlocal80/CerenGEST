@@ -76,6 +76,8 @@ MAPA: dict[str, Sitio] = {
     "whatsapp_chats": Sitio("documentos", _EXP), "entregas": Sitio("documentos", _EXP),
     # seguimiento de encargos (P9): módulo «obra», por expediente
     "expediente_pasos": Sitio("obra", _EXP), "plazos": Sitio("obra", _EXP), "tramites": Sitio("obra", _EXP),
+    "obras": Sitio("obra", _EXP), "obra_diario": Sitio("obra", _EXP),
+    "obra_adjuntos": Sitio("obra", "entrada_id→obra_diario"),
     # contabilidad (no por expediente, aunque algunas filas lo citen)
     "cuentas": Sitio("contabilidad"), "bolsas": Sitio("contabilidad"), "asientos": Sitio("contabilidad"),
     "apuntes": Sitio("contabilidad"), "operaciones": Sitio("contabilidad"), "iva_lineas": Sitio("contabilidad"),

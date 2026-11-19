@@ -257,3 +257,7 @@ a.boton { border: 1px solid var(--borde); border-radius: 6px; padding: 4px 10px;
 /* P8: correos de Outlook */
 .panel.peligro { border-left: 4px solid var(--error); }
 pre.texto-correo { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; font-size: 0.9em; }
+
+/* P9: diario de obra */
+.texto-largo { white-space: pre-wrap; overflow-wrap: anywhere; }
+img.miniatura { max-height: 110px; max-width: 160px; border-radius: var(--radio); margin: 2px; vertical-align: top; }

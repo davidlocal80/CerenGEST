@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titulo %}Libro de órdenes · {{ e.codigo }}{% endblock %}
+{% block contenido %}
+<p class="no-imprimir"><a href="{{ url_for('encargos_diario', id_expediente=e.id) }}">← Diario de obra de {{ e.codigo }}</a>
+  · Para imprimirlo, usa «Imprimir» del navegador (Ctrl+P).</p>
+<div class="libro">
+<h1>Libro de órdenes y asistencias</h1>
+<p><strong>{{ e.codigo }} · {{ e.titulo }}</strong><br>
+  {{ estudio.get('nombre', '') }}{% if datos and datos.contratista %} · Contratista: {{ datos.contratista }}{% endif %}
+  {% if datos and datos.fecha_inicio %} · Inicio de la obra: {{ datos.fecha_inicio | fecha }}{% endif %}</p>
+<div class="tabla"><table>
+  <tr><th class="num">Nº</th><th>Fecha</th><th>Clase</th><th>Texto</th><th>Anotado por</th></tr>
+  {% for o in ordenes %}
+  <tr><td class="num">{{ o.numero }}</td><td>{{ o.fecha | fecha }}</td><td>{{ CLASES_DIARIO[o.clase] }}</td>
+    <td class="texto-largo">{{ o.texto }}{% if o.corrige_a %} <em>(corrección)</em>{% endif %}</td><td>{{ o.autor or o.usuario_id or '' }}</td></tr>
+  {% else %}<tr><td colspan="5" class="sub">Sin órdenes ni asistencias anotadas.</td></tr>{% endfor %}
+</table></div>
+</div>
+{% endblock %}

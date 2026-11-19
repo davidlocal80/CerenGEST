@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Diario de obra{% endblock %}
+{% block contenido %}
+<h1>Diario de obra</h1>
+<p class="sub">Las obras con datos o con algo anotado. Para empezar el diario de otra, entra en su expediente → Seguimiento.</p>
+<div class="tabla"><table>
+  <tr><th>Expediente</th><th>Estado</th><th>Inicio</th><th>Fin previsto</th><th>Contratista</th><th>Última anotación</th><th class="num">Entradas</th></tr>
+  {% for o in obras %}
+  <tr><td><a href="{{ url_for('encargos_diario', id_expediente=o.id) }}">{{ o.codigo }}</a> {{ o.titulo }}</td>
+    <td>{{ ESTADOS_OBRA[o.estado_obra] if o.estado_obra else '—' }}</td><td>{{ o.fecha_inicio | fecha if o.fecha_inicio }}</td>
+    <td>{{ o.fecha_fin_prevista | fecha if o.fecha_fin_prevista }}</td><td>{{ o.contratista or '' }}</td>
+    <td>{{ o.ultima | fecha if o.ultima }}</td><td class="num">{{ o.entradas }}</td></tr>
+  {% else %}<tr><td colspan="7" class="sub">Ninguna obra todavía.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

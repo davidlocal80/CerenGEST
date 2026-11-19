@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block titulo %}Diario de obra · {{ e.codigo }}{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('expediente', id_expediente=e.id, bloque='seguimiento') }}">← {{ e.codigo }} · {{ e.titulo }}</a></p>
+<h1>Diario de obra</h1>
+{% set editar = puede('obra') %}
+
+<details class="panel" {{ 'open' if not datos }}>
+<summary>Datos de la obra{% if datos %}: {{ ESTADOS_OBRA[datos.estado] }}{% if datos.contratista %} · {{ datos.contratista }}{% endif %}{% endif %}</summary>
+<form method="post" action="{{ url_for('encargos_obra_datos', id_expediente=e.id) }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="fila">
+    <label>Estado<select name="estado" {{ 'disabled' if not editar }}>{% for k, v in ESTADOS_OBRA.items() %}<option value="{{ k }}" {{ 'selected' if (datos.estado if datos else 'en_curso') == k }}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Inicio<input type="date" name="fecha_inicio" value="{{ datos.fecha_inicio or '' if datos }}"></label>
+    <label>Fin previsto<input type="date" name="fecha_fin_prevista" value="{{ datos.fecha_fin_prevista or '' if datos }}"></label>
+    <label>Fin<input type="date" name="fecha_fin" value="{{ datos.fecha_fin or '' if datos }}"></label>
+  </div>
+  <div class="fila">
+    <label>Contratista<input name="contratista" size="30" value="{{ datos.contratista or '' if datos }}"></label>
+    <label>Importe de contrata<input name="importe_contrata" size="12" inputmode="decimal" value="{{ (datos.importe_contrata_cent / 100) | numero if datos and datos.importe_contrata_cent is not none }}"></label>
+    <label class="check"><input type="checkbox" name="control_economico" value="1" {{ 'checked' if datos and datos.control_economico }}> Llevar el control económico (certificaciones)</label>
+  </div>
+  {% if editar %}<p><button class="primario">Guardar</button></p>{% endif %}
+</form>
+</details>
+
+{% if editar %}
+<form method="post" action="{{ url_for('encargos_diario_nuevo', id_expediente=e.id) }}" enctype="multipart/form-data" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <h2 style="margin-top:0">Anotar</h2>
+  <div class="fila">
+    <label>Fecha<input type="date" name="fecha" value="{{ hoy }}"></label>
+    <label>Qué es<select name="clase">{% for k, v in CLASES_DIARIO.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <label>Asistentes<input name="asistentes" size="30" placeholder="{{ contactos | map(attribute='nombre') | join(', ') if contactos else 'Constructor, propiedad…' }}"></label>
+    <label>Próxima visita<input type="date" name="proxima_visita"></label>
+  </div>
+  <label>Texto<textarea name="texto" rows="4" cols="80"></textarea></label>
+  <div class="fila">
+    <label>Fotos, audio o PDF<input type="file" name="adjuntos" multiple accept="image/*,audio/*,.pdf" capture="environment"></label>
+    <button class="primario">Anotar</button>
+  </div>
+  <p class="sub">Lo anotado no se cambia ni se borra: si algo está mal, se corrige con una entrada nueva («Corregir»).</p>
+</form>
+{% endif %}
+
+<form class="fila" method="get" style="margin:12px 0">
+  <label>Ver<select name="clase" data-enviar-al-cambiar><option value="">Todo</option>
+    {% for k, v in CLASES_DIARIO.items() %}<option value="{{ k }}" {{ 'selected' if clase == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <a href="{{ url_for('encargos_libro', id_expediente=e.id) }}">Libro de órdenes y asistencias</a>
+</form>
+
+{% for d in entradas %}
+<div class="panel{{ ' sub' if d.corregida }}" id="entrada-{{ d.id }}">
+  <p><strong>{{ d.fecha | fecha }} · {{ CLASES_DIARIO[d.clase] }}</strong> <span class="sub">· {{ d.autor or d.usuario_id or '' }}</span>
+    {% if d.corrige_a %}<span class="sub"> · corrige una entrada anterior</span>{% endif %}
+    {% if d.corregida %}<span class="sub"> · corregida el {{ d.corregida | fecha }}</span>{% endif %}</p>
+  {% if d.asistentes %}<p class="sub">Asistentes: {{ d.asistentes }}</p>{% endif %}
+  <p class="texto-largo">{{ d.texto }}</p>
+  {% if d.proxima_visita %}<p class="sub">Próxima visita: {{ d.proxima_visita | fecha }}</p>{% endif %}
+  {% if d.adjuntos %}<p>{% for a in d.adjuntos %}
+    {% if a.clase == 'foto' %}<a href="{{ url_for('encargos_adjunto', id_adjunto_obra=a.id) }}"><img src="{{ url_for('encargos_adjunto', id_adjunto_obra=a.id) }}" alt="Foto del {{ d.fecha | fecha }}" class="miniatura"></a>
+    {% elif a.clase == 'audio' %}<audio controls src="{{ url_for('encargos_adjunto', id_adjunto_obra=a.id) }}"></audio>
+    {% else %}<a href="{{ url_for('encargos_adjunto', id_adjunto_obra=a.id) }}">{{ a.archivo.split('/')[-1] }}</a>{% endif %}
+  {% endfor %}</p>{% endif %}
+  {% if editar %}
+  <details><summary>Corregir</summary>
+    <form method="post" action="{{ url_for('encargos_diario_nuevo', id_expediente=e.id) }}" class="fila">
+      <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="corrige_a" value="{{ d.id }}">
+      <input type="hidden" name="clase" value="{{ d.clase }}"><input type="hidden" name="fecha" value="{{ hoy }}">
+      <label>Corrección<textarea name="texto" rows="2" cols="60">{{ 'Corrige la entrada del ' ~ (d.fecha | fecha) ~ ': ' }}</textarea></label>
+      <button>Anotar la corrección</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+{% else %}<p class="sub">Nada anotado todavía.</p>{% endfor %}
+{% endblock %}
