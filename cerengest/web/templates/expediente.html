@@ -98,6 +98,7 @@
   <form method="post" action="{{ url_for('expediente_carpeta_abrir', id_expediente=e.id) }}">
     <input type="hidden" name="_token" value="{{ token }}"><button>Abrir la carpeta</button></form>
   {% endif %}
+  {% if puede('documentos') %}<a href="{{ url_for('fotos_pantalla', expediente=e.id) }}">Subir o recoger fotos de obra</a>{% endif %}
 </div>
 {% if puede('documentos', 1) %}
 {% set correos_e = CORREOS_EXPEDIENTE(e.id) %}

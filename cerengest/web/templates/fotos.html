@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}Fotos de obra{% endblock %}
+{% block contenido %}
+<h1>Fotos de obra</h1>
+<p class="sub">Las fotos van a la carpeta de fotos del expediente, en una subcarpeta por día
+  (<code>AAAA-MM-DD/AAAAMMDD_código_NN.jpg</code>), con la fecha en que se hizo cada foto.</p>
+{% if not hay_carpeta %}<div class="aviso importante">Este equipo no tiene carpeta de expedientes: no se pueden guardar fotos.</div>{% endif %}
+
+<h2>Esperando en la entrada</h2>
+{% if entrada %}<p class="sub">Desde el móvil, déjalas en <code>{{ entrada }}</code> (con la aplicación de Dropbox).</p>{% endif %}
+{% if pendientes %}
+<form method="post" action="{{ url_for('fotos_recoger') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="tabla"><table>
+    <tr><th></th><th>Foto</th><th>Fecha</th><th>Sale de</th></tr>
+    {% for f in pendientes %}
+    <tr><td><input type="checkbox" name="foto" value="{{ f.nombre }}" checked aria-label="Recoger {{ f.nombre }}"></td>
+      <td>{{ f.nombre }}</td><td>{{ f.fecha | fecha }}</td>
+      <td class="sub">{{ {'foto': 'la foto', 'nombre': 'el nombre del archivo', 'archivo': 'la fecha del archivo'}[f.origen] }}</td></tr>
+    {% endfor %}
+  </table></div>
+  <div class="fila">
+    <label>Expediente<select name="expediente" required><option value="">— elige —</option>
+      {% for e in expedientes %}<option value="{{ e.id }}" {{ 'selected' if e.id == (propuesto or preelegido) }}>{{ e.codigo }} · {{ e.titulo }}</option>{% endfor %}</select></label>
+    <button class="primario">Recoger las marcadas</button>
+  </div>
+  {% if propuesto %}<p class="sub">Propuesto porque las fotos son del día de una visita anotada en ese expediente.</p>{% endif %}
+</form>
+{% else %}<p class="sub">No hay fotos esperando.</p>{% endif %}
+
+<h2>Subir fotos</h2>
+<form method="post" action="{{ url_for('fotos_subir') }}" enctype="multipart/form-data" class="panel fila">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Fotos<input type="file" name="fotos" multiple accept=".jpg,.jpeg,.png,.heic,.heif,.webp,.tif,.tiff"></label>
+  <label>Expediente<select name="expediente" required><option value="">— elige —</option>
+    {% for e in expedientes %}<option value="{{ e.id }}" {{ 'selected' if e.id == preelegido }}>{{ e.codigo }} · {{ e.titulo }}</option>{% endfor %}</select></label>
+  <button class="primario">Subir</button>
+</form>
+{% endblock %}

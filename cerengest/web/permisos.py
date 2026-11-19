@@ -43,6 +43,7 @@ MODULO_DE_PREFIJO = {
     # documentos
     "documento": "documentos",
     "correo": "documentos",
+    "fotos": "documentos",
     # contabilidad
     "contabilidad": "contabilidad",
     "asiento": "contabilidad",
