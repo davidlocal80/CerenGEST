@@ -36,7 +36,14 @@ secciones de P6 parte B, P8, P9, P13 (registro de jornada) y P17 (Google Calenda
 Los requisitos añadían: para editar desde el móvil «haría falta una aplicación web, que queda como evolución
 posible».
 
-## Tres caminos (decisión de David en la ronda de definición)
+## Decidido por David (19/11/2026): A ahora y C después
+
+- **Parte 1 (camino A)** se hace ya: no depende de nada nuevo.
+- **Parte 2 (camino C)** se hace después y empieza por su prototipo, que David aprueba antes de construir pantallas.
+- El camino B (web en la red del estudio) queda descartado: no funciona en la obra.
+- Una aplicación de tienda solo se reconsidera si el camino C se queda corto.
+
+## Los tres caminos que se valoraron
 
 | | A · Carpetas e informes | B · Web para el teléfono en la red del estudio | C · Aplicación que funciona sin conexión |
 |---|---|---|---|
@@ -54,7 +61,7 @@ queda corta.
 
 ## Ronda de definición con David (antes del plan de la fase)
 
-1. Qué camino: A, A y luego C, o directamente C.
+1. ~~Qué camino~~ Respondido: A ahora y C después.
 2. Qué quiere hacer **de verdad** desde el móvil, por orden: horas, fichar, fotos, diario de obra, tareas, consultar
    cobros…
 3. Quién lo usará: socios, empleados, colaboradores externos.
@@ -84,7 +91,7 @@ queda corta.
 
 ## Parte 2 · Aplicación que funciona sin conexión (camino C)
 
-Se hace solo si David lo elige. **Primer paso obligado: un prototipo** que demuestre lo más difícil antes de
+Elegida por David para después de la parte 1. **Primer paso obligado: un prototipo** que demuestre lo más difícil antes de
 construir pantallas, y que David aprueba:
 
 - Aplicación web instalable, hecha con HTML y JavaScript sin dependencias de terceros, servida como archivos

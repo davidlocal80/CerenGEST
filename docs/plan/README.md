@@ -79,8 +79,8 @@ facturas, portales en línea, conexión con el banco) está en su apartado «Des
 prisa: van después de P12 y P16, salvo que David las adelante. Empiezan también con ronda de definición.
 
 P20 reúne el acceso desde el móvil, que **estaba en el esquema inicial** y en el plan había quedado reducido a dos
-tareas de P12. No está descartado nada: David elige el camino en su ronda de definición (carpetas e informes, web en
-la red del estudio o aplicación sin conexión). Su parte 1 se puede hacer ya; conviene antes de P12.
+tareas de P12. Decidido por David el 19/11/2026: **parte 1 ahora** (carpetas e informes) y **parte 2 después**
+(aplicación que funciona sin conexión, empezando por un prototipo). La parte 1 conviene antes de P12.
 
 P3–P4 y P7 no dependen de P1–P2: si David quiere avanzar en lo funcional antes, se puede. Lo que no se puede es
 meter datos reales, usar dos equipos o dar acceso a un colaborador sin su hito.

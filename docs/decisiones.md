@@ -1692,3 +1692,6 @@ Un commit por tarea.
   informes; B, web para el teléfono en la red del estudio; C, aplicación que funciona sin conexión y sincroniza por
   Dropbox como un equipo con acceso limitado. Recomendación: A ahora y C después.
 - Sigue en pie de los requisitos: el móvil no edita la contabilidad.
+- **Decidido por David (19/11/2026): A ahora y C después.** Primero las carpetas e informes (P20, parte 1); después,
+  la aplicación que funciona sin conexión (parte 2), empezando por un prototipo que él aprueba. El camino B queda
+  descartado.
