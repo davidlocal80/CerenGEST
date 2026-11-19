@@ -213,6 +213,8 @@ table.superficies select[data-solo-rehabilitacion][hidden], table.superficies .c
 .ev-recurrente { border-left-color: #9a3412; }
 .ev-plazo { border-left-color: #7c2d12; } .ev-plazo .letra { color: #7c2d12; }
 .ev-tramite { border-left-color: #3f6212; } .ev-tramite .letra { color: #3f6212; }
+.ev-cobro { border-left-color: #15803d; } .ev-cobro .letra { color: #15803d; }
+.ev-pago { border-left-color: #b45309; } .ev-pago .letra { color: #b45309; }
 @media (prefers-color-scheme: dark) { .ev .letra { filter: brightness(1.6); } }
 .agenda-mes { table-layout: fixed; }
 .agenda-mes td { height: 92px; padding: 3px 4px; width: 14.28%; }

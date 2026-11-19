@@ -27,6 +27,7 @@ CLASES = {
     "presupuesto": ("Presupuesto", "S"), "ausencia": ("Ausencia", "A"), "festivo": ("Festivo", "F"),
     "impuesto": ("Impuestos", "I"), "recurrente": ("Factura que falta", "G"),
     "plazo": ("Plazo", "Z"), "tramite": ("Trámite", "X"),
+    "cobro": ("Cobro que vence", "B"), "pago": ("Pago previsto", "D"),
 }
 CLASES_PROPIAS = ("reunion", "visita", "llamada", "tarea", "recordatorio", "formacion", "otro")
 MOTIVOS = {"vacaciones": "vacaciones", "baja": "baja", "formacion": "formación", "otro": "otro motivo"}
@@ -359,6 +360,52 @@ def _visitas_obra(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
     return eventos_
 
 
+def _cobros(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    """P10: vencimiento de cada factura emitida que sigue pendiente de cobro. El importe va en el detalle, no en el
+    título (el título es lo que sale a Google Calendar o al archivo de calendario)."""
+    from . import cobros
+
+    eventos_ = []
+    for p in cobros.pendientes_con_vencimiento(con, ctx.hoy):
+        if not _iso(desde) <= p["vencimiento"] <= _iso(hasta):
+            continue
+        f = p["factura"]
+        quien = f" · {f['tercero']}" if f["tercero"] else ""
+        eventos_.append(Evento(p["vencimiento"], f"Vence la factura {f['referencia'] or ''}{quien}".replace("  ", " "),
+                               "cobro", "cobro", f["id"], "contabilidad", destino=("contabilidad_cobros", {}),
+                               expediente_id=f["expediente_id"], codigo=f["expediente"] or "",
+                               detalle=f"Pendiente de cobro: {_euros(p['pendiente'])}", atrasado=p["dias"] > 0))
+    return eventos_
+
+
+def _pagos(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    """P11: pagos previstos. Cada gasto pendiente que no va en una remesa, en su vencimiento, y cada remesa de
+    transferencias preparada, en su fecha de pago (con lo que le queda por pagar)."""
+    from . import remesas
+
+    eventos_ = []
+    for p in remesas.pagables(con):
+        if not _iso(desde) <= p["vencimiento"] <= _iso(hasta):
+            continue
+        g = p["gasto"]
+        quien = f" · {g['tercero']}" if g["tercero"] else ""
+        eventos_.append(Evento(p["vencimiento"], f"Pagar: {g['concepto'] or g['referencia'] or 'gasto'}{quien}", "pago",
+                               "pago", g["id"], "contabilidad", destino=("contabilidad_pagos", {}),
+                               expediente_id=g["expediente_id"], codigo=g["expediente"] or "",
+                               detalle=f"Pendiente de pago: {_euros(p['pendiente'])}",
+                               atrasado=p["vencimiento"] < _iso(ctx.hoy)))
+    for r in con.execute("SELECT * FROM remesas WHERE clase = 'pago' AND estado = 'preparada' AND fecha_cargo"
+                         " BETWEEN ? AND ?", (_iso(desde), _iso(hasta))).fetchall():
+        vivas = [x for x in remesas.lineas_vivas(con, r["id"]) if x["viva"]]
+        if not vivas:
+            continue                    # ya está toda pagada: no queda nada previsto
+        eventos_.append(Evento(r["fecha_cargo"], f"Remesa de transferencias ({len(vivas)} pagos)", "pago",
+                               "pago_remesa", r["id"], "contabilidad", destino=("contabilidad_pagos", {}),
+                               detalle=f"Por pagar: {_euros(sum(x['importe_cent'] for x in vivas))}",
+                               atrasado=r["fecha_cargo"] < _iso(ctx.hoy)))
+    return eventos_
+
+
 # (módulo del origen, función). Las fases P8–P16 añaden aquí las suyas (entregas, plazos, trámites, visitas de
 # obra, cobros, pagos, tareas de enero).
 FUENTES = [
@@ -374,6 +421,8 @@ FUENTES = [
     ("obra", _plazos),
     ("obra", _tramites),
     ("obra", _visitas_obra),
+    ("contabilidad", _cobros),
+    ("contabilidad", _pagos),
 ]
 
 

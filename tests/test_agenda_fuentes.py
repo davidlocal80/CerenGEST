@@ -281,3 +281,103 @@ def test_fin_previsto_con_retraso(estudio):
     assert lista[0].personas == (estudio["ana"],) and not lista[0].editable
     assert not [ev for ev in agenda.eventos(con, *MAYO, "colab", hoy=HOY) if ev.origen == "fin_previsto"
                 and ev.codigo != "E26_001"]
+
+
+# --- P10 y P11 en la agenda: cobros que vencen y pagos previstos (añadidas con P20) ----------------------------------
+
+@pytest.fixture
+def con_dinero(estudio):
+    """Dos facturas emitidas pendientes (una vence en mayo), una cobrada, y tres gastos pendientes de pago."""
+    from cerengest import bancos
+    from cerengest import operaciones as op
+    from cerengest import remesas as rem
+    from cerengest import terceros as ter
+
+    con = estudio["con"]
+    op.nuevo_banco(con, "Arquia")
+    bancos.fijar_iban(con, "banco_arquia", "ES9121000418450200051332")
+    con.execute("INSERT OR REPLACE INTO metadatos (clave, valor) VALUES ('nif', 'E37000000'),"
+                " ('nombre', 'Estudio de prueba C.B.')")
+    cliente = ter.crear_tercero(con, nombre="Comunidad Calle Ancha 3", es_cliente=1)
+    proveedor = ter.crear_tercero(con, nombre="Aparejadora Prueba", es_proveedor=1, dias_pago="15")
+    rem.cambiar_iban(con, proveedor, "ES7921000813610123456789")
+
+    def factura(numero, fecha, **extra):
+        return op.apuntar(con, "factura_emitida", {"fecha": fecha, "numero": numero, "tercero": cliente,
+                                                   "base": "1000", "iva_pct": "21", **extra})
+
+    def gasto(numero, fecha, total, concepto):
+        return op.apuntar(con, "gasto_factura", {"fecha": fecha, "tercero": proveedor, "numero": numero,
+                                                 "total": total, "iva_pct": "21", "tipo_gasto": "623",
+                                                 "banco": "pendiente", "concepto": concepto})
+
+    estudio.update(
+        f_mayo=factura("F26_001", "2026-04-10"),                              # 30 días: vence el 10/05
+        f_vencida=factura("F26_002", "2026-03-01", vencimiento="2026-04-20"),    # vencida antes de mayo
+        f_cobrada=factura("F26_003", "2026-04-12"),
+        g_mayo=gasto("A-1", "2026-05-01", "121", "Mediciones"),               # 15 días: 16/05
+        g_remesa=gasto("A-2", "2026-05-02", "242", "Estructura"),
+        g_junio=gasto("A-3", "2026-05-25", "60,50", "Copias"),                # 09/06: fuera de mayo
+        proveedor=proveedor)
+    op.apuntar(con, "cobro", {"fecha": "2026-04-20", "factura": estudio["f_cobrada"], "importe": "1210",
+                              "banco": "banco_arquia"})
+    return estudio
+
+
+def test_cobros_que_vencen_en_el_intervalo(con_dinero):
+    con = con_dinero["con"]
+    lista = [ev for ev in agenda.eventos(con, *MAYO, "david", hoy=HOY) if ev.origen == "cobro"]
+    assert [(ev.fecha, ev.origen_id) for ev in lista] == [("2026-05-10", con_dinero["f_mayo"])]
+    ev = lista[0]
+    assert ev.titulo == "Vence la factura F26_001 · Comunidad Calle Ancha 3" and ev.letra == "B"
+    assert ev.detalle == "Pendiente de cobro: 1.210 €" and "€" not in ev.titulo     # el importe, solo en el detalle
+    assert ev.modulo == "contabilidad" and ev.destino == ("contabilidad_cobros", {}) and not ev.atrasado
+    # La vencida en abril sale en abril, como atrasada; la cobrada no sale en ningún sitio.
+    abril = [ev for ev in agenda.eventos(con, date(2026, 4, 1), date(2026, 4, 30), "david", hoy=HOY)
+             if ev.origen == "cobro"]
+    assert [(ev.fecha, ev.origen_id, ev.atrasado) for ev in abril] == [("2026-04-20", con_dinero["f_vencida"], True)]
+    # Pasado el vencimiento, la de mayo también es atrasada.
+    tarde = [ev for ev in agenda.eventos(con, *MAYO, "david", hoy=date(2026, 5, 20)) if ev.origen == "cobro"]
+    assert [ev.atrasado for ev in tarde] == [True]
+
+
+def test_cobro_parcial_ensena_lo_que_queda(con_dinero):
+    from cerengest import operaciones as op
+
+    con = con_dinero["con"]
+    op.apuntar(con, "cobro", {"fecha": "2026-05-02", "factura": con_dinero["f_mayo"], "importe": "1000",
+                              "banco": "banco_arquia"})
+    (ev,) = [ev for ev in agenda.eventos(con, *MAYO, "david", hoy=HOY) if ev.origen == "cobro"]
+    assert ev.detalle == "Pendiente de cobro: 210 €"
+
+
+def test_pagos_previstos_gastos_y_remesa_preparada(con_dinero, tmp_path):
+    from cerengest import remesas as rem
+
+    con = con_dinero["con"]
+    lista = [ev for ev in agenda.eventos(con, *MAYO, "david", hoy=HOY) if ev.clase == "pago"]
+    assert [(ev.fecha, ev.origen, ev.origen_id) for ev in lista] == [
+        ("2026-05-16", "pago", con_dinero["g_mayo"]), ("2026-05-17", "pago", con_dinero["g_remesa"])]
+    assert lista[0].titulo == "Pagar: Mediciones · factura A-1 · Aparejadora Prueba" and lista[0].letra == "D"
+    assert lista[0].detalle == "Pendiente de pago: 121 €" and lista[0].destino == ("contabilidad_pagos", {})
+    # Al preparar una remesa, su gasto deja de salir suelto y sale la remesa en su fecha de pago.
+    id_r, _ = rem.crear_remesa_pagos(con, [con_dinero["g_remesa"]], "2026-05-12", "banco_arquia", tmp_path, HOY)
+    lista = [ev for ev in agenda.eventos(con, *MAYO, "david", hoy=HOY) if ev.clase == "pago"]
+    assert [(ev.fecha, ev.origen, ev.origen_id) for ev in lista] == [
+        ("2026-05-12", "pago_remesa", id_r), ("2026-05-16", "pago", con_dinero["g_mayo"])]
+    assert lista[0].titulo == "Remesa de transferencias (1 pagos)" and lista[0].detalle == "Por pagar: 242 €"
+    # Una remesa anulada no es un pago previsto: su gasto vuelve a salir suelto.
+    rem.anular_remesa(con, id_r)
+    lista = [ev for ev in agenda.eventos(con, *MAYO, "david", hoy=HOY) if ev.clase == "pago"]
+    assert [ev.origen for ev in lista] == ["pago", "pago"]
+
+
+def test_cobros_y_pagos_solo_con_contabilidad(con_dinero):
+    con = con_dinero["con"]
+    for usuario in ("ana", "colab"):                 # empleada y colaborador: sin contabilidad
+        assert us.permiso(con, usuario, "contabilidad") == 0
+        lista = agenda.eventos(con, date(2026, 4, 1), date(2026, 6, 30), usuario, hoy=HOY)
+        assert not [ev for ev in lista if ev.clase in ("cobro", "pago")], usuario
+    # Con el filtro de clases se pueden pedir solas.
+    solo = agenda.eventos(con, *MAYO, "david", {"clases": ["cobro"]}, hoy=HOY)
+    assert {ev.clase for ev in solo} == {"cobro"}
