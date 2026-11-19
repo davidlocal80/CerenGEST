@@ -1695,3 +1695,79 @@ Un commit por tarea.
 - **Decidido por David (19/11/2026): A ahora y C después.** Primero las carpetas e informes (P20, parte 1); después,
   la aplicación que funciona sin conexión (parte 2), empezando por un prototipo que él aprueba. El camino B queda
   descartado.
+
+## P20, parte 1: acceso desde el móvil por carpetas e informes (19/11/2026)
+
+Rama `p20-movil` (desde `p09-obra`), sin subir ni fusionar. Esquema **M62** (siguiente libre: **M63**). Plan aprobado
+por David el 19/11/2026. Un commit por tarea, más dos arreglos previos. **La parte 2 (aplicación sin conexión) no se
+ha tocado.**
+
+- **Arreglos previos.**
+  - *Menú lateral:* las cuatro áreas ya no se recortan («Configuració»): cada rótulo va entero y la que no cabe salta
+    a la línea siguiente (solo `estilo.css`).
+  - *Agenda:* dos fuentes nuevas en `FUENTES`, las dos del módulo `contabilidad`: **cobros que vencen** (el
+    vencimiento de cada factura emitida pendiente, de `cobros.pendientes_con_vencimiento`; atrasado si ya venció) y
+    **pagos previstos** (cada gasto pendiente en su vencimiento, de `remesas.pagables`, y cada remesa de
+    transferencias preparada en su fecha de pago, con lo que le queda). Clases nuevas «Cobro que vence» (letra B) y
+    «Pago previsto» (D). **El importe va en el detalle, no en el título**, porque el título es lo que sale a Google
+    Calendar y al archivo de calendario. Quien no tiene contabilidad no las ve.
+- **Tarea 1 · Partes de horas por archivo (`movil_archivos.py`, M62).** Un archivo por persona y mes en
+  `<recibidos>/Entrada/Horas/horas_<usuario>_AAAA-MM.txt`, una línea por parte: `fecha; expediente o actividad; horas;
+  nota`. «Crear el archivo de este mes» lo deja con los expedientes abiertos de esa persona y las actividades como
+  ayuda (nunca pisa uno que exista). Al recogerlo (Gestión → **«Horas desde el móvil»**) cada línea sale como «se
+  apuntará», «ya apuntada», «repetida» o error **con su número de línea**; nada se apunta hasta pulsar «Apuntar», y
+  solo si el archivo es el mismo que se vio (huella del contenido). El archivo no se toca: se sigue rellenando todo
+  el mes. **M62:** `importaciones_movil` (clase, persona, archivo, línea, huella, lo creado), en `sync_mapa` como
+  `mod:horas`; la huella es persona, fecha, expediente o actividad, horas y nota.
+  - Decidido al hacerlo: la fecha vale como `AAAA-MM-DD`, `DD/MM[/AAAA]` o solo el día, y tiene que ser del mes del
+    archivo y no futura; las horas, `2,5`, `2.5` o `2:30`; el expediente va por código y solo valen **los abiertos que
+    esa persona ve** (el mensaje es el mismo exista o no el expediente); todo entra como trabajo «técnico»; una línea
+    igual a un parte ya apuntado a mano en el PC cuenta como ya apuntada; un día no puede pasar de 24 horas.
+  - Cada uno ve y apunta solo su archivo; los socios, el de cualquiera (campo «De quién»).
+- **Tarea 2 · Fichaje por archivo.** `jornada_<usuario>_AAAA-MM.txt`, una línea por día: `fecha; entrada; salida;
+  pausa en minutos`. Un día sin fichar se propone **añadir**; un día con otro fichaje, como **corrección** (fila nueva
+  que sustituye a la anterior, que queda en el historial); un día igual o ya recogido, nada. Siempre con el motivo
+  «Archivo del móvil»; ningún fichaje se cambia ni se borra. **Decisión de David (19/11/2026): lo pasa al registro un
+  socio**, como los días olvidados y las correcciones en el PC; la persona ve la propuesta de su archivo pero no
+  tiene el botón (y el `POST` le da 403). Solo para quien ficha (los socios, nunca) y hasta su baja. Si después un
+  socio corrige en el PC un día que vino del archivo, el archivo no lo vuelve a pisar.
+- **Tarea 3 · Visitas (`visitas_movil.py`).** Lo que se deja en `<recibidos>/Entrada/Visitas/` (fotos y audio; no
+  PDF) se recoge en Encargos → **«Visitas desde el móvil»** como **una entrada «visita»** del diario de obra del
+  expediente elegido, con día, texto, asistentes y próxima visita, y esos archivos como adjuntos (los guarda
+  `obra.anotar` con su nombre de siempre). Los originales pasan a `Visitas/Importados` con un nombre nuevo; no se
+  borra nada. Sin texto se anota «Visita de obra. Recogido del móvil: N foto(s)…». Sin tabla nueva. **Sin
+  transcripción de audio.** Módulo `obra`; quien solo ve sus expedientes no puede elegir otro (404).
+- **Tarea 4 · Hoja del día (`hoja_dia.py`).** Gestión → **«Hoja del día»** escribe
+  `<exportaciones>/Informes/<entidad>/hoja_del_dia_<usuario>.html`: hoy, lo atrasado (60 días), los próximos 7 días,
+  tareas de la agenda, plazos y trámites (hasta 60 días) y encargos en curso, **con lo que ve quien la hace**. Un solo
+  HTML con los estilos dentro, sin programas, imágenes ni enlaces (se abre sin conexión; claro y oscuro). Se rehace
+  con el botón y sustituye a la anterior.
+  - **De partida, sin cifras económicas:** fuera los hitos de facturación, cobros, pagos y facturas que faltan de la
+    agenda, y ningún saldo. **Solo un socio** puede marcar «Incluir saldo en bancos y cobros pendientes», **cada vez**
+    (la casilla no se guarda) y con el aviso de que el archivo sale sin el cifrado de CerenGEST.
+  - El `POST` que la hace cuenta como lectura (`LECTURA_POR_POST`), como exportar los libros: quien tiene la agenda
+    en consulta (el colaborador) puede hacer la suya. Decidido al hacerlo; se cambia quitándolo de esa lista.
+- **Tarea 5 · «Desde el móvil».** Gestión → **«Desde el móvil»** (`/movil`): los pasos de cada cosa (facturas y
+  tiques, fotos, chats, visitas, horas, jornada, hoja del día y agenda) con la carpeta de cada una en este equipo.
+  Es libre como Inicio (no enseña datos) y cada apartado sale solo si el usuario tiene su módulo en edición (la
+  agenda, en consulta). **Sin códigos QR:** pedirían una librería nueva (anotado en «Ideas para después» de la fase).
+- **Reglas comprobadas con pruebas:** ningún `GET` escribe ni mueve archivos; rutas nuevas con módulo (`horas_movil…`
+  → horas, `encargos_visitas_movil…` → obra, `agenda_hoja…` → agenda); nombres de archivo puestos por el programa y
+  rutas por `rutas.dentro_de`; importes con enteros en céntimos y `Decimal`, sin `float`.
+- **Fuera de alcance (sin hacer):** la parte 2; los demás informes de la tarea 4 de P12 (carpeta `Informes` con PDF y
+  Excel, rehechos una vez al día); la transcripción del audio; los códigos QR.
+- **Pendiente de confirmar (valores puestos):** que los partes del archivo entren siempre como «técnico» (sin
+  imprevisto ni viaje); una sola línea de jornada por día (la jornada partida, con la pausa en minutos); que la hoja
+  del día la pueda hacer quien tiene la agenda solo en consulta.
+- **No verificado:** nada de esto con un móvil y un Dropbox de verdad (editar el `.txt` desde la aplicación de
+  Dropbox en Android, subir fotos y notas de voz a `Entrada/Visitas`, abrir la hoja «disponible sin conexión»); los
+  formatos de audio de la grabadora de cada móvil (se admiten mp3, m4a, wav, ogg y opus); los cobros y pagos en la
+  pantalla de la agenda con datos (la demo no tiene nada pendiente de cobro ni de pago: probado con pruebas). Pasos:
+  Gestión → Desde el móvil y seguir cada apartado con el móvil; para la hoja, poner la carpeta de exportaciones
+  dentro de Dropbox en «Este equipo».
+- Pruebas nuevas: `test_movil_archivos` (el criterio de la fase: diez líneas, dos mal, ocho partes tras confirmar y
+  nada duplicado al volver a recoger; jornada con historial; M62; pantallas y permisos), `test_visitas_movil`,
+  `test_hoja_dia`, `test_movil_guia`, cuatro en `test_agenda_fuentes` y la del menú en `test_web`. Comprobado en el
+  navegador con la demo: el menú, «Horas desde el móvil» con un archivo de cuatro líneas (dos con error), «Hoja del
+  día» (hecha y abierta a tamaño de móvil, sin cifras), «Visitas desde el móvil» y «Desde el móvil».
+  Suite completa: 985 pruebas (957 al empezar).

@@ -65,7 +65,7 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P17 | `P17_agenda.md` | Agenda y dietario: fechas de expedientes, hitos, plazos, impuestos y vacaciones, más reuniones y recordatorios | P2, P3 | hecha (18/11/2026) |
 | P18 | `P18_tareas_equipo.md` | Tareas con tablero y plan semanal, ausencias con visto bueno, producción del mes, subcontratos y pedidos (añadida el 19/11/2026) | P3, P9, P17 | pendiente |
 | P19 | `P19_comercial_cliente.md` | Oportunidades, posibles clientes, currículum de proyectos, informe de estado para el cliente y preguntas a los datos (añadida el 19/11/2026) | P4, P8, P9, P13, P17 | pendiente |
-| P20 | `P20_movil.md` | Acceso desde el móvil (estaba en el esquema inicial): carpetas e informes, y aplicación que funciona sin conexión como un equipo limitado más | P2, P6 | pendiente (parte 1 sin dependencias nuevas) |
+| P20 | `P20_movil.md` | Acceso desde el móvil (estaba en el esquema inicial): carpetas e informes, y aplicación que funciona sin conexión como un equipo limitado más | P2, P6 | parte 1 hecha (19/11/2026); parte 2 pendiente (empieza por su prototipo) |
 
 P3B y P3C se añadieron el 17/11/2026 tras la revisión de P3 por David (expedientes, calculadora y PEM «algo
 caóticos»): van después de P3 y antes de P4, que se ha aligerado (sus tareas de ficha e hitos pasan a ellas).

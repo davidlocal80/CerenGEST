@@ -131,6 +131,14 @@ resultado). Parte 2: ninguna tabla nueva en la base de escritorio; el móvil usa
 Editar la contabilidad desde el móvil. Aplicación publicada en una tienda (se reconsidera si el camino C se queda
 corto). iPhone como objetivo (el camino C debería funcionar, pero se prueba en Android, que es lo que usan).
 
+## Estado (19/11/2026)
+
+Parte 1 **hecha** (rama `p20-movil`, M62): ver «P20, parte 1» en `docs/decisiones.md`. De la tarea 4 solo se ha hecho
+la hoja del día; los demás informes en archivo siguen en P12. De la tarea 5, la guía sin los códigos QR.
+Parte 2 **pendiente**, sin empezar.
+
 ## Ideas para después
 
-(vacío)
+- Códigos QR a cada carpeta compartida en «Desde el móvil» (necesita una librería para generarlos: consultarlo).
+- Tipo de trabajo (imprevisto, viaje) como quinto dato opcional de la línea de horas.
+- Rehacer la hoja del día sola una vez al día al abrir CerenGEST (hoy, solo con el botón).

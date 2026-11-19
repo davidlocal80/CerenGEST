@@ -125,7 +125,7 @@ _PLANTILLA = """<!doctype html>
 body { margin: 0; padding: 14px; font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; background: var(--fondo);
   color: var(--texto); }
 h1 { font-size: 20px; margin: 0; } h2 { font-size: 16px; margin: 22px 0 6px; } h3 { font-size: 14px; margin: 12px 0 4px;
-  color: var(--suave); font-weight: 600; text-transform: capitalize; }
+  color: var(--suave); font-weight: 600; } h3::first-letter { text-transform: uppercase; }
 .sub { color: var(--suave); font-size: 13px; margin: 2px 0 0; }
 ul { list-style: none; margin: 0; padding: 0; background: var(--panel); border: 1px solid var(--borde);
   border-radius: 8px; }

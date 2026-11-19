@@ -107,7 +107,7 @@ Leer antes: `docs/decisiones.md`, secciones de P3 (planificación), P9 y P17; `c
 
 ## Esquema
 
-Migraciones siguientes libres (M62 en adelante): `tareas`, `tarea_comentarios`, `partes_horas.tarea_id`,
+Migraciones siguientes libres (M63 en adelante; M62 la usó P20): `tareas`, `tarea_comentarios`, `partes_horas.tarea_id`,
 columnas de `ausencias`, motivo «teletrabajo», `produccion`, `subcontratos` y, si procede, `recursos` y
 `agenda_recursos`. Todas las tablas, en `sync_mapa.py`; todas las rutas, con su módulo.
 
