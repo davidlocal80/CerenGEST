@@ -100,7 +100,9 @@ def solo_socios(endpoint: str | None) -> bool:
 # `POST` que solo leen: abrir un documento en este equipo con su programa (no cambia nada en la base).
 LECTURA_POR_POST = ("documento_abrir",
                     # P7: exportar los libros y las bolsas a Excel solo lee la contabilidad (escribe en exportaciones)
-                    "contabilidad_libros_exportar", "contabilidad_libros_bolsas")
+                    "contabilidad_libros_exportar", "contabilidad_libros_bolsas",
+                    # P20: la hoja del día solo lee la agenda de quien la hace (escribe un archivo en exportaciones)
+                    "agenda_hoja_hacer")
 
 
 def nivel_exigido(metodo: str, endpoint: str | None = None) -> int:

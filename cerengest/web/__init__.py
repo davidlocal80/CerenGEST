@@ -127,6 +127,7 @@ AREAS = [
     ("Gestión", [
         ("Inicio", "inicio", ("inicio",), ""),
         ("Agenda", "agenda_pantalla", ("agenda",), ""),
+        ("Hoja del día", "agenda_hoja", ("agenda_hoja",), ""),
         ("Expedientes", "expedientes", ("expediente", "pem_", "proforma", "documento", "entregas"), ""),
         ("Correos", "correos_pantalla", ("correo",), ""),
         ("Chats de WhatsApp", "whatsapp_pantalla", ("whatsapp",), ""),

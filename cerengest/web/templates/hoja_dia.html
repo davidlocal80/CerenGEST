@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titulo %}Hoja del día{% endblock %}
+{% block contenido %}
+<h1>Hoja del día</h1>
+<p class="sub">Un único archivo para abrir en el móvil, también sin conexión: la agenda de hoy y de la semana, lo
+  atrasado, las tareas, los plazos y los encargos en curso, con lo que tú ves en CerenGEST. Es una copia del momento
+  en que se hace: se rehace con el botón.</p>
+
+{% if not estado.ruta %}
+<div class="aviso importante">Este equipo no tiene carpeta de exportaciones: no hay dónde dejar la hoja.</div>
+{% else %}
+<div class="panel">
+  <p>Archivo: <code>{{ estado.ruta }}</code></p>
+  <p class="sub">{% if estado.hecha %}Hecha por última vez el {{ estado.hecha.strftime('%d/%m/%Y a las %H:%M') }}.{% else %}Todavía no se ha hecho.{% endif %}
+    Para verla en el móvil, esa carpeta tiene que estar dentro de Dropbox (se elige en «Este equipo»).</p>
+  <form method="post" action="{{ url_for('agenda_hoja_hacer') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    {% if es_socio %}
+    <label class="check"><input type="checkbox" name="cifras" value="1"> Incluir saldo en bancos y cobros pendientes (solo esta vez)</label>
+    <p class="aviso importante">La hoja sale <strong>sin el cifrado de CerenGEST</strong>: quien abra el archivo la lee.
+      Por eso de partida no lleva cifras económicas (ni saldos, ni hitos de facturación, cobros o pagos). Si marcas
+      la casilla, llevará el saldo en bancos y los cobros pendientes con sus clientes e importes.</p>
+    {% else %}
+    <p class="sub">La hoja sale sin el cifrado de CerenGEST y no lleva cifras económicas.</p>
+    {% endif %}
+    <button class="primario">{{ 'Rehacer la hoja del día' if estado.hecha else 'Hacer la hoja del día' }}</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

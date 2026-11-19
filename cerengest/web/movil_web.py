@@ -13,7 +13,7 @@ from datetime import date
 
 from flask import abort, current_app, flash, render_template, request
 
-from .. import bd, fotos
+from .. import bd, fotos, hoja_dia
 from .. import movil_archivos as ma
 from .. import usuarios as us
 from .. import visitas_movil as vm
@@ -102,6 +102,26 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None):
             for nombre in res["sin_mover"]:
                 flash(f"«{nombre}» está en el diario, pero no se ha podido apartar de la carpeta de entrada: "
                       "quítalo a mano para no recogerlo otra vez.", "error")
+        return volver()
+
+    # --- Hoja del día (módulo agenda) ---
+
+    @app.get("/agenda/hoja")
+    def agenda_hoja():
+        return render_template("hoja_dia.html", estado=hoja_dia.estado(
+            con, current_app.config.get("CARPETA_EXPORTACIONES"), bd.usuario_actual.get()))
+
+    @app.post("/agenda/hoja")
+    def agenda_hoja_hacer():
+        usuario = bd.usuario_actual.get()
+        con_cifras = bool(request.form.get("cifras"))
+        if con_cifras and not us.es_socio(con, usuario):
+            abort(403)
+        res, ok = ejecutar(hoja_dia.generar, con, usuario, current_app.config.get("CARPETA_EXPORTACIONES"),
+                           con_cifras=con_cifras)
+        if ok:
+            flash(f"Hoja del día hecha: {res}. " + ("Lleva cifras económicas y no va cifrada: guárdala con cuidado."
+                                                    if con_cifras else "No lleva cifras económicas."), "ok")
         return volver()
 
     @app.post("/horas/movil/jornada/crear")
