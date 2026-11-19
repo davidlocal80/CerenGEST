@@ -873,3 +873,16 @@ def test_historial_en_fichas_y_operaciones(cliente):
         id_op = [op.apuntar(con, "socio_aporta", {"fecha": "2026-01-02", "socio": op.nuevo_socio(con, "S", 100),
                                                   "importe": "10", "banco": banco})]
     assert "Historial de la operación" in _get(c, f"/contabilidad/operaciones/{id_op[0]}/historial")
+
+
+def test_areas_del_menu_no_se_recortan(cliente):
+    """Las cuatro áreas del menú lateral van enteras: saltan de línea en vez de recortarse (P20, arreglo previo)."""
+    c, _ = cliente
+    html = _get(c, "/")
+    for area in ("Gestión", "Encargos", "Contabilidad", "Configuración"):
+        assert re.search(rf'<a href="[^"]*" class="[^"]*">{area}</a>', html), area
+    css = c.get("/static/estilo.css", headers={"Host": "127.0.0.1"}).get_data(as_text=True)
+    caja = re.search(r"^\.areas \{[^}]*\}", css, re.M).group(0)
+    enlace = re.search(r"^\.areas a \{[^}]*\}", css, re.M).group(0)
+    assert "flex-wrap: wrap" in caja
+    assert "white-space: nowrap" in enlace and "overflow" not in enlace and "flex: 1 1 auto" in enlace
