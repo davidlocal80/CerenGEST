@@ -107,4 +107,6 @@ Enviar correos. Calendario de plazos (P9). Reconocimiento del contenido de las f
 
 ## Ideas para después
 
-(vacío)
+- Cambiar el nombre de la carpeta del expediente desde la ficha si cambia el título (hoy se queda el del día en que se creó).
+- Miniaturas de las fotos que esperan en la entrada, para elegir el expediente viéndolas.
+- Leer los .msg que se arrastren a `Correos/Entrada` (sin Outlook) y anotarlos como los archivados desde la pantalla.

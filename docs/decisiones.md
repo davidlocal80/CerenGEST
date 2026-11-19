@@ -1512,3 +1512,84 @@ revisar); SILTRA: estudiar el fichero CRA. Rama `p13b-nominas`, migración **M52
   nómina de enero de ingeniería nivel 1 al céntimo, paga de julio y regularización, alta a mitad de mes y parcial,
   SMI, prorrata y horas extra, faltan datos, becaria no remunerada, 145, meses sin nómina, recibo y CRA, 190 con el
   145, pantallas y permisos). Suite completa: 869 pruebas.
+
+## P8: archivo — carpetas, correos de Outlook, WhatsApp, fotos, entregas, impresos y cajetín (19/11/2026)
+
+Rama `p08-archivo` (desde `p13b-nominas`), sin subir ni fusionar. Esquema **M53–M56** (siguiente libre: **M57**).
+Un commit por tarea.
+
+- **Ronda de definición (David, 18–19/11/2026):** estructura real de Dropbox en `1_ACTIVIDAD` (dejó el árbol), con
+  la carpeta creada **al aceptar el presupuesto** (sin paso por `Presupuestos/`); entregas en `Entregas/vNN_fecha`
+  sin renombrar planos; **todos** los PDF rellenables; fotos eligiendo el expediente (sin posición). Añadió dos
+  cosas: **filtros contra el spam y la suplantación** en los correos y **chats de WhatsApp** de los clientes. Sin
+  plano real para el cajetín todavía.
+- **Carpetas (M53, `archivo.py`).** La carpeta de expedientes de cada equipo es `1_ACTIVIDAD`. `expedientes.carpeta`
+  guarda la ruta relativa (vacía = la provisional `<código>`, como hasta ahora; los expedientes de antes no cambian).
+  `archivo.carpeta_de` es la única forma de llegar a ella (documentos, notas, proformas, autopromoción, salud…).
+  Estructura por categoría en `estructuras_carpeta`, editable en Datos del estudio: Edificación → `102_EDIFICACIÓN`
+  con las subcarpetas de `PBE PLANTILLA`; CEE → `104_CERTIFICACIONES/*_{anio}_CERTIS` (`*` = número delante: usa la
+  del año o la siguiente, 1051_2025 → 1052_2026); Informes 105, Licencias 106, ITE-IEE 107, Urbanismo 113,
+  Docencia 101, Concursos 103, BREEAM y Otros 108, con `Encargo`, `Fotos`, `Gestion`. Nombre `<código>_<título>`
+  (sin caracteres prohibidos en Windows). Al aceptar se **mueve** la provisional; si falla (archivo abierto,
+  Dropbox), el presupuesto queda aceptado, la carpeta no cambia y se avisa; el bloque «Carpeta» del expediente tiene
+  «Crear ya la carpeta» / «Añadir las subcarpetas que falten» y «Abrir la carpeta». Si el destino ya existe (hecho a
+  mano) se adopta y la provisional se deja con aviso. Nunca se borra una carpeta.
+- **Correos de Outlook clásico (M54, `correo.py`, `outlook.py`).** Gestión → Correos lee por automatización la
+  bandeja de entrada y Enviados de los últimos N días (nunca «no deseado»); propone expediente por el código
+  `E26_xxx` del asunto o el texto, por ser contacto de un expediente o por ser el cliente de un único expediente
+  abierto, **solo si el remitente es conocido** (dirección exacta de un cliente, proveedor o contacto, o enviado por
+  nosotros); respeta el alcance del usuario. **Filtros:** SPF/DKIM/DMARC de `Authentication-Results`, dominios
+  parecidos a uno conocido (distancia ≤ 2 o mismos caracteres sin guiones, «0» por «o»), nombre visible con otra
+  dirección, adjuntos con lista cerrada (nunca ejecutables, macros, comprimidos ni HTML) y texto plano. Archivar =
+  `mensaje.msg` y adjuntos permitidos en `Correos/AAAAMMDD_asunto/`, una sola vez por Message-ID (sin `UNIQUE` en la
+  tabla para no atascar la sincronización). PDF/XML archivados → «Llevar a recibidos» (pide «Lo he comprobado» si el
+  remitente no es un proveedor dado de alta). En la bandeja de recibidos, **aviso si el IBAN de la factura no es el
+  anotado del proveedor** (el lector local saca los IBAN del texto). **Borradores** (`correo.borrador`, nunca envía):
+  seguimiento de presupuestos sin respuesta a 15 días (plantilla editable en Datos del estudio, `plantillas_correo`)
+  y reclamaciones de P10 («Borrador en Outlook»; el .eml se mantiene). Sin Outlook clásico, la pantalla lo dice y
+  propone arrastrar los .msg a `Correos/Entrada`. Las pruebas nunca abren Outlook (`conftest._sin_outlook`).
+- **WhatsApp (M55, `whatsapp.py`).** No hay forma limpia de leer los chats del móvil (la API es solo para WhatsApp
+  Business con Meta y un servidor público; lo no oficial arriesga el número): se usa **«Exportar chat»** del móvil
+  (.zip o .txt, Android o iPhone) en `Entrada/WhatsApp` o subido. Se reconoce al cliente por el teléfono (últimas 9
+  cifras) o el nombre del chat o de quien escribe; se archiva en `Correos/WhatsApp/<chat>/chat.txt` ordenado; las
+  fotos van a la carpeta de fotos y los otros archivos permitidos, junto al chat; una exportación posterior **solo
+  añade los mensajes nuevos** (huella de fecha y hora, autor y texto). La exportación pasa a
+  `Entrada/WhatsApp/Importados`. El registro de tratamientos menciona correos y chats archivados.
+- **Fotos (`fotos.py`).** Gestión → Fotos de obra: de `Entrada/Fotos` o subidas, a la carpeta de fotos de la
+  categoría (Edificación `05_OBRA/02_FOTOS`, CEE `FOTOS`) en `AAAA-MM-DD/AAAAMMDD_<código>_NN.ext`; fecha del EXIF,
+  del nombre del móvil (`PXL_`, `IMG-…-WA`) o del archivo. Se propone el expediente si todas son del día de una
+  visita anotada (fecha de visita o nota de visita). Sin tabla: solo archivos.
+- **Entregas (M56, `entregas.py`).** «Nueva entrega» (desde el bloque Carpeta) copia los archivos marcados de la
+  carpeta del expediente (PDF, DWG, Word, Excel, BC3…, sin Correos, Notas ni Entregas) a `Entregas/vNN_AAAA-MM-DD/`;
+  si una copia falla, no queda la entrega a medias.
+- **Impresos (`impresos.py`).** Los PDF van en `<plantillas>/Impresos` de cada equipo; las correspondencias campo →
+  dato de los 19 impresos, en `cerengest/referencias/impresos/*.campos.json` (una igual en la carpeta Impresos manda),
+  con `{a|b}`, `{si:a:b}` y `{no:a:b}` (firma el representante si lo hay; si no, el promotor). Se rellena una copia
+  con `pypdf` en la carpeta del expediente, anotada en sus documentos; lo que no sale de la ficha (constructor,
+  licencia, fechas de obra, visado, % de participación, sociedad profesional…) queda «a mano». Se ofrecen en el
+  bloque de documentos según la categoría, agrupados por momento (encargo, proyecto, inicio, obra, final). Los
+  campos de los formularios del COACYLE no tienen nombre: se han localizado por la etiqueta impresa al lado. La
+  ficha de vinculaciones no tiene datos de la ficha (todo a mano). `.gitignore` ignora solo `/impresos/` de la raíz.
+- **Cajetín (`cajetin.py`, `extras/cajetin.lsp`).** «Exportar datos para el cajetín» deja `<código>_cajetin.txt` con
+  `ETIQUETA = valor` (nombre de la ficha en mayúsculas: `PROMOTOR_NOMBRE`, `OBRA_PEM`…) en ANSI; la orden CAJETIN
+  rellena los atributos de todos los bloques con esa etiqueta.
+- Permisos: correos, fotos, WhatsApp y entregas en `documentos` (llevar a recibidos exige además contabilidad);
+  carpeta en `expedientes`; estructuras y plantilla de seguimiento en `configuracion`.
+- **Sin hacer:** los tres `.doc` antiguos (`09_Comunicacion_de_direccion_de_obra`, `11_Comunicacion_de_Coordinacion_SS`,
+  `ActaAprobSST`) no se han pasado a `.docx` con huecos: hace falta abrirlos con Word. Propuesta: David los guarda
+  como .docx en la carpeta de plantillas y en una sesión corta se ponen los huecos.
+- **Pendiente de confirmar:** subcarpetas de las categorías que no son Edificación ni CEE (en el árbol no hay pauta;
+  de partida `Encargo`, `Fotos`, `Gestion`); correspondencias dudosas anotadas en cada impreso («nota»): demarcación
+  = colegio de la ficha del técnico, redactor del proyecto parcial = proyectista, solicitante del visado =
+  proyectista con el domicilio del estudio.
+- **No verificado:** Outlook clásico de verdad (lectura, guardar .msg y adjuntos, cabeceras SPF/DKIM de cuentas
+  Exchange, borradores); la rutina AutoLISP en AutoCAD con un plano real; cómo se ven los impresos rellenos en el
+  visor de PDF de David (los valores quedan en los campos y se pide al visor que los dibuje); exportaciones reales
+  de WhatsApp desde un iPhone. Pasos: Gestión → Correos con Outlook abierto, archivar un correo de prueba con el
+  código de un expediente y comprobar `Correos/…/mensaje.msg`; «Borrador de seguimiento» en Presupuestos; APPLOAD
+  `extras/cajetin.lsp` y CAJETIN sobre un plano con atributos `PROMOTOR_NOMBRE`…; copiar los PDF de `impresos/` a
+  `<plantillas>/Impresos` y rellenar uno desde un expediente.
+- Pruebas nuevas: `test_archivo`, `test_correo`, `test_whatsapp`, `test_fotos`, `test_entregas`, `test_impresos` y
+  `test_cajetin`. Comprobado en el navegador con la demo: aceptar un presupuesto crea `107_ITE_IEE/E26_005_…` con
+  sus subcarpetas, y el botón de seguimiento sale en Presupuestos. Los 19 impresos reales se rellenan sin error con
+  un expediente de la demo. Suite completa: 927 pruebas (869 al empezar).
