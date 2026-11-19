@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}Visitas desde el móvil{% endblock %}
+{% block contenido %}
+<h1>Visitas desde el móvil</h1>
+<p class="sub">Las fotos y las notas de voz de una visita se dejan desde el móvil en la carpeta de entrada. Aquí se
+  recogen como una entrada de clase «visita» del diario de obra del expediente que elijas, con esos archivos
+  adjuntos. El audio se guarda tal cual: no se transcribe.</p>
+{% if entrada %}<p class="sub">Carpeta de entrada en este equipo: <code>{{ entrada }}</code></p>
+{% else %}<div class="aviso importante">Este equipo no tiene carpeta de recibidos: no hay de dónde recoger archivos.</div>{% endif %}
+{% if not hay_carpeta %}<div class="aviso importante">Este equipo no tiene carpeta de expedientes: no se pueden guardar los adjuntos.</div>{% endif %}
+
+<h2>Esperando en la entrada</h2>
+{% if pendientes %}
+<form method="post" action="{{ url_for('encargos_visitas_movil_recoger') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="tabla"><table>
+    <tr><th></th><th>Archivo</th><th>Qué es</th><th>Fecha</th><th class="num">Tamaño</th></tr>
+    {% for f in pendientes %}
+    <tr><td><input type="checkbox" name="archivo" value="{{ f.nombre }}" checked aria-label="Recoger {{ f.nombre }}"></td>
+      <td>{{ f.nombre }}</td><td>{{ 'Foto' if f.clase == 'foto' else 'Nota de voz' }}</td><td>{{ f.fecha | fecha }}</td>
+      <td class="num">{{ (f.bytes / 1024) | round | int }} KB</td></tr>
+    {% endfor %}
+  </table></div>
+  <div class="fila">
+    <label>Expediente<select name="expediente" required><option value="">— elige —</option>
+      {% for e in expedientes %}<option value="{{ e.id }}" {{ 'selected' if e.id == propuesto }}>{{ e.codigo }} · {{ e.titulo }}</option>{% endfor %}</select></label>
+    <label>Día de la visita<input type="date" name="fecha" value="{{ fecha }}" required></label>
+    <label>Próxima visita<input type="date" name="proxima_visita"></label>
+  </div>
+  <label>Lo visto en la visita<textarea name="texto" rows="3" cols="80" placeholder="Si lo dejas vacío se anota «Visita de obra» con lo recogido."></textarea></label>
+  <label>Asistentes<input name="asistentes" size="60"></label>
+  <p><button class="primario">Anotar la visita con lo marcado</button>
+    <span class="sub">Las entradas del diario no se cambian ni se borran: revisa el expediente y el día.</span></p>
+  {% if propuesto %}<p class="sub">Expediente propuesto porque los archivos son del día de una visita anotada en él.</p>{% endif %}
+</form>
+{% else %}<p class="sub">No hay fotos ni notas de voz esperando.</p>{% endif %}
+{% endblock %}

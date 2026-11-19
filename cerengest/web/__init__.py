@@ -145,6 +145,7 @@ AREAS = [
         ("Diario de obra", "encargos_obras", ("encargos_obras", "encargos_diario", "encargos_libro"), ""),
         ("Obras para el seguro de RC", "encargos_rc", ("encargos_rc",), ""),
         ("Fotos de obra", "fotos_pantalla", ("fotos",), ""),
+        ("Visitas desde el móvil", "encargos_visitas_movil", ("encargos_visitas_movil",), ""),
     ]),
     ("Contabilidad", [
         ("Resumen y operaciones", "contabilidad", ("contabilidad",), ""),

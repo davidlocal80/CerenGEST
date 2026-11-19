@@ -1,6 +1,8 @@
 """P20, parte 1: lo que llega desde el móvil por carpetas (rutas).
 
-- Horas → «Horas desde el móvil»: partes de horas (y fichajes) por archivo. Módulo `horas`.
+- Horas → «Horas desde el móvil»: partes de horas y fichajes de la jornada por archivo. Módulo `horas`.
+- Encargos → «Visitas desde el móvil»: fotos y notas de voz al diario de obra. Módulo `obra` (endpoints
+  «encargos_…»); el expediente elegido va en el campo `expediente`, que la protección de peticiones comprueba.
 
 Cada uno ve y apunta solo su archivo; los socios, el de cualquiera. Los `GET` solo leen la carpeta de entrada.
 """
@@ -11,9 +13,10 @@ from datetime import date
 
 from flask import abort, current_app, flash, render_template, request
 
-from .. import bd
+from .. import bd, fotos
 from .. import movil_archivos as ma
 from .. import usuarios as us
+from .. import visitas_movil as vm
 from ..terceros import DatoInvalido
 
 
@@ -72,6 +75,33 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None):
             flash(f"{res['apuntadas']} parte(s) de horas apuntados."
                   + (f" Quedan {res['errores']} línea(s) sin entender: corrígelas en el archivo." if res["errores"]
                      else ""), "ok")
+        return volver()
+
+    # --- Visitas: fotos y notas de voz al diario de obra (módulo obra) ---
+
+    @app.get("/encargos/visitas-movil")
+    def encargos_visitas_movil():
+        lista = vm.pendientes(_recibidos())
+        filtro, params = us.filtro_expedientes(con, bd.usuario_actual.get())
+        visibles = con.execute("SELECT e.id, e.codigo, e.titulo FROM expedientes e WHERE e.estado NOT IN ('rechazado',"
+                               f" 'archivado'){filtro} ORDER BY e.codigo DESC", params).fetchall()
+        propuesto = fotos.propuesta(con, [f["fecha"] for f in lista], {e["id"] for e in visibles}) if lista else None
+        return render_template("visitas_movil.html", pendientes=lista, expedientes=visibles, propuesto=propuesto,
+                               entrada=vm.entrada(_recibidos()), hay_carpeta=bool(carpeta_documentos),
+                               fecha=vm.fecha_propuesta(lista))
+
+    @app.post("/encargos/visitas-movil/recoger")
+    def encargos_visitas_movil_recoger():
+        f = request.form
+        res, ok = ejecutar(vm.recoger, con, f.get("expediente", ""), carpeta_documentos, _recibidos(),
+                           f.getlist("archivo"), texto=f.get("texto", ""), fecha=f.get("fecha"),
+                           asistentes=f.get("asistentes"), proxima_visita=f.get("proxima_visita"))
+        if ok:
+            flash(f"Visita anotada en el diario de obra con {res['fotos']} foto(s) y {res['audios']} nota(s) de voz.",
+                  "ok")
+            for nombre in res["sin_mover"]:
+                flash(f"«{nombre}» está en el diario, pero no se ha podido apartar de la carpeta de entrada: "
+                      "quítalo a mano para no recogerlo otra vez.", "error")
         return volver()
 
     @app.post("/horas/movil/jornada/crear")
