@@ -113,8 +113,13 @@ class _PrepararGastos:
             raise DatoInvalido("Tipo de justificante desconocido.")
         # El IVA solo se deduce con factura (o ticket con el NIF de CEREN) y nunca en atenciones a clientes
         # ni en la actividad exenta: si no, va al gasto. El tipo de gasto puede deducir solo una parte (vehículo).
+        # Tampoco se deduce si la factura va a nombre de un socio: deduce quien figura como destinatario
+        # (docs/consultas/respuesta_asesoria.md, punto 11). En las comidas en viaje el socio no es el
+        # destinatario de la factura sino quien comió (para su límite diario): ahí manda el justificante.
         pct_deducible = 100 if exclusivo else trat.iva_deducible
-        deducible = grupo != "exenta" and justificante != "ticket" and pct_deducible > 0
+        a_nombre_de_socio = bool(imputado) and tipo_gasto != MANUTENCION
+        deducible = (grupo != "exenta" and justificante != "ticket" and pct_deducible > 0
+                     and not a_nombre_de_socio)
         inversion = trat.inversion
         partes = []                    # por tramo: (base, %, cuota, base deducible, cuota deducible)
         for b, p, c in tramos:
@@ -168,8 +173,10 @@ class _PrepararGastos:
         elif trat.limite_irpf == "representacion" and not no_deducible:
             importe_no_deducible = _exceso_representacion(con, fecha, coste, detalle)
         if cuota_iva and not deducible and con_factura and grupo != "exenta":
-            detalle.append(("IVA no deducible: " + ("ticket sin el NIF de CEREN" if justificante == "ticket"
-                                                     else "atenciones a clientes"), cuota_iva))
+            motivo = ("ticket sin el NIF de CEREN" if justificante == "ticket"
+                      else "la factura va a nombre de un socio" if a_nombre_de_socio and pct_deducible > 0
+                      else "atenciones a clientes")
+            detalle.append(("IVA no deducible: " + motivo, cuota_iva))
         elif cuota_iva and deducible and iva_deducido < cuota_iva:
             detalle.append((f"IVA que va al gasto (se deduce el {pct_deducible} %)", cuota_iva - iva_deducido))
         if no_deducible:

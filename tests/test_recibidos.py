@@ -106,6 +106,22 @@ def test_comida_con_clientes_iva_no_deducible_y_limite_del_1(base):
     assert plan.datos_extra["importe_no_deducible"] == 24200 - 10000        # límite: 1 % de 10.000 = 100 €
 
 
+def test_factura_a_nombre_de_un_socio_no_deduce_el_iva(base):
+    """Deduce quien figura como destinatario: con la factura a nombre de un socio, el IVA va entero al gasto."""
+    con, _, prov = base
+    plan = op.preparar(con, "gasto_factura", _gasto(prov, socio_imputado="socio_david"))
+    assert {l.cuenta: l.debe_cent for l in plan.lineas if l.debe_cent} == {"628": 12100}        # sin 472
+    assert ("IVA no deducible: la factura va a nombre de un socio", 2100) in plan.detalle
+    # la misma factura a nombre de CEREN sí lo deduce
+    plan = op.preparar(con, "gasto_factura", _gasto(prov))
+    assert {l.cuenta: l.debe_cent for l in plan.lineas if l.debe_cent} == {"628": 10000, "472": 2100}
+    # en una comida en viaje el socio es quien comió, no el destinatario: manda el justificante
+    comida = _gasto(prov, tipo_gasto="6292", total="22", iva_pct="10", socio_imputado="socio_david",
+                    pago_electronico="1")
+    plan = op.preparar(con, "gasto_factura", comida)
+    assert {l.cuenta: l.debe_cent for l in plan.lineas if l.debe_cent} == {"6292": 2000, "472": 200}
+
+
 def test_comida_en_viaje_de_trabajo(base):
     con, _, prov = base
     efectivo = op.preparar(con, "gasto_factura", _gasto(prov, tipo_gasto="6292", total="22", iva_pct="10", socio_imputado="socio_david"))
