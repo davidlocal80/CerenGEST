@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block titulo %}Extensión de Chrome{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('contabilidad_facturas') }}">← Facturas emitidas</a></p>
+<h1>Extensión de Chrome «CerenGEST → AEAT»</h1>
+<p class="sub">Añade a la pantalla «Nueva factura» de la aplicación de la AEAT un botón que la rellena con los datos de
+  una proforma: destinatario, serie y número, líneas con su IVA, retención, suplidos, anticipos y datos de pago.
+  <strong>No emite ni guarda nada:</strong> revisas el formulario y pulsas tú «Validar/Generar Factura». Después, aquí,
+  apuntas la factura desde la proforma.</p>
+
+<h2>¿Conecta?</h2>
+<div class="panel">
+  {% if estado == 'conecta' %}
+  <p class="aviso ok" style="margin-top:0">Sí: la extensión ha pedido datos a CerenGEST por última vez {{ cuando }}.</p>
+  {% elif estado == 'clave' %}
+  <p class="aviso error" style="margin-top:0">La extensión ha llamado {{ cuando }}, pero con una clave que no es la de
+    ahora. Copia la clave de abajo en la extensión y pulsa «Guardar».</p>
+  {% else %}
+  <p class="aviso importante" style="margin-top:0">Todavía no ha conectado desde que se abrió CerenGEST. Si ya está
+    instalada, abre la extensión y pulsa «Guardar»: prueba la conexión en ese momento.</p>
+  {% endif %}
+  <p style="margin-bottom:0"><a href="{{ url_for('contabilidad_facturas_extension') }}">Comprobar otra vez</a>
+    <span class="sub">Esto se sabe solo mientras CerenGEST está abierto; no se guarda.</span></p>
+</div>
+
+<h2>Instalarla (una vez en cada equipo)</h2>
+<div class="panel">
+  <ol>
+    <li>Abre Chrome y escribe en la barra de direcciones <code>chrome://extensions</code></li>
+    <li>Activa <strong>«Modo de desarrollador»</strong> (arriba a la derecha).</li>
+    <li>Pulsa <strong>«Cargar descomprimida»</strong> y elige esta carpeta:<br><code>{{ carpeta }}</code>
+      {% if not hay_carpeta %}<br><span class="aviso error">No encuentro la extensión en esa carpeta: vuelve a
+      instalar CerenGEST.</span>{% endif %}</li>
+    <li>Pulsa el icono de las extensiones (la pieza de puzle) y abre <strong>«CerenGEST → AEAT»</strong>. Si la fijas
+      con la chincheta, la tendrás siempre a mano.</li>
+    <li>Escribe estos dos datos y pulsa <strong>«Guardar»</strong>:<br>
+      Dirección: <code>{{ request.host_url }}</code><br>Clave: <code>{{ clave_extension }}</code></li>
+    <li>La extensión debe decir <strong>«Conecta con {{ info.nombre }}»</strong>. Vuelve aquí y pulsa «Comprobar
+      otra vez»: arriba debe salir que sí conecta.</li>
+  </ol>
+  <p class="sub" style="margin-bottom:0">La dirección y la clave son de este equipo: la extensión solo lee de CerenGEST
+    cuando está abierto aquí, y solo las proformas pendientes. Al actualizar CerenGEST, si la extensión ha cambiado,
+    entra en <code>chrome://extensions</code> y pulsa la flecha de recargar de «CerenGEST → AEAT».</p>
+</div>
+
+<h2>Usarla</h2>
+<div class="panel">
+  <ol>
+    <li>Con CerenGEST abierto, entra en la aplicación de facturación de la AEAT → «Nueva factura».</li>
+    <li>Pulsa «Rellenar desde CerenGEST» (abajo a la izquierda) y elige la proforma.</li>
+    <li>Revisa, corrige si hace falta y emite tú la factura.</li>
+    <li>Aquí, en Facturas emitidas, apunta la factura desde su proforma.</li>
+  </ol>
+  <p class="sub" style="margin-bottom:0">Si la AEAT cambia su formulario, la extensión no rellena nada y dice qué
+    campos no encuentra.</p>
+</div>
+
+<h2>Cambiar la clave</h2>
+<form method="post" action="{{ url_for('contabilidad_facturas_extension_clave') }}" class="panel"
+      data-confirmar="¿Cambiar la clave? La extensión dejará de funcionar hasta que pongas la nueva.">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <button>Cambiar la clave</button>
+  <span class="sub">Hazlo si crees que alguien más la conoce. La extensión dejará de funcionar hasta que pongas la nueva.</span>
+</form>
+{% endblock %}

@@ -87,7 +87,7 @@ def test_la_clave_de_la_extension_se_crea_al_arrancar(tmp_path, copia_demo, entr
         c = entrar(crear_app(con))
         clave = aeat.clave(con)
         assert clave
-        assert clave in c.get("/contabilidad/facturas", headers=HOST).get_data(as_text=True)
+        assert clave in c.get("/contabilidad/facturas/extension", headers=HOST).get_data(as_text=True)
         assert aeat.clave(con) == clave
     finally:
         con.close()

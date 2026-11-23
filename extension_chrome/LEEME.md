@@ -9,10 +9,14 @@ Después, en CerenGEST, apuntas la factura desde la proforma («Apuntar su factu
 
 ## Instalar (una vez por equipo)
 
+Los pasos, la carpeta exacta de este equipo, la dirección y la clave están en CerenGEST → Contabilidad →
+Facturas emitidas → «Cómo instalarla y comprobar que conecta». En resumen:
+
 1. En Chrome, abre `chrome://extensions` y activa «Modo de desarrollador» (arriba a la derecha).
-2. «Cargar descomprimida» → elige esta carpeta (`extension_chrome`).
-3. Pulsa el icono de la extensión y escribe la dirección y la clave que aparecen en
-   CerenGEST → Contabilidad → Facturas emitidas → «Extensión de Chrome».
+2. «Cargar descomprimida» → elige esta carpeta (`extension_chrome`; con CerenGEST instalado está dentro de la
+   carpeta del programa).
+3. Pulsa el icono de la extensión, escribe la dirección y la clave y pulsa «Guardar»: debe decir «Conecta con…».
+   Esa misma pantalla de CerenGEST dice entonces que la extensión conecta.
 
 ## Usar
 

@@ -12,14 +12,53 @@ de miles («1234,56»).
 from __future__ import annotations
 
 import secrets
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
+from pathlib import Path
 
 from . import proformas
 from .bd import transaccion
 from .terceros import DatoInvalido
 
 CLAVE = "clave_extension"     # en metadatos; es de este equipo: no se sincroniza
+
+
+def carpeta() -> Path:
+    """Dónde está la extensión en este equipo, para cargarla en Chrome: con el programa (instalado o no)."""
+    from . import equipo
+
+    return equipo.RAIZ / "extension_chrome"
+
+
+class Conexiones:
+    """Cuándo ha pedido datos la extensión por última vez, para comprobar en pantalla que conecta (P16). Va en la
+    memoria del programa: no se guarda nada (lo anota un GET) y empieza de cero cada vez que se abre CerenGEST."""
+
+    def __init__(self) -> None:
+        self.buena: datetime | None = None
+        self.mala: datetime | None = None
+
+    def anotar(self, acertada: bool, ahora: datetime | None = None) -> None:
+        ahora = ahora or datetime.now()
+        if acertada:
+            self.buena = ahora
+        else:
+            self.mala = ahora
+
+    def estado(self) -> str:
+        """«conecta», «clave» (ha llamado, pero con una clave que no es la de ahora) o «nada»."""
+        if self.buena and (not self.mala or self.buena >= self.mala):
+            return "conecta"
+        return "clave" if self.mala else "nada"
+
+    def cuando(self, hoy: date | None = None) -> str:
+        """En llano, cuándo fue la llamada de la que habla `estado`."""
+        momento = self.buena if self.estado() == "conecta" else self.mala
+        if momento is None:
+            return ""
+        if momento.date() == (hoy or date.today()):
+            return f"hoy a las {momento:%H:%M}"
+        return f"el {momento:%d/%m/%Y} a las {momento:%H:%M}"
 
 
 def clave(con) -> str | None:

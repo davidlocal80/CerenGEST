@@ -516,8 +516,25 @@ def registrar(app, con, ejecutar, volver):
         return redirect(url_for("proforma_nueva", id_expediente=id_e))
 
     # --- API para la extensión de Chrome (solo lectura, con la clave de este equipo) ---
+    conexiones = aeat.Conexiones()
+
     def _clave_ok():
-        return aeat.clave_valida(con, request.headers.get("X-CerenGEST-Clave"))
+        acertada = aeat.clave_valida(con, request.headers.get("X-CerenGEST-Clave"))
+        conexiones.anotar(acertada)       # en memoria: «Extensión de Chrome» enseña si conecta
+        return acertada
+
+    @app.get("/contabilidad/facturas/extension")
+    def contabilidad_facturas_extension():
+        """Facturas emitidas → Extensión: cómo instalarla paso a paso y si conecta (P16)."""
+        carpeta = aeat.carpeta()
+        return render_template("extension.html", carpeta=carpeta, hay_carpeta=(carpeta / "manifest.json").exists(),
+                               clave_extension=aeat.clave(con), estado=conexiones.estado(),
+                               cuando=conexiones.cuando())
+
+    @app.post("/contabilidad/facturas/extension/clave")
+    def contabilidad_facturas_extension_clave():
+        ejecutar(aeat.nueva_clave, con, ok="Clave de la extensión cambiada: ponla en la extensión.")
+        return redirect(url_for("contabilidad_facturas_extension"))
 
     @app.get("/api/aeat/proformas")
     def api_aeat_proformas():

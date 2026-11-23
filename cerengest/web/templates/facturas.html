@@ -61,12 +61,10 @@
 <p class="sub" style="margin-top:14px">Numeración en la aplicación de la AEAT: serie <strong>{{ r.serie }}</strong> para las facturas y
   <strong>R{{ r.serie[1:] }}</strong> para las rectificativas, sin rellenar con ceros, y número de 3 cifras (001, 002…) que pone
   CerenGEST. Cada enero hay que crear en la AEAT las series del año nuevo.</p>
-<details class="panel"><summary><strong>Extensión de Chrome: rellenar la factura de la AEAT</strong></summary>
-  <p class="sub">La extensión «CerenGEST → AEAT» añade a la pantalla de nueva factura de la aplicación de la AEAT un botón para
-    rellenarla con los datos de una proforma. No emite: revisas y pulsas tú «Validar/Generar Factura».
-    Para que pueda leer las proformas, configúrala con esta dirección y esta clave (solo funciona en este equipo).</p>
-  <p>Dirección: <code>{{ request.host_url }}</code><br>Clave: <code>{{ clave_extension }}</code></p>
-  <form method="post"><input type="hidden" name="_token" value="{{ token }}">
-    <button name="accion" value="nueva_clave">Cambiar la clave</button> <span class="sub">(la extensión dejará de funcionar hasta que pongas la nueva)</span></form>
-</details>
+<div class="panel">
+  <p style="margin:0"><strong>Extensión de Chrome: rellenar la factura de la AEAT.</strong>
+    <span class="sub">Añade a la pantalla de nueva factura de la aplicación de la AEAT un botón para rellenarla con los
+    datos de una proforma. No emite: revisas y pulsas tú «Validar/Generar Factura».</span>
+    <a href="{{ url_for('contabilidad_facturas_extension') }}">Cómo instalarla y comprobar que conecta</a></p>
+</div>
 {% endblock %}

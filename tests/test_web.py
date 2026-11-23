@@ -52,7 +52,7 @@ def test_todas_las_pantallas(cliente):
     _get = _get_seguro
     for url in ["/", "/terceros", "/personas", "/personas?anio=2027", "/expedientes", "/contabilidad", "/contabilidad?anio=2025", "/presupuestos",
                 "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/calibracion", "/estudio", "/costes-obras", "/contabilidad/diario", "/contabilidad/libros", "/contabilidad/remesas", "/contabilidad/cobros", "/contabilidad/pagos", "/contabilidad/prevision", "/contabilidad/presupuesto", "/personal", "/configuracion/proteccion-datos", "/contabilidad/libros?cuenta=572",
-                "/contabilidad/internacional", "/contabilidad/bancos", "/contabilidad/bancos?estado=",
+                "/contabilidad/internacional", "/contabilidad/bancos", "/contabilidad/bancos?estado=", "/contabilidad/facturas/extension",
                 "/contabilidad/iva?libro=recibidas", "/contabilidad/modelos", "/contabilidad/modelos/303/2026/2T",
                 "/contabilidad/modelos/111/2026/2T", "/contabilidad/modelos/349/2026/2T", "/contabilidad/modelos/390/2026/0A", "/contabilidad/modelos/190/2026/0A", "/contabilidad/modelos/184/2026/0A", "/contabilidad/modelos/347/2026/0A", "/contabilidad/bolsas", "/configuracion/plan-de-cuentas",
                 "/usuarios", "/usuarios/david", "/actividad", "/actividad?usuario=david&tabla=terceros", "/mi-contrasena",
@@ -662,6 +662,50 @@ def test_facturas_y_api_de_la_extension(cliente):
     # cambiar la clave invalida la anterior
     c.post("/contabilidad/facturas", headers={"Host": "127.0.0.1"}, data={"_token": _token(html), "accion": "nueva_clave"})
     assert c.get("/api/aeat/proformas", headers=cab).status_code == 401
+
+
+def test_pagina_de_la_extension_dice_si_conecta(cliente):
+    """P16: Facturas emitidas → Extensión, con los pasos, la carpeta de este equipo y si la extensión conecta."""
+    c, con = cliente
+    from cerengest import aeat_extension as aeat
+
+    html = _get(c, "/contabilidad/facturas")
+    assert "Cómo instalarla y comprobar que conecta" in html and aeat.clave(con) not in html
+    html = _get(c, "/contabilidad/facturas/extension")
+    assert "Todavía no ha conectado" in html and "chrome://extensions" in html and "Cargar descomprimida" in html
+    assert str(aeat.carpeta()) in html and (aeat.carpeta() / "manifest.json").exists()
+    assert aeat.clave(con) in html and "No encuentro la extensión" not in html
+    antes = con.total_changes
+    # La extensión llama con una clave que no es: se dice; con la buena: conecta. Nada de eso se guarda.
+    c.get("/api/aeat/proformas", headers={"Host": "127.0.0.1", "X-CerenGEST-Clave": "otra"})
+    assert "con una clave que no es la de" in _get(c, "/contabilidad/facturas/extension")
+    c.get("/api/aeat/proformas", headers={"Host": "127.0.0.1", "X-CerenGEST-Clave": aeat.clave(con)})
+    html = _get(c, "/contabilidad/facturas/extension")
+    assert "Sí: la extensión ha pedido datos a CerenGEST por última vez hoy a las" in html
+    assert con.total_changes == antes
+    # Cambiar la clave desde aquí: la anterior deja de valer y la pantalla lo dice en la siguiente llamada.
+    vieja = aeat.clave(con)
+    r = c.post("/contabilidad/facturas/extension/clave", headers={"Host": "127.0.0.1"}, data={"_token": _token(html)})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/contabilidad/facturas/extension")
+    assert aeat.clave(con) != vieja
+    assert c.get("/api/aeat/proformas", headers={"Host": "127.0.0.1", "X-CerenGEST-Clave": vieja}).status_code == 401
+    assert "con una clave que no es la de" in _get(c, "/contabilidad/facturas/extension")
+
+
+def test_estado_de_las_conexiones_de_la_extension():
+    from datetime import date, datetime
+
+    from cerengest import aeat_extension as aeat
+
+    x = aeat.Conexiones()
+    assert x.estado() == "nada" and x.cuando() == ""
+    x.anotar(True, datetime(2026, 11, 23, 9, 5))
+    assert x.estado() == "conecta" and x.cuando(date(2026, 11, 23)) == "hoy a las 09:05"
+    assert x.cuando(date(2026, 11, 24)) == "el 23/11/2026 a las 09:05"
+    x.anotar(False, datetime(2026, 11, 23, 9, 10))
+    assert x.estado() == "clave" and x.cuando(date(2026, 11, 23)) == "hoy a las 09:10"
+    x.anotar(True, datetime(2026, 11, 23, 9, 11))
+    assert x.estado() == "conecta"
 
 
 def test_nueva_proforma_desde_facturas(cliente):

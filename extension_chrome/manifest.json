@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CerenGEST → AEAT",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Rellena la factura de la aplicación VERI*FACTU de la AEAT con los datos de una proforma de CerenGEST. No emite: revisas y emites tú.",
   "permissions": ["storage"],
   "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
