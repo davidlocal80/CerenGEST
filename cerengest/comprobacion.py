@@ -185,13 +185,14 @@ def _xml(carpeta: Path) -> str:
 
 
 def _archivos_del_programa(carpeta: Path) -> str:
-    from . import cajetin, costes, equipo, impresos, pem, plan_cuentas
+    from . import cajetin, costes, equipo, facturae, impresos, pem, plan_cuentas
     from .modelos import comun
 
     web = Path(__file__).parent / "web"
     necesarios = [web / "templates" / "base.html", web / "templates" / "inicio.html", web / "static" / "estilo.css",
                   web / "static" / "formularios.js", web / "static" / "panel.css", costes.ARCHIVO, pem.CSV_CATASTRO, plan_cuentas.CSV_PGC,
-                  impresos.REFERENCIAS, cajetin.RUTINA, Path(comun.__file__).parent.parent / "disenos" / "aeat_390.json"]
+                  impresos.REFERENCIAS, cajetin.RUTINA, Path(comun.__file__).parent.parent / "disenos" / "aeat_390.json",
+                  facturae.ESQUEMAS / "Facturaev3_2_2.xsd", facturae.ESQUEMAS / "xmldsig-core-schema.xsd"]
     if not equipo.en_desarrollo():
         necesarios.append(equipo.RAIZ / "extension_chrome" / "manifest.json")
     faltan = [str(r) for r in necesarios if not r.exists()]

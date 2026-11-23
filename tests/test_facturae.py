@@ -82,3 +82,239 @@ def test_pantalla_del_cliente_guarda_los_codigos(con, entrar):
     html = c.get(f"/terceros/{id_t}").get_data(as_text=True)
     assert "Órgano gestor: un código DIR3" in html
     assert con.execute("SELECT dir3_gestor FROM terceros WHERE id = ?", (id_t,)).fetchone()[0] == "L01999902"
+
+
+# --- El archivo Facturae desde una factura emitida ya apuntada -------------------------------------------------------
+
+NS_FE = {"fe": fe.NS}
+IBAN_ESTUDIO = "ES9121000418450200051332"
+
+
+def _estudio(con, **cambios):
+    from cerengest import documentos as docs
+
+    docs.guardar_datos_estudio(con, **{"nombre": "Estudio de Prueba C.B.", "nif": "E47990007",
+                                       "direccion": "Calle del Ensayo 1", "cp": "47001", "municipio": "Valladolid",
+                                       "provincia": "Valladolid", "iban": IBAN_ESTUDIO, **cambios})
+
+
+def _ayuntamiento(con, **cambios):
+    id_t = ter.crear_tercero(con, **{"nombre": "Ayuntamiento de Villaprueba", "nif": "P4799000G", "es_cliente": 1,
+                                     "direccion": "Plaza Mayor 1", "cp": "47999", "municipio": "Villaprueba",
+                                     "provincia": "Valladolid", **cambios})
+    fe.cambiar_administracion(con, id_t, True, DIR3)
+    return id_t
+
+
+def _factura(con, id_t, numero="F26_007", **datos):
+    from cerengest import operaciones as op
+
+    return op.apuntar(con, "factura_emitida", {"fecha": "2026-11-20", "numero": numero, "tercero": id_t,
+                                               "concepto": "Proyecto de punto limpio (50 %)", "base": "2600",
+                                               "iva_pct": "21", "ret_pct": "15", **datos})
+
+
+@pytest.fixture
+def base(con):
+    _estudio(con)
+    id_t = _ayuntamiento(con)
+    return con, id_t, _factura(con, id_t)
+
+
+def _leer(xml: bytes):
+    from lxml import etree
+
+    raiz = etree.fromstring(xml)
+    return lambda ruta: [e.text for e in raiz.xpath(ruta, namespaces=NS_FE)]
+
+
+def test_el_facturae_valida_y_sus_totales_coinciden_al_centimo_con_lo_apuntado(base):
+    con, id_t, id_f = base
+    antes = con.total_changes
+    xml = fe.construir(con, id_f, "F26_", "00000007")
+    assert con.total_changes == antes                                   # construir no escribe nada
+    fe.validar(xml)                                                      # contra el esquema oficial 3.2.2
+    assert xml == fe.construir(con, id_f, "F26_", "00000007")            # siempre el mismo archivo
+    ver = _leer(xml)
+    apuntado = con.execute("SELECT importe_cent, fecha FROM operaciones WHERE id = ?", (id_f,)).fetchone()
+    assert apuntado["importe_cent"] == 275600                            # 2.600 + 546 de IVA − 390 de retención
+    assert ver("/fe:Facturae/FileHeader/SchemaVersion") == ["3.2.2"]
+    # mismo número, serie y fecha
+    assert ver("//InvoiceHeader/InvoiceNumber") == ["00000007"] and ver("//InvoiceHeader/InvoiceSeriesCode") == ["F26_"]
+    assert ver("//InvoiceHeader/InvoiceDocumentType") == ["FC"] and ver("//InvoiceHeader/InvoiceClass") == ["OO"]
+    assert ver("//InvoiceIssueData/IssueDate") == [apuntado["fecha"]] == ["2026-11-20"]
+    # mismo emisor y destinatario
+    assert ver("//SellerParty/TaxIdentification/TaxIdentificationNumber") == ["E47990007"]
+    assert ver("//SellerParty/TaxIdentification/PersonTypeCode") == ["J"]
+    assert ver("//SellerParty/LegalEntity/CorporateName") == ["Estudio de Prueba C.B."]
+    assert ver("//BuyerParty/TaxIdentification/TaxIdentificationNumber") == ["P4799000G"]
+    assert ver("//BuyerParty/LegalEntity/CorporateName") == ["Ayuntamiento de Villaprueba"]
+    assert ver("//BuyerParty/LegalEntity/AddressInSpain/PostCode") == ["47999"]
+    # oficina contable (01), órgano gestor (02) y unidad tramitadora (03), con sus códigos DIR3
+    assert list(zip(ver("//AdministrativeCentre/RoleTypeCode"), ver("//AdministrativeCentre/CentreCode"))) == [
+        ("01", "L01999901"), ("02", "L01999902"), ("03", "L01999903")]
+    # mismas bases, tipos, cuotas, retención y total
+    assert ver("//Invoice/TaxesOutputs/Tax/TaxTypeCode") == ["01"] and ver("//Invoice/TaxesOutputs/Tax/TaxRate") == ["21.00"]
+    assert ver("//Invoice/TaxesOutputs/Tax/TaxableBase/TotalAmount") == ["2600.00"]
+    assert ver("//Invoice/TaxesOutputs/Tax/TaxAmount/TotalAmount") == ["546.00"]
+    assert ver("//Invoice/TaxesWithheld/Tax/TaxTypeCode") == ["04"] and ver("//Invoice/TaxesWithheld/Tax/TaxRate") == ["15.00"]
+    assert ver("//Invoice/TaxesWithheld/Tax/TaxAmount/TotalAmount") == ["390.00"]
+    assert ver("//InvoiceTotals/TotalGrossAmount") == ver("//InvoiceTotals/TotalGrossAmountBeforeTaxes") == ["2600.00"]
+    assert ver("//InvoiceTotals/TotalTaxOutputs") == ["546.00"] and ver("//InvoiceTotals/TotalTaxesWithheld") == ["390.00"]
+    total = [format(apuntado["importe_cent"] / 100, ".2f")]
+    assert total == ["2756.00"]
+    for ruta in ("//InvoiceTotals/InvoiceTotal", "//InvoiceTotals/TotalOutstandingAmount",
+                 "//InvoiceTotals/TotalExecutableAmount", "//Batch/TotalInvoicesAmount/TotalAmount",
+                 "//Installment/InstallmentAmount"):
+        assert ver(ruta) == total, ruta
+    # una línea con el concepto apuntado; pago por transferencia a la cuenta del estudio, al vencimiento apuntado
+    assert ver("//InvoiceLine/ItemDescription") == ["Proyecto de punto limpio (50 %)"]
+    assert ver("//InvoiceLine/GrossAmount") == ["2600.00"]
+    assert ver("//Installment/PaymentMeans") == ["04"] and ver("//Installment/AccountToBeCredited/IBAN") == [IBAN_ESTUDIO]
+    assert ver("//Installment/InstallmentDueDate") == ["2026-12-20"]
+    # dice que el original es el PDF de la AEAT; sin firma, sin huella y sin QR: CerenGEST no firma ni registra
+    assert "cuyo PDF es el original" in ver("//AdditionalData/InvoiceAdditionalInformation")[0]
+    assert b"Signature" not in xml and b"Huella" not in xml and b"ValidarQR" not in xml
+
+
+def test_sin_retencion_y_con_organo_proponente(con):
+    _estudio(con)
+    id_t = _ayuntamiento(con)
+    fe.cambiar_administracion(con, id_t, True, {**DIR3, "dir3_proponente": "GE0009999"})
+    id_f = _factura(con, id_t, "F26_012", base="1234,56", ret_pct="0")
+    ver = _leer(fe.construir(con, id_f, "F26", "12"))                    # la AEAT, sin guion y sin ceros
+    assert ver("//InvoiceHeader/InvoiceSeriesCode") == ["F26"] and ver("//InvoiceHeader/InvoiceNumber") == ["12"]
+    assert ver("//Invoice/TaxesWithheld") == [] and ver("//InvoiceLine/TaxesWithheld") == []
+    assert ver("//InvoiceTotals/TotalTaxesWithheld") == ["0.00"]
+    assert ver("//Invoice/TaxesOutputs/Tax/TaxAmount/TotalAmount") == ["259.26"]      # 1.234,56 × 21 %
+    assert ver("//InvoiceTotals/InvoiceTotal") == ["1493.82"]
+    assert ver("//AdministrativeCentre/RoleTypeCode") == ["01", "02", "03", "04"]
+    assert ver("//AdministrativeCentre/CentreCode")[-1] == "GE0009999"
+
+
+def test_las_lineas_son_las_de_la_proforma_y_suman_lo_apuntado(tmp_path, copia_demo):
+    from cerengest import proformas as pf
+
+    con, _ = copia_demo(tmp_path / "datos")
+    _estudio(con)
+    e = con.execute("SELECT id, cliente_id FROM expedientes WHERE codigo = 'E26_002'").fetchone()
+    ter.modificar_tercero(con, e["cliente_id"], nif="P4799000G", direccion="Plaza Mayor 1", cp="47999",
+                          municipio="Villaprueba", provincia="Valladolid")
+    fe.cambiar_administracion(con, e["cliente_id"], True, DIR3)
+    id_p = pf.crear(con, e["id"], concepto="Honorarios", base_cent=0, iva_pct=21, ret_pct=15, fecha="2026-11-10",
+                    lineas=[("Proyecto básico", 33333), ("Proyecto de ejecución", 33334), ("Estudio de seguridad", 33334)])
+    id_f = _factura(con, None, "F26_090", expediente=e["id"], proforma=id_p, base="1000,01", concepto="Honorarios")
+    f = fe.revisar(con, id_f)
+    assert f["problemas"] == [] and [l["base_cent"] for l in f["lineas"]] == [33333, 33334, 33334]
+    ver = _leer(fe.construir(con, id_f, "F26_", "090"))
+    assert ver("//InvoiceLine/ItemDescription") == ["Proyecto básico", "Proyecto de ejecución", "Estudio de seguridad"]
+    en_centimos = lambda ruta: [round(float(x) * 100) for x in ver(ruta)]                     # noqa: E731
+    assert en_centimos("//InvoiceLine/GrossAmount") == [33333, 33334, 33334]
+    # la suma de las líneas es, al céntimo, lo de la factura: base, IVA y retención
+    assert sum(en_centimos("//InvoiceLine/TaxesOutputs/Tax/TaxAmount/TotalAmount")) == f["iva_cent"] == 21000
+    assert sum(en_centimos("//InvoiceLine/TaxesWithheld/Tax/TaxAmount/TotalAmount")) == f["ret_cent"] == 15000
+    assert en_centimos("//InvoiceTotals/InvoiceTotal") == [f["total_cent"]] == [106001]
+    # si las líneas de la proforma no suman la base de la factura, una sola línea con el concepto
+    con.execute("UPDATE proformas SET lineas = ? WHERE id = ?",
+                ('[{"descripcion": "Otra cosa", "base_cent": 5}]', id_p))
+    assert fe.revisar(con, id_f)["lineas"] == [{"descripcion": "Honorarios", "base_cent": 100001}]
+    con.close()
+
+
+def test_solo_desde_una_factura_emitida_apuntada(tmp_path, copia_demo):
+    from cerengest import operaciones as op
+    from cerengest import proformas as pf
+
+    con, _ = copia_demo(tmp_path / "datos")
+    _estudio(con)
+    id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_002'").fetchone()[0]
+    id_p = pf.crear(con, id_e, concepto="Honorarios", base_cent=100000, fecha="2026-11-10")
+    with pytest.raises(DatoInvalido, match="Solo se pasa a Facturae una factura emitida"):
+        fe.revisar(con, id_p)                                            # una proforma no es una factura
+    id_t = _ayuntamiento(con)
+    banco = con.execute("SELECT codigo FROM bolsas WHERE clase = 'banco' ORDER BY codigo LIMIT 1").fetchone()[0]
+    id_c = op.apuntar(con, "cobro", {"fecha": "2026-11-21", "factura": _factura(con, id_t), "banco": banco})
+    with pytest.raises(DatoInvalido, match="Solo se pasa a Facturae una factura emitida"):
+        fe.construir(con, id_c, "F26_", "007")                           # ni un cobro ni ninguna otra operación
+    id_f = _factura(con, id_t, "F26_008")
+    op.deshacer(con, id_f)
+    with pytest.raises(DatoInvalido, match="Solo se pasa a Facturae una factura emitida"):
+        fe.construir(con, id_f, "F26_", "008")                           # ni una factura deshecha
+    with pytest.raises(DatoInvalido, match="Solo se pasa a Facturae una factura emitida"):
+        fe.construir(con, "no-existe", "F26_", "008")
+    con.close()
+
+
+def test_el_numero_tiene_que_ser_el_de_la_factura_apuntada(base):
+    con, _, id_f = base
+    assert fe.partir_referencia("F26_007") == ("F26_", "007") and fe.partir_referencia("2025-01") == ("2025-", "01")
+    assert fe.casar_numero("F26_007", "F26_00000007") == ("F26_", "00000007")       # con los ceros de la AEAT
+    assert fe.casar_numero("F26_007", "F2600000007") == ("F26", "00000007")         # serie sin guion bajo
+    assert fe.casar_numero("F26_007", "f26-7") == ("f26-", "7")
+    for otra in ("F26_00000008", "F27_00000007", "R26_00000007", "F26_007A", "00000007", ""):
+        with pytest.raises(DatoInvalido, match="no es la misma"):
+            fe.casar_numero("F26_007", otra)
+    with pytest.raises(DatoInvalido, match="no es la misma"):
+        fe.construir(con, id_f, "F26_", "00000008")
+    with pytest.raises(DatoInvalido, match="no es la misma"):
+        fe.construir(con, id_f, "F27_", "00000007")
+
+
+@pytest.mark.parametrize("preparar, motivo", [
+    (lambda con, t: fe.cambiar_administracion(con, t, False, {}), "no está marcado como administración"),
+    (lambda con, t: ter.modificar_tercero(con, t, cp=""), "Al cliente le falta: código postal"),
+    (lambda con, t: ter.modificar_tercero(con, t, cp="4799"), "código postal del cliente no tiene 5 cifras"),
+    (lambda con, t: _estudio(con, iban=""), "les falta: IBAN para cobrar"),
+    (lambda con, t: _estudio(con, direccion="", provincia=""), "les falta: dirección, provincia"),
+    (lambda con, t: con.execute("UPDATE metadatos SET valor = 'persona_fisica' WHERE clave = 'tipo'"),
+     "es una persona física"),
+])
+def test_no_se_genera_si_falta_algo_del_cliente_o_del_estudio(base, preparar, motivo):
+    con, id_t, id_f = base
+    preparar(con, id_t)
+    assert any(motivo in p for p in fe.revisar(con, id_f)["problemas"])
+    with pytest.raises(DatoInvalido, match=motivo):
+        fe.construir(con, id_f, "F26_", "007")
+
+
+def test_casos_que_de_momento_no_se_pasan_a_facturae(con):
+    from cerengest import operaciones as op
+
+    _estudio(con)
+    id_t = _ayuntamiento(con)
+
+    def motivos(id_f):
+        return " ".join(fe.revisar(con, id_f)["problemas"])
+
+    assert "Lleva suplidos" in motivos(_factura(con, id_t, "F26_001", suplidos="29,10"))
+    assert "sin IVA" in motivos(_factura(con, id_t, "F26_002", iva_pct="0"))
+    rectificada = _factura(con, id_t, "F26_003")
+    assert motivos(rectificada) == ""
+    op.apuntar(con, "rectificativa_emitida", {"fecha": "2026-11-22", "factura": rectificada, "numero": "R26_001",
+                                              "base": "200"})
+    assert "Tiene una factura rectificativa" in motivos(rectificada)
+    # una rectificativa no es una «Factura emitida»: tampoco se pasa
+    id_r = con.execute("SELECT id FROM operaciones WHERE tipo = 'rectificativa_emitida'").fetchone()[0]
+    with pytest.raises(DatoInvalido, match="Solo se pasa a Facturae una factura emitida"):
+        fe.revisar(con, id_r)
+    # importes que no cuadran con lo apuntado (un apunte tocado a mano): no se genera
+    descuadrada = _factura(con, id_t, "F26_004")
+    con.execute("UPDATE operaciones SET importe_cent = importe_cent + 1 WHERE id = ?", (descuadrada,))
+    assert "no cuadran" in motivos(descuadrada)
+    with pytest.raises(DatoInvalido, match="no cuadran"):
+        fe.construir(con, descuadrada, "F26_", "004")
+
+
+def test_no_se_pasa_una_factura_con_anticipo_de_su_proforma(tmp_path, copia_demo):
+    from cerengest import operaciones as op
+    from cerengest import proformas as pf
+
+    con, _ = copia_demo(tmp_path / "datos")
+    _estudio(con)
+    e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_002'").fetchone()
+    id_p = pf.crear(con, e["id"], concepto="Honorarios", base_cent=100000, fecha="2026-11-10")
+    banco = con.execute("SELECT codigo FROM bolsas WHERE clase = 'banco' ORDER BY codigo LIMIT 1").fetchone()[0]
+    op.apuntar(con, "cobro_proforma", {"fecha": "2026-11-12", "proforma": id_p, "importe": "500", "banco": banco})
+    id_f = _factura(con, None, "F26_091", expediente=e["id"], proforma=id_p, base="1000", ret_pct="0")
+    assert any("anticipo de la proforma" in p for p in fe.revisar(con, id_f)["problemas"])
+    con.close()

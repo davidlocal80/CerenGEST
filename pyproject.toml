@@ -44,7 +44,7 @@ include = ["cerengest*"]
 
 [tool.setuptools.package-data]
 "cerengest.web" = ["templates/*.html", "static/*"]
-"cerengest" = ["referencias/*.csv", "referencias/*.json", "referencias/impresos/*.json", "referencias/sepa/*.xsd", "disenos/*.json"]
+"cerengest" = ["referencias/*.csv", "referencias/*.json", "referencias/impresos/*.json", "referencias/sepa/*.xsd", "referencias/facturae/*.xsd", "disenos/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
