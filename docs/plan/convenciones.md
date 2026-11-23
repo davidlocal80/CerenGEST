@@ -74,7 +74,7 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 ## Migraciones del esquema
 
 - Una migración publicada no se edita. Lo nuevo va al final: `_Mnn = """..."""`, función `_semillas_mnn(con)` si
-  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M64**.
+  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M65**.
 - Toda tabla nueva lleva clave primaria de texto y se sincroniza sola (cualquier tabla que no empiece por `sync_`).
   Lo que sea propio de un equipo va en `metadatos` con una clave que no esté en `METADATOS_SINCRONIZADOS`, o en
   `%APPDATA%\CerenGEST\equipo.json` (`equipo.guardar_seccion`).

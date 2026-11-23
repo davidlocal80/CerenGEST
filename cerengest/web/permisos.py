@@ -23,7 +23,7 @@ LIBRES = ("static", "entrar", "entrar_nuevo", "salir", "quien", "inicio", "api_a
 
 # Administrar usuarios, copias, exportaciones y claves: solo socios.
 SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "actividad", "expediente_acceso",
-               "sincronizacion")
+               "sincronizacion", "tareas_anio")
 
 MODULO_DE_PREFIJO = {
     # expedientes
@@ -71,6 +71,7 @@ MODULO_DE_PREFIJO = {
     "equipo": "configuracion",
     "personas": "configuracion",
     "este_equipo": "configuracion",
+    "tareas_anio": "configuracion",
     "estudio": "configuracion",
     "usuario": "configuracion",
     "actividad": "configuracion",

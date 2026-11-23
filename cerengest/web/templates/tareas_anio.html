@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Tareas del año{% endblock %}
+{% block contenido %}
+<h1>Tareas de {{ anio }}</h1>
+<p class="sub">Lo que hay que repetir cada enero para que el programa siga dando números buenos. La lista de cada año
+  aparece el 1 de enero, entera y sin marcar; Inicio lo recuerda mientras quede algo. Lo que se marca queda en la
+  actividad (historial), con quién y cuándo.</p>
+{% if anios | length > 1 %}
+<p>{% for a in anios %}{% if a == anio %}<strong>{{ a }}</strong>{% else %}<a href="{{ url_for('tareas_anio_pantalla', anio=a) }}">{{ a }}</a>{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</p>
+{% endif %}
+{% if quedan %}
+<p class="aviso importante">Quedan {{ quedan }} de {{ lista | length }} por hacer.</p>
+{% else %}
+<p class="aviso ok">Todo hecho en {{ anio }}.</p>
+{% endif %}
+
+{% for t in lista %}
+<div class="panel">
+  <p style="margin-top:0"><strong>{{ '✔' if t.hecha else '○' }} {{ t.titulo }}</strong></p>
+  <p class="sub">{{ t.detalle }}
+    {% for endpoint, etiqueta in t.donde %}{{ ' · ' if loop.first else ', ' }}<a href="{{ url_for(endpoint) }}">{{ etiqueta }}</a>{% endfor %}</p>
+  <form method="post" action="{{ url_for('tareas_anio_marcar', anio=anio, codigo=t.codigo) }}" class="fila" style="margin-bottom:0">
+    <input type="hidden" name="_token" value="{{ token }}">
+    {% if t.hecha %}
+    <span>Hecha{% if t.quien %} por {{ t.quien }}{% endif %}{% if t.cuando %} el {{ t.cuando | fecha }}{% endif %}{% if t.nota %}: {{ t.nota }}{% endif %}</span>
+    <button name="accion" value="pendiente" class="enlace">Volver a dejarla pendiente</button>
+    {% else %}
+    <label>Nota (opcional)<input name="nota" value="{{ t.nota }}" size="50" maxlength="500" placeholder="p. ej. factor 1,03; series creadas el día 2"></label>
+    <button name="accion" value="hecha" class="primario">Marcar como hecha</button>
+    {% endif %}
+  </form>
+</div>
+{% endfor %}
+{% endblock %}

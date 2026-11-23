@@ -23,7 +23,7 @@ from .. import horas as horas_mod
 from .. import personas as personas_mod
 from .. import presupuestos as presupuestos_mod
 from .. import proformas as proformas_mod
-from .. import recurrentes
+from .. import recurrentes, tareas_anuales
 from .. import expedientes as exp
 from .. import nif as nifmod
 from .. import terceros as ter
@@ -178,6 +178,7 @@ AREAS = [
         ("Este equipo (carpetas)", "este_equipo", ("este_equipo",), ""),
         ("Copias y claves", "copias_pantalla", ("copia", "exportar", "clave_de"), ""),
         ("Sincronización", "sincronizacion_pantalla", ("sincronizacion",), ""),
+        ("Tareas del año", "tareas_anio_pantalla", ("tareas_anio",), ""),
         ("Usuarios y permisos", "usuarios_pantalla", ("usuario",), ""),
         ("Actividad (historial)", "actividad", ("actividad",), ""),
         ("Personal", "personal_pantalla", ("personal",), ""),
@@ -425,6 +426,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                                recuperacion=bool(estado.get("recuperacion")) and socio,
                                avisos_copias=copias.avisos(con, carpeta_copias, carpeta_copias2) if socio else [],
                                avisos_salud=salud.avisos(con) if socio else [],
+                               aviso_tareas=tareas_anuales.aviso(con) if socio else None,
                                sync_cruzados=len(sync_recepcion.avisos(con, clase="cruzado")) if socio else 0,
                                sync_repetidos=len(sync_codigos.repetidos(con)) if socio else 0)
 
@@ -1170,6 +1172,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
     contabilidad_web.registrar(app, con, ejecutar, volver)
 
+    from . import tareas_web
+
+    tareas_web.registrar(app, con, ejecutar, volver)
     from . import recibidos_web
 
     recibidos_web.registrar(app, con, ejecutar, volver, carpeta_recibidos)

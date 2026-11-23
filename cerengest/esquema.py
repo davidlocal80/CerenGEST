@@ -2106,6 +2106,22 @@ CREATE TABLE sync_equipos (
 """
 
 
+# P16: tareas de cada enero. Solo se guarda lo que alguien marca; la lista es del programa (tareas_anuales.py).
+# El id es fijo (año y tarea): si dos equipos marcan la misma, queda una sola fila.
+_M64 = """
+CREATE TABLE tareas_anuales (
+    id          TEXT PRIMARY KEY,
+    anio        INTEGER NOT NULL,
+    codigo      TEXT NOT NULL,
+    hecha       INTEGER NOT NULL DEFAULT 1 CHECK (hecha IN (0, 1)),
+    usuario_id  TEXT,
+    momento     TEXT NOT NULL,
+    nota        TEXT
+);
+CREATE INDEX tareas_anuales_anio ON tareas_anuales(anio);
+"""
+
+
 def _semillas_m57(con) -> None:
     from .seguimiento import sembrar
 
@@ -2177,6 +2193,7 @@ MIGRACIONES = [
     (_M61, None),
     (_M62, None),
     (_M63, None),
+    (_M64, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

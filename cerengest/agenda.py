@@ -406,6 +406,25 @@ def _pagos(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
     return eventos_
 
 
+def _tareas_del_anio(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    """P16: el 1 de enero de cada año, la lista de tareas de enero (hecha cuando no queda ninguna)."""
+    from . import tareas_anuales
+
+    eventos_ = []
+    for anio in range(max(desde.year, tareas_anuales.ANIO_INICIAL), hasta.year + 1):
+        dia = date(anio, 1, 1)
+        if not desde <= dia <= hasta or anio > ctx.hoy.year + 1:
+            continue
+        quedan = tareas_anuales.pendientes(con, anio, ctx.hoy)
+        total = len(tareas_anuales.TAREAS)
+        eventos_.append(Evento(_iso(dia), f"Tareas de enero de {anio}", "tarea", "tareas_anio", str(anio),
+                               "configuracion", estado="pendiente" if quedan else "hecha",
+                               destino=("tareas_anio_pantalla", {"anio": anio}) if anio <= ctx.hoy.year else None,
+                               detalle=(f"Quedan {quedan} de {total}: series de la AEAT, precios, festivos, límites "
+                                        "fiscales…") if quedan else "Todas hechas."))
+    return eventos_
+
+
 # (módulo del origen, función). Las fases P8–P16 añaden aquí las suyas (entregas, plazos, trámites, visitas de
 # obra, cobros, pagos, tareas de enero).
 FUENTES = [
@@ -423,6 +442,7 @@ FUENTES = [
     ("obra", _visitas_obra),
     ("contabilidad", _cobros),
     ("contabilidad", _pagos),
+    ("configuracion", _tareas_del_anio),
 ]
 
 

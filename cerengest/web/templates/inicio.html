@@ -29,6 +29,10 @@
   <strong>La comprobación semanal ha encontrado algo</strong> (no se ha cambiado nada):
   <ul style="margin:4px 0 0">{% for a in avisos_salud %}<li>{{ a }}</li>{% endfor %}</ul></div>
 {% endif %}
+{% if aviso_tareas %}
+<div class="aviso importante" style="margin-top:12px">{{ aviso_tareas }}
+  <a href="{{ url_for('tareas_anio_pantalla') }}">Tareas del año</a></div>
+{% endif %}
 {% if avisos_copias %}
 <div class="aviso importante" style="margin-top:12px">
   {% for a in avisos_copias %}{{ a }}{{ ' ' if not loop.last }}{% endfor %}
