@@ -3,15 +3,16 @@
 {% block contenido %}
 <h1>Carpetas de este equipo</h1>
 <p class="sub">Cada ordenador tiene su estructura de carpetas. Estas rutas son solo de este equipo: no se sincronizan.
-  Se guardan en <code>{{ archivo }}</code>. Si dejas una vacía, se usa la de siempre (la que se muestra).</p>
+  Se guardan en <code>{{ archivo }}</code>. Si dejas una vacía, se usa la de partida (la que se muestra).</p>
 {% if aviso_disco %}<p class="aviso importante">{{ aviso_disco }}</p>{% endif %}
-{% if not configurado %}<p class="aviso importante">Este equipo aún no tiene sus carpetas configuradas: revisa cada ruta y guarda.</p>{% endif %}
+{% for a in avisos_carpetas %}<p class="aviso importante">{{ a }}</p>{% endfor %}
+{% if not configurado %}<p class="aviso importante">Este equipo aún no tiene sus carpetas configuradas: revisa cada ruta (sobre todo las de Dropbox: sincronización, recibidos y expedientes) y guarda.</p>{% endif %}
 <form method="post" class="panel">
   <input type="hidden" name="_token" value="{{ token }}">
   {% for r in rutas %}
   <label style="display:block;margin-bottom:12px"><strong>{{ r.nombre }}</strong>
     <input name="{{ r.clave }}" value="{{ valores[r.clave] or '' }}" style="width:100%"
-      {% if not r.defecto %}placeholder="(ninguna)"{% endif %}>
+      {% if r.opcional %}placeholder="(ninguna)"{% endif %}>
     <span class="sub">{{ r.ayuda }}</span></label>
   {% endfor %}
   <button class="primario">Guardar</button>

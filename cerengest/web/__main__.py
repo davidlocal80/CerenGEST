@@ -37,7 +37,8 @@ def main() -> None:
             webbrowser.open(url)
         return
 
-    rutas = equipo.leer()     # Configuración → Este equipo; sin configurar, las de siempre
+    equipo.anotar_raiz_desarrollo()   # para que una instalación posterior encuentre los datos de aquí (P16)
+    rutas = equipo.leer()     # Configuración → Este equipo; sin configurar, las de partida
     from ..mantenimiento import ErrorMantenimiento, copia_codigo_si_toca
 
     try:

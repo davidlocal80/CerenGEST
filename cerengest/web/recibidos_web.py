@@ -53,6 +53,7 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
         return render_template("este_equipo.html", rutas=equipo.RUTAS, valores=valores,
                                aviso_disco=copias.aviso_mismo_disco(valores["datos"], valores["copias"],
                                                                     valores["copias2"]),
+                               avisos_carpetas=equipo.avisos(),
                                configurado=equipo.configurado(), archivo=equipo.archivo(),
                                lector=lector_claude.config(), formas=lector_claude.FORMAS,
                                hay_clave=lector_claude.hay_clave(), claude_encontrado=lector_claude.ejecutable_claude(),
