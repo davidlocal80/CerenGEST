@@ -2015,3 +2015,56 @@ aplicación de la AEAT). El texto es un análisis sin firma: se toma como criter
   copia de la factura con formato propio.
 - **Carpetas:** `docs/carpetas.md` reúne qué carpetas usa el programa en el disco local y en Dropbox.
 - Pruebas: `test_factura_a_nombre_de_un_socio_no_deduce_el_iva` (nueva) y las del 130 y de los plazos, ajustadas.
+
+## P14: Facturae para administraciones (23/11/2026, rama `p14-facturae`, esquema M65)
+
+Rama desde `ajustes-asesoria`, sin subir ni fusionar. Es un **cambio de formato** de una factura ya emitida en la
+aplicación de la AEAT, no una emisión (decisión de David del 23/11/2026; zona gris conocida y asumida).
+
+- **Comprobado en la fuente antes de empezar:**
+  - Portal de proveedores de FACe (preguntas frecuentes y pantalla «Remitir factura», leídas con la sesión de
+    David): admite Facturae **3.2, 3.2.1 y 3.2.2**; el archivo tiene que ir **firmado** con un certificado reconocido
+    por @firma (XAdES B-Level con política de firma, XAdES-EPES o XAdES XL); toda factura lleva oficina contable,
+    órgano gestor y unidad tramitadora; hay un validador previo; remitir tiene un paso «Subir anexos»; devuelve un
+    justificante con número de registro y CSV; estados: registrada, registrada RCF, en trámite, pagada, rechazada,
+    anulada (el proveedor solo solicita la anulación).
+  - Orden HAP/1074/2014, anexo I: papeles 01 (oficina contable), 02 (órgano gestor), 03 (unidad tramitadora) y 04
+    (órgano proponente, opcional), con el código DIR3 de cada unidad. Ley 25/2013, art. 5 y disp. adicional 2.ª:
+    formato estructurado y firma electrónica avanzada (XAdES). Art. 4: las comunidades de bienes no están en la lista
+    de obligados; cualquier proveedor «podrá» remitir factura electrónica.
+  - Esquema oficial 3.2.2 de facturae.gob.es. Las facturas que David presentó en 2024 y 2025 las hizo con MiFacturae
+    y las firmó con AutoFirma: ese es el camino de firma que se describe en la pantalla.
+- **Decisiones de David (ronda de definición, todas las propuestas aceptadas):**
+  1. Solo Facturae 3.2.2.
+  2. **El PDF de la AEAT es obligatorio para generar.** Se lee su QR (NIF del emisor, serie y número, fecha e
+     importe) y se compara con lo apuntado; si no cuadra, no se genera ni se escribe nada. Se guarda junto al
+     Facturae y, al remitir, va como anexo en FACe (no dentro del XML).
+  3. El archivo lleva la **serie y el número tal como los escribe la AEAT** (leídos del QR). Con el apunte se casan
+     sin contar ceros a la izquierda ni guiones («F26_001» es «F26_00000001» y «F2600000001»).
+  4. Líneas: las de la proforma a la que sustituyó la factura, si suman su base; si no, una con el concepto.
+     CerenGEST no guarda las líneas de la factura de la AEAT: la pantalla las enseña para compararlas con el PDF.
+  5. De momento no se pasan: facturas con suplidos, sin IVA, con anticipo cobrado de su proforma, rectificativas ni
+     rectificadas; tampoco las de una entidad persona física ni a clientes de fuera de España.
+  6. Los dos archivos quedan en la carpeta del expediente, subcarpeta `Facturas`; sin expediente, en
+     `exportaciones\Facturae`. Módulo «Contabilidad».
+  7. Los dos esquemas oficiales van con el programa (`cerengest/referencias/facturae/`): `Facturaev3_2_2.xsd`
+     (facturae.gob.es) y `xmldsig-core-schema.xsd` (w3.org). Se validan sin salir a la red.
+- **Lo hecho:**
+  - **M65:** en `terceros`, `es_administracion` y los cuatro códigos DIR3; tabla `facturae` (una fila por factura,
+    id fijo; compartimento «contabilidad»): serie y número de la AEAT, archivos, resumen del PDF y seguimiento.
+  - **Ficha del cliente:** bloque «Administración pública (factura electrónica)» con los códigos DIR3.
+  - **`cerengest/facturae.py`:** `revisar` (lo que llevaría el archivo y lo que impide generarlo, todo leído del
+    apunte, de su asiento y de su línea de IVA), `construir` (XML sin firmar, validado contra el esquema),
+    `comprobar_pdf`, `generar` y `anotar_seguimiento`. El archivo dice en su texto adicional que el original es el
+    PDF de la AEAT. Sin firma, huella, QR, numeración ni registro de facturación; no se envía nada.
+  - **Pantalla** `Contabilidad → Facturas emitidas → Facturae` (solo en las facturas a una administración): vista
+    previa sin edición, generar con el PDF, descarga de los dos archivos, pasos para firmar con AutoFirma, validar y
+    remitir en FACe, y seguimiento a mano con los estados de FACe. Con la subida anotada no se regenera; tras un
+    rechazo se vuelve a «generada».
+  - La lista `PROHIBIDOS` de la extensión no se ha tocado.
+- **Sin verificar (lo tiene que hacer David):** ver `docs/pruebas/facturae.md`. En resumen: no hay todavía ningún PDF
+  real de la aplicación de la AEAT, así que la lectura de su QR y lo que lleva dentro (cómo escribe la serie y el
+  número, si el importe es con o sin retención) están probados solo con un QR fabricado; que AutoFirma firme este
+  archivo en un formato que FACe acepte y con qué certificado firma la comunidad de bienes; y el validador de FACe
+  con un archivo firmado.
+- Pruebas: `tests/test_facturae.py` (32). Suite completa: 1107 en verde (1075 al empezar).

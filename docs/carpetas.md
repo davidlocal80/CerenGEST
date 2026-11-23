@@ -40,6 +40,7 @@ Sin cifrar, y por eso fuera de la nube salvo que tú decidas otra cosa:
 Documentos\CerenGEST\                       (si «Documentos» está en OneDrive, el programa usa %LOCALAPPDATA%\CerenGEST)
 ├─ exportaciones\                           «Exportaciones e informes»
 │  ├─ libros, modelos y exportaciones en Excel, agenda_<usuario>_….ics, registro_presupuestos_….xlsx
+│  ├─ Facturae\                             Facturae y PDF de la AEAT de las facturas sin expediente (P14)
 │  └─ Informes\<entidad>\
 │     ├─ panel_del_estudio.html, pendiente_de_cobro.html, prevision_de_tesoreria.html,
 │     │  iva_del_trimestre.html, carga_de_trabajo.html, obras_para_la_rc.html
@@ -106,7 +107,7 @@ Dropbox\1_ACTIVIDAD\                        «Carpetas de los expedientes»: el 
 │     ├─ 03_GESTIÓN\
 │     ├─ 04_EJECUCIÓN DE OBRA\ (CFO, CONTROL DE CALIDAD, DOCUMENTOS, OFERTAS)
 │     ├─ 05_OBRA\ (01_DOCUMENTOS, 02_FOTOS)
-│     └─ Notas\, Correos\ (y Correos\WhatsApp\), Entregas\      las que añade CerenGEST en cualquier expediente
+│     └─ Notas\, Correos\ (y Correos\WhatsApp\), Entregas\, Facturas\      las que añade CerenGEST (Facturas: Facturae y su PDF de la AEAT)
 ├─ 103_CONCURSOS\
 ├─ 104_CERTIFICACIONES\<n>_<año>_CERTIS\<código>_<título>\FOTOS\
 ├─ 105_INFORMES\

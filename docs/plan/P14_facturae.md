@@ -4,7 +4,8 @@
 factura **ya emitida** en la aplicación de la AEAT, para firmarlo y subirlo a FACe. Es la «fase 11» del plan
 original.
 
-**Depende de:** P10. **Estado: pendiente** (desbloqueada por decisión de David el 23/11/2026).
+**Depende de:** P10. **Estado: hecha el 23/11/2026** (rama `p14-facturae`, M65). Lo hecho y lo decidido, en
+`docs/decisiones.md`; lo que falta probar con una factura real, en `docs/pruebas/facturae.md`.
 
 ## Decisión de David (23/11/2026): se hace, como cambio de formato
 
@@ -50,3 +51,14 @@ de bienes está obligada a factura electrónica con cada administración: se mir
 ## Fuera de alcance
 
 Firmar, enviar a FACe por servicio web, recibir facturas electrónicas (eso lo cubre el lector de XML).
+
+## Ideas para después
+
+- Facturas con suplidos (el Facturae pide los datos de cada suplido), sin IVA (pide el motivo de la exención),
+  rectificativas y facturas con anticipo de su proforma.
+- Entidades persona física (el Facturae pide nombre y apellidos por separado): con P15.
+- Varios juegos de códigos DIR3 por cliente (una consejería con varios órganos) y el nombre de cada centro.
+- Referencia del expediente de contratación o del pedido dentro del archivo, si la administración la exige.
+- Avisar en «Facturas emitidas» de las facturas a una administración que siguen sin Facturae o sin subir.
+- Guardar el justificante de FACe junto a los otros dos archivos.
+- Leer el estado en FACe por su servicio web (hoy se anota a mano: nada sale del ordenador).
