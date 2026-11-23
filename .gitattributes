@@ -2,3 +2,5 @@
 *.xlsx binary
 *.xlsm binary
 *.pdf binary
+cerengest/verifactu/esquemas/*.xsd -text
+cerengest/verifactu/esquemas/*.wsdl -text
