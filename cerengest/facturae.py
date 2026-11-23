@@ -382,3 +382,112 @@ def validar(xml: bytes) -> None:
     if not esquema.validate(doc):
         raise RuntimeError(f"El archivo Facturae no cumple el esquema oficial: {esquema.error_log.last_error}")
 
+
+# --- Generar: comprobar con el PDF de la AEAT y dejar los dos archivos juntos ---------------------------------------
+
+SUBCARPETA_EXPEDIENTE = "Facturas"        # dentro de la carpeta del expediente
+SUBCARPETA_EXPORTACIONES = "Facturae"     # dentro de la de exportaciones, si la factura no tiene expediente
+TAMANO_MAXIMO_PDF = 20 * 1024 * 1024
+# Estados del seguimiento, que se anota a mano: «generada» y «subida» son de aquí; los demás, los del portal de FACe.
+ESTADOS = {
+    "generada": "Generada, sin subir", "subida": "Subida a FACe", "registrada": "Registrada",
+    "registrada_rcf": "Registrada en el registro contable", "en_tramite": "En trámite", "pagada": "Pagada",
+    "rechazada": "Rechazada", "anulacion_solicitada": "Anulación solicitada", "anulada": "Anulada",
+}
+
+
+def registro(con, id_operacion: str):
+    """Lo anotado del Facturae de esa factura (archivos y seguimiento en FACe), o None si no se ha generado."""
+    return con.execute("SELECT * FROM facturae WHERE operacion_id = ?", (id_operacion,)).fetchone()
+
+
+def carpeta_de(con, factura: dict, carpeta_expedientes, carpeta_exportaciones) -> Path:
+    """Dónde se dejan el Facturae y el PDF de la AEAT: en la carpeta del expediente o, si no tiene, en exportaciones."""
+    from . import archivo
+
+    if factura["expediente_id"] and carpeta_expedientes:
+        return archivo.carpeta_de(con, factura["expediente_id"], carpeta_expedientes) / SUBCARPETA_EXPEDIENTE
+    if not carpeta_exportaciones:
+        raise DatoInvalido("Este equipo no tiene carpeta de exportaciones (Configuración → Este equipo).")
+    return Path(carpeta_exportaciones) / SUBCARPETA_EXPORTACIONES
+
+
+def comprobar_pdf(factura: dict, ruta_pdf: Path) -> tuple[str, str]:
+    """Compara el QR del PDF de la AEAT con lo apuntado. Devuelve la serie y el número como los escribe la AEAT.
+
+    El QR de VERI*FACTU lleva el NIF del emisor, la serie y el número seguidos, la fecha de expedición y el importe
+    total. Si algo no es lo apuntado, no es esta factura (o el apunte está mal) y no se genera nada.
+    """
+    from . import lector, nif as nifmod
+    from .contabilidad import a_centimos
+
+    qr = lector.leer_qr(ruta_pdf)
+    if not qr:
+        raise DatoInvalido("No se ha podido leer el código QR del PDF. Tiene que ser el PDF de la factura tal como lo "
+                           "da la aplicación de la AEAT.", campo="pdf")
+    if nifmod.normalizar(qr.get("nif") or "") != nifmod.normalizar(factura["emisor"]["nif"]):
+        raise DatoInvalido(f"El PDF es de una factura de otro emisor (NIF {qr.get('nif') or 'sin leer'}).", campo="pdf")
+    serie, numero = casar_numero(factura["referencia"], qr.get("numero") or "")
+    if qr.get("fecha") != factura["fecha"]:
+        raise DatoInvalido(f"El PDF dice que la factura se expidió el {_dia(qr.get('fecha'))} y está apuntada con fecha "
+                           f"{_dia(factura['fecha'])}. La fecha buena es la de la AEAT: corrige el apunte.", campo="pdf")
+    # El importe total de VERI*FACTU es base más IVA: la retención no lo baja. Se admite también el total a cobrar.
+    total = a_centimos(qr["total"]) if qr.get("total") else None
+    if total not in (factura["base_cent"] + factura["iva_cent"], factura["total_cent"]):
+        raise DatoInvalido(f"El importe del PDF ({qr.get('total') or 'sin leer'} €) no es el de la factura apuntada "
+                           f"({_imp(factura['base_cent'] + factura['iva_cent']).replace('.', ',')} € con IVA).",
+                           campo="pdf")
+    return serie, numero
+
+
+def _dia(iso: str | None) -> str:
+    return f"{iso[8:10]}/{iso[5:7]}/{iso[:4]}" if iso and len(iso) == 10 else "(sin leer)"
+
+
+def generar(con, id_operacion: str, pdf: bytes, carpeta_expedientes, carpeta_exportaciones,
+            usuario_id: str | None = None) -> dict:
+    """Genera el Facturae de una factura emitida ya apuntada y lo deja, con el PDF de la AEAT, en su carpeta.
+
+    Hace falta el PDF de la AEAT: es el original, y su QR dice qué factura es. Se puede repetir mientras no se haya
+    anotado la subida a FACe (sale el mismo archivo). No firma ni envía nada.
+    """
+    import hashlib
+    import tempfile
+
+    from .bd import id_fijo, usuario_actual
+
+    factura = revisar(con, id_operacion)
+    if factura["problemas"]:
+        raise DatoInvalido(factura["problemas"][0])
+    anterior = registro(con, id_operacion)
+    if anterior is not None and anterior["estado"] != "generada":
+        raise DatoInvalido("Esta factura ya está anotada como subida a FACe: no se vuelve a generar.")
+    if not pdf or not pdf.lstrip()[:5].startswith(b"%PDF"):
+        raise DatoInvalido("Elige el PDF de la factura que da la aplicación de la AEAT.", campo="pdf")
+    if len(pdf) > TAMANO_MAXIMO_PDF:
+        raise DatoInvalido("Ese PDF es demasiado grande para ser una factura de la AEAT.", campo="pdf")
+    with tempfile.TemporaryDirectory() as temporal:
+        ruta = Path(temporal) / "factura.pdf"
+        ruta.write_bytes(pdf)
+        serie, numero = comprobar_pdf(factura, ruta)
+    xml = construir(con, id_operacion, serie, numero)
+
+    destino = carpeta_de(con, factura, carpeta_expedientes, carpeta_exportaciones)
+    nombre = re.sub(r"[^0-9A-Za-z_-]", "_", serie + numero)
+    archivo_xml, archivo_pdf = f"Facturae_{nombre}.xml", f"Factura_{nombre}_AEAT.pdf"
+    destino.mkdir(parents=True, exist_ok=True)
+    (destino / archivo_pdf).write_bytes(pdf)
+    (destino / archivo_xml).write_bytes(xml)
+    momento = ahora()
+    with transaccion(con):
+        con.execute(
+            """INSERT INTO facturae (id, operacion_id, serie, numero, total_cent, archivo, pdf, pdf_sha256, estado,
+                                     usuario_id, generado, modificado)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'generada', ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET serie = excluded.serie, numero = excluded.numero,
+                   total_cent = excluded.total_cent, archivo = excluded.archivo, pdf = excluded.pdf,
+                   pdf_sha256 = excluded.pdf_sha256, usuario_id = excluded.usuario_id, generado = excluded.generado,
+                   modificado = excluded.modificado""",
+            (id_fijo("facturae", id_operacion), id_operacion, serie, numero, factura["total_cent"], archivo_xml,
+             archivo_pdf, hashlib.sha256(pdf).hexdigest(), usuario_id or usuario_actual.get(), momento, momento))
+    return {"carpeta": destino, "archivo": archivo_xml, "pdf": archivo_pdf, "serie": serie, "numero": numero}

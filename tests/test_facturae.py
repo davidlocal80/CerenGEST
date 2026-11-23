@@ -318,3 +318,86 @@ def test_no_se_pasa_una_factura_con_anticipo_de_su_proforma(tmp_path, copia_demo
     id_f = _factura(con, None, "F26_091", expediente=e["id"], proforma=id_p, base="1000", ret_pct="0")
     assert any("anticipo de la proforma" in p for p in fe.revisar(con, id_f)["problemas"])
     con.close()
+
+
+# --- Generar: el PDF de la AEAT manda y se guarda al lado ------------------------------------------------------------
+
+def _pdf_aeat(nif="E47990007", numserie="F26_00000007", fecha="20-11-2026", importe="3146.00") -> bytes:
+    """Un PDF con un QR como el de VERI*FACTU (NIF del emisor, serie y número, fecha e importe total)."""
+    import io
+
+    import zxingcpp
+    from PIL import Image
+
+    url = (f"https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?nif={nif}&numserie={numserie}"
+           f"&fecha={fecha}&importe={importe}")
+    qr = zxingcpp.create_barcode(url, zxingcpp.BarcodeFormat.QRCode).to_image(scale=6, add_quiet_zones=True)
+    salida = io.BytesIO()
+    Image.fromarray(qr).convert("RGB").save(salida, format="PDF")
+    return salida.getvalue()
+
+
+def test_generar_deja_el_facturae_y_el_pdf_de_la_aeat_juntos(base, tmp_path):
+    con, id_t, id_f = base
+    pdf = _pdf_aeat()                                                    # 2.600 + 546 de IVA: el total de VERI*FACTU
+    r = fe.generar(con, id_f, pdf, None, tmp_path / "exportaciones")
+    assert r["carpeta"] == tmp_path / "exportaciones" / "Facturae"       # la factura no tiene expediente
+    assert (r["archivo"], r["pdf"]) == ("Facturae_F26_00000007.xml", "Factura_F26_00000007_AEAT.pdf")
+    assert (r["carpeta"] / r["pdf"]).read_bytes() == pdf                 # el original, tal cual
+    xml = (r["carpeta"] / r["archivo"]).read_bytes()
+    fe.validar(xml)
+    ver = _leer(xml)
+    assert ver("//InvoiceHeader/InvoiceSeriesCode") == ["F26_"] and ver("//InvoiceHeader/InvoiceNumber") == ["00000007"]
+    fila = fe.registro(con, id_f)
+    assert (fila["serie"], fila["numero"], fila["total_cent"], fila["estado"]) == ("F26_", "00000007", 275600, "generada")
+    assert len(fila["pdf_sha256"]) == 64 and fila["registro"] is None
+    # no se crea ninguna operación, asiento ni número: solo la anotación del archivo
+    assert con.execute("SELECT count(*) FROM operaciones").fetchone()[0] == 1
+    assert con.execute("SELECT count(*) FROM facturae").fetchone()[0] == 1
+    # repetir da el mismo archivo y sigue habiendo una sola anotación
+    fe.generar(con, id_f, pdf, None, tmp_path / "exportaciones")
+    assert (r["carpeta"] / r["archivo"]).read_bytes() == xml
+    assert con.execute("SELECT count(*) FROM facturae").fetchone()[0] == 1
+    # también vale el total a cobrar (con la retención restada)
+    fe.generar(con, id_f, _pdf_aeat(importe="2756.00"), None, tmp_path / "exportaciones")
+
+
+def test_generar_en_la_carpeta_del_expediente(tmp_path, copia_demo):
+    con, _ = copia_demo(tmp_path / "datos")
+    _estudio(con)
+    e = con.execute("SELECT id, codigo, cliente_id FROM expedientes WHERE codigo = 'E26_002'").fetchone()
+    ter.modificar_tercero(con, e["cliente_id"], nif="P4799000G", direccion="Plaza Mayor 1", cp="47999",
+                          municipio="Villaprueba", provincia="Valladolid")
+    fe.cambiar_administracion(con, e["cliente_id"], True, DIR3)
+    id_f = _factura(con, None, "F26_090", expediente=e["id"], ret_pct="0")
+    r = fe.generar(con, id_f, _pdf_aeat(numserie="F26_90"), tmp_path / "expedientes", tmp_path / "exportaciones")
+    assert r["carpeta"].parent.parent == (tmp_path / "expedientes").resolve() and r["carpeta"].name == "Facturas"
+    assert sorted(p.name for p in r["carpeta"].iterdir()) == ["Factura_F26_90_AEAT.pdf", "Facturae_F26_90.xml"]
+    assert not (tmp_path / "exportaciones").exists()
+    con.close()
+
+
+@pytest.mark.parametrize("pdf, motivo", [
+    (lambda: _pdf_aeat(numserie="F26_00000008"), "no es la misma"),                  # otra factura
+    (lambda: _pdf_aeat(numserie="R26_00000007"), "no es la misma"),                  # otra serie
+    (lambda: _pdf_aeat(nif="B47990004"), "otro emisor"),
+    (lambda: _pdf_aeat(fecha="21-11-2026"), "se expidió el 21/11/2026 y está apuntada con fecha 20/11/2026"),
+    (lambda: _pdf_aeat(importe="3146.01"), "importe del PDF"),
+    (lambda: b"%PDF-1.4 sin nada dentro", "No se ha podido leer el código QR"),
+    (lambda: b"esto no es un PDF", "Elige el PDF"),
+    (lambda: b"", "Elige el PDF"),
+])
+def test_no_se_genera_si_el_pdf_no_es_el_de_la_factura_apuntada(base, tmp_path, pdf, motivo):
+    con, _, id_f = base
+    with pytest.raises(DatoInvalido, match=motivo):
+        fe.generar(con, id_f, pdf(), None, tmp_path / "exportaciones")
+    assert fe.registro(con, id_f) is None and not (tmp_path / "exportaciones").exists()      # nada escrito
+
+
+def test_generar_no_admite_lo_que_revisar_rechaza(con, tmp_path):
+    _estudio(con)
+    id_t = ter.crear_tercero(con, nombre="Cliente particular", nif="12345678Z", es_cliente=1)
+    id_f = _factura(con, id_t)
+    with pytest.raises(DatoInvalido, match="no está marcado como administración"):
+        fe.generar(con, id_f, _pdf_aeat(), None, tmp_path / "exportaciones")
+    assert not (tmp_path / "exportaciones").exists()
