@@ -804,9 +804,7 @@ def registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas=None, car
             propuesta = {"concepto": pf.concepto_propuesto(con, id_expediente), "base_cent": 0,
                          "iva_pct": pf.iva_del_presupuesto(con, ultimo[0] if ultimo else None)}
         base_txt = docs.euros(Decimal(propuesta["base_cent"]) / 100)[:-2] if propuesta["base_cent"] else ""
-        cliente = con.execute("SELECT tipo_persona FROM terceros WHERE id = ?", (e["cliente_id"],)).fetchone() \
-            if e["cliente_id"] else None
-        ret_defecto = 15 if cliente and cliente["tipo_persona"] == "juridica" else 0
+        ret_defecto = pf.retencion_propuesta(con, id_expediente)
         hitos_pendientes = con.execute(
             "SELECT * FROM hitos_facturacion WHERE expediente_id = ? AND estado = 'pendiente' ORDER BY orden",
             (id_expediente,)).fetchall()

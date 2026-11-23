@@ -98,6 +98,13 @@ def exige_pedido(con, id_expediente: str) -> bool:
     return bool(fila and fila[0])
 
 
+def retencion_propuesta(con, id_expediente: str) -> int:
+    """% de retención con el que se abre el formulario de proforma: 15 si el cliente es una persona jurídica."""
+    fila = con.execute("SELECT t.tipo_persona FROM expedientes e JOIN terceros t ON t.id = e.cliente_id"
+                       " WHERE e.id = ?", (id_expediente,)).fetchone()
+    return 15 if fila and fila["tipo_persona"] == "juridica" else 0
+
+
 def propuesta_de_hito(con, id_hito: str) -> dict:
     """Datos con los que se rellena el formulario de proforma de un hito."""
     h = con.execute("SELECT * FROM hitos_facturacion WHERE id = ?", (id_hito,)).fetchone()

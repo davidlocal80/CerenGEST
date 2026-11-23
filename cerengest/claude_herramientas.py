@@ -54,7 +54,79 @@ LECTURAS = [
         ("expediente",), solo_lee=True),
 ]
 
-PROPUESTAS: list[dict] = []
+_EXPEDIENTE = {"type": "string", "description": "Código del expediente tal como sale en «expedientes_abiertos», por "
+                                                "ejemplo E26_014."}
+# Lo que llevan todas las propuestas, además de lo suyo.
+_COMUNES = {
+    "peticion": {"type": "string", "description": "Lo que te ha pedido la persona, con sus palabras (una frase). Se "
+                                                  "le enseña junto a la propuesta."},
+    "de_documento": {"type": "boolean", "description": "Verdadero si esto sale de un texto que has leído (un correo, "
+                                                       "un PDF, una página, otra herramienta) y no de lo que la "
+                                                       "persona te ha dicho directamente."},
+}
+_PENDIENTE = (" Deja una PROPUESTA en la bandeja de CerenGEST: no queda apuntado hasta que la persona lo confirma en "
+              "pantalla.")
+
+
+def _propuesta(nombre: str, descripcion: str, propiedades: dict, obligatorias: tuple) -> dict:
+    return _herramienta(nombre, descripcion + _PENDIENTE, {**propiedades, **_COMUNES}, obligatorias)
+
+
+PROPUESTAS = [
+    _propuesta(
+        "proponer_entrada_diario_obra",
+        "Propone una entrada del diario de obra de un expediente: una visita, una incidencia o una nota.",
+        {"expediente": _EXPEDIENTE,
+         "clase": {"type": "string", "enum": ["visita", "incidencia", "nota"], "description": "Por defecto, visita."},
+         "texto": {"type": "string", "description": "Lo que ha pasado, tal como lo cuenta la persona."},
+         "fecha": {**_FECHA, "description": "Día de la visita o del hecho (AAAA-MM-DD). Si falta, hoy."},
+         "asistentes": {"type": "string", "description": "Quién estaba, si la persona lo dice."},
+         "proxima_visita": {**_FECHA, "description": "Fecha de la próxima visita (AAAA-MM-DD), si la dice."}},
+        ("expediente", "texto")),
+    _propuesta(
+        "proponer_parte_horas",
+        "Propone un parte de horas de la persona que te lo pide (nunca de otra): a un expediente o a una actividad "
+        "sin expediente, uno de los dos.",
+        {"horas": {"type": ["number", "string"], "description": "Horas trabajadas: 2.5, «2,5» o «2:30»."},
+         "fecha": {**_FECHA, "description": "Día trabajado (AAAA-MM-DD), no futuro. Si falta, hoy."},
+         "expediente": _EXPEDIENTE,
+         "actividad": {"type": "string", "description": "Código de una actividad de «tipos_de_trabajo» (por ejemplo "
+                                                        "GESTION), si las horas no son de un expediente."},
+         "tipo": {"type": "string", "enum": ["TECNICO", "IMPREVISTO", "VIAJE"],
+                  "description": "Solo con expediente. Por defecto, TECNICO."},
+         "nota": {"type": "string", "description": "En qué se trabajó (breve)."}},
+        ("horas",)),
+    _propuesta(
+        "proponer_nota_expediente",
+        "Propone una nota en el bloc de notas de un expediente (una llamada, una reunión, algo que recordar).",
+        {"expediente": _EXPEDIENTE,
+         "clase": {"type": "string", "enum": ["reunion", "llamada", "visita", "correo", "nota"],
+                   "description": "Por defecto, nota."},
+         "texto": {"type": "string", "description": "El texto de la nota."},
+         "fecha": {**_FECHA, "description": "Fecha de la nota (AAAA-MM-DD). Si falta, hoy."}},
+        ("expediente", "texto")),
+    _propuesta(
+        "proponer_proforma_de_hito",
+        "Propone la proforma de un hito de facturación pendiente de un expediente. Tú solo eliges el hito: el "
+        "concepto, la base, el IVA y la retención los pone CerenGEST y la persona los revisa. Una proforma no es una "
+        "factura: la factura la expide después una persona.",
+        {"expediente": _EXPEDIENTE,
+         "hito": {"type": "integer", "description": "Número del hito en la lista de «hitos_por_facturar»."},
+         "notas": {"type": "string", "description": "Notas para la proforma, si la persona las dicta."}},
+        ("expediente", "hito")),
+    _propuesta(
+        "proponer_anotacion_agenda",
+        "Propone una anotación o un recordatorio en la agenda del estudio, con o sin expediente.",
+        {"titulo": {"type": "string", "description": "Qué es, en pocas palabras."},
+         "fecha": {**_FECHA, "description": "Día (AAAA-MM-DD)."},
+         "clase": {"type": "string", "enum": ["reunion", "visita", "llamada", "tarea", "recordatorio", "formacion",
+                                              "otro"], "description": "Por defecto, recordatorio."},
+         "hora_inicio": {"type": "string", "description": "HH:MM, si tiene hora."},
+         "hora_fin": {"type": "string", "description": "HH:MM (solo con hora de inicio)."},
+         "lugar": _TEXTO, "nota": _TEXTO, "expediente": _EXPEDIENTE,
+         "aviso_dias": {"type": "integer", "description": "Días de antelación con los que avisar (0 a 365)."}},
+        ("titulo", "fecha")),
+]
 
 HERRAMIENTAS = LECTURAS + PROPUESTAS
 NOMBRES = tuple(h["name"] for h in HERRAMIENTAS)
