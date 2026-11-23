@@ -188,6 +188,48 @@ def test_cadena_no_acepta_un_reloj_que_va_hacia_atras():
         c.alta(ejemplo.factura("3", MOMENTO.date()), MOMENTO - timedelta(minutes=2))
 
 
+# --- QR y leyenda (tarea 4) ------------------------------------------------------------------------------------
+
+def test_url_del_qr_como_el_ejemplo_oficial():
+    """Ejemplo del documento del QR de la AEAT (v0.5.0, apartado 4): el «&» de la serie va codificado."""
+    from cerengest.verifactu import qr
+
+    assert qr.url("89890001K", "12345678&G33", "01-01-2024", "241.4") == (
+        "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=89890001K&numserie=12345678%26G33&fecha=01-01-2024"
+        "&importe=241.4")
+    assert qr.url("89890001K", "A 1/2", "01-01-2024", "1.00").count("numserie=A+1%2F2&") == 1
+    with pytest.raises(ValueError, match="ASCII"):
+        qr.url("89890001K", "Nº1", "01-01-2024", "1.00")
+
+
+def test_url_de_una_factura_lleva_el_total_sin_retencion():
+    from cerengest.verifactu import qr
+
+    f = ejemplo.factura("7", date(2026, 11, 23))
+    assert qr.url_de(f) == ("https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=89890001K&numserie=PRU27A-7"
+                            "&fecha=23-11-2026&importe=1210.00")
+
+
+def test_el_qr_se_lee_y_dice_lo_mismo():
+    from cerengest.verifactu import qr
+
+    direccion = qr.url_de(ejemplo.factura("12", date(2026, 11, 23)))
+    assert qr.codigo(direccion).ec_level == "M"
+    assert qr.leer(qr.imagen(direccion)) == direccion
+    dibujo = qr.svg(direccion)
+    assert 'width="35mm" height="35mm" viewBox="0 0 ' in dibujo
+    with pytest.raises(ValueError, match="entre 30 y 40"):
+        qr.svg(direccion, lado_mm=25)
+
+
+def test_textos_obligatorios_alrededor_del_qr():
+    from cerengest.verifactu import qr
+
+    assert qr.TEXTO_ENCIMA == "QR tributario:"
+    assert qr.LEYENDA in ("VERI*FACTU", "Factura verificable en la sede electrónica de la AEAT")
+    assert qr.URL_PRUEBAS.startswith("https://prewww2.aeat.es/")
+
+
 def test_el_esquema_rechaza_lo_que_no_cumple():
     alta = rg.alta(ejemplo.factura(dia=MOMENTO.date()), ejemplo.SISTEMA, None, MOMENTO, "C" * 65)
     with pytest.raises(ValueError, match="esquema oficial"):
