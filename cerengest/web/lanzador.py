@@ -9,6 +9,7 @@ se elige al abrir cada entidad.
 
 from __future__ import annotations
 
+import hmac
 import secrets
 from datetime import datetime
 from pathlib import Path
@@ -27,6 +28,7 @@ class Lanzador:
         self.avisar = avisar
         self.puerta = sesion.Puerta()
         self.actual: dict | None = None     # {"id", "con", "app", "sincronizador"}
+        self.al_apagar = None               # lo pone el arranque: para el servidor («Cerrar CerenGEST», P16)
         self.app = self._crear_app()
 
     # --- WSGI ----------------------------------------------------------------------------------------------------
@@ -147,6 +149,9 @@ class Lanzador:
                 abort(403)
             if request.path.startswith("/static/") or request.path in ("/entrar", "/entrar/nuevo"):
                 return None
+            if request.path == "/entidades/apagar" and request.method == "POST" and hmac.compare_digest(
+                    request.headers.get(sesion.CABECERA_REENTRADA, ""), self.puerta.clave_reentrada):
+                return None     # lo pide otro arranque de este usuario de Windows (el instalador, al actualizar)
             if self.exigir and not session.get("dentro"):
                 return sesion._fuera("Abre CerenGEST desde su acceso directo.")
             if request.method == "POST":
@@ -185,6 +190,16 @@ class Lanzador:
         def entidades_cerrar():
             lanzador.cerrar()
             return redirect(url_for("entidades"))
+
+        @app.post("/entidades/apagar")
+        def entidades_apagar():
+            """«Cerrar CerenGEST»: cierra la entidad (con su última sincronización) y para el programa. Instalado
+            no hay consola en la que pulsar Ctrl+C: esta es la forma de cerrarlo."""
+            lanzador.cerrar()
+            if lanzador.al_apagar is None:      # arrancado de otra forma (pruebas): no hay servidor que parar
+                return redirect(url_for("entidades"))
+            lanzador.al_apagar()
+            return render_template("cerrado.html")
 
         @app.post("/entidades/crear")
         def entidades_crear():

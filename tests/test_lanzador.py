@@ -134,3 +134,47 @@ def test_abrir_con_la_clave_de_recuperacion(lanzador, tmp_path):
     assert "Abrir con la clave de recuperación" in html
     _post(c, lanzador, "/entidades/recuperar", {"entidad": "david", "recuperacion": recuperacion})
     assert lanzador.actual["id"] == "david"
+
+
+# --- P16: «Cerrar CerenGEST» (instalado no hay consola en la que pulsar Ctrl+C) ---
+
+def test_cerrar_cerengest_cierra_la_entidad_y_para_el_programa(lanzador):
+    parado = []
+    lanzador.al_apagar = lambda: parado.append(True)
+    c = _cliente(lanzador)
+    _post(c, lanzador, "/entidades/crear", {"id": "ana", "nombre": "Ana", "tipo": "persona_fisica"})
+    assert lanzador.actual is not None
+    assert "Cerrar CerenGEST" in _texto(c.get("/", headers=H))            # en la cabecera de la entidad abierta
+    r = _post(c, lanzador, "/entidades/apagar")
+    assert r.status_code == 200 and "CerenGEST está cerrado" in _texto(r)
+    assert parado == [True] and lanzador.actual is None                   # base cerrada antes de parar
+
+
+def test_cerrar_cerengest_exige_sesion_y_testigo(lanzador):
+    parado = []
+    lanzador.al_apagar = lambda: parado.append(True)
+    assert Client(lanzador).post("/entidades/apagar", headers=H).status_code == 403          # sin sesión
+    c = _cliente(lanzador)
+    assert c.post("/entidades/apagar", headers=H, data={"_token": "otro"}).status_code == 403
+    assert "Cerrar CerenGEST" in _texto(c.get("/entidades", headers=H))
+    assert parado == []
+
+
+def test_el_instalador_puede_cerrarlo_con_la_clave_de_reentrada(lanzador):
+    """Al actualizar, el instalador pide al CerenGEST abierto que se cierre: lo conoce por el archivo de
+    instancia, que solo puede leer el mismo usuario de Windows."""
+    from cerengest.web import sesion
+
+    parado = []
+    lanzador.al_apagar = lambda: parado.append(True)
+    sin_sesion = Client(lanzador)
+    r = sin_sesion.post("/entidades/apagar", headers={**H, sesion.CABECERA_REENTRADA: "no es"})
+    assert r.status_code == 403 and parado == []
+    r = sin_sesion.post("/entidades/apagar", headers={**H, sesion.CABECERA_REENTRADA: lanzador.puerta.clave_reentrada})
+    assert r.status_code == 200 and parado == [True]
+
+
+def test_sin_servidor_que_parar_solo_se_cierra_la_entidad(lanzador):
+    c = _cliente(lanzador)
+    r = _post(c, lanzador, "/entidades/apagar")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/entidades")

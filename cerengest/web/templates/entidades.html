@@ -15,6 +15,9 @@
   <p class="sub">Cada entidad (el estudio, cada persona…) es una base aparte con su clave. Se abre una cada vez.
     Las bases están en <code>{{ carpeta }}</code>.</p>
   {% if abierta %}<p><a href="/">Volver a «{{ abierta }}»</a></p>{% endif %}
+  <form method="post" action="/entidades/apagar"><input type="hidden" name="_token" value="{{ token }}">
+    <button>Cerrar CerenGEST</button>
+    <span class="sub">El programa sigue en marcha aunque cierres el navegador: se cierra aquí.</span></form>
 
   <h2>Abrir</h2>
   <div class="panel">

@@ -79,8 +79,8 @@ def carpeta_local() -> Path:
     return (Path(base) if base else Path.home() / "AppData" / "Local") / NOMBRE
 
 
-def _documentos_de_windows() -> Path:
-    """La carpeta «Documentos» del usuario, esté donde esté (Windows la puede tener dentro de OneDrive)."""
+def carpeta_conocida(guid: str) -> Path | None:
+    """Una carpeta del usuario por su identificador de Windows, esté donde esté (None si no se puede saber)."""
     try:
         import ctypes
         from ctypes import wintypes
@@ -89,17 +89,22 @@ def _documentos_de_windows() -> Path:
         class _GUID(ctypes.Structure):
             _fields_ = [("d1", wintypes.DWORD), ("d2", wintypes.WORD), ("d3", wintypes.WORD), ("d4", ctypes.c_byte * 8)]
 
-        u = UUID("{FDD39AD0-238F-46AF-ADB4-6C85480369C7}")       # FOLDERID_Documents
-        guid = _GUID(u.time_low, u.time_mid, u.time_hi_version, (ctypes.c_byte * 8).from_buffer_copy(u.bytes[8:]))
+        u = UUID(guid)
+        estructura = _GUID(u.time_low, u.time_mid, u.time_hi_version, (ctypes.c_byte * 8).from_buffer_copy(u.bytes[8:]))
         puntero = ctypes.c_wchar_p()
-        if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(puntero)) == 0:
+        if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(estructura), 0, None, ctypes.byref(puntero)) == 0:
             ruta = puntero.value
             ctypes.windll.ole32.CoTaskMemFree(puntero)
             if ruta:
                 return Path(ruta)
     except (AttributeError, OSError, ValueError):   # no es Windows o la carpeta no existe
         pass
-    return Path.home() / "Documents"
+    return None
+
+
+def _documentos_de_windows() -> Path:
+    """La carpeta «Documentos» del usuario (Windows la puede tener dentro de OneDrive)."""
+    return carpeta_conocida("{FDD39AD0-238F-46AF-ADB4-6C85480369C7}") or Path.home() / "Documents"
 
 
 def carpeta_documentos() -> Path:
