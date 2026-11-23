@@ -67,13 +67,20 @@ cuelgan de ahí (`datos`, `copias`, `recibidos`, `exportaciones`, `plantillas`�
 
 ```
 Dropbox\CerenGEST\
-├─ sincronizacion\                          «Sincronización»: TODO CIFRADO. La comparten socios y colaboradores
+├─ sincronizacion\                          «Sincronización»: TODO CIFRADO. SOLO LOS SOCIOS
 │  └─ <entidad>\
-│     ├─ g1\                                generación de claves (g2, g3… si se cambian)
-│     │  ├─ <usuario>\<equipo>.cglog        el diario de cambios de cada equipo
-│     │  ├─ _fotos\<AAAA-MM>_<equipo>.cgfoto   copia completa mensual para que un equipo nuevo se una (3 por equipo)
-│     │  └─ _accesos\<destino>.<emisor>.cgacc  paquetes con lo que puede ver cada colaborador
-│     └─ _solicitudes\<usuario>-<equipo>.json  peticiones de acceso por aprobar
+│     └─ g1\                                generación de claves (g2, g3… si se cambian)
+│        ├─ <socio>\<equipo>.cglog          el diario de cambios de cada equipo de socio (no se recorta nunca)
+│        ├─ _fotos\<AAAA-MM>_<equipo>.cgfoto   copia completa mensual para que un equipo nuevo se una (3 por equipo)
+│        └─ _accesos\<destino>.<emisor>.cgacc  solo entre socios: la clave nueva tras un cambio de claves
+│
+├─ <carpeta de intercambio de un colaborador>\   UNA POR COLABORADOR, al lado de «sincronizacion». TODO CIFRADO.
+│  └─ <entidad>\                            Se comparte solo con esa persona; el nombre se escribe en su usuario
+│     ├─ _solicitudes\<usuario>-<equipo>.json   su petición de acceso, hasta que un socio la aprueba
+│     └─ g1\
+│        ├─ _accesos\<su equipo>.<equipo del socio>.cgacc   lo que puede ver: sus claves, permisos y expedientes
+│        ├─ <socio>\<equipo del socio>.cglog   lo que los socios le reenvían: solo lo de sus expedientes y módulos
+│        └─ <colaborador>\<su equipo>.cglog    su propio diario, que leen los socios
 │
 ├─ recibidos\                               «Facturas y tickets recibidos»: SIN CIFRAR. Solo socios
 │  ├─ Entrada\                              aquí se dejan los PDF y las fotos de facturas (también desde el móvil)
@@ -120,13 +127,20 @@ expediente `Encargo\`, `Fotos\` y `Gestion\`. La raíz y las subcarpetas de cada
 | Datos | `%LOCALAPPDATA%\CerenGEST\datos` | Dejarla. Nunca en Dropbox ni en OneDrive |
 | Copias | `%LOCALAPPDATA%\CerenGEST\copias` | Otro disco (`D:\CerenGEST\copias`); el programa avisa si coincide con el de los datos |
 | Segunda carpeta de copias | sin usar | Disco externo o una segunda nube |
-| Sincronización | `Documentos\CerenGEST\sincronizacion` | `Dropbox\CerenGEST\sincronizacion`: la misma carpeta de Dropbox en todos los equipos |
+| Sincronización | `Documentos\CerenGEST\sincronizacion` | `Dropbox\CerenGEST\sincronizacion`: la misma carpeta de Dropbox en los equipos de los socios, compartida solo entre ellos |
+| Intercambio de cada colaborador | no hay: se crea al darle acceso | Una carpeta por colaborador **al lado** de `sincronizacion` (el programa la busca ahí), compartida solo con esa persona. En el equipo del colaborador, es la que se escribe como carpeta de sincronización |
 | Recibidos | `Documentos\CerenGEST\recibidos` | `Dropbox\CerenGEST\recibidos`, compartida solo entre socios |
 | Expedientes | `Documentos\CerenGEST\expedientes` | `Dropbox\1_ACTIVIDAD` |
 | Plantillas | `Documentos\CerenGEST\plantillas` | `Dropbox\CerenGEST\plantillas` |
 | Exportaciones | `Documentos\CerenGEST\exportaciones` | Local. En Dropbox solo si quieres leer los informes y la hoja del día en el móvil: van sin cifrar y los ve quien tenga acceso a esa carpeta |
 | Personal | `Documentos\CerenGEST\personal` | Local, fuera de carpetas compartidas |
 
-Un colaborador externo solo necesita la carpeta `sincronizacion` (y, si se le quiere dar, la de sus expedientes).
-No se le comparte `recibidos`, `plantillas` ni nada sin cifrar. Si un empleado va a apuntar horas o fichar desde el
-móvil, se le comparte solo `recibidos\Entrada\Horas` (verá los archivos de horas de los demás que estén allí).
+Un colaborador externo **no ve la carpeta `sincronizacion`** (decisión de David del 17/11/2026): solo su carpeta de
+intercambio y, si se le quiere dar, la de sus expedientes. Así no carga en su cuota de Dropbox con los diarios ni
+con las copias mensuales de los socios, no puede borrarlos y no ve cuántos archivos hay ni de cuándo son. No se le
+comparte `recibidos`, `plantillas` ni nada sin cifrar. Si un empleado va a apuntar horas o fichar desde el móvil,
+se le comparte solo `recibidos\Entrada\Horas` (verá los archivos de horas de los demás que estén allí).
+
+Para que eso funcione en Dropbox, **`Dropbox\CerenGEST` no se comparte entera**: se comparte cada carpeta de dentro
+por separado (`sincronizacion`, `recibidos` y `plantillas` entre socios; cada carpeta de intercambio, con su
+colaborador). Cada socio coloca las carpetas de intercambio que reciba al lado de su `sincronizacion`.
