@@ -186,6 +186,7 @@ def test_pantallas_ensenan_los_limites_del_archivo(tmp_path, copia_demo, entrar)
     assert "3.005,06 €" in html and "Real Decreto 1065/2007, art. 33.1" in html and "No hay archivo de límites" not in html
     bienes = c.get("/contabilidad/bienes").get_data(as_text=True)
     assert "Los de hasta 300 €" in bienes and "límite de 25.000 € al año" in bienes
-    assert "El 5 % de gastos de difícil" in c.get("/contabilidad/modelos").get_data(as_text=True)
+    modelos = c.get("/contabilidad/modelos").get_data(as_text=True)
+    assert "ya incluye el 5 % de gastos" in modelos and "con el tope de 2.000 € al año" in modelos
     assert "el 30 % de la parte afecta" in c.get("/vivienda").get_data(as_text=True)
     con.close()
