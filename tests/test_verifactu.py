@@ -109,6 +109,85 @@ def test_la_fecha_de_expedicion_es_la_del_dia_salvo_incidencia():
                 HUELLA_FALSA)
 
 
+# --- Huella y encadenamiento (tarea 3) -------------------------------------------------------------------------
+
+# Los tres ejemplos de la AEAT («Detalle de las especificaciones técnicas para generación de la huella», v0.1.2).
+H1 = "3C464DAF61ACB827C65FDA19F352A4E3BDC2C640E9E9FC4CC058073F38F12F60"
+H2 = "F7B94CFD8924EDFF273501B01EE5153E4CE8F259766F88CF6ACB8935802A2B97"
+H3 = "177547C0D57AC74748561D054A9CEC14B4C4EA23D1BEFD6F2E69E3A388F90C68"
+
+
+def test_huella_de_los_ejemplos_oficiales():
+    from cerengest.verifactu import huella as hu
+
+    c1 = hu.cadena([("IDEmisorFactura", "89890001K"), ("NumSerieFactura", "12345678/G33"),
+                    ("FechaExpedicionFactura", "01-01-2024"), ("TipoFactura", "F1"), ("CuotaTotal", "12.35"),
+                    ("ImporteTotal", "123.45"), ("Huella", None),
+                    ("FechaHoraHusoGenRegistro", "2024-01-01T19:20:30+01:00")])
+    assert c1 == ("IDEmisorFactura=89890001K&NumSerieFactura=12345678/G33&FechaExpedicionFactura=01-01-2024"
+                  "&TipoFactura=F1&CuotaTotal=12.35&ImporteTotal=123.45&Huella="
+                  "&FechaHoraHusoGenRegistro=2024-01-01T19:20:30+01:00")
+    assert hu.calcular(c1) == H1
+    c2 = hu.cadena([("IDEmisorFactura", "89890001K"), ("NumSerieFactura", "12345679/G34"),
+                    ("FechaExpedicionFactura", "01-01-2024"), ("TipoFactura", "F1"), ("CuotaTotal", "12.35"),
+                    ("ImporteTotal", "123.45"), ("Huella", H1),
+                    ("FechaHoraHusoGenRegistro", "2024-01-01T19:20:35+01:00")])
+    assert hu.calcular(c2) == H2
+    c3 = hu.cadena([("IDEmisorFacturaAnulada", "89890001K"), ("NumSerieFacturaAnulada", "12345679/G34"),
+                    ("FechaExpedicionFacturaAnulada", "01-01-2024"), ("Huella", H2),
+                    ("FechaHoraHusoGenRegistro", "2024-01-01T19:20:40+01:00")])
+    assert hu.calcular(c3) == H3
+
+
+def test_huella_leida_del_xml_coincide_con_los_ejemplos_oficiales():
+    """La huella se calcula leyendo el registro escrito: se reescriben en él los datos del ejemplo 1 y el 3."""
+    from cerengest.verifactu import huella as hu
+
+    ns = {"sf": rg.NS_SF}
+    alta = rg.alta(ejemplo.factura(dia=MOMENTO.date()), ejemplo.SISTEMA, None, MOMENTO, HUELLA_FALSA)
+    for ruta, valor in (("sf:IDFactura/sf:NumSerieFactura", "  12345678/G33 "),   # los espacios no cuentan
+                        ("sf:IDFactura/sf:FechaExpedicionFactura", "01-01-2024"), ("sf:CuotaTotal", "12.35"),
+                        ("sf:ImporteTotal", "123.45"), ("sf:FechaHoraHusoGenRegistro", "2024-01-01T19:20:30+01:00")):
+        alta.find(ruta, namespaces=ns).text = valor
+    assert hu.de_registro(alta) == H1
+    anterior = rg.Anterior("89890001K", "12345679/G34", "01-01-2024", H2)
+    anul = rg.anulacion("89890001K", "12345679/G34", date(2024, 1, 1), ejemplo.SISTEMA, anterior,
+                        datetime(2024, 1, 1, 19, 20, 40, tzinfo=HUSO), HUELLA_FALSA)
+    assert hu.poner(anul) == H3
+    assert _sf(anul, "sf:Huella") == H3
+
+
+def test_cadena_de_dos_altas_y_una_anulacion():
+    from cerengest.verifactu import cadena as ca
+
+    c = ca.Cadena(ejemplo.SISTEMA)
+    r1 = c.alta(ejemplo.factura("1", MOMENTO.date()), MOMENTO)
+    r2 = c.alta(ejemplo.factura("2", MOMENTO.date(), base_cent=50000), MOMENTO + timedelta(seconds=5))
+    r3 = c.anulacion(ejemplo.NIF_EMISOR, "PRU27A-2", MOMENTO.date(), MOMENTO + timedelta(seconds=10))
+    assert ca.comprobar([r1, r2, r3]) == []
+    assert _sf(r1, "sf:Encadenamiento/sf:PrimerRegistro") == "S"
+    assert _sf(r2, "sf:Encadenamiento/sf:RegistroAnterior/sf:NumSerieFactura") == "PRU27A-1"
+    assert _sf(r2, "sf:Encadenamiento/sf:RegistroAnterior/sf:Huella") == _sf(r1, "sf:Huella")
+    assert _sf(r3, "sf:Encadenamiento/sf:RegistroAnterior/sf:Huella") == _sf(r2, "sf:Huella")
+    assert len({_sf(r, "sf:Huella") for r in (r1, r2, r3)}) == 3
+    assert all(re.fullmatch(r"[0-9A-F]{64}", _sf(r, "sf:Huella")) for r in (r1, r2, r3))
+    rg.mensaje("Estudio de pruebas C.B.", ejemplo.NIF_EMISOR, [r1, r2, r3])     # los tres, contra el esquema
+    # Tocar un importe después de cerrar el registro rompe su huella; quitar uno rompe el enlace.
+    r2.find("sf:CuotaTotal", namespaces={"sf": rg.NS_SF}).text = "105.01"
+    assert ca.comprobar([r1, r2, r3]) == ["Registro 2: la huella no corresponde a sus datos."]
+    assert ca.comprobar([r1, r3]) == ["Registro 2: no enlaza con el registro 1."]
+
+
+def test_cadena_no_acepta_un_reloj_que_va_hacia_atras():
+    from cerengest.verifactu import cadena as ca
+
+    c = ca.Cadena(ejemplo.SISTEMA)
+    c.alta(ejemplo.factura("1", MOMENTO.date()), MOMENTO)
+    c.alta(ejemplo.factura("2", MOMENTO.date()), MOMENTO - timedelta(seconds=50))      # menos de un minuto: vale
+    with pytest.raises(ValueError, match="reloj"):
+        c.alta(ejemplo.factura("3", MOMENTO.date()), MOMENTO - timedelta(minutes=2))
+
+
 def test_el_esquema_rechaza_lo_que_no_cumple():
     alta = rg.alta(ejemplo.factura(dia=MOMENTO.date()), ejemplo.SISTEMA, None, MOMENTO, "C" * 65)
     with pytest.raises(ValueError, match="esquema oficial"):
