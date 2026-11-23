@@ -23,11 +23,13 @@ a:hover { text-decoration: underline; }
 .menu span { color: var(--suave); }
 .menu a.activo { background: var(--acento-fondo); color: var(--acento); }
 .menu small { font-size: 11px; }
-/* Las áreas no se recortan: cada rótulo va entero y, si no caben las cuatro en una línea, saltan a la siguiente. */
-.areas { display: flex; flex-wrap: wrap; gap: 2px; margin: 12px 0 10px; padding: 2px; border: 1px solid var(--borde);
-  border-radius: var(--radio); background: var(--panel); }
-.areas a { flex: 1 1 auto; text-align: center; border-radius: calc(var(--radio) - 2px);
+/* Las áreas van en dos columnas iguales, cada rótulo entero y en su sitio (en una fila no caben las cuatro y la
+   última saltaba sola a otra línea). Si el usuario ve un número impar de áreas, la última ocupa las dos columnas. */
+.areas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; margin: 12px 0 10px; padding: 2px;
+  border: 1px solid var(--borde); border-radius: var(--radio); background: var(--panel); }
+.areas a { text-align: center; border-radius: calc(var(--radio) - 2px);
   color: var(--suave); white-space: nowrap; font-size: 11.5px; padding: 5px 6px; }
+.areas a:last-child:nth-child(odd) { grid-column: span 2; }
 .areas a.activo { background: var(--acento-fondo); color: var(--acento); font-weight: 600; }
 .principal { padding: 22px 28px; max-width: 1200px; }
 h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }

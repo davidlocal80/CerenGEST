@@ -876,7 +876,7 @@ def test_historial_en_fichas_y_operaciones(cliente):
 
 
 def test_areas_del_menu_no_se_recortan(cliente):
-    """Las cuatro áreas del menú lateral van enteras: saltan de línea en vez de recortarse (P20, arreglo previo)."""
+    """Las cuatro áreas del menú lateral van enteras y en dos columnas iguales (ninguna salta sola a otra línea)."""
     c, _ = cliente
     html = _get(c, "/")
     for area in ("Gestión", "Encargos", "Contabilidad", "Configuración"):
@@ -884,5 +884,13 @@ def test_areas_del_menu_no_se_recortan(cliente):
     css = c.get("/static/estilo.css", headers={"Host": "127.0.0.1"}).get_data(as_text=True)
     caja = re.search(r"^\.areas \{[^}]*\}", css, re.M).group(0)
     enlace = re.search(r"^\.areas a \{[^}]*\}", css, re.M).group(0)
-    assert "flex-wrap: wrap" in caja
-    assert "white-space: nowrap" in enlace and "overflow" not in enlace and "flex: 1 1 auto" in enlace
+    assert "display: grid" in caja and "repeat(2, minmax(0, 1fr))" in caja
+    assert "white-space: nowrap" in enlace and "overflow" not in enlace
+
+
+def test_el_error_se_marca_en_el_formulario_enviado(cliente):
+    """En «Copias y claves» hay varias casillas «contrasena»: la que se marca al fallar es la del formulario enviado."""
+    c, _ = cliente
+    js = c.get("/static/formularios.js", headers={"Host": "127.0.0.1"}).get_data(as_text=True)
+    assert "formEnviado = form" in js and "formEnviado.querySelector(selector)" in js
+    assert "indice:" in js and "iguales[datos.indice || 0]" in js

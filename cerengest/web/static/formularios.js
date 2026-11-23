@@ -4,6 +4,13 @@
 (function () {
   const CLAVE = 'cerengest:formulario';
   const hayError = !!document.querySelector('.aviso.error');
+  let formEnviado = null;   // el formulario que se envió y ha vuelto con error (para marcar SU casilla, no otra igual)
+
+  // Los formularios de la página que van al mismo destino (puede haber varios: uno por fila de una tabla)
+  function conDestino(accion) {
+    return [...document.querySelectorAll('form[method=post], form[method=POST]')]
+      .filter(f => (f.getAttribute('action') || location.pathname) === accion);
+  }
 
   function guardar(form) {
     const campos = [];
@@ -12,8 +19,9 @@
       if (el.type === 'checkbox' || el.type === 'radio') campos.push([el.name, el.value, el.checked]);
       else campos.push([el.name, el.value]);
     });
+    const accion = form.getAttribute('action') || location.pathname;
     try {
-      sessionStorage.setItem(CLAVE, JSON.stringify({accion: form.getAttribute('action') || location.pathname,
+      sessionStorage.setItem(CLAVE, JSON.stringify({accion: accion, indice: Math.max(0, conDestino(accion).indexOf(form)),
                                                     pagina: location.pathname + location.search, campos: campos}));
     } catch (e) { /* sin almacenamiento: no pasa nada */ }
   }
@@ -23,9 +31,10 @@
     try { datos = JSON.parse(sessionStorage.getItem(CLAVE) || 'null'); } catch (e) { datos = null; }
     try { sessionStorage.removeItem(CLAVE); } catch (e) { /* nada */ }
     if (!datos || !hayError) return;
-    const form = [...document.querySelectorAll('form[method=post], form[method=POST]')]
-      .find(f => (f.getAttribute('action') || location.pathname) === datos.accion);
+    const iguales = conDestino(datos.accion);
+    const form = iguales[datos.indice || 0] || iguales[0];
     if (!form) return;
+    formEnviado = form;
     const vistos = {};
     datos.campos.forEach(function ([nombre, valor, marcado]) {
       const todos = [...form.querySelectorAll('[name="' + CSS.escape(nombre) + '"]')];
@@ -51,8 +60,11 @@
   function marcar() {
     document.querySelectorAll('[data-campo-error]').forEach(function (m) {
       const nombre = CSS.escape(m.dataset.campoError);
-      // el campo por su nombre o un grupo de campos marcado con data-campo
-      const el = document.querySelector('[name="' + nombre + '"]') || document.querySelector('[data-campo="' + nombre + '"]');
+      // el campo por su nombre o un grupo de campos marcado con data-campo; primero en el formulario que se envió
+      // (en «Copias y claves» hay tres casillas «contrasena», una por formulario) y, si no, en toda la página
+      const selector = '[name="' + nombre + '"], [data-campo="' + nombre + '"]';
+      const el = (formEnviado && formEnviado.querySelector(selector)) || document.querySelector('[name="' + nombre + '"]')
+        || document.querySelector('[data-campo="' + nombre + '"]');
       if (!el) return;
       (el.closest('label') || el).classList.add('con-error');
       let d = el.closest('details'); while (d) { d.open = true; d = d.parentElement.closest('details'); }
