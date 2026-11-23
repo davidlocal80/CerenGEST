@@ -15,6 +15,12 @@ original.
 
 Si la respuesta es negativa, esta fase se elimina del plan.
 
+**Respuesta del 23/11/2026** (`docs/consultas/respuesta_aeat.md`, punto 4): la aplicación gratuita no genera
+Facturae ni tramita FACe; generar el Facturae después «no debería ser una segunda factura si es mera
+representación», pero no está resuelto expresamente y se aconseja evitarlo en facturas nuevas. Ni lo prohíbe ni lo
+ampara, y no contesta si la comunidad está obligada. **La fase sigue bloqueada** hasta que David decida: quitarla
+del plan o esperar a una contestación expresa.
+
 ## Alcance previsto (para cuando se desbloquee)
 
 1. Ficha del cliente administración: códigos DIR3 (oficina contable, órgano gestor, unidad tramitadora), editables

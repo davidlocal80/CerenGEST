@@ -165,7 +165,7 @@ def test_111_retenciones_profesionales(base):
 
 def test_390_resumen_anual(base):
     con, p = base
-    docs.guardar_datos_estudio(con, iae="301", representante_nif="12345678Z", representante_nombre="López García David")
+    docs.guardar_datos_estudio(con, iae="843.2", representante_nif="12345678Z", representante_nombre="López García David")
     _gasto(con, p, "2026-02-10", total="1210")                      # 1T: -210 a compensar
     md.registrar_presentacion(con, md.autorizar(con, "303", 2026, "1T", "C"), "3030000000010", "2026-04-15")
     _factura(con, p, "2026-04-10", base="2000")                     # 2T: 420 - 210 compensado = 210
@@ -179,11 +179,12 @@ def test_390_resumen_anual(base):
     # el 1T salió a compensar (210) y se compensó en el 2T: al año, 420 + 21 − 210 − 21 = 210 a ingresar
     assert (c["85"], c["86"], c["95"], c["662"], c["99"], c["108"]) == (0, 21000, 21000, 0, 200000, 200000)
     assert any("4T aún no está presentado" in x["texto"] for x in b.comprobaciones) and not b.errores()
+    assert b.identificacion["clave_actividad"] == "A03"            # alta en la sección primera del IAE (843.2)
     texto = md.fichero(con, md.autorizar(con, "390", 2026, "0A", "T"))[1].decode("latin-1")
     largos = [1188, 1806, 531, 1840, 854, 862, 781]
     assert len(texto) == 328 + sum(largos) + 18 and texto.startswith("<T390020260A0000><AUX>")
     p1 = texto[328:328 + 1188]
-    assert p1[13:22] == "E12345674" and p1[191:195] == "301 " and p1[477:486] == "12345678Z"
+    assert p1[13:22] == "E12345674" and p1[191:195] == "8432" and p1[477:486] == "12345678Z"
     p2 = texto[328 + 1188:328 + 1188 + 1806]
     assert p2[216:233] == "00000000000200000" and p2[233:250] == "00000000000042000"      # [05] [06]
     p6 = texto[328 + 1188 + 1806 + 531 + 1840 + 854:][:862]

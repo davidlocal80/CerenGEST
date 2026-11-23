@@ -92,7 +92,9 @@ C. Contabilidad y cierre
 
 D. Modelos
 
-22. Modelo 390, clave de actividad. Tenemos puesta «A03» (actividad profesional). ¿Es la correcta para nosotros?
+22. IAE y clave de actividad. Entendemos que CEREN está de alta en la sección primera, epígrafe 843.2 (servicios
+    técnicos de arquitectura y urbanismo). En el 390 ponemos la clave «A03» con ese epígrafe, y en el 184
+    declaramos el rendimiento como actividad profesional con el mismo epígrafe. ¿Es lo que venís presentando?
 
 23. Modelo 347. Dejamos fuera las operaciones con retención (las ventas en que el cliente nos retiene y las
     compras a profesionales), porque ya van en un 190. ¿Lo estáis presentando así?

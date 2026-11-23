@@ -1771,3 +1771,34 @@ ha tocado.**
   navegador con la demo: el menú, «Horas desde el móvil» con un archivo de cuatro líneas (dos con error), «Hoja del
   día» (hecha y abierta a tamaño de móvil, sin cifras), «Visitas desde el móvil» y «Desde el móvil».
   Suite completa: 985 pruebas (957 al empezar).
+
+## Respuesta a la consulta a la AEAT (23/11/2026)
+
+Texto completo y cuadro de consecuencias en `docs/consultas/respuesta_aeat.md`. Falta anotar allí el origen exacto
+(contestación escrita de INFORMA+ u otra vía); mientras no conste, se toma como criterio orientativo.
+
+- **Clave del 390: se queda en A03.** La primera respuesta decía A05 y epígrafe 411; se corrigió el mismo día:
+  CEREN, como comunidad de bienes, está en la sección primera del IAE, epígrafe 843.2 («servicios técnicos de
+  arquitectura y urbanismo»), y con ese alta la clave coherente es A03. En el IRPF los rendimientos siguen siendo
+  profesionales (184, 130, retenciones de clientes). Lo que decide es el certificado de situación censal.
+- **Único cambio en el programa:** el fichero del 390 escribe el epígrafe solo con cifras («843.2» → «8432», cuatro
+  posiciones), como ya hacía el 184; antes lo habría cortado en «843.» (`modelos/modelo_390.py`). El aviso de la
+  clave remite ahora al certificado censal.
+- **Por contrastar con la asesoría:** que el 184 admite el rendimiento como profesional (tipo 5) con un epígrafe
+  de la sección primera (pregunta 22 de `consulta_asesoria.md`).
+- **Confirma lo que ya se hacía:** la extensión y CerenGEST no son sistema de facturación mientras la extensión no
+  expida (nunca pulsa «Validar/Generar Factura» ni «Guardar borrador»: la lista `PROHIBIDOS` de
+  `extension_chrome/rellenar.js` no se toca); las proformas P26_ quedan fuera; la inversión del sujeto pasivo va
+  solo al libro de recibidas; la factura ya se parte en serie «F26_» y número «001», que es lo que pide la AEAT
+  (número solo numérico).
+- **Criterio nuevo:** en las compras de hasta 150 € con el IVA cobrado por ventanilla única de importación, ese
+  IVA no es deducible: se apuntan como gasto por el total. A contrastar con la asesoría.
+- **Abre dos posibilidades, sin hacer:** la copia de la factura con formato del estudio (copia fiel, con el mismo
+  QR) y la importación de facturas por el servicio web de consulta, que existe para emitidas y recibidas (P10,
+  tareas 1 y 2; sigue aplazada hasta que se emita con VERI*FACTU y se sepa qué certificado vale).
+- **P14 (Facturae) sigue bloqueada:** ni lo prohíbe ni lo ampara. Decide David.
+- **Sin contestar:** obligación de la comunidad de facturar electrónicamente a las Administraciones, certificado
+  para el servicio web, control de números repetidos, expedición por los dos comuneros y justificante de las
+  compras de hasta 150 €.
+- **Por comprobar a mano:** que la aplicación de la AEAT admite el guion bajo en el nombre de la serie («F26_»); si
+  no, la serie sería «F26» y habría que cambiar el corte en `aeat_extension.py`.

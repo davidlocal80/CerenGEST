@@ -140,8 +140,12 @@ def _borrador_390(con, ejercicio: int, periodo: str) -> Borrador:
         b._c("error", "Falta el epígrafe del IAE: ponlo en Configuración → Datos del estudio.")
     if not b.identificacion["representante_nif"]:
         b._c("aviso", "No hay representante de la comunidad de bienes en Datos del estudio.")
-    b._c("aviso", f"Clave de actividad {b.identificacion['clave_actividad']} (profesional): compruébala en las "
-                  "instrucciones del 390 antes de autorizar.")
+    # A03, «resto de actividades empresariales»: una comunidad de bienes se da de alta en la sección primera del IAE
+    # (epígrafe 843.2, servicios técnicos de arquitectura y urbanismo) aunque en el IRPF sus rendimientos sigan
+    # siendo profesionales. A05 sería la clave si el alta fuera en la sección segunda (epígrafe 411). Ver
+    # docs/consultas/respuesta_aeat.md, punto 8.
+    b._c("aviso", f"Clave de actividad {b.identificacion['clave_actividad']} (A03 va con un alta en la sección "
+                  "primera del IAE, epígrafe 843.2): compruébala con el certificado de situación censal antes de autorizar.")
     b.tipos_declaracion = [("T", "Presentación con fichero")]
     b.operaciones = [r[0] for r in con.execute(
         "SELECT DISTINCT o.id FROM iva_lineas l JOIN operaciones o ON o.id = l.operacion_id"
@@ -200,7 +204,8 @@ def _fichero_390(d: dict) -> str:
     rect = d.get("rectificativa") or {}
     p1 = pagina(paginas["Pág. 1"], {}, {
         7: ident["nif"], 8: ident["nombre"], 10: ej, 12: "0", 13: "0", 15: "0", 16: "0", 17: "0", 19: "2", 20: "2",
-        21: "2", 22: "2", 23: 1 if rect else 0, 24: 0, 25: rect.get("justificante", ""), 26: ident["actividad"], 27: ident["clave_actividad"], 28: ident["iae"],
+        21: "2", 22: "2", 23: 1 if rect else 0, 24: 0, 25: rect.get("justificante", ""), 26: ident["actividad"], 27: ident["clave_actividad"],
+        28: "".join(x for x in ident["iae"] if x.isdigit()),     # «843.2» va como «8432» (cuatro posiciones), como en el 184
         44: "1" if ident["obligado_347"] else "0", 47: ident["representante_nif"], 48: ident["representante"]})
     cuerpo = p1
     for hoja in ("Pág. 2", "Pág. 2 bis", "Pág. 3", "Pág. 4", "Pág. 6", "Pág. 7"):
