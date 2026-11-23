@@ -401,3 +401,64 @@ def test_generar_no_admite_lo_que_revisar_rechaza(con, tmp_path):
     with pytest.raises(DatoInvalido, match="no está marcado como administración"):
         fe.generar(con, id_f, _pdf_aeat(), None, tmp_path / "exportaciones")
     assert not (tmp_path / "exportaciones").exists()
+
+
+# --- Pantalla: Contabilidad → Facturas emitidas → Facturae ------------------------------------------------------------
+
+def test_pantalla_del_facturae(base, entrar, tmp_path):
+    import io
+
+    from cerengest.web import crear_app
+
+    con, id_t, id_f = base
+    otro = ter.crear_tercero(con, nombre="Cliente particular", nif="12345678Z", es_cliente=1)
+    id_otra = _factura(con, otro, "F26_008")
+    c = entrar(crear_app(con, carpeta_exportaciones=tmp_path / "exportaciones"))
+    lista = c.get("/contabilidad/facturas?anio=2026").get_data(as_text=True)
+    assert f"/contabilidad/facturas/{id_f}/facturae" in lista            # solo en la factura de la administración
+    assert f"/contabilidad/facturas/{id_otra}/facturae" not in lista
+    antes = con.total_changes
+    html = c.get(f"/contabilidad/facturas/{id_f}/facturae").get_data(as_text=True)
+    assert con.total_changes == antes                                    # ver la pantalla no escribe nada
+    assert "Lo que llevará el archivo" in html and "Ayuntamiento de Villaprueba" in html
+    assert "Oficina contable: L01999901" in html and "2.756,00" in html and "Generar el Facturae" in html
+    assert "Todavía no se puede generar" not in html and "Qué hacer ahora" not in html
+    # la factura de un particular se puede abrir, pero dice por qué no se genera y no ofrece generar
+    html_otra = c.get(f"/contabilidad/facturas/{id_otra}/facturae").get_data(as_text=True)
+    assert "Todavía no se puede generar" in html_otra and "no está marcado como administración" in html_otra
+    assert 'name="pdf"' not in html_otra
+    # un PDF que no es el de esta factura: se dice y no se genera
+    r = c.post(f"/contabilidad/facturas/{id_f}/facturae", content_type="multipart/form-data",
+               data={"_token": _token(html), "pdf": (io.BytesIO(_pdf_aeat(numserie="F26_00000099")), "otra.pdf")})
+    assert r.status_code == 302
+    assert "no es la misma" in c.get(f"/contabilidad/facturas/{id_f}/facturae").get_data(as_text=True)
+    assert fe.registro(con, id_f) is None
+    # con el PDF bueno se genera y la pantalla da los archivos y los pasos
+    c.post(f"/contabilidad/facturas/{id_f}/facturae", content_type="multipart/form-data",
+           data={"_token": _token(html), "pdf": (io.BytesIO(_pdf_aeat()), "F26_7.pdf")})
+    html = c.get(f"/contabilidad/facturas/{id_f}/facturae").get_data(as_text=True)
+    assert "Facturae generado y guardado junto al PDF de la AEAT" in html and "Qué hacer ahora" in html
+    assert "Facturae_F26_00000007.xml" in html and "sin firmar" in html and "AutoFirma" in html
+    assert "serie «F26_», número «00000007»" in html
+    assert "(generada, sin subir)" in c.get("/contabilidad/facturas?anio=2026").get_data(as_text=True)
+    r = c.get(f"/contabilidad/facturas/{id_f}/facturae/archivo")
+    assert r.status_code == 200 and "attachment" in r.headers["Content-Disposition"]
+    assert "Facturae_F26_00000007.xml" in r.headers["Content-Disposition"]
+    assert r.headers["Content-Security-Policy"] == "sandbox"
+    fe.validar(r.get_data())
+    r = c.get(f"/contabilidad/facturas/{id_f}/facturae/archivo?cual=pdf")
+    assert r.status_code == 200 and r.mimetype == "application/pdf" and r.get_data() == _pdf_aeat()
+    # lo que no es una factura emitida apuntada no tiene pantalla ni archivo
+    assert c.get("/contabilidad/facturas/no-existe/facturae").status_code == 404
+    assert c.get(f"/contabilidad/facturas/{id_otra}/facturae/archivo").status_code == 404
+
+
+def test_generar_sin_elegir_el_pdf_no_hace_nada(base, entrar, tmp_path):
+    from cerengest.web import crear_app
+
+    con, _, id_f = base
+    c = entrar(crear_app(con, carpeta_exportaciones=tmp_path / "exportaciones"))
+    html = c.get(f"/contabilidad/facturas/{id_f}/facturae").get_data(as_text=True)
+    c.post(f"/contabilidad/facturas/{id_f}/facturae", data={"_token": _token(html)})
+    assert "Elige el PDF" in c.get(f"/contabilidad/facturas/{id_f}/facturae").get_data(as_text=True)
+    assert fe.registro(con, id_f) is None and not (tmp_path / "exportaciones" / "Facturae").exists()

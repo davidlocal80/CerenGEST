@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block titulo %}Facturae de la factura {{ f.referencia }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('contabilidad_facturas', anio=f.fecha[:4]) }}">← Facturas emitidas</a></p>
+<h1>Facturae de la factura {{ f.referencia }}</h1>
+<p class="sub">Para una administración que exige factura electrónica. La factura ya está emitida en la aplicación de la
+  AEAT: aquí solo se pasa a formato Facturae, con los mismos datos. No es otra factura, CerenGEST no la firma ni la
+  envía, y el PDF de la AEAT sigue siendo el original.</p>
+
+{% if f.problemas %}
+<div class="aviso error"><strong>Todavía no se puede generar:</strong>
+  {% for p in f.problemas %}<br>· {{ p }}{% endfor %}
+  {% if f.cliente.id %}<br><a href="{{ url_for('tercero', id_tercero=f.cliente.id) }}">Abrir la ficha del cliente</a>{% endif %}
+</div>
+{% endif %}
+
+<div class="panel">
+  <h2>Lo que llevará el archivo</h2>
+  <p class="sub">Sale de lo apuntado y no se puede cambiar aquí. Compáralo con el PDF de la AEAT antes de generar: si
+    algo no coincide, lo que hay que corregir es el apunte o la ficha del cliente.</p>
+  <div class="tabla"><table>
+    <tr><th>Emisor</th><td>{{ f.emisor.nombre }} · {{ f.emisor.nif }}<br><span class="sub">{{ f.emisor.direccion }} · {{ f.emisor.cp }} {{ f.emisor.municipio }} ({{ f.emisor.provincia }})</span></td></tr>
+    <tr><th>Destinatario</th><td>{{ f.cliente.nombre }} · {{ f.cliente.nif }}<br><span class="sub">{{ f.cliente.direccion }} · {{ f.cliente.cp }} {{ f.cliente.municipio }} ({{ f.cliente.provincia }})</span></td></tr>
+    <tr><th>Códigos DIR3</th><td>{% for rol, codigo, nombre in f.centros %}{{ nombre }}: {{ codigo }}{{ ' · ' if not loop.last }}{% else %}<span class="sub">sin códigos</span>{% endfor %}</td></tr>
+    <tr><th>Serie y número</th><td>{{ f.referencia }} <span class="sub">(en el archivo irán como los escribe la AEAT en su PDF{% if anotado %}: serie «{{ anotado.serie }}», número «{{ anotado.numero }}»{% endif %})</span></td></tr>
+    <tr><th>Fecha de expedición</th><td>{{ f.fecha | fecha }}</td></tr>
+    <tr><th>Concepto</th><td>{{ f.concepto }}</td></tr>
+    <tr><th>Líneas</th><td>{% for l in f.lineas %}{{ l.descripcion }}: {{ l.base_cent | euros }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td></tr>
+    <tr><th>Base imponible</th><td class="num">{{ f.base_cent | euros }}</td></tr>
+    <tr><th>IVA {{ f.iva_pct | numero }} %</th><td class="num">{{ f.iva_cent | euros }}</td></tr>
+    {% if f.ret_cent %}<tr><th>Retención {{ f.ret_pct | numero }} %</th><td class="num">−{{ f.ret_cent | euros }}</td></tr>{% endif %}
+    <tr><th>Total</th><td class="num"><strong>{{ f.total_cent | euros }}</strong></td></tr>
+    <tr><th>Pago</th><td>Transferencia a {{ f.emisor.iban or '(falta el IBAN)' }} · vence el {{ f.vencimiento | fecha }}</td></tr>
+  </table></div>
+</div>
+
+{% if not f.problemas and (not anotado or anotado.estado == 'generada') %}
+<form class="panel" method="post" enctype="multipart/form-data">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <h2>{{ 'Volver a generar' if anotado else 'Generar el Facturae' }}</h2>
+  <p class="sub">Elige el PDF de esta factura tal como lo descargaste de la aplicación de la AEAT. CerenGEST lee su
+    código QR y comprueba que es la misma factura (emisor, serie y número, fecha e importe). Si no lo es, no se genera
+    nada. El PDF se guarda junto al archivo Facturae.</p>
+  <p class="fila"><label class="{{ 'con-error' if campo_error == 'pdf' }}">PDF de la AEAT <input type="file" name="pdf" accept="application/pdf,.pdf" required></label>
+    <button class="primario">{{ 'Volver a generar' if anotado else 'Generar el Facturae' }}</button></p>
+</form>
+{% endif %}
+
+{% if anotado %}
+<div class="panel">
+  <h2>Archivos</h2>
+  <p>{% if hay_archivo %}Están en <strong>{{ carpeta }}</strong>:{% else %}<span class="aviso error">No están en la carpeta de este equipo{% if carpeta %} ({{ carpeta }}){% endif %}. Si se generaron en otro equipo, llegarán con la carpeta compartida; si no, vuelve a generarlo.</span>{% endif %}</p>
+  <ul>
+    <li>{{ anotado.archivo }} · el Facturae, <strong>sin firmar</strong>{% if hay_archivo %} · <a href="{{ url_for('contabilidad_facturas_facturae_archivo', id_op=f.id) }}">descargar</a>{% endif %}</li>
+    <li>{{ anotado.pdf }} · el PDF de la AEAT, que es el original{% if hay_archivo %} · <a href="{{ url_for('contabilidad_facturas_facturae_archivo', id_op=f.id, cual='pdf') }}">descargar</a>{% endif %}</li>
+  </ul>
+  <p class="sub">Generado el {{ anotado.generado | momento }}.</p>
+</div>
+
+<div class="panel">
+  <h2>Qué hacer ahora (fuera de CerenGEST)</h2>
+  <ol>
+    <li><strong>Firmar</strong> el archivo {{ anotado.archivo }} con AutoFirma, eligiendo el formato de firma de
+      factura electrónica (Facturae), con el certificado con el que firmas por el estudio. AutoFirma deja un archivo
+      firmado nuevo: ese es el que se sube.</li>
+    <li><strong>Validar</strong> el archivo firmado en el portal de FACe (Facturas → Validar factura): comprueba el
+      formato, la firma y los códigos DIR3 sin presentar nada.</li>
+    <li><strong>Remitir</strong> la factura en FACe (Remitir factura). En el paso «Subir anexos», adjunta el PDF de la
+      AEAT ({{ anotado.pdf }}).</li>
+    <li>Guardar el justificante que da FACe y <strong>anotar aquí</strong> el número de registro.</li>
+  </ol>
+  <p class="sub">Portal de proveedores de FACe: <a href="https://proveedores.face.gob.es/" target="_blank" rel="noopener noreferrer">proveedores.face.gob.es ↗</a>.
+    Los códigos DIR3 de cada administración se consultan allí, en «Buscadores». CerenGEST no envía nada a FACe ni a la AEAT.</p>
+</div>
+{% endif %}
+{% endblock %}

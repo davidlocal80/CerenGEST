@@ -507,6 +507,58 @@ def registrar(app, con, ejecutar, volver):
                                url_verifactu=url_verifactu,
                                anios=range(hoy.year, hoy.year - 6, -1), clave_extension=aeat.clave(con))
 
+    # --- Facturae para administraciones (P14): cambio de formato de una factura ya emitida en la AEAT ---
+
+    def _carpetas_facturae():
+        return app.config.get("CARPETA_EXPEDIENTES"), app.config.get("CARPETA_EXPORTACIONES")
+
+    @app.route("/contabilidad/facturas/<id_op>/facturae", methods=["GET", "POST"])
+    def contabilidad_facturas_facturae(id_op):
+        from .. import facturae
+
+        try:
+            factura = facturae.revisar(con, id_op)
+        except DatoInvalido:
+            abort(404)
+        if request.method == "POST":
+            pdf = request.files.get("pdf")
+            ejecutar(facturae.generar, con, id_op, pdf.read() if pdf and pdf.filename else b"",
+                     *_carpetas_facturae(),
+                     ok="Facturae generado y guardado junto al PDF de la AEAT. Falta firmarlo y subirlo a FACe.")
+            return volver()
+        anotado = facturae.registro(con, id_op)
+        carpeta = None
+        if anotado is not None:
+            try:
+                carpeta = facturae.carpeta_de(con, factura, *_carpetas_facturae())
+            except DatoInvalido:
+                carpeta = None
+        return render_template("facturae.html", f=factura, anotado=anotado, carpeta=carpeta,
+                               hay_archivo=bool(carpeta and (carpeta / anotado["archivo"]).exists()))
+
+    @app.get("/contabilidad/facturas/<id_op>/facturae/archivo")
+    def contabilidad_facturas_facturae_archivo(id_op):
+        """Descarga del Facturae generado (sin firmar) o, con `?cual=pdf`, del PDF de la AEAT guardado a su lado."""
+        from flask import send_file
+
+        from .. import facturae, rutas
+
+        anotado = facturae.registro(con, id_op)
+        if anotado is None:
+            abort(404)
+        cual = "pdf" if request.args.get("cual") == "pdf" else "archivo"
+        try:
+            carpeta = facturae.carpeta_de(con, facturae.revisar(con, id_op), *_carpetas_facturae())
+            ruta = rutas.dentro_de(carpeta, rutas.nombre_simple(anotado[cual], {".pdf"} if cual == "pdf" else {".xml"}))
+        except DatoInvalido:
+            abort(404)
+        if not ruta.exists():
+            abort(404)
+        respuesta = send_file(ruta, mimetype="application/pdf" if cual == "pdf" else "application/xml",
+                              as_attachment=True, download_name=ruta.name)
+        respuesta.headers["Content-Security-Policy"] = "sandbox"
+        return respuesta
+
     @app.get("/proformas/nueva")
     def proforma_elegir():
         id_e = request.args.get("expediente") or ""

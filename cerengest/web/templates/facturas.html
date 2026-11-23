@@ -31,7 +31,8 @@
     <tr><td>{{ f.referencia }}</td><td>{{ f.fecha | fecha }}</td><td>{{ f.cliente or '' }}</td><td>{{ f.expediente or '' }}</td>
       <td>{{ f.proforma or '' }}</td><td class="num">{{ f.importe_cent | euros }}</td>
       <td class="num">{% if f.pendiente %}{{ f.pendiente | euros }}{% else %}<span class="etiqueta terminado">cobrada</span>{% endif %}</td>
-      <td>{% if f.pendiente %}<a href="{{ url_for('contabilidad_operacion', tipo='cobro', factura=f.id) }}">Cobro</a>{% endif %}</td></tr>
+      <td>{% if f.pendiente %}<a href="{{ url_for('contabilidad_operacion', tipo='cobro', factura=f.id) }}">Cobro</a>{% endif %}
+        {% if f.es_administracion or f.facturae %}{{ ' · ' if f.pendiente }}<a href="{{ url_for('contabilidad_facturas_facturae', id_op=f.id) }}" title="Pasar esta factura, ya emitida en la AEAT, a formato Facturae para una administración">Facturae</a>{% if f.facturae %} <small class="sub">({{ ESTADOS_FACTURAE[f.facturae] | lower }})</small>{% endif %}{% endif %}</td></tr>
     {% else %}
     <tr><td colspan="8" class="sub">Ninguna factura en {{ anio }}.</td></tr>
     {% endfor %}

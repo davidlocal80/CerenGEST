@@ -15,9 +15,11 @@ from . import proformas
 
 def del_anio(con, anio: int) -> list[dict]:
     filas = con.execute(
-        """SELECT o.*, t.nombre AS cliente, t.nif, e.codigo AS expediente, p.numero AS proforma
+        """SELECT o.*, t.nombre AS cliente, t.nif, e.codigo AS expediente, p.numero AS proforma,
+                  t.es_administracion AS es_administracion, fe.estado AS facturae
            FROM operaciones o LEFT JOIN terceros t ON t.id = o.tercero_id
            LEFT JOIN expedientes e ON e.id = o.expediente_id LEFT JOIN proformas p ON p.factura_op_id = o.id
+           LEFT JOIN facturae fe ON fe.operacion_id = o.id
            WHERE o.tipo = 'factura_emitida' AND o.estado = 'activa' AND substr(o.fecha, 1, 4) = ?
            ORDER BY o.fecha, o.referencia""", (str(anio),)).fetchall()
     salida = []

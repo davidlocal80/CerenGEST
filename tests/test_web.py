@@ -74,6 +74,8 @@ def test_todas_las_pantallas(cliente):
         _get(c, f"/encargos/{id_e}/libro")
     for (id_p,) in con.execute("SELECT id FROM presupuestos"):
         _get(c, f"/presupuestos/{id_p}")
+    for (id_f,) in con.execute("SELECT id FROM operaciones WHERE tipo = 'factura_emitida' AND estado = 'activa'"):
+        _get(c, f"/contabilidad/facturas/{id_f}/facturae")
     for (id_a,) in con.execute("SELECT id FROM agenda_eventos"):
         _get(c, f"/agenda/anotacion/{id_a}")
     # Lo estático sí se guarda en caché, pero lleva igualmente las demás cabeceras.

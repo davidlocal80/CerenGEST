@@ -38,6 +38,12 @@ def _centros_dir3():
 
     return facturae.CENTROS
 
+
+def _estados_facturae():
+    from .. import facturae
+
+    return facturae.ESTADOS
+
 ETIQUETAS_ESTADO = {
     "presupuesto": "Presupuesto", "encargo": "Encargo", "terminado": "Terminado",
     "rechazado": "Rechazado", "archivado": "Archivado",
@@ -279,7 +285,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         ETIQUETAS_FASE=ETIQUETAS_FASE, ETIQUETAS_BLOQUE=ETIQUETAS_BLOQUE,
         PERFILES=us.PERFILES, MODULOS=us.MODULOS, NIVELES=us.NIVELES, ALCANCES=us.ALCANCES,
         ETIQUETAS_OP_HISTORIAL=historial.ETIQUETAS_OP,
-        CENTROS_DIR3=_centros_dir3(),
+        CENTROS_DIR3=_centros_dir3(), ESTADOS_FACTURAE=_estados_facturae(),
     )
 
     @app.teardown_request

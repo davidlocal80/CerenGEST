@@ -127,7 +127,10 @@ PANTALLAS = {
     "contabilidad_libros": "El mayor de cada cuenta y el balance de sumas y saldos, para la asesoría. Se pueden "
                            "llevar a Excel.",
     "contabilidad_facturas": "Las facturas emitidas ya apuntadas, lo cobrado de cada una y las proformas que "
-                             "faltan por facturar. Las facturas se emiten en la aplicación de la AEAT, no aquí.",
+                             "faltan por facturar. Las facturas se emiten en la aplicación de la AEAT, no aquí. "
+                             "Si el cliente es una administración que exige factura electrónica, la factura ya "
+                             "emitida se puede pasar a formato Facturae (enlace «Facturae» de su fila): el archivo se "
+                             "firma con AutoFirma y se sube a FACe a mano.",
     "contabilidad_cobros": "Lo que deben los clientes, por antigüedad. Las reclamaciones se preparan como un "
                            "borrador de correo en Outlook: nunca se envían solas.",
     "recibidos": "La bandeja de facturas y tickets de proveedores: se suben o se dejan en la carpeta de entrada, "
