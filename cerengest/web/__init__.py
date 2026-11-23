@@ -174,6 +174,7 @@ AREAS = [
     # P12: cómo va el estudio. El módulo `paneles` da la pantalla; cada bloque exige además el módulo de sus datos.
     ("Paneles", [
         ("Panel del estudio", "panel_estudio", ("panel_estudio",), ""),
+        ("Rentabilidad", "panel_rentabilidad", ("panel_rentabilidad",), ""),
         ("Ayuda", "ayuda_paneles", ("ayuda_paneles",), ""),
     ]),
     ("Configuración", [
@@ -1191,7 +1192,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     contabilidad_web.registrar(app, con, ejecutar, volver)
     from . import paneles_web
 
-    paneles_web.registrar(app, con, ejecutar, volver)
+    paneles_web.registrar(app, con, ejecutar, volver, carpeta_exportaciones)
 
     from . import tareas_web
 

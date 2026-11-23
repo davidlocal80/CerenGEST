@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block titulo %}Rentabilidad{% endblock %}
+{% block cabecera %}<link rel="stylesheet" href="{{ url_for('static', filename='panel.css') }}">{% endblock %}
+{% block contenido %}
+<h1>Rentabilidad</h1>
+<p class="sub">Por expediente en curso o terminado: lo facturado (base, sin IVA ni suplidos) menos las horas apuntadas por el
+  coste hora de cada persona ese año y menos los gastos apuntados al expediente. «Con estructura» resta además los costes
+  indirectos del estudio por hora, los mismos de la calculadora. Solo informa.</p>
+
+<form method="get" class="fila" style="margin-bottom:12px">
+  <label>Expedientes<select name="estado" data-enviar-al-cambiar><option value="">En curso y terminados</option>
+    {% for k, v in ESTADOS.items() %}<option value="{{ k }}" {{ 'selected' if estado == k }}>{{ v }}</option>{% endfor %}
+  </select></label>
+</form>
+
+{% macro pct(x) %}{{ (x | numero) ~ ' %' if x is not none else '—' }}{% endmacro %}
+{% macro cifras(f) %}
+  <td class="num">{{ f.facturado | euros }}</td><td class="num">{{ f.horas | horas }}</td>
+  <td class="num">{{ f.coste_horas | euros }}{% if f.sin_coste %} <span title="Falta el coste hora de alguna persona: sus horas cuentan a 0">*</span>{% endif %}</td>
+  <td class="num">{{ f.gastos | euros }}</td>
+  <td class="num {{ 'negativo' if f.margen < 0 }}"><strong>{{ f.margen | euros }}</strong></td><td class="num">{{ pct(f.margen_pct) }}</td>
+  <td class="num {{ 'negativo' if f.margen_completo < 0 }}">{{ f.margen_completo | euros }}</td><td class="num">{{ pct(f.margen_completo_pct) }}</td>
+  <td class="num">{{ f.eur_h | numero if f.eur_h is not none else '—' }}</td>
+{% endmacro %}
+{% macro cabecera(primera) %}
+  <tr><th>{{ primera }}</th>{{ caller() }}<th class="num">Facturado</th><th class="num">Horas</th><th class="num">Coste de las horas</th>
+    <th class="num">Gastos</th><th class="num">Margen</th><th class="num">%</th><th class="num">Con estructura</th><th class="num">%</th>
+    <th class="num">€/h real</th></tr>
+{% endmacro %}
+
+<div class="rejilla bloque" style="margin-bottom:12px">
+  <div class="cifra"><div class="et">Facturado</div><div class="val">{{ total.facturado | euros }}</div>
+    <div class="et">{{ total.expedientes }} expediente{{ 's' if total.expedientes != 1 }}</div></div>
+  <div class="cifra"><div class="et">Margen</div><div class="val {{ 'negativo' if total.margen < 0 }}">{{ total.margen | euros }}</div>
+    <div class="et">{{ pct(total.margen_pct) }} de lo facturado</div></div>
+  <div class="cifra"><div class="et">Margen con estructura</div><div class="val {{ 'negativo' if total.margen_completo < 0 }}">{{ total.margen_completo | euros }}</div>
+    <div class="et">{{ pct(total.margen_completo_pct) }} de lo facturado</div></div>
+  <div class="cifra"><div class="et">€/h real</div><div class="val">{{ total.eur_h | numero if total.eur_h is not none else '—' }}</div>
+    <div class="et">{{ total.horas | horas }} h apuntadas</div></div>
+</div>
+
+{% if pasados %}
+<div class="aviso importante">En curso con más horas apuntadas que las rentables de su presupuesto:
+  {% for f in pasados %}<a href="{{ url_for('expediente', id_expediente=f.id, bloque='planificacion') }}">{{ f.codigo }}</a>
+  ({{ f.horas | horas }} de {{ f.horas_rentables | horas }} h){{ ', ' if not loop.last }}{% endfor %}.</div>
+{% endif %}
+
+{% for titulo, lista in grupos %}
+<h2>{{ titulo }}</h2>
+<div class="tabla bloque"><table>
+  {% call cabecera(titulo | replace('Por ', '') | capitalize) %}<th class="num">Expedientes</th>{% endcall %}
+  {% for g in lista %}<tr><td>{{ g.clave }}</td><td class="num">{{ g.expedientes }}</td>{{ cifras(g) }}</tr>
+  {% else %}<tr><td colspan="11" class="sub">Aparecerá cuando haya expedientes con horas, facturas o gastos.</td></tr>{% endfor %}
+</table></div>
+{% endfor %}
+
+<h2>Por expediente</h2>
+<div class="tabla bloque"><table>
+  {% call cabecera('Expediente') %}<th>Tipo y cliente</th>{% endcall %}
+  {% for f in filas %}
+  <tr><td><a href="{{ url_for('expediente', id_expediente=f.id) }}">{{ f.codigo }}</a><br><span class="sub">{{ f.titulo }}</span></td>
+    <td>{{ f.categoria }}<br><span class="sub">{{ f.cliente }} · {{ ETIQUETAS_ESTADO[f.estado] }}</span></td>{{ cifras(f) }}</tr>
+  {% else %}<tr><td colspan="11" class="sub">Ningún expediente con horas, facturas o gastos.</td></tr>{% endfor %}
+  {% if filas %}<tr><th>Total</th><th></th>{{ cifras(total) }}</tr>{% endif %}
+</table></div>
+<p class="sub" style="margin-top:8px">* Falta el coste hora de alguna persona (en «Personas del estudio»): sus horas cuentan a 0.
+  El detalle de cada cifra está en el expediente: facturas y gastos en sus movimientos, horas en su bloque.</p>
+
+{% if puede_exportar %}
+<form method="post" action="{{ url_for('panel_rentabilidad_exportar') }}">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="estado" value="{{ estado }}">
+  <button>Exportar a Excel</button>
+</form>
+{% endif %}
+{% endblock %}

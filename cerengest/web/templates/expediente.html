@@ -60,6 +60,15 @@
     <div class="et">{% if horas_exp.total_presupuestado %}de {{ horas_exp.total_presupuestado | horas }} presupuestadas ({{ horas_exp.consumido | pct }}){% else %}sin presupuesto aceptado{% endif %}</div></div>
   {% endif %}
 </div>
+{# P12: aviso cuando las horas apuntadas superan las rentables del presupuesto aceptado #}
+{% if puede('horas', 1) and puede('honorarios', 1) and horas_exp.horas_con_beneficio is not none and horas_exp.total_real > horas_exp.horas_con_beneficio %}
+<div class="aviso {{ 'error' if horas_exp.total_real > horas_exp.horas_equilibrio else 'importante' }}">
+  {% if horas_exp.total_real > horas_exp.horas_equilibrio %}Las horas apuntadas ({{ horas_exp.total_real | horas }} h) superan las que cubren costes
+  ({{ horas_exp.horas_equilibrio | horas }} h): este encargo ya cuesta más de lo que se cobra.
+  {% else %}Las horas apuntadas ({{ horas_exp.total_real | horas }} h) superan las rentables ({{ horas_exp.horas_con_beneficio | horas }} h):
+  se está gastando el beneficio previsto; quedan {{ (horas_exp.horas_equilibrio - horas_exp.total_real) | horas }} h antes de perder dinero.{% endif %}
+  <a href="{{ url_for('expediente', id_expediente=e.id, bloque='planificacion') }}">Ver las horas</a></div>
+{% endif %}
 {% if puede('documentos', 1) %}
 <details class="panel">
 <summary>Documentos: rellenar e imprimir plantillas ({{ documentos | length }} generados)</summary>

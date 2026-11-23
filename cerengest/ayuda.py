@@ -149,6 +149,9 @@ PANTALLAS = {
     # Paneles
     "panel_estudio": "Tesorería, cobros pendientes, carga de trabajo, IVA, resultado del año, socios, presupuestos "
                      "y obras, cada bloque con su gráfico y su tabla. Cada uno lleva a la pantalla de la que sale.",
+    "panel_rentabilidad": "Lo facturado de cada expediente frente a lo que ha costado: horas apuntadas por el coste "
+                          "hora de cada persona y gastos del expediente. Agrupada por tipo de encargo, cliente y "
+                          "procedencia. Pide además acceso a contabilidad y a horas.",
     # Configuración
     "estudio": "El nombre, el NIF, la dirección y demás datos del estudio que aparecen en los documentos, las "
                "categorías y tipos de encargo y las plantillas.",
