@@ -31,4 +31,18 @@
   </form>
 </div>
 {% endfor %}
+
+<h2>Límites fiscales que usa CerenGEST en {{ anio }}</h2>
+{% if limites.propio %}
+<p class="sub">Salen del archivo <code>{{ limites.archivo }}</code> del programa.</p>
+{% else %}
+<p class="aviso importante">No hay archivo de límites de {{ anio }}: se usan los de {{ limites.anio_archivo }}
+  (<code>{{ limites.archivo }}</code>). Si alguno ha cambiado, quien lleve el programa tiene que hacer el archivo de {{ anio }}.</p>
+{% endif %}
+<div class="tabla"><table>
+  <tr><th>Qué es</th><th>Valor</th><th>De dónde sale</th></tr>
+  {% for f in limites.filas %}
+  <tr><td>{{ f.que }}</td><td class="num">{{ f.valor }}</td><td class="sub">{{ f.fuente }}</td></tr>
+  {% endfor %}
+</table></div>
 {% endblock %}

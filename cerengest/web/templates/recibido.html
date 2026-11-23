@@ -31,7 +31,7 @@
     {% if doc.tipo == 'vivienda' %}
     <form method="post" class="panel">
       <input type="hidden" name="_token" value="{{ token }}">
-      <p class="sub">No es gasto de CEREN: se anota para que el socio lo reste en su IRPF (suministros: el 30 % de la parte
+      <p class="sub">No es gasto de CEREN: se anota para que el socio lo reste en su IRPF (suministros: el {{ LIMITE('suministros_vivienda_pct') }} % de la parte
         afecta; IBI, comunidad, seguro...: la parte afecta). Ver <a href="{{ url_for('vivienda', socio=doc.socio) if doc.socio else url_for('vivienda') }}">Gastos de la vivienda</a>.</p>
       <div class="campos">
         <label>Socio<select name="socio" required>{% for b in socios %}<option value="{{ b.codigo }}" {{ 'selected' if doc.socio == b.codigo }}>{{ b.nombre }}</option>{% endfor %}</select></label>

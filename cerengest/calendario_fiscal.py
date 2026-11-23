@@ -1,4 +1,5 @@
-"""P17: calendario de impuestos de la agenda (hasta que exista el archivo de límites del año de P16).
+"""P17: calendario de impuestos de la agenda. Se queda en su tabla (P16: el archivo de límites del año lleva importes y
+porcentajes, no fechas; las fechas se revisan cada enero en la agenda).
 
 Cada fila es (ejercicio, modelo, periodo, fecha límite). Un ejercicio sin filas guardadas usa el calendario de
 partida, calculado sin escribir nada; al guardarlo, las filas guardadas mandan (quitar un modelo = no se presenta).

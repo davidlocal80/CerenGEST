@@ -107,8 +107,12 @@ def _contrapartida(con, d: dict, importe: int, tercero_id, id_e, campo: str = "b
 
 
 def _bien(nombre, cuenta, fecha, valor, detalle, pct=None, escaso=None) -> dict:
-    clase, pct_tabla, _ = op.CLASES_BIEN[cuenta]
-    escaso = valor <= op.ESCASO_VALOR_CENT if escaso is None else escaso
+    from . import limites
+
+    clase = op.CLASES_BIEN[cuenta][0]
+    del_anio = limites.de_fecha(fecha)
+    pct_tabla = del_anio.amortizacion(cuenta)
+    escaso = valor <= del_anio.escaso_valor_cent if escaso is None else escaso
     pct = pct or ("100" if escaso else pct_tabla)
     detalle.append((f"Bien de inversión ({clase.lower()}): " + (
         "de escaso valor, se amortiza entero este año" if escaso else f"se amortiza al {pct} % anual"), valor))

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from decimal import ROUND_HALF_UP
+from .. import limites
 from .. import operaciones as op
 from .comun import Borrador, _comprobar_largo, _identificacion, _meta, an, nif9, num, texto_aeat
 from .modelo_190 import _provincia, _sustitutiva
@@ -12,7 +13,7 @@ from .modelo_190 import _provincia, _sustitutiva
 
 # --- Modelo 184 y datos del 130 de cada socio --------------------------------------------------------
 
-LIMITE_DIFICIL_JUSTIFICACION = 200000           # 2.000 € por socio
+# El porcentaje y el máximo de los gastos de difícil justificación están en el archivo de límites del ejercicio.
 INGRESOS_DE_LA_ACTIVIDAD = ("705", "759", "768")
 
 
@@ -58,12 +59,14 @@ def atribucion(con, desde: str, hasta: str) -> dict:
     rend = dict((s["codigo"], v) for s, v in ejercicios._reparto(con, r["rendimiento"], imputados))
     ret = dict((s["codigo"], v) for s, v in ejercicios._reparto(con, r["retenciones"]))
     ing = dict((s["codigo"], v) for s, v in ejercicios._reparto(con, r["ingresos"]))
+    del_anio = limites.del_anio(desde[:4])
     for s in op.bolsas(con, "socio"):
         if not s["participacion"]:
             continue
         previo = rend.get(s["codigo"], 0)
-        provision = min(op._r(op.D(max(r["rendimiento"], 0)) * op.D("0.05") * op.D(s["participacion"]) / 100),
-                        LIMITE_DIFICIL_JUSTIFICACION)
+        provision = min(op._r(op.D(max(r["rendimiento"], 0)) * del_anio.dificil_justificacion_pct / 100
+                              * op.D(s["participacion"]) / 100),
+                        del_anio.dificil_justificacion_maximo_cent)
         socios.append({"socio": s, "participacion": s["participacion"], "ingresos": ing.get(s["codigo"], 0),
                        "gastos": ing.get(s["codigo"], 0) - previo, "previo": previo, "provision": provision,
                        "rendimiento": previo - provision, "retenciones": ret.get(s["codigo"], 0)})
@@ -73,7 +76,7 @@ def atribucion(con, desde: str, hasta: str) -> dict:
 def datos_130(con, ejercicio: int, periodo: str) -> list[dict]:
     """Para el 130 de cada socio (en sus cuentas personales): lo acumulado del 1 de enero al final del trimestre.
 
-    Casillas 01 (ingresos), 02 (gastos) y 06 (retenciones) por su parte; el 5 % de gastos de difícil
+    Casillas 01 (ingresos), 02 (gastos) y 06 (retenciones) por su parte; el porcentaje de gastos de difícil
     justificación no va en el 130 (sí en la renta).
     """
     _, hasta = op.trimestre_fechas(f"{ejercicio}-{periodo}")
@@ -89,6 +92,7 @@ def _borrador_184(con, ejercicio: int, periodo: str) -> Borrador:
                                          "«Leer fichero», «Validar», revisa el resumen y «Firmar y enviar».")
     _identificacion(con, b)
     m = _meta(con)
+    del_anio = limites.del_anio(ejercicio)
     a = atribucion(con, desde, hasta)
     iae = re.sub(r"\D", "", m.get("iae") or "")
     if not iae:
@@ -136,7 +140,8 @@ def _borrador_184(con, ejercicio: int, periodo: str) -> Borrador:
         {"titulo": "Detalle de gastos", "filas": [("", n, v) for n, v in a["apartados"] if v]},
     ] + [{"titulo": f"{s['nombre']} · {s['participacion']} %", "filas": [
         ("", "Rendimiento neto previo atribuido", s["previo"]),
-        ("", "Provisiones y gastos de difícil justificación (5 %, máx. 2.000 €)", s["provision"]),
+        ("", f"Provisiones y gastos de difícil justificación ({limites.pct(del_anio.dificil_justificacion_pct)} %, "
+             f"máx. {limites.euros(del_anio.dificil_justificacion_maximo_cent)} €)", s["provision"]),
         ("", "Rendimiento atribuido", s["rendimiento"]), ("", "Retenciones atribuidas", s["retenciones"])]}
         for s in socios]
     return b

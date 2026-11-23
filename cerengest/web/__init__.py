@@ -645,6 +645,14 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from .. import procedencias as _proc
 
     app.jinja_env.globals["PROCEDENCIAS"] = lambda todas=False: _proc.lista(con, todas)
+    from .. import limites as _limites
+
+    def _limite(clave: str, anio: int | None = None) -> str:
+        """Un límite fiscal del año (por defecto, el actual) como se escribe (importes sin céntimos si son ceros)."""
+        valor = getattr(_limites.del_anio(anio) if anio else _limites.vigentes(), clave)
+        return _limites.euros(valor) if clave.endswith("_cent") else _limites.pct(valor)
+
+    app.jinja_env.globals["LIMITE"] = _limite
     from .. import lugares as _lugares
 
     app.jinja_env.globals["LUGARES"] = _lugares

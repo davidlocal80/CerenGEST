@@ -1,0 +1,62 @@
+{
+  "anio": 2026,
+  "revisado": "2026-11-23",
+  "nota": "Importes y porcentajes fiscales que cambian con los años. Cada enero se comprueba que siguen vigentes (Configuración → Tareas del año); si alguno cambia, se copia este archivo como limites_<año>.json con los valores nuevos. Los importes van en céntimos y los porcentajes en tanto por ciento. Sin archivo del año se usa el del año anterior más cercano.",
+  "limites": {
+    "manutencion_dia_cent": {
+      "valor": 2667,
+      "que": "Comida en viaje de trabajo sin dormir fuera: máximo deducible por persona y día en España (26,67 €)",
+      "fuente": "Ley 35/2006 del IRPF, art. 30.2.5.ª c), y Reglamento del IRPF, art. 9.A.3.a)"
+    },
+    "manutencion_dia_pernoctando_cent": {
+      "valor": 5334,
+      "que": "Comida en viaje de trabajo durmiendo fuera: máximo deducible por persona y día en España (53,34 €)",
+      "fuente": "Ley 35/2006 del IRPF, art. 30.2.5.ª c), y Reglamento del IRPF, art. 9.A.3.a)"
+    },
+    "representacion_pct": {
+      "valor": "1",
+      "que": "Atenciones a clientes: deducibles hasta este porcentaje de la cifra de negocios del año",
+      "fuente": "Ley 27/2014 del Impuesto sobre Sociedades, art. 15.e)"
+    },
+    "escaso_valor_cent": {
+      "valor": 30000,
+      "que": "Bien de escaso valor: hasta este importe sin IVA puede ir entero al gasto el primer año (300 €)",
+      "fuente": "Ley 27/2014 del Impuesto sobre Sociedades, art. 12.3.e)"
+    },
+    "escaso_valor_total_anual_cent": {
+      "valor": 2500000,
+      "que": "Límite anual de la suma de los bienes de escaso valor (25.000 €)",
+      "fuente": "Ley 27/2014 del Impuesto sobre Sociedades, art. 12.3.e)"
+    },
+    "amortizacion_pct_maximo": {
+      "valor": {"217": "26", "206": "26", "216": "10", "215": "10", "214": "30"},
+      "que": "Porcentaje anual máximo de amortización por clase de bien (cuenta): equipos y programas informáticos 26 %, mobiliario e instalaciones 10 %, útiles y herramientas 30 %",
+      "fuente": "Tabla de amortización de la estimación directa simplificada (Orden de 27 de marzo de 1998)"
+    },
+    "umbral_347_cent": {
+      "valor": 300506,
+      "que": "Modelo 347: se declaran las personas o entidades con las que se pasa de este importe en el año, IVA incluido (3.005,06 €)",
+      "fuente": "Real Decreto 1065/2007, art. 33.1"
+    },
+    "umbral_347_metalico_cent": {
+      "valor": 600000,
+      "que": "Modelo 347: se declaran aparte los cobros en efectivo de más de este importe de una misma persona (6.000 €)",
+      "fuente": "Real Decreto 1065/2007, art. 34.1.h)"
+    },
+    "dificil_justificacion_pct": {
+      "valor": "5",
+      "que": "Gastos de difícil justificación en estimación directa simplificada: porcentaje del rendimiento neto previo",
+      "fuente": "Reglamento del IRPF, art. 30.2.ª (comprobar cada año: en 2023 fue el 7 %)"
+    },
+    "dificil_justificacion_maximo_cent": {
+      "valor": 200000,
+      "que": "Gastos de difícil justificación: máximo por contribuyente y año (2.000 €)",
+      "fuente": "Reglamento del IRPF, art. 30.2.ª"
+    },
+    "suministros_vivienda_pct": {
+      "valor": "30",
+      "que": "Vivienda parcialmente afecta: porcentaje deducible de los suministros sobre la parte de la vivienda destinada a la actividad",
+      "fuente": "Ley 35/2006 del IRPF, art. 30.2.5.ª b)"
+    }
+  }
+}

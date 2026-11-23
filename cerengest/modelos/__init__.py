@@ -48,13 +48,13 @@ from .modelo_390 import (  # noqa: F401
     _POR_TIPO_DED, _POR_TIPO_DEV, _borrador_390, _fichero_390,
 )
 from .modelo_347 import (  # noqa: F401
-    UMBRAL_347, UMBRAL_METALICO_347, _borrador_347, _fichero_347, obligado_347, operaciones_347,
+    _borrador_347, _fichero_347, obligado_347, operaciones_347,
 )
 from .modelo_190 import (  # noqa: F401
     _borrador_190, _fichero_190, _numero_declaracion, _provincia, _sustitutiva,
 )
 from .modelo_184 import (  # noqa: F401
-    INGRESOS_DE_LA_ACTIVIDAD, LIMITE_DIFICIL_JUSTIFICACION, _borrador_184, _fichero_184, _pct184,
+    INGRESOS_DE_LA_ACTIVIDAD, _borrador_184, _fichero_184, _pct184,
     _signo, atribucion, datos_130, rendimiento_fiscal,
 )
 from .flujo import (  # noqa: F401

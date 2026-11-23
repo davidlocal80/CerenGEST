@@ -11,7 +11,8 @@ from ..terceros import DatoInvalido
 from .bolsas import _participacion
 from .calculo import _eur, _r
 from .comun import _fecha
-from .tipos import CLASES_BIEN, ESCASO_VALOR_CENT, LIMITE_ESCASO_VALOR_CENT
+from .. import limites
+from .tipos import CLASES_BIEN
 
 D = Decimal
 
@@ -19,11 +20,12 @@ D = Decimal
 def _insertar_bien(con, id_op, nombre, cuenta, fecha, coste, pct: str | None = None,
                    escaso: bool | None = None) -> None:
     """Da de alta el bien. Sin pct/escaso, se deciden por el coste (los aranceles de un bien heredan los suyos)."""
-    escaso = coste <= ESCASO_VALOR_CENT if escaso is None else bool(escaso)
+    del_anio = limites.de_fecha(fecha)
+    escaso = coste <= del_anio.escaso_valor_cent if escaso is None else bool(escaso)
     con.execute("INSERT INTO bienes (id, operacion_id, nombre, cuenta, fecha_alta, valor_cent, pct_anual,"
                 " escaso_valor, creado) VALUES (?,?,?,?,?,?,?,?,?)",
                 (nuevo_id(), id_op, nombre, cuenta, fecha, coste,
-                 pct or ("100" if escaso else CLASES_BIEN[cuenta][1]), int(escaso), ahora()))
+                 pct or ("100" if escaso else del_anio.amortizacion(cuenta)), int(escaso), ahora()))
 
 
 
@@ -49,7 +51,7 @@ def bienes(con, *, todos: bool = False) -> list[dict]:
     for b in con.execute(sql).fetchall():
         hecho = amortizado(con, b["id"])
         lista.append({**dict(b), "clase": CLASES_BIEN.get(b["cuenta"], (b["cuenta"],))[0],
-                      "maximo": CLASES_BIEN.get(b["cuenta"], ("", "100"))[1],
+                      "maximo": limites.de_fecha(b["fecha_alta"]).amortizacion(b["cuenta"]),
                       "amortizado": hecho, "queda": b["valor_cent"] - hecho})
     return lista
 
@@ -86,11 +88,12 @@ def plan_amortizacion(con, anio: int) -> dict:
             escaso_anio += b["valor_cent"]
         if cuota:
             filas.append({"bien": b, "antes": ya, "cuota": cuota, "queda": b["valor_cent"] - ya - cuota})
-            acumulada = CLASES_BIEN.get(b["cuenta"], ("", "", "281"))[2]
+            acumulada = CLASES_BIEN.get(b["cuenta"], ("", "281"))[1]
             por_cuenta[acumulada] = por_cuenta.get(acumulada, 0) + cuota
-    if escaso_anio > LIMITE_ESCASO_VALOR_CENT:
+    tope = limites.del_anio(anio).escaso_valor_total_anual_cent
+    if escaso_anio > tope:
         avisos.append(f"Los bienes de escaso valor de {anio} suman {_eur(escaso_anio)} €, más del límite de "
-                      "25.000 €: pasa alguno a amortización normal.")
+                      f"{limites.euros(tope)} €: pasa alguno a amortización normal.")
     total = sum(por_cuenta.values())
     lineas = ([Linea("681", debe_cent=total)] + [Linea(c, haber_cent=v) for c, v in sorted(por_cuenta.items())]
               if total else [])
@@ -111,18 +114,20 @@ def cambiar_bien(con, id_bien: str, *, nombre: str | None = None, fecha_alta: st
         cambios["nombre"] = nombre.strip()
     if fecha_alta is not None:
         cambios["fecha_alta"] = _fecha({"fecha": fecha_alta})
-    clase = CLASES_BIEN.get(b["cuenta"], ("", "100", ""))
+    del_anio = limites.de_fecha(cambios.get("fecha_alta") or b["fecha_alta"])
+    maximo = del_anio.amortizacion(b["cuenta"])
     escaso = b["escaso_valor"] if escaso_valor is None else int(escaso_valor)
-    if escaso and b["valor_cent"] > ESCASO_VALOR_CENT:
-        raise DatoInvalido("Solo los bienes de hasta 300 € (sin IVA) son de escaso valor.")
+    if escaso and b["valor_cent"] > del_anio.escaso_valor_cent:
+        raise DatoInvalido(f"Solo los bienes de hasta {limites.euros(del_anio.escaso_valor_cent)} € (sin IVA) son "
+                           "de escaso valor.")
     cambios["escaso_valor"] = escaso
     if escaso:
         cambios["pct_anual"] = "100"
     else:
         pct = _participacion(pct_anual) if pct_anual not in (None, "") else (
-            clase[1] if b["escaso_valor"] else b["pct_anual"])
-        if D(pct) > D(clase[1]):
-            raise DatoInvalido(f"En estimación directa simplificada el máximo para este bien es el {clase[1]} % anual.")
+            maximo if b["escaso_valor"] else b["pct_anual"])
+        if D(pct) > D(maximo):
+            raise DatoInvalido(f"En estimación directa simplificada el máximo para este bien es el {maximo} % anual.")
         cambios["pct_anual"] = pct
     amortizacion_cambia = any(str(cambios[k]) != str(b[k]) for k in ("fecha_alta", "escaso_valor", "pct_anual")
                               if k in cambios)

@@ -323,7 +323,7 @@ class _PrepararOtras:
         if fecha < bien["fecha_alta"]:
             raise DatoInvalido("La baja no puede ser anterior al alta del bien.", campo="fecha")
         valor, acumulada = bien["valor_cent"], amortizado(con, bien["id"])
-        cuenta_amort = CLASES_BIEN.get(bien["cuenta"], ("", "", "281"))[2]
+        cuenta_amort = CLASES_BIEN.get(bien["cuenta"], ("", "281"))[1]
         precio = _importe(d.get("precio"), "El precio", opcional=True)
         iva = _r(D(precio) * _pct(d.get("iva_pct") or "0", "El IVA")) if precio else 0
         neto = valor - acumulada

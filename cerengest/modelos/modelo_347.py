@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 import json
+from .. import limites
 from .comun import Borrador, _comprobar_largo, _identificacion, an, nif9, num, texto_aeat
 from .modelo_184 import _signo
 from .modelo_190 import _provincia, _sustitutiva
 
 
-UMBRAL_347 = 300506                 # 3.005,06 € al año con una misma persona o entidad
-UMBRAL_METALICO_347 = 600000        # cobros en efectivo de más de 6.000 €
+# Los dos umbrales (importe anual con una misma persona y cobros en efectivo) están en el archivo de límites
+# del ejercicio (`limites.del_anio`, P16).
 
 
 def operaciones_347(con, ejercicio: int) -> list[dict]:
-    """Clientes (clave B) y proveedores (clave A) que pasan de 3.005,06 € en el año, IVA incluido.
+    """Clientes (clave B) y proveedores (clave A) que pasan del umbral del 347 en el año, IVA incluido.
 
     Solo operaciones interiores con factura: fuera quedan las compras y ventas con otros países (349,
     importaciones), los gastos sin factura y todo lo que lleva retención, que ya se declara en un 190:
@@ -47,20 +48,21 @@ def operaciones_347(con, ejercicio: int) -> list[dict]:
            WHERE o.estado = 'activa' AND o.tipo IN ('cobro', 'cobro_proforma') AND ap.cuenta LIKE '570%'
              AND substr(o.fecha, 1, 4) = ? GROUP BY o.tercero_id""", (str(ejercicio),)).fetchall())
     resultado = []
+    del_anio = limites.del_anio(ejercicio)
     for (id_t, clave), r in por_tercero.items():
-        if r["total"] <= UMBRAL_347:
+        if r["total"] <= del_anio.umbral_347_cent:
             continue
         t = con.execute("SELECT * FROM terceros WHERE id = ?", (id_t,)).fetchone() if id_t else None
         efectivo = metalico.get(id_t, 0) if clave == "B" else 0
         resultado.append({"tercero_id": id_t, "nif": (t["nif"] if t else "") or "", "nombre": t["nombre"] if t else "",
                           "cp": t["cp"] if t else None, "pais": (t["pais"] if t else "ES") or "ES", "clave": clave,
                           "total": r["total"], "trimestres": r["trimestres"],
-                          "metalico": efectivo if efectivo > UMBRAL_METALICO_347 else 0})
+                          "metalico": efectivo if efectivo > del_anio.umbral_347_metalico_cent else 0})
     return sorted(resultado, key=lambda x: (x["clave"], x["nombre"]))
 
 
 def obligado_347(con, ejercicio: int) -> bool:
-    """Si hay que presentar el 347: algún cliente o proveedor pasa de 3.005,06 € en el año."""
+    """Si hay que presentar el 347: algún cliente o proveedor pasa del umbral en el año."""
     return bool(operaciones_347(con, ejercicio))
 
 
@@ -70,9 +72,10 @@ def _borrador_347(con, ejercicio: int, periodo: str) -> Borrador:
                  presentacion="Sede de la AEAT → Modelo 347 → Presentación mediante fichero (TGVI online): "
                               "«Leer fichero», «Validar», revisa el resumen y «Firmar y enviar».")
     _identificacion(con, b)
+    umbral = limites.euros(limites.del_anio(ejercicio).umbral_347_cent)
     for x in operaciones_347(con, ejercicio):
         if not x["nif"]:
-            b._c("error", f"«{x['nombre'] or 'Sin nombre'}» pasa de 3.005,06 € y no tiene NIF.")
+            b._c("error", f"«{x['nombre'] or 'Sin nombre'}» pasa de {umbral} € y no tiene NIF.")
         provincia = _provincia(x["cp"])
         if not provincia:
             b._c("error", f"«{x['nombre']}» no tiene código postal: el 347 pide su provincia.")
@@ -80,7 +83,7 @@ def _borrador_347(con, ejercicio: int, periodo: str) -> Borrador:
                             "clave": x["clave"], "total": x["total"], "trimestres": x["trimestres"],
                             "metalico": x["metalico"]})
     if not b.registros:
-        b._c("error", "Nadie pasa de 3.005,06 € en el año: no hay que presentar el 347.")
+        b._c("error", f"Nadie pasa de {umbral} € en el año: no hay que presentar el 347.")
     if not b.identificacion["telefono"] or not b.identificacion["contacto"]:
         b._c("error", "Falta el teléfono o la persona de contacto: ponlos en Configuración → Datos del estudio.")
     b.casillas = {"declarados": len(b.registros), "importe": sum(r["total"] for r in b.registros)}

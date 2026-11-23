@@ -4,8 +4,8 @@
 <h1>Bienes de inversión y amortizaciones</h1>
 <p class="sub">Ordenadores, programas, muebles, instalaciones y herramientas que duran varios años. Se dan de alta solos al apuntar un
   «Gasto con factura» con un tipo de gasto «(inversión)». En estimación directa simplificada se amortizan con la tabla
-  simplificada: el porcentaje anual como máximo, por los días que se tienen. Los de hasta 300 € (sin IVA) pueden ir enteros
-  al gasto el primer año, con un límite de 25.000 € al año.</p>
+  simplificada: el porcentaje anual como máximo, por los días que se tienen. Los de hasta {{ LIMITE('escaso_valor_cent') }} €
+  (sin IVA) pueden ir enteros al gasto el primer año, con un límite de {{ LIMITE('escaso_valor_total_anual_cent') }} € al año.</p>
 
 <div class="panel">
   <form class="fila" method="get" style="margin-bottom:8px">

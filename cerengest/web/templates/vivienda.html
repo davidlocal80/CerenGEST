@@ -5,7 +5,7 @@
   {% if socio %}· <a href="{{ url_for('vivienda', anio=anio) }}">todos los socios</a>{% endif %}</p>
 <h1>Gastos de la vivienda {{ 'de ' ~ socios[socio] if socio else 'de los socios' }}</h1>
 <p class="sub">Para el socio que trabaja en su casa. No es gasto de CEREN: cada socio resta la parte deducible en su IRPF.
-  Suministros (luz, agua, gas, teléfono, internet): el 30 % de la parte afecta. Gastos del inmueble (IBI, comunidad,
+  Suministros (luz, agua, gas, teléfono, internet): el {{ LIMITE('suministros_vivienda_pct') }} % de la parte afecta. Gastos del inmueble (IBI, comunidad,
   seguro, intereses, alquiler): la parte afecta. Hay que declarar la afectación en la censal. Pendiente de confirmar con la asesoría.</p>
 
 <div class="dos">

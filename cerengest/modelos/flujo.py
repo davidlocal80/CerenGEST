@@ -32,7 +32,7 @@ MODELOS = {
             "periodos": ("0A",)},
     "184": {"nombre": "Atribución de rentas (comunidad de bienes)", "borrador": _borrador_184, "fichero": _fichero_184,
             "pago": None, "periodos": ("0A",)},
-    "347": {"nombre": "Operaciones con terceros (más de 3.005,06 €)", "borrador": _borrador_347,
+    "347": {"nombre": "Operaciones con terceros", "borrador": _borrador_347,
             "fichero": _fichero_347, "pago": None, "periodos": ("0A",)},
 }
 

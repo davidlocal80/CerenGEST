@@ -6,6 +6,7 @@ from datetime import date
 
 from flask import abort, render_template, request
 
+from .. import limites
 from .. import tareas_anuales as tareas
 from ..terceros import DatoInvalido
 
@@ -20,7 +21,7 @@ def registrar(app, con, ejecutar, volver):
         except (ValueError, DatoInvalido):
             abort(404)
         return render_template("tareas_anio.html", anio=anio, anios=tareas.anios(hoy), lista=lista,
-                               quedan=sum(not t["hecha"] for t in lista))
+                               quedan=sum(not t["hecha"] for t in lista), limites=limites.estado(anio))
 
     @app.post("/tareas-del-anio/<int:anio>/<codigo>")
     def tareas_anio_marcar(anio: int, codigo: str):

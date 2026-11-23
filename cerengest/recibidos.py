@@ -11,7 +11,7 @@ gasto, enlazado al documento) o a «descartado». Si el gasto se deshace, el doc
 a estar pendiente.
 
 Los recibos de la vivienda en la que trabaja un socio no son gasto de CEREN: se anotan en
-gastos_vivienda con la parte deducible (suministros: 30 % de la parte afecta; gastos del
+gastos_vivienda con la parte deducible (suministros: un porcentaje de la parte afecta; gastos del
 inmueble: la parte afecta) para que el socio la reste en su IRPF.
 """
 
@@ -26,6 +26,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
+from . import limites
 from . import operaciones as op
 from .bd import ahora, nuevo_id, transaccion
 from .terceros import DatoInvalido
@@ -443,13 +444,14 @@ def afectacion(con, socio: str, fecha: str):
 
 
 def parte_deducible(con, socio: str, fecha: str, clase: str, importe_cent: int) -> int:
-    """Suministros: 30 % de la parte afecta. Gastos del inmueble (IBI, comunidad, seguro...): la parte afecta."""
+    """Suministros: el porcentaje del archivo de límites del año sobre la parte afecta. Gastos del inmueble
+    (IBI, comunidad, seguro...): la parte afecta."""
     a = afectacion(con, socio, fecha)
     if a is None:
         raise DatoInvalido("Ese socio no tiene vivienda afecta en esa fecha: dala de alta antes.")
     pct = Decimal(str(a["m2_afectos"])) / Decimal(str(a["m2_total"]))
     if clase == "suministro":
-        pct *= Decimal("0.30")
+        pct *= limites.de_fecha(fecha).suministros_vivienda_pct / 100
     elif clase != "inmueble":
         raise DatoInvalido("Elige si es un suministro o un gasto del inmueble.")
     return _cent(Decimal(importe_cent) * pct)

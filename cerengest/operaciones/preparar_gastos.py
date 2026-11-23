@@ -9,8 +9,9 @@ from ..terceros import DatoInvalido
 from .bolsas import _bolsa, _cuenta_de
 from .calculo import _eur, _importe, _linea_iva, _p, _pct, _r, desglose_desde_total, leer_lineas_iva
 from .comun import Plan, _banco, _expediente, _movimiento, _tercero, pendiente_de
-from .tipos import (CLASES_BIEN, ESCASO_VALOR_CENT, GRUPOS_GASTO, JUSTIFICANTES, LIMITE_MANUTENCION,
-                    LIMITE_REPRESENTACION, MANUTENCION, REPRESENTACION, TIPOS_A_PAGAR, TIPOS_GASTO, TRATAMIENTOS, VEHICULO)
+from .. import limites
+from .tipos import (CLASES_BIEN, GRUPOS_GASTO, JUSTIFICANTES, MANUTENCION, REPRESENTACION, TIPOS_A_PAGAR,
+                    TIPOS_GASTO, TRATAMIENTOS, VEHICULO)
 
 D = Decimal
 
@@ -31,7 +32,7 @@ def _exceso_manutencion(con, fecha, coste, socio, d, detalle) -> int:
     if not d.get("pago_electronico"):
         detalle.append(("Comida pagada en efectivo: no deducible en el IRPF", coste))
         return coste
-    limite = LIMITE_MANUTENCION[bool(d.get("pernocta"))]
+    limite = limites.de_fecha(fecha).manutencion(bool(d.get("pernocta")))
     ya = _coste_gastos(con, MANUTENCION, fecha, fecha, socio)
     exceso = max(0, ya + coste - limite) if ya < limite else coste
     if exceso:
@@ -40,14 +41,17 @@ def _exceso_manutencion(con, fecha, coste, socio, d, detalle) -> int:
 
 
 def _exceso_representacion(con, fecha, coste, detalle) -> int:
-    """Atenciones a clientes: deducibles hasta el 1 % de la cifra de negocios del año (estimada con lo facturado)."""
+    """Atenciones a clientes: deducibles hasta un porcentaje de la cifra de negocios del año (estimada con lo
+    facturado). El porcentaje es el del archivo de límites del año."""
     anio = fecha[:4]
     ingresos = -_movimiento(con, ["705"], f"{anio}-01-01", f"{anio}-12-31")
-    limite = _r(D(max(ingresos, 0)) * LIMITE_REPRESENTACION)
+    porcentaje = limites.de_fecha(fecha).representacion_pct
+    limite = _r(D(max(ingresos, 0)) * porcentaje / 100)
     ya = _coste_gastos(con, REPRESENTACION, f"{anio}-01-01", f"{anio}-12-31")
     exceso = min(coste, max(0, ya + coste - limite))
     if exceso:
-        detalle.append((f"Pasa del 1 % de la cifra de negocios ({_eur(limite)} € con lo facturado hasta hoy): "
+        detalle.append((f"Pasa del {limites.pct(porcentaje)} % de la cifra de negocios ({_eur(limite)} € con lo "
+                        "facturado hasta hoy): "
                         "no deducible", exceso))
     return exceso
 
@@ -173,8 +177,10 @@ class _PrepararGastos:
                             + (": vehículo sin uso exclusivo en la actividad" if tipo_gasto == VEHICULO else ""), coste))
         bien = None
         if inversion:
-            clase, pct, _ = CLASES_BIEN[tipo_gasto]
-            escaso = coste <= ESCASO_VALOR_CENT
+            clase = CLASES_BIEN[tipo_gasto][0]
+            del_anio = limites.de_fecha(fecha)
+            pct = del_anio.amortizacion(tipo_gasto)
+            escaso = coste <= del_anio.escaso_valor_cent
             bien = {"nombre": nombre, "cuenta": tipo_gasto, "fecha_alta": fecha, "valor_cent": coste,
                     "pct_anual": "100" if escaso else pct, "escaso_valor": int(escaso)}
             detalle.append((f"Bien de inversión ({clase.lower()}): " + (

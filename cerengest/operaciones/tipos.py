@@ -32,23 +32,21 @@ TIPOS_GASTO = {
     "214": "Herramientas y útiles (inversión)",
 }
 
-# Bienes de inversión: cuenta → (nombre, % anual máximo de la tabla de estimación directa
-# simplificada, cuenta de amortización acumulada).
+# Bienes de inversión: cuenta → (nombre, cuenta de amortización acumulada). El porcentaje anual máximo de cada
+# clase (tabla de estimación directa simplificada) está en el archivo de límites del año (`limites.py`, P16).
 CLASES_BIEN = {
-    "217": ("Equipos para procesos de información", "26", "2817"),
-    "206": ("Programas informáticos", "26", "2806"),
-    "216": ("Mobiliario", "10", "2816"),
-    "215": ("Instalaciones", "10", "2815"),
-    "214": ("Útiles y herramientas", "30", "2814"),
+    "217": ("Equipos para procesos de información", "2817"),
+    "206": ("Programas informáticos", "2806"),
+    "216": ("Mobiliario", "2816"),
+    "215": ("Instalaciones", "2815"),
+    "214": ("Útiles y herramientas", "2814"),
 }
 MANUTENCION = "6292"
 REPRESENTACION = "6291"
 VEHICULO = "6295"
-LIMITE_MANUTENCION = {False: 2667, True: 5334}   # €/día en España: sin pernoctar / pernoctando fuera
-LIMITE_REPRESENTACION = Decimal("0.01")          # 1 % de la cifra de negocios del año
+# Los límites que cambian con los años (manutención diaria, atenciones a clientes, bienes de escaso valor) no
+# están aquí: se leen del archivo de límites del año de cada operación (`limites.de_fecha`, P16).
 JUSTIFICANTES = {"factura", "ticket_nif", "ticket", "recibo"}
-ESCASO_VALOR_CENT = 30000          # bienes de hasta 300 € (sin IVA): se pueden amortizar enteros el primer año
-LIMITE_ESCASO_VALOR_CENT = 2500000  # con un límite de 25.000 € al año
 GRUPOS_GASTO = {"comunes": "Gastos comunes", "arquitectura": "Gastos de arquitectura",
                 "exenta": "Actividad exenta (docencia): el IVA no se deduce"}
 
@@ -71,7 +69,7 @@ class Tratamiento:
     apunte puede cambiarlos (no deducible, afectación exclusiva del vehículo...)."""
     iva_deducible: int = 100          # % del IVA que se deduce (0: va entero al gasto)
     irpf_deducible: bool = True       # resta en el IRPF
-    limite_irpf: str = ""             # «manutencion» (por día) o «representacion» (1 % de la cifra de negocios)
+    limite_irpf: str = ""             # «manutencion» (por día) o «representacion» (parte de la cifra de negocios)
     apartado_184: str | None = OTROS_184   # None: bien de inversión (cuenta en el 184 con su amortización)
     inversion: bool = False           # bien de inversión: se da de alta y se amortiza
     con_retencion: bool = False       # suele llevar retención (profesionales): el formulario la enseña
@@ -104,7 +102,7 @@ TRATAMIENTOS = {
     "626": Tratamiento(apartado_184="Gastos financieros"),
     "627": Tratamiento(),
     "631": Tratamiento(apartado_184="Tributos fiscalmente deducibles"),
-    # atenciones a clientes: su IVA no se deduce nunca (art. 96 LIVA); en el IRPF, hasta el 1 % de la cifra de negocios
+    # atenciones a clientes: su IVA no se deduce nunca (art. 96 LIVA); en el IRPF, hasta el límite del año
     REPRESENTACION: Tratamiento(iva_deducible=0, limite_irpf="representacion"),
     MANUTENCION: Tratamiento(limite_irpf="manutencion"),
     # vehículo de un socio usado en la actividad (a confirmar con la asesoría): IVA al 50 % y no deducible en el
@@ -224,7 +222,7 @@ TIPOS = {
                 _AFECTACION,
                 Campo("pago_electronico", "Comida en viaje: pagada con tarjeta, Bizum o transferencia", "casilla", True,
                       ayuda="en efectivo no es deducible", mas=True),
-                Campo("pernocta", "Comida en viaje: se durmió fuera (límite 53,34 €/día en lugar de 26,67 €)",
+                Campo("pernocta", "Comida en viaje: se durmió fuera (el límite diario deducible es mayor)",
                       "casilla", True, mas=True)]),
     "gasto_sin_factura": dict(
         nombre="Gasto sin factura", grupo="Gastos",
