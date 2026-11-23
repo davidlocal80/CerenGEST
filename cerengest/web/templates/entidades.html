@@ -26,7 +26,7 @@
     <tr><th>Entidad</th><th>Tipo</th><th>Último uso en este equipo</th><th></th></tr>
     {% for b in con_clave %}
     <tr><td><strong>{{ b.nombre }}</strong> <span class="sub">«{{ b.id }}»</span></td>
-      <td>{{ (b.tipo or '') | replace('_', ' ') }}</td>
+      <td>{{ nombre_tipo(b.tipo) }}</td>
       <td>{{ (usos.get(b.id) or '—') | replace('T', ' ') }}</td>
       <td><form method="post" action="/entidades/abrir"><input type="hidden" name="_token" value="{{ token }}">
         <input type="hidden" name="entidad" value="{{ b.id }}"><button class="primario">Abrir</button></form></td></tr>
@@ -47,10 +47,11 @@
     <div class="campos">
       <label>Identificador <input name="id" required pattern="[a-z0-9][a-z0-9_-]{1,39}" placeholder="p. ej. ceren, david"></label>
       <label>Nombre <input name="nombre" required placeholder="CEREN Arquitectura C.B."></label>
-      <label>Tipo <select name="tipo">{% for t in tipos %}<option value="{{ t }}">{{ t | replace('_', ' ') }}</option>{% endfor %}</select></label>
+      <label>Tipo <select name="tipo">{% for t in tipos %}<option value="{{ t }}">{{ nombre_tipo(t) }}</option>{% endfor %}</select></label>
     </div>
     <p><button class="primario">Crear</button>
-      <span class="sub">Al crearla se enseña su clave de recuperación: imprímela y guárdala fuera del ordenador.</span></p>
+      <span class="sub">Al crearla se enseña su clave de recuperación: imprímela y guárdala fuera del ordenador.
+        Una persona física lleva su actividad como autónoma y, si quiere, la economía de su casa; no tiene socios.</span></p>
   </form>
 
   <h2>Unirme a una entidad que ya existe</h2>

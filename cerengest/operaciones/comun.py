@@ -125,6 +125,7 @@ class Plan:
     avisos: list[str] = field(default_factory=list)     # se enseñan antes de apuntar (no impiden apuntar)
     prestamo: dict | None = None                        # préstamo recibido que se da de alta (P7)
     baja_bien: str | None = None                        # bien que se vende o se da de baja (P7)
+    ambito: str = "actividad"                           # «actividad» o «personal» (persona física, P15)
 
 
 def _fecha(datos) -> str:

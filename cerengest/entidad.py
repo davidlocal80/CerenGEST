@@ -86,6 +86,10 @@ def crear_entidad(
     maestra = claves.generar_clave()
     con = _crear_base(carpeta, id_entidad, [("nombre", nombre), ("tipo", tipo), ("creada", ahora()),
                                             (HUELLA, claves.huella(maestra))])
+    if tipo == "persona_fisica":
+        from . import persona       # P15: sus bolsas de partida (lo personal, sin socios)
+
+        persona.preparar(con)
     claves.guardar_en_almacen(id_entidad, maestra)
     return con, claves.a_recuperacion(maestra)
 

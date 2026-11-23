@@ -1,0 +1,132 @@
+"""Persona física (P15): lo que cambia cuando la entidad es de una persona y no de la comunidad.
+
+Una persona lleva en su entidad su actividad como autónoma y, si quiere, la economía de su casa, separadas por el
+**ámbito** de cada apunte («actividad» o «personal»). No tiene socios: no hay reparto del resultado ni cuentas de
+socio. Lo personal pasa por la cuenta 550 («Titular de la explotación»), así que nunca toca los gastos ni los
+ingresos de la actividad, que son los que van a sus modelos.
+
+Aquí está lo común: saber si la entidad es de una persona, sus opciones, sus bolsas de partida y qué tipos de
+operación y qué opciones del menú le corresponden. Los modelos, la imputación desde la comunidad y la economía
+personal van en sus propios módulos.
+"""
+
+from __future__ import annotations
+
+from . import operaciones as op
+from .bd import ahora, transaccion
+from .terceros import DatoInvalido
+
+TIPO = op.TIPO_PERSONA
+NOMBRES_TIPO = {"comunidad_bienes": "Comunidad de bienes",
+                TIPO: "Persona física (su actividad y su economía personal)"}
+
+CUENTA_PERSONAL = "550"          # PGC: «Titular de la explotación»
+CUENTA_COMPARTIDOS = "552"       # PGC: «Cuenta corriente con otras personas»: lo que me deben de gastos compartidos
+BOLSA_PERSONAL = "personal"
+BOLSA_COMPARTIDOS = "compartidos"
+_FONDO_DE_PARTIDA = "Fondo de la comunidad y resultados"
+
+# Opciones de la persona: clave → (valor de partida, lo que se lee en pantalla). Todas son sí («1») o no («0»).
+AJUSTES = {
+    "economia_personal": ("1", "Llevar aquí también la economía personal: gastos de casa, presupuesto y ahorro"),
+    "simplificada": ("1", "Mi actividad va en estimación directa simplificada (aplica los gastos de difícil "
+                          "justificación)"),
+    "ligados_en_130": ("1", "Los gastos míos ligados a la comunidad (vivienda, colegio, responsabilidad civil) "
+                            "restan en mi 130. A confirmar con la asesoría"),
+}
+
+# Tipos de operación que solo tienen sentido con socios (comunidad) o solo en la entidad de una persona.
+TIPOS_SOLO_COMUNIDAD = ("socio_retira", "socio_aporta")
+TIPOS_SOLO_PERSONA = ("gasto_personal", "ingreso_personal", "gasto_compartido_cobro")
+# Casillas de un formulario que hablan de socios: en la entidad de una persona no salen.
+CAMPOS_SOLO_COMUNIDAD = ("asume_socio", "socio_imputado")
+
+# Pantallas (por el principio de su endpoint) que solo existen en la entidad de una persona. Ojo: «persona…» son
+# las personas del estudio y el personal, que no tienen que ver con esto.
+ENDPOINTS_SOLO_PERSONA = ("economia", "titular")
+
+
+def es_persona(con) -> bool:
+    return op.es_persona(con)
+
+
+def nombre_tipo(tipo: str | None) -> str:
+    return NOMBRES_TIPO.get(tipo or "", (tipo or "").replace("_", " "))
+
+
+# --- Opciones ----------------------------------------------------------------------------------------------------------
+
+def activo(con, clave: str) -> bool:
+    """Una opción de la persona (sí o no). Sin guardar, vale su valor de partida."""
+    if clave not in AJUSTES:
+        raise KeyError(clave)
+    fila = con.execute("SELECT valor FROM persona_ajustes WHERE clave = ?", (clave,)).fetchone()
+    return (fila[0] if fila else AJUSTES[clave][0]) == "1"
+
+
+def ajustes(con) -> list[dict]:
+    return [{"clave": c, "texto": texto, "activo": activo(con, c)} for c, (_, texto) in AJUSTES.items()]
+
+
+def guardar_ajustes(con, marcados) -> None:
+    """Deja activas las opciones de `marcados` y apagadas las demás."""
+    marcados = set(marcados or ())
+    desconocidas = marcados - set(AJUSTES)
+    if desconocidas:
+        raise DatoInvalido("Opción desconocida: " + ", ".join(sorted(desconocidas)) + ".")
+    if not es_persona(con):
+        raise DatoInvalido("Estas opciones son de la entidad de una persona física.")
+    with transaccion(con):
+        for clave in AJUSTES:
+            con.execute("INSERT INTO persona_ajustes (clave, valor, modificado) VALUES (?, ?, ?)"
+                        " ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor, modificado = excluded.modificado"
+                        " WHERE valor <> excluded.valor", (clave, "1" if clave in marcados else "0", ahora()))
+
+
+def con_economia(con) -> bool:
+    """La entidad es de una persona y lleva también su economía personal."""
+    return es_persona(con) and activo(con, "economia_personal")
+
+
+# --- Al crear la entidad -------------------------------------------------------------------------------------------------
+
+def preparar(con) -> None:
+    """Bolsas y cuentas de partida de una persona física: lo personal y lo compartido, y el fondo con su nombre.
+    Se puede repetir: no duplica nada ni pisa un nombre que la persona haya cambiado."""
+    with transaccion(con):
+        con.executemany("INSERT OR IGNORE INTO cuentas (codigo, nombre, tipo) VALUES (?, ?, ?)", [
+            (CUENTA_PERSONAL, "Titular: lo personal", "patrimonio"),
+            (CUENTA_COMPARTIDOS, "Gastos compartidos: lo que me deben", "activo")])
+        con.executemany("INSERT OR IGNORE INTO bolsas (codigo, nombre, clase, cuentas, orden) VALUES (?, ?, ?, ?, ?)", [
+            (BOLSA_PERSONAL, "Lo personal", "titular", CUENTA_PERSONAL, 55),
+            (BOLSA_COMPARTIDOS, "Gastos compartidos", "compartidos", CUENTA_COMPARTIDOS, 56)])
+        con.execute("UPDATE bolsas SET nombre = 'Patrimonio y resultados' WHERE codigo = 'fondo' AND nombre = ?",
+                    (_FONDO_DE_PARTIDA,))
+
+
+# --- Tipos de operación y menú según la entidad -----------------------------------------------------------------
+
+def tipos_operacion(con) -> dict:
+    """`operaciones.TIPOS` tal como se ofrece en esta entidad: una persona no tiene operaciones de socios ni las
+    casillas que hablan de ellos; la comunidad no tiene las personales."""
+    if not es_persona(con):
+        return {k: t for k, t in op.TIPOS.items() if k not in TIPOS_SOLO_PERSONA}
+    personal = con_economia(con)
+    tipos = {}
+    for codigo, t in op.TIPOS.items():
+        if codigo in TIPOS_SOLO_COMUNIDAD or (codigo in TIPOS_SOLO_PERSONA and not personal):
+            continue
+        tipos[codigo] = {**t, "campos": [c for c in t["campos"] if c.nombre not in CAMPOS_SOLO_COMUNIDAD],
+                         "grupo": "Bancos" if t["grupo"] == "Bancos y socios" else t["grupo"]}
+    return tipos
+
+
+def endpoint_permitido(con, endpoint: str | None) -> bool:
+    """Las pantallas propias de una persona no existen en la comunidad (y las de la economía personal, solo si la
+    lleva)."""
+    endpoint = endpoint or ""
+    if endpoint.startswith("economia"):
+        return con_economia(con)
+    if endpoint.startswith(ENDPOINTS_SOLO_PERSONA):
+        return es_persona(con)
+    return True

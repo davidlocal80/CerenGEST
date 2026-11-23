@@ -35,10 +35,10 @@ from .calculo import (  # noqa: F401
     _eur, _importe, _linea_iva, _p, _pct, _r, desglose_desde_total, leer_lineas_iva,
 )
 from .bolsas import (  # noqa: F401
-    BOLSAS_INICIALES, CLASES, CUENTAS_NUEVAS, FRASES_OTRAS, PALABRAS, _bolsa, _codigo_bolsa,
+    BOLSAS_INICIALES, CLASES, CUENTAS_NUEVAS, FRASES_OTRAS, PALABRAS, TIPO_PERSONA, _bolsa, _codigo_bolsa,
     _cuenta_aportaciones_nueva, _cuenta_de, _cuenta_resultado_nueva, _nueva_subcuenta, _participacion,
-    bolsa_de_cuenta, bolsas, cambiar_bolsa, cuenta_resultado, cuentas_aportaciones_socios, nuevo_banco,
-    nuevo_socio, participaciones, sembrar, separar_cuentas_socios,
+    bolsa_de_cuenta, bolsas, cambiar_bolsa, cuenta_resultado, cuentas_aportaciones_socios, es_persona,
+    frases_otras, nuevo_banco, nuevo_socio, participaciones, sembrar, separar_cuentas_socios,
 )
 from .tipos import (  # noqa: F401
     APARTADOS_184, CLASES_BIEN, CONCEPTO, CUENTAS_184, Campo, FECHA, GRUPOS_GASTO,

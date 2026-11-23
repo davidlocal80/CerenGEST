@@ -198,6 +198,8 @@ AREAS = [
         ("Calculadora y tarifas anuales", "calculadora_config", ("calculadora",), ""),
         # P7: la vivienda de los socios no es de CEREN; se llega desde cada socio del plan de cuentas (hasta P15)
         ("Plan de cuentas", "contabilidad_bolsas", ("contabilidad_bolsas", "vivienda"), ""),
+        # P15: solo en la entidad de una persona física
+        ("Opciones de la persona", "titular_opciones", ("titular",), ""),
         ("Personas del estudio", "personas_estudio", ("personas", "tecnico", "equipo"), ""),
         ("Costes de obras", "costes_obras", ("costes_obras",), ""),
         ("Este equipo (carpetas)", "este_equipo", ("este_equipo",), ""),
@@ -236,14 +238,17 @@ def opcion_activa(endpoint: str | None) -> str | None:
     return activa
 
 
-def menu_para(niveles: dict[str, int]) -> list:
-    """AREAS con solo las opciones que el usuario puede ver (nivel ≥ 1); sin las áreas que se quedan vacías."""
+def menu_para(niveles: dict[str, int], con=None) -> list:
+    """AREAS con solo las opciones que el usuario puede ver (nivel ≥ 1); sin las áreas que se quedan vacías.
+    Con `con`, tampoco salen las pantallas que no son de esta clase de entidad (P15: las de una persona física)."""
+    from .. import persona
     from .permisos import libre, modulo_de
 
     menu = []
     for area, opciones in AREAS:
         visibles = [o for o in opciones
-                    if o[1] is None or libre(o[1]) or niveles.get(modulo_de(o[1]) or "", 0) >= 1]
+                    if (o[1] is None or libre(o[1]) or niveles.get(modulo_de(o[1]) or "", 0) >= 1)
+                    and (con is None or persona.endpoint_permitido(con, o[1]))]
         # La ayuda de un área (P16) no cuenta: sin ninguna otra pantalla suya, el área no sale.
         if any(o[1] and not o[1].startswith("ayuda_") for o in visibles):
             menu.append((area, visibles))
@@ -257,6 +262,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
               carpeta_copias2: Path | None = None, puerta=None, con_lanzador: bool = False,
               sincronizador=None, carpeta_sincronizacion: Path | None = None, enviador_google=None,
               carpeta_personal: Path | None = None) -> Flask:
+    from .. import persona
     from ..demo import ID_DEMO
     from . import permisos, seguridad, sesion
 
@@ -307,6 +313,10 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         usuario = bd.usuario_actual.get()
         if request.endpoint and not permisos.permitido(con, usuario, request.endpoint, request.method):
             abort(403)
+        # P15: las pantallas de una persona física no existen en la comunidad (ni las de la economía personal, si
+        # la persona no la lleva).
+        if request.endpoint and not persona.endpoint_permitido(con, request.endpoint):
+            abort(404)
         # Alcance por expediente: lo no asignado no existe para quien solo ve lo suyo.
         if usuario and request.endpoint and not permisos.libre(request.endpoint):
             visibles = us.expedientes_visibles(con, usuario)
@@ -342,7 +352,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         modulo = permisos.modulo_de(request.endpoint)
         return {"token": token, "info": entidad.info(con), "usuario": us.obtener(con, usuario) if usuario else None,
                 "con_lanzador": app.config["CON_LANZADOR"], "es_demo": entidad.info(con).id == ID_DEMO,
-                "menu": menu_para(niveles), "niveles": niveles, "es_socio": us.es_socio(con, usuario),
+                "menu": menu_para(niveles, con), "niveles": niveles,
+                "es_persona": persona.es_persona(con), "es_socio": us.es_socio(con, usuario),
                 "puede": lambda m, nivel=2: niveles.get(m, 0) >= nivel,
                 "puede_editar": modulo is None or niveles.get(modulo, 0) >= 2, "seccion": request.endpoint or "", "AREAS": AREAS,
                 "area_activa": area_de(request.endpoint), "opcion_activa": opcion_activa(request.endpoint),
@@ -1216,7 +1227,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
     personas_web.registrar(app, con, ejecutar, volver)
     from . import contabilidad_web
+    from . import persona_web
 
+    persona_web.registrar(app, con, ejecutar, volver)
     contabilidad_web.registrar(app, con, ejecutar, volver)
     from . import paneles_web
 
@@ -1227,7 +1240,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     tareas_web.registrar(app, con, ejecutar, volver)
     from . import ayuda_web
 
-    ayuda_web.registrar(app, AREAS)
+    ayuda_web.registrar(app, AREAS, lambda ruta: persona.endpoint_permitido(con, ruta))
     from . import recibidos_web
 
     recibidos_web.registrar(app, con, ejecutar, volver, carpeta_recibidos)

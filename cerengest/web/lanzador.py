@@ -16,7 +16,7 @@ from pathlib import Path
 
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 
-from .. import claves, copias, entidad, equipo, sync_limitado
+from .. import claves, copias, entidad, equipo, persona, sync_limitado
 from ..terceros import DatoInvalido
 from . import seguridad, sesion
 
@@ -192,7 +192,8 @@ class Lanzador:
             return render_template(
                 "entidades.html", token=self.puerta.token, abierta=self.actual["id"] if self.actual else None,
                 con_clave=[b for b in bases if b.nombre], sin_clave=[b for b in bases if not b.nombre], usos=usos,
-                tipos=entidad.TIPOS_ENTIDAD, carpeta=self.carpeta_datos, id_demo=ID_DEMO,
+                tipos=entidad.TIPOS_ENTIDAD, nombre_tipo=persona.nombre_tipo, carpeta=self.carpeta_datos,
+                id_demo=ID_DEMO,
                 carpeta_sync=self.rutas.get("sincronizacion") or "", pedidos=sync_limitado.pedidos(),
                 pedido_nuevo=session.pop("pedido_nuevo", None))
 

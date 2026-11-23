@@ -2,10 +2,16 @@
 {% block titulo %}Cierre del ejercicio{% endblock %}
 {% block contenido %}
 <h1>Cierre del ejercicio</h1>
+{% if es_persona %}
+<p class="sub">Todos los años están en la misma base de datos: no hace falta empezar nada nuevo en enero. Bancos, clientes y
+  Hacienda siguen con su saldo; los gastos y los ingresos se cuentan por año. Cerrar un año es manual: pasa el resultado
+  de la actividad a la cuenta de resultados y bloquea el año. Si hace falta, se reabre escribiendo el motivo.</p>
+{% else %}
 <p class="sub">Todos los años están en la misma base de datos: no hace falta empezar nada nuevo en enero. Bancos, clientes, Hacienda y
   socios siguen con su saldo; los gastos y los ingresos se cuentan por año. Cerrar un año es manual: pasa el resultado
   a la cuenta de resultados, lo reparte entre los socios según su participación y bloquea el año. Si hace falta, se
   reabre escribiendo el motivo.</p>
+{% endif %}
 
 <div class="tabla" style="margin-bottom:14px"><table>
   <tr><th>Año</th><th>Estado</th><th class="num">Resultado</th><th></th></tr>

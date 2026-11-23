@@ -2,11 +2,17 @@
 {% block titulo %}Plan de cuentas{% endblock %}
 {% block contenido %}
 <h1>Plan de cuentas</h1>
+{% if es_persona %}
+<p class="sub">Las cuentas de la contabilidad: bancos y caja, y el resto, por grupos. Los bancos son además «bolsas»:
+  una bolsa desmarcada deja de ofrecerse en los formularios, pero conserva sus movimientos. Una persona física no
+  tiene socios; lo personal va por la cuenta 550 y no toca los gastos ni los ingresos de la actividad.</p>
+{% else %}
 <p class="sub">Las cuentas de la contabilidad en tres bloques: bancos y caja, socios y el resto, por grupos.
   Los bancos y los socios son además «bolsas»: una bolsa desmarcada deja de ofrecerse en los formularios, pero conserva
   sus movimientos.</p>
 <p class="aviso">Una comunidad de bienes en estimación directa simplificada no está obligada a llevar el Plan General
   de Contabilidad. CerenGEST lo sigue (el de pymes) por decisión propia y porque es lo que espera la asesoría.</p>
+{% endif %}
 
 <form method="post" class="panel" id="bolsas">
   <input type="hidden" name="_token" value="{{ token }}">
@@ -19,6 +25,7 @@
     {% endfor %}
   </table></div>
 
+  {% if not es_persona %}
   <h2>Socios</h2>
   {% if participaciones.aviso %}<p class="aviso error">{{ participaciones.aviso }} La participación reparte entre los socios
     los resultados, las retenciones y las amortizaciones.</p>{% endif %}
@@ -38,6 +45,7 @@
       <td><input type="checkbox" name="activa:{{ b.codigo }}" value="1" {{ 'checked' if b.activa }}></td></tr>
     {% else %}<tr><td colspan="4" class="sub">Sin socios.</td></tr>{% endfor %}
   </table></div>
+  {% endif %}
 
   <details><summary>Nombres de las demás bolsas (clientes, proveedores, Hacienda, gastos, ingresos)</summary>
     <div class="tabla"><table>
@@ -49,7 +57,7 @@
       {% endfor %}
     </table></div>
   </details>
-  <p><button class="primario">Guardar bancos y socios</button></p>
+  <p><button class="primario">{{ 'Guardar bancos' if es_persona else 'Guardar bancos y socios' }}</button></p>
 </form>
 
 <div class="dos">
@@ -57,11 +65,13 @@
     <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="banco">
     <label>Nuevo banco o tarjeta<input name="nombre" placeholder="Arquia, BBVA CEREN…" required></label><button>Añadir</button>
   </form>
+  {% if not es_persona %}
   <form method="post" class="panel fila">
     <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="socio">
     <label>Nuevo socio<input name="nombre" placeholder="David, Miguel…" required></label>
     <label>Participación %<input name="participacion" inputmode="decimal" size="5" placeholder="50" required></label><button>Añadir</button>
   </form>
+  {% endif %}
 </div>
 
 <h2 id="cuentas">El resto de cuentas</h2>

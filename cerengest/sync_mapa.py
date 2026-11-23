@@ -116,6 +116,11 @@ MAPA: dict[str, Sitio] = {
     # P22: propuestas de Claude y registro de lo que lee. Compartimento propio, que de partida solo tienen los
     # socios: una propuesta puede llevar texto de cualquier módulo y no se reparte por expediente.
     "claude_propuestas": Sitio("claude"), "claude_lecturas": Sitio("claude"),
+    # P15: personas físicas. El vínculo con la otra entidad, lo publicado y lo traído, con los impuestos; las
+    # opciones de la persona, con la configuración; las categorías y el presupuesto de casa, en su propio módulo.
+    "vinculos_entidad": Sitio("impuestos"), "imputaciones": Sitio("impuestos"), "modelo_datos": Sitio("impuestos"),
+    "persona_ajustes": Sitio("configuracion"),
+    "categorias_personales": Sitio("economia"), "presupuesto_personal": Sitio("economia"),
 }
 
 # Columnas que solo tienen sentido juntas: si cambia una, el evento lleva todas y ganan o pierden a la vez.

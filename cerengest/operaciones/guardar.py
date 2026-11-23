@@ -60,12 +60,12 @@ def _guardar(con, plan: Plan, datos: dict, usuario_id: str | None = None) -> str
                                        usuario_id=usuario_id)
         con.execute(
             "INSERT INTO operaciones (id, tipo, fecha, concepto, importe_cent, datos, asiento_id, expediente_id,"
-            " tercero_id, referencia, vinculo_id, pendiente, grupo, usuario_id, creado)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " tercero_id, referencia, vinculo_id, pendiente, grupo, usuario_id, creado, ambito)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (id_op, tipo, plan.fecha, plan.concepto, plan.importe_cent,
              json.dumps(datos, ensure_ascii=False),
              id_asiento, plan.expediente_id, plan.tercero_id, plan.referencia, plan.vinculo_id, int(plan.pendiente),
-             plan.grupo, usuario_id, ahora()))
+             plan.grupo, usuario_id, ahora(), plan.ambito))
         for l in plan.iva:
             con.execute("INSERT INTO iva_lineas (id, operacion_id, lado, fecha, base_cent, pct, cuota_cent, deducible,"
                         " inversion, regimen, rectificacion) VALUES (?,?,?,?,?,?,?,?,?,?,?)",

@@ -19,7 +19,8 @@
   <h2 style="margin:0">Bolsas en</h2>
   <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select>
 </form>
-<p class="sub">Bancos, clientes, Hacienda y socios: lo acumulado a 31/12/{{ anio }}. Gastos e ingresos y lo cobrado por los socios: los de {{ anio }}. Pulsa una para ver sus movimientos.</p>
+{% if es_persona %}<p class="sub">Bancos, clientes, Hacienda y lo personal: lo acumulado a 31/12/{{ anio }}. Gastos e ingresos de la actividad: los de {{ anio }}. Pulsa una para ver sus movimientos.</p>
+{% else %}<p class="sub">Bancos, clientes, Hacienda y socios: lo acumulado a 31/12/{{ anio }}. Gastos e ingresos y lo cobrado por los socios: los de {{ anio }}. Pulsa una para ver sus movimientos.</p>{% endif %}
 {% for clase, nombre_clase in CLASES_BOLSA.items() %}
 {% set de_clase = saldos | selectattr('clase', 'equalto', clase) | list %}
 {% if de_clase %}

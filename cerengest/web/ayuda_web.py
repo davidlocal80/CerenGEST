@@ -7,13 +7,15 @@ from flask import render_template
 from .. import ayuda
 
 
-def registrar(app, areas: list) -> None:
-    """`areas`: el menú completo (`AREAS` de la web), para describir sus opciones en su orden."""
+def registrar(app, areas: list, existe=None) -> None:
+    """`areas`: el menú completo (`AREAS` de la web), para describir sus opciones en su orden. `existe(ruta)`: si
+    esa pantalla existe en esta entidad (P15: las de una persona física no salen en la ayuda de la comunidad)."""
     opciones_de = dict(areas)
 
     def pagina(area: str):
         def ver():
-            return render_template("ayuda.html", ayuda=ayuda.de_area(area, opciones_de[area]),
+            opciones = [o for o in opciones_de[area] if existe is None or existe(o[1])]
+            return render_template("ayuda.html", ayuda=ayuda.de_area(area, opciones),
                                    otras=[(a, ayuda.ruta_de(a)) for a in ayuda.AREAS])
         return ver
 

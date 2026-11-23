@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from flask import abort, flash, redirect, render_template, request, url_for
 
-from .. import bancos
+from .. import bancos, persona
 from .. import operaciones as op
 from ..terceros import DatoInvalido
 
@@ -45,7 +45,8 @@ def registrar(app, con, ejecutar, volver):
                     m["propuestas"] = []
         return render_template("bancos.html", movs=movs, f=f, conciliacion=bancos.conciliacion(con),
                                bancos_lista=op.bolsas(con, "banco"), extractos=bancos.extractos_importados(con, 8),
-                               tipos=[(k, t) for k, t in op.TIPOS.items() if k not in ("factura_emitida",)])
+                               tipos=[(k, t) for k, t in persona.tipos_operacion(con).items()
+                                      if k not in ("factura_emitida",)])
 
     def _filtros():
         valores = request.values

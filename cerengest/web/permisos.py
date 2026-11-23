@@ -91,6 +91,9 @@ MODULO_DE_PREFIJO = {
     "clave_de_recuperacion": "configuracion",
     # P22: propuestas de Claude (la bandeja y encender la entrada en «Este equipo»)
     "claude": "claude",
+    # P15: opciones de una persona física y su economía personal (solo existen en su entidad)
+    "titular": "configuracion",
+    "economia": "economia",
 }
 
 

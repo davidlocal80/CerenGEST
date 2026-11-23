@@ -117,7 +117,15 @@ def _plantillas(tmp_path_factory, _escrituras_sin_esperar_al_disco):
         conexion.close()
         conexion, recuperacion_demo = crear_demo(carpeta / "demo")
         conexion.close()
+        # P15: la entidad de una persona física (sus bolsas de partida no son las de la comunidad)
+        conexion, recuperacion_persona = entidad.crear_entidad(
+            carpeta / "persona", "prueba_persona", "Persona de prueba", "persona_fisica"
+        )
+        conexion.close()
         return {
+            "prueba_persona": (entidad.ruta_entidad(carpeta / "persona", "prueba_persona"),
+                               claves.leer_de_almacen("prueba_persona"), claves.leer_local("prueba_persona"),
+                               recuperacion_persona),
             "prueba": (entidad.ruta_entidad(carpeta / "vacia", "prueba"), claves.leer_de_almacen("prueba"),
                        claves.leer_local("prueba"), recuperacion_vacia),
             "demo": (entidad.ruta_entidad(carpeta / "demo", "demo"), claves.leer_de_almacen("demo"),
@@ -145,6 +153,14 @@ def _abrir_copia(plantillas, nombre, carpeta):
 def con(tmp_path, _plantillas, almacen_memoria):
     """Entidad de prueba vacía (copia de la plantilla de la sesión)."""
     conexion, _ = _abrir_copia(_plantillas, "prueba", tmp_path)
+    yield conexion
+    conexion.close()
+
+
+@pytest.fixture
+def con_persona(tmp_path, _plantillas, almacen_memoria):
+    """Entidad vacía de una persona física (P15), copia de la plantilla de la sesión."""
+    conexion, _ = _abrir_copia(_plantillas, "prueba_persona", tmp_path / "persona")
     yield conexion
     conexion.close()
 

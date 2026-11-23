@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}Opciones de la persona{% endblock %}
+{% block contenido %}
+<h1>Opciones de la persona</h1>
+<p class="sub">Esta entidad es de una persona física: lleva su actividad como autónoma y, si quiere, la economía de su
+  casa. Cada apunte es de la actividad o de lo personal; solo lo de la actividad va a los modelos de impuestos.</p>
+<form method="post" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  {% for a in ajustes %}
+  <p><label><input type="checkbox" name="ajuste" value="{{ a.clave }}" {{ 'checked' if a.activo }}> {{ a.texto }}</label></p>
+  {% endfor %}
+  <p><button class="primario">Guardar</button></p>
+</form>
+{% endblock %}

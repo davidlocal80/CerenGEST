@@ -27,7 +27,7 @@ def registrar(app, con, ejecutar, volver):
         f = con.execute("SELECT nombre FROM terceros WHERE id = ?", (id_t,)).fetchone()
         return f[0] if f else ""
 
-    from .. import recibidos
+    from .. import persona, recibidos
 
     from .. import bancos
     from .. import internacional as intl
@@ -38,10 +38,15 @@ def registrar(app, con, ejecutar, volver):
                                  TIPOS_CON_OPCIONES=op.TIPOS_CON_OPCIONES,
                                  abrir_mas_opciones=lambda tipo, datos: op.abrir_mas_opciones(con, tipo, datos))
 
+    @app.context_processor
+    def tipos_de_esta_entidad():
+        # P15: los tipos de operación que se ofrecen dependen de si la entidad es la comunidad o una persona
+        return {"TIPOS_OPERACION": persona.tipos_operacion(con)}
+
     def grupos_de_tipos():
         """Las operaciones del resumen; las internacionales tienen su propia pantalla."""
         grupos: dict[str, list] = {}
-        for codigo, t in op.TIPOS.items():
+        for codigo, t in persona.tipos_operacion(con).items():     # P15: según sea la comunidad o una persona
             if t.get("pantalla") != "internacional":
                 grupos.setdefault(t["grupo"], []).append((codigo, t))
         return grupos
@@ -97,9 +102,10 @@ def registrar(app, con, ejecutar, volver):
 
     @app.route("/contabilidad/operacion/<tipo>", methods=["GET", "POST"])
     def contabilidad_operacion(tipo):
-        if tipo not in op.TIPOS:
+        tipos = persona.tipos_operacion(con)
+        if tipo not in tipos:
             abort(404)
-        t = op.TIPOS[tipo]
+        t = tipos[tipo]
         if request.method == "GET":
             datos = {c.nombre: c.defecto for c in t["campos"]}
             datos["fecha"] = date.today().isoformat()

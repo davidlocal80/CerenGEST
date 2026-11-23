@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from ..contabilidad import Linea
-from .bolsas import FRASES_OTRAS, PALABRAS, _bolsa, bolsa_de_cuenta, bolsas, cuenta_resultado
+from .bolsas import PALABRAS, _bolsa, bolsa_de_cuenta, bolsas, cuenta_resultado, frases_otras
 from .comun import _movimiento, trimestre_fechas
 from .tipos import OTROS_TIPOS, SIN_REGULARIZACION, TIPOS, TIPOS_CIERRE, TIPOS_CON_OPCIONES, TIPOS_GASTO
 
@@ -57,6 +57,7 @@ def saldos(con, anio: int | None = None) -> list[dict]:
             continue
         acumulado[b["codigo"]] = acumulado.get(b["codigo"], 0) + valor
     salida = []
+    frases = frases_otras(con)
     for b in lista:
         s = acumulado.get(b["codigo"], 0)
         r = resultado_socio.get(b["codigo"], 0)
@@ -76,8 +77,8 @@ def saldos(con, anio: int | None = None) -> list[dict]:
                            if r else "en paz"})
             continue
         frase = p[2] if s >= 0 else p[3]
-        if b["codigo"] in FRASES_OTRAS:
-            frase = FRASES_OTRAS[b["codigo"]][0 if s >= 0 else 1]
+        if b["codigo"] in frases:
+            frase = frases[b["codigo"]][0 if s >= 0 else 1]
         salida.append({"codigo": b["codigo"], "nombre": b["nombre"], "clase": b["clase"], "saldo": s,
                        "frase": frase, "importe": abs(s)})
     return salida

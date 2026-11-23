@@ -2207,6 +2207,98 @@ BEGIN SELECT RAISE(ABORT, 'El registro de lo que lee Claude no se borra.'); END;
 """
 
 
+# P15: personas físicas, economía personal e imputaciones entre entidades.
+# - `operaciones.ambito`: de la actividad o de lo personal (una persona física lleva las dos cosas en su entidad).
+# - `persona_ajustes`: opciones de una persona física (economía personal, modalidad simplificada...).
+# - `vinculos_entidad`: el vínculo entre una comunidad y la entidad de un socio, acordado una vez con un código.
+#   `secreto` sale de ese código y cifra los archivos que pasan de una a otra. `papel` es lo que es ESTA entidad.
+# - `imputaciones`: lo que la comunidad publica para un socio («publicada») y lo que el socio trae («recibida»).
+#   No se cambia: una nueva del mismo periodo deja la anterior como «sustituida» (el historial).
+# - `modelo_datos`: casillas que la persona escribe a mano en un modelo (130: minoración y deducción por vivienda).
+# - Vivienda afecta en la entidad de una persona: qué parte del despacho es para la comunidad (el resto, para su
+#   actividad propia) y, de cada recibo, cuánto de lo deducible toca a la comunidad.
+# - Economía personal: categorías (con su tratamiento en la renta) y presupuesto mensual por categoría.
+_M67 = """
+ALTER TABLE operaciones ADD COLUMN ambito TEXT NOT NULL DEFAULT 'actividad'
+    CHECK (ambito IN ('actividad', 'personal'));
+CREATE INDEX operaciones_ambito ON operaciones(ambito, fecha);
+
+CREATE TABLE persona_ajustes (
+    clave       TEXT PRIMARY KEY,
+    valor       TEXT NOT NULL,
+    modificado  TEXT NOT NULL
+);
+
+CREATE TABLE vinculos_entidad (
+    id             TEXT PRIMARY KEY,
+    papel          TEXT NOT NULL CHECK (papel IN ('comunidad', 'socio')),
+    socio          TEXT,                         -- papel «comunidad»: código de la bolsa del socio
+    nif_comunidad  TEXT NOT NULL,
+    nif_socio      TEXT NOT NULL,
+    nombre         TEXT NOT NULL,                -- cómo se llama la otra parte, para la pantalla
+    secreto        TEXT NOT NULL,                -- sale del código acordado; nunca se enseña
+    estado         TEXT NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo', 'anulado')),
+    vivienda_traspasada  TEXT,                   -- día en que la vivienda del socio pasó a su entidad
+    creado         TEXT NOT NULL
+);
+
+CREATE TABLE imputaciones (
+    id             TEXT PRIMARY KEY,
+    vinculo_id     TEXT REFERENCES vinculos_entidad(id),
+    sentido        TEXT NOT NULL CHECK (sentido IN ('publicada', 'recibida')),
+    socio          TEXT,                         -- en la comunidad: código de la bolsa del socio
+    ejercicio      INTEGER NOT NULL,
+    periodo        TEXT NOT NULL CHECK (periodo IN ('1T', '2T', '3T', '4T', '0A')),
+    datos          TEXT NOT NULL,                -- JSON: lo atribuido al socio, acumulado hasta el final del periodo
+    huella         TEXT NOT NULL,
+    estado         TEXT NOT NULL DEFAULT 'vigente' CHECK (estado IN ('vigente', 'sustituida')),
+    publicada_en   TEXT NOT NULL,
+    publicada_por  TEXT,
+    recibida_en    TEXT,
+    creado         TEXT NOT NULL
+);
+CREATE INDEX imputaciones_periodo ON imputaciones(sentido, ejercicio, periodo);
+CREATE TRIGGER imputaciones_no_borrar BEFORE DELETE ON imputaciones
+BEGIN SELECT RAISE(ABORT, 'Una imputación no se borra: queda en el historial.'); END;
+CREATE TRIGGER imputaciones_no_cambiar BEFORE UPDATE ON imputaciones
+WHEN NEW.datos IS NOT OLD.datos OR NEW.huella IS NOT OLD.huella OR NEW.sentido IS NOT OLD.sentido
+  OR NEW.ejercicio IS NOT OLD.ejercicio OR NEW.periodo IS NOT OLD.periodo OR NEW.vinculo_id IS NOT OLD.vinculo_id
+BEGIN SELECT RAISE(ABORT, 'Una imputación no se cambia: se publica otra y la anterior queda en el historial.'); END;
+
+CREATE TABLE modelo_datos (
+    id            TEXT PRIMARY KEY,
+    modelo        TEXT NOT NULL,
+    ejercicio     INTEGER NOT NULL,
+    periodo       TEXT NOT NULL,
+    casilla       TEXT NOT NULL,
+    importe_cent  INTEGER NOT NULL,
+    modificado    TEXT NOT NULL
+);
+
+ALTER TABLE viviendas_afectas ADD COLUMN pct_comunidad TEXT;
+ALTER TABLE gastos_vivienda ADD COLUMN deducible_comunidad_cent INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE categorias_personales (
+    id           TEXT PRIMARY KEY,
+    nombre       TEXT NOT NULL,
+    sentido      TEXT NOT NULL CHECK (sentido IN ('gasto', 'ingreso')),
+    clase        TEXT NOT NULL CHECK (clase IN ('fijo', 'variable', 'compartido', 'ocasional', 'ingreso')),
+    tratamiento  TEXT NOT NULL DEFAULT 'ninguno' CHECK (tratamiento IN (
+                     'ninguno', 'capital_mobiliario', 'juego', 'venta_objeto', 'donacion', 'propina')),
+    orden        INTEGER NOT NULL DEFAULT 0,
+    activa       INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE presupuesto_personal (
+    id            TEXT PRIMARY KEY,
+    anio          INTEGER NOT NULL,
+    categoria_id  TEXT NOT NULL REFERENCES categorias_personales(id),
+    mes_cent      INTEGER NOT NULL,
+    modificado    TEXT NOT NULL
+);
+"""
+
+
 def _semillas_m57(con) -> None:
     from .seguimiento import sembrar
 
@@ -2281,6 +2373,7 @@ MIGRACIONES = [
     (_M64, None),
     (_M65, None),
     (_M66, None),
+    (_M67, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

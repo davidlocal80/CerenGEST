@@ -27,7 +27,7 @@
       <tr><td>Más gastos que no se deducen en el IRPF</td><td class="num">{{ f.no_deducible | euros }}</td></tr>
       <tr><th>Rendimiento de la actividad</th><th class="num">{{ f.rendimiento | euros }}</th></tr>
     </table></div>
-    <p class="sub">Antes de la reducción por gastos de difícil justificación, que se calcula para cada socio en el modelo 184.</p>
+    <p class="sub">{% if es_persona %}Antes de la reducción por gastos de difícil justificación, que se calcula en el modelo 130 y en la renta.{% else %}Antes de la reducción por gastos de difícil justificación, que se calcula para cada socio en el modelo 184.{% endif %}</p>
   </div>
 
   <div class="panel" id="balance">
