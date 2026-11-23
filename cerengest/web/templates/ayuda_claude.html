@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block titulo %}Ayuda de Claude{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('ayuda_gestion') }}">← Ayuda de Gestión</a></p>
+<h1>Ayuda · Pedirle cosas a Claude</h1>
+<p class="sub">Le pides algo a Claude con tus palabras, en su aplicación, y CerenGEST lo recibe como una
+  <strong>propuesta</strong> que tú revisas y confirmas en pantalla. Claude prepara; tú decides.</p>
+
+<h2>Qué se le puede pedir</h2>
+<div class="tabla"><table>
+  <tr><th>Qué</th><th>Por ejemplo</th><th>Dónde queda al confirmar</th></tr>
+  <tr><td><strong>Una visita, una incidencia o una nota de obra</strong></td>
+    <td>«Apunta la visita de hoy a la obra de Ogíjares: se ha hormigonado el forjado.»</td><td>Diario de obra del expediente</td></tr>
+  <tr><td><strong>Tus horas</strong></td><td>«Dos horas de ayer al informe de Armilla.» «Una hora de gestión hoy.»</td>
+    <td>Horas (siempre las de quien encendió la entrada)</td></tr>
+  <tr><td><strong>Una nota en el bloc de un expediente</strong></td>
+    <td>«Anota en la tasación que la clienta la quiere antes del día 30.»</td><td>Bloc de notas del expediente</td></tr>
+  <tr><td><strong>La proforma de un hito</strong></td><td>«Prepara la proforma del proyecto básico de la vivienda de La Granja.»</td>
+    <td>Facturas emitidas → proformas pendientes de factura</td></tr>
+  <tr><td><strong>Una anotación o un recordatorio</strong></td><td>«Recuérdame el día 1 llamar al aparejador, a las diez.»</td>
+    <td>Agenda</td></tr>
+</table></div>
+<p>Después de pedírselo, entra en <a href="{{ url_for('claude_propuestas') if puede('claude', 1) else '#' }}">Gestión →
+  Propuestas de Claude</a>: ahí está lo que ha preparado, campo a campo. Lo corriges si hace falta y pulsas
+  «Confirmar y apuntar», o lo descartas. <strong>Mientras no lo confirmes, no está apuntado.</strong> Inicio avisa
+  de las que esperan.</p>
+
+<h2>Lo que Claude no puede hacer</h2>
+<div class="panel">
+  <ul style="margin:0">
+    <li><strong>Confirmar nada.</strong> Solo una persona, en pantalla. Tampoco puede corregir ni borrar una propuesta.</li>
+    <li>Expedir ni anular facturas (una proforma no es una factura), apuntar en la contabilidad, tocar impuestos,
+      cierres, bancos o nóminas.</li>
+    <li>Tocar usuarios, permisos, claves, copias, la sincronización ni la configuración. No borra nada.</li>
+    <li>Proponer órdenes o asistencias del libro de órdenes, ni horas de otra persona.</li>
+    <li>Ver tus archivos: las fotos y notas de voz de una visita las eliges tú al confirmarla.</li>
+  </ul>
+</div>
+
+<h2>Qué sale de este ordenador</h2>
+<div class="panel">
+  <p style="margin-top:0"><strong>Lo que le dictas y lo que lee va al servicio de Claude</strong> (Anthropic), con tu
+    suscripción. De CerenGEST solo puede leer esto, y cada consulta queda anotada (se ve en «Propuestas de Claude»):</p>
+  <ul>
+    <li>el código, el título y el nombre del cliente de tus expedientes abiertos;</li>
+    <li>los tipos de trabajo y las actividades de las horas;</li>
+    <li>los hitos por facturar del expediente que le nombres: su nombre y su porcentaje, sin importes.</li>
+  </ul>
+  <p style="margin-bottom:0">Nada de contabilidad, bancos, personal ni más datos de clientes. Los importes de una
+    proforma los pone CerenGEST y no vuelven a Claude. Si Claude prepara algo a partir de un documento que ha leído
+    (un correo, un PDF) y no de lo que tú le has dicho, la propuesta lo avisa en rojo: un texto puede traer
+    instrucciones escondidas, y por eso nada entra sin que lo confirmes.</p>
+</div>
+
+<h2>Ponerlo en marcha (una vez en cada equipo)</h2>
+<div class="panel">
+  <ol>
+    <li>Un socio enciende la entrada en <a href="{{ url_for('este_equipo') }}#claude">Configuración → Este equipo →
+      Entrada para Claude</a>. Está apagada de partida, y lo que proponga Claude constará como pedido por quien la
+      enciende.</li>
+    <li><strong>Aplicación de escritorio de Claude:</strong> Ajustes → Desarrollador (Developer) → «Editar
+      configuración» (Edit Config). Se abre el archivo <code>claude_desktop_config.json</code>; añade dentro de
+      <code>"mcpServers"</code> la entrada «cerengest» (si el archivo está vacío, pega esto tal cual):
+      <pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ config_escritorio }}</pre>
+      Guarda, <strong>cierra del todo la aplicación de Claude</strong> (también desde la bandeja del sistema) y vuelve
+      a abrirla.</li>
+    <li><strong>Claude Code</strong> (si lo usas): en una terminal,
+      <pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ orden_claude_code }}</pre></li>
+    <li>Con CerenGEST abierto, pídele a Claude «¿qué expedientes tengo abiertos en CerenGEST?». La primera vez te
+      pedirá permiso para usar la herramienta. Aquí, en «Este equipo», debe salir que Claude ha llamado.</li>
+  </ol>
+  <p class="sub" style="margin-bottom:0">En la configuración de Claude no va ninguna clave: el puente la lee del almacén
+    de credenciales de Windows de este equipo. CerenGEST tiene que estar abierto para que Claude llegue a él; si no,
+    Claude te lo dice. Si actualizas CerenGEST a otra carpeta o lo abres en otro puerto, repite el paso 2 con lo
+    que salga aquí.</p>
+</div>
+
+<h2>Apagarlo</h2>
+<div class="panel">
+  <p style="margin:0">«Apagar» en <a href="{{ url_for('este_equipo') }}#claude">Este equipo</a>: desde ese momento
+    Claude no puede leer ni proponer nada, aunque siga configurado. Las propuestas que ya estaban en la bandeja se
+    pueden seguir confirmando o descartando. «Cambiar la clave» deja sin efecto la anterior al momento.</p>
+</div>
+{% endblock %}

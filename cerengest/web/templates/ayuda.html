@@ -13,6 +13,9 @@
   {% endfor %}
 </table></div>
 <p class="sub">En el menú solo ves las pantallas de los módulos que te ha dado un socio.</p>
+{% if ayuda.area == 'Gestión' %}<p>Para pedirle a Claude con tus palabras que prepare una visita, unas horas o una
+  proforma: <a href="{{ url_for('ayuda_claude') }}">Pedirle cosas a Claude</a> (qué puede hacer, qué no y qué sale
+  del ordenador).</p>{% endif %}
 
 <h2>Lo que CerenGEST no hace</h2>
 <div class="panel">

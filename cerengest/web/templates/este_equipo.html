@@ -53,7 +53,8 @@
 <h2 id="claude">Entrada para Claude</h2>
 <p class="sub">Para pedirle a Claude con tus palabras que prepare una visita de obra, unas horas, una nota, una
   proforma o una anotación de agenda. <strong>Nada entra solo:</strong> lo que prepara llega como propuesta y la
-  confirmas tú en pantalla. Es de este equipo y está apagada mientras no la enciendas.</p>
+  confirmas tú en pantalla. Es de este equipo y está apagada mientras no la enciendas.
+  <a href="{{ url_for('ayuda_claude') }}">Qué puede hacer, qué no y cómo se conecta</a></p>
 <div class="panel">
   {% if ce.encendida %}
   <p class="aviso ok" style="margin-top:0"><strong>Encendida</strong> por {{ ce.nombre }} desde el

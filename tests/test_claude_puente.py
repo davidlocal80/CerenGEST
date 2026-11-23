@@ -252,6 +252,33 @@ def test_como_programa_aparte_por_la_entrada_y_la_salida_estandar():
     assert "«expedientes_abiertos»" in saludo["result"]["instructions"]                         # UTF-8 de ida y vuelta
 
 
+def test_la_ayuda_explica_y_da_la_orden_de_este_equipo(estudio, entrar, monkeypatch):
+    """Tarea 7: lo que se le puede pedir, lo que no, qué sale del ordenador y cómo se conecta. Sin ninguna clave."""
+    app, con = estudio
+    ce.encender(con, "david")
+    c = como(app, entrar, "david")
+    html = c.get("/ayuda/claude").get_data(as_text=True)
+    for texto in ("Qué se le puede pedir", "Lo que Claude no puede hacer", "Qué sale de este ordenador",
+                  "Mientras no lo confirmes, no está apuntado", "Expedir ni anular facturas", "sin importes",
+                  "claude_desktop_config.json", "claude mcp add --transport stdio --scope user cerengest --",
+                  "cierra del todo la aplicación de Claude", "no va ninguna clave"):
+        assert texto in html, texto
+    assert "mcpServers" in html and "cerengest.claude_puente" in html          # en desarrollo: el módulo
+    assert ce.clave_del_equipo() not in html and ce.id_equipo() not in html
+    assert cp.orden() == [sys.executable, "-m", "cerengest.claude_puente"]
+    monkeypatch.setattr(sys, "frozen", True, raising=False)                     # instalado: el programa con «--claude»
+    assert cp.orden(8799) == [sys.executable, "--claude", "--puerto", "8799"]
+    html = c.get("/ayuda/claude").get_data(as_text=True)
+    assert "--claude" in html and "cerengest.claude_puente" not in html
+    # Es una ayuda: la ve cualquiera con sesión, y se llega desde Gestión, la bandeja y «Este equipo».
+    for desde in ("/ayuda/gestion", "/claude", "/este-equipo"):
+        assert "/ayuda/claude" in c.get(desde).get_data(as_text=True), desde
+    from cerengest import usuarios as us
+
+    us.crear(con, "ana", "Ana", "empleado")
+    assert como(app, entrar, "ana").get("/ayuda/claude").status_code == 200
+
+
 def test_cerengest_exe_con_claude_arranca_el_puente_y_no_el_programa(monkeypatch):
     from cerengest.web import __main__ as arranque
 

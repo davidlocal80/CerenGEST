@@ -4,17 +4,21 @@
   cabecera. Solo `POST` (anota cada lectura y deja propuestas), sin sesión ni `_token`, como la extensión; nunca
   desde un navegador (una petición con «Origin» se rechaza). Apagada, no responde nada.
 - `/este-equipo/claude`: encender, apagar y cambiar la clave (solo socios).
+- `/ayuda/claude`: la página de ayuda (libre como las demás ayudas: solo textos y la orden de este equipo).
 - `/claude`: la bandeja de propuestas. Confirmar y descartar son de aquí, con sesión y `_token`, como cualquier
   pantalla: el puente no llega a ellas.
 """
 
 from __future__ import annotations
 
+import json
+
 from flask import abort, flash, g, jsonify, redirect, render_template, request, url_for
 
 from .. import aeat_extension as aeat
 from .. import bd
 from .. import claude_entrada as ce
+from .. import claude_puente
 from .. import usuarios as us
 from .. import visitas_movil as vm
 from ..terceros import DatoInvalido
@@ -45,6 +49,19 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None, carpeta_recib
             ejecutar(ce.cambiar_clave, con, usuario,
                      ok="Clave cambiada. Claude la toma sola la próxima vez que llame: no hay que copiarla.")
         return redirect(url_for("este_equipo"))
+
+    # --- Ayuda: qué se le puede pedir, qué no, qué sale del ordenador y cómo se conecta (solo textos) ---
+    @app.get("/ayuda/claude")
+    def ayuda_claude():
+        try:
+            puerto = int(request.host.rsplit(":", 1)[1])
+        except (IndexError, ValueError):
+            puerto = claude_puente.PUERTO
+        partes = claude_puente.orden(puerto)
+        config = {"mcpServers": {"cerengest": {"command": partes[0], "args": partes[1:]}}}
+        return render_template("ayuda_claude.html", config_escritorio=json.dumps(config, indent=2, ensure_ascii=False),
+                               orden_claude_code="claude mcp add --transport stdio --scope user cerengest -- "
+                                                 + " ".join(f'"{x}"' if " " in x or "\\" in x else x for x in partes))
 
     # --- La bandeja: ver, corregir, confirmar y descartar ---
     def usuario():

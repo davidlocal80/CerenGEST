@@ -27,8 +27,8 @@ NO_HACE = (
     "subas a la banca electrónica, y lee los extractos que tú descargas.",
     "No envía nada por su cuenta. Los correos se abren como borrador en Outlook y nada sale del ordenador (lector "
     "con Claude, comprobación de un NIF-IVA, consulta al Catastro) si no lo pides en ese momento.",
-    "No decide por ti. Lo automático (lectura de facturas, propuestas del banco, asientos, estimaciones) es siempre "
-    "una propuesta que alguien revisa antes de guardarla.",
+    "No decide por ti. Lo automático (lectura de facturas, propuestas del banco, asientos, estimaciones, lo que "
+    "prepara Claude) es siempre una propuesta que alguien revisa antes de guardarla.",
     "No borra la contabilidad. Lo que está mal se deshace con el asiento contrario; lo presentado y lo cerrado ya no "
     "se cambia.",
 )

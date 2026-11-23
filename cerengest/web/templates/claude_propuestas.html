@@ -4,12 +4,13 @@
 <h1>Propuestas de Claude</h1>
 <p class="sub">Lo que Claude ha preparado cuando se lo has pedido con tus palabras. <strong>Nada de esto está apuntado</strong>
   hasta que lo revisas y lo confirmas: al confirmar se apunta como si lo hubieras hecho en su pantalla. Lo descartado
-  no se borra: queda aquí, con quién lo descartó.</p>
+  no se borra: queda aquí, con quién lo descartó. <a href="{{ url_for('ayuda_claude') }}">Qué se le puede pedir y cómo
+  se conecta</a></p>
 
 {% if not entrada.encendida %}
 <div class="aviso importante">La entrada para Claude está apagada en este equipo: Claude no puede dejar propuestas ni
   leer nada. {% if es_socio_aqui %}Se enciende en <a href="{{ url_for('este_equipo') }}#claude">Este equipo</a>.{% else %}La
-  enciende un socio en «Este equipo».{% endif %} <a href="{{ url_for('ayuda_gestion') }}#claude">Cómo se usa</a></div>
+  enciende un socio en «Este equipo».{% endif %} <a href="{{ url_for('ayuda_claude') }}">Cómo se usa</a></div>
 {% endif %}
 
 <div class="pestanas">
