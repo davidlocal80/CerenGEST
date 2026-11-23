@@ -47,6 +47,22 @@
     <p><button>Guardar la domiciliación</button></p>
   </form>
 </details>
+<details class="panel" {{ 'open' if t.es_administracion or (campo_error or '').startswith('dir3_') }}>
+  <summary>Administración pública (factura electrónica) {% if t.es_administracion %}<small class="sub">· oficina contable {{ t.dir3_contable }} · órgano gestor {{ t.dir3_gestor }} · unidad tramitadora {{ t.dir3_tramitadora }}</small>{% endif %}</summary>
+  <form method="post" action="{{ url_for('tercero_administracion', id_tercero=t.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <p class="sub">Si este cliente exige factura electrónica, hacen falta sus códigos DIR3: te los da la propia
+      administración o se buscan en el portal de FACe («Buscadores»). Con ellos, una factura ya emitida en la AEAT y
+      apuntada aquí se puede pasar a formato Facturae desde Contabilidad → Facturas emitidas. Sin la marca, se quitan.</p>
+    <p><label class="check"><input type="checkbox" name="es_administracion" {{ 'checked' if t.es_administracion }}> Es una administración pública</label></p>
+    <div class="campos">
+      {% for rol, campo, nombre, obligatorio in CENTROS_DIR3 %}
+      <label class="{{ 'con-error' if campo_error == campo }}">{{ nombre }}{{ '' if obligatorio else ' (opcional)' }}<input name="{{ campo }}" value="{{ t[campo] or '' }}" maxlength="11" size="11" placeholder="L01234567"></label>
+      {% endfor %}
+    </div>
+    <p><button>Guardar</button></p>
+  </form>
+</details>
 {% elif t.es_proveedor %}
 <form class="panel fila" method="post" action="{{ url_for('tercero_iban', id_tercero=t.id) }}">
   <input type="hidden" name="_token" value="{{ token }}">

@@ -92,6 +92,7 @@ MAPA: dict[str, Sitio] = {
     "movimiento_operaciones": Sitio("contabilidad"), "reglas_banco": Sitio("contabilidad"),
     "prestamos": Sitio("contabilidad"), "remesas": Sitio("contabilidad"), "remesa_lineas": Sitio("contabilidad"),
     "reclamaciones": Sitio("contabilidad"), "reclamacion_plantillas": Sitio("contabilidad"),
+    "facturae": Sitio("contabilidad"),                 # P14: Facturae generado desde una factura emitida
     "tesoreria_ajustes": Sitio("contabilidad"), "presupuesto_anual": Sitio("contabilidad"),
     # personal (P13): compartimento propio, que nunca llega a un usuario sin el módulo «personal»
     "empleados": Sitio("personal"), "practicas_dias": Sitio("personal"),

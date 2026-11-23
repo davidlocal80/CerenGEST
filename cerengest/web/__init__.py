@@ -31,6 +31,13 @@ from ..bd import transaccion
 from ..contabilidad import Linea
 from ..terceros import DatoInvalido
 
+
+def _centros_dir3():
+    """Centros administrativos de la ficha de un cliente que es una administración (P14)."""
+    from .. import facturae
+
+    return facturae.CENTROS
+
 ETIQUETAS_ESTADO = {
     "presupuesto": "Presupuesto", "encargo": "Encargo", "terminado": "Terminado",
     "rechazado": "Rechazado", "archivado": "Archivado",
@@ -272,6 +279,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         ETIQUETAS_FASE=ETIQUETAS_FASE, ETIQUETAS_BLOQUE=ETIQUETAS_BLOQUE,
         PERFILES=us.PERFILES, MODULOS=us.MODULOS, NIVELES=us.NIVELES, ALCANCES=us.ALCANCES,
         ETIQUETAS_OP_HISTORIAL=historial.ETIQUETAS_OP,
+        CENTROS_DIR3=_centros_dir3(),
     )
 
     @app.teardown_request
@@ -510,6 +518,15 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
         ejecutar(remesas.cambiar_domiciliacion, con, id_tercero, request.form.get("iban"),
                  request.form.get("mandato_ref"), request.form.get("mandato_fecha"), ok="Domiciliación guardada.")
+        return volver()
+
+    @app.post("/terceros/<id_tercero>/administracion")
+    def tercero_administracion(id_tercero):
+        from .. import facturae
+
+        ejecutar(facturae.cambiar_administracion, con, id_tercero, bool(request.form.get("es_administracion")),
+                 {campo: request.form.get(campo) for _, campo, _, _ in facturae.CENTROS},
+                 ok="Datos de administración pública guardados.")
         return volver()
 
     @app.post("/terceros/<id_tercero>/iban")

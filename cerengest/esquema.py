@@ -2122,6 +2122,41 @@ CREATE INDEX tareas_anuales_anio ON tareas_anuales(anio);
 """
 
 
+# P14: Facturae para administraciones, como cambio de formato de una factura ya emitida en la AEAT. El cliente que
+# es una administración lleva sus códigos DIR3 (oficina contable, órgano gestor, unidad tramitadora y, si lo pide,
+# órgano proponente). `facturae` anota el archivo generado desde una operación «Factura emitida» (uno por factura:
+# el id es fijo, para que dos equipos no dejen dos filas) y su seguimiento en FACe, que se apunta a mano. Aquí no
+# hay numeración ni registro de facturación: la serie y el número son los que puso la AEAT, leídos de su PDF.
+_M65 = """
+ALTER TABLE terceros ADD COLUMN es_administracion INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE terceros ADD COLUMN dir3_contable TEXT;
+ALTER TABLE terceros ADD COLUMN dir3_gestor TEXT;
+ALTER TABLE terceros ADD COLUMN dir3_tramitadora TEXT;
+ALTER TABLE terceros ADD COLUMN dir3_proponente TEXT;
+CREATE TABLE facturae (
+    id            TEXT PRIMARY KEY,
+    operacion_id  TEXT NOT NULL REFERENCES operaciones(id),
+    serie         TEXT NOT NULL,                 -- tal como la escribe la AEAT (puede ir vacía)
+    numero        TEXT NOT NULL,                 -- tal como lo escribe la AEAT, con sus ceros
+    total_cent    INTEGER NOT NULL,
+    archivo       TEXT NOT NULL,                 -- nombre del XML (sin ruta), sin firmar
+    pdf           TEXT NOT NULL,                 -- nombre del PDF de la AEAT guardado a su lado: el original
+    pdf_sha256    TEXT NOT NULL,
+    estado        TEXT NOT NULL DEFAULT 'generada' CHECK (estado IN (
+                      'generada', 'subida', 'registrada', 'registrada_rcf', 'en_tramite', 'pagada', 'rechazada',
+                      'anulacion_solicitada', 'anulada')),
+    fecha_subida  TEXT,
+    registro      TEXT,                          -- número de registro del justificante de FACe
+    csv           TEXT,                          -- código seguro de verificación del justificante
+    nota          TEXT,
+    usuario_id    TEXT,
+    generado      TEXT NOT NULL,
+    modificado    TEXT NOT NULL
+);
+CREATE UNIQUE INDEX facturae_operacion ON facturae(operacion_id);
+"""
+
+
 def _semillas_m57(con) -> None:
     from .seguimiento import sembrar
 
@@ -2194,6 +2229,7 @@ MIGRACIONES = [
     (_M62, None),
     (_M63, None),
     (_M64, None),
+    (_M65, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
