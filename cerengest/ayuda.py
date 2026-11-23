@@ -1,0 +1,190 @@
+"""Ayuda dentro de la aplicación (P16): una página por área del menú, con lo imprescindible.
+
+Qué hace cada pantalla (por su opción del menú) y qué no hace el programa. Son textos, sin datos: la ve cualquier
+usuario con sesión. Una opción nueva del menú tiene que traer aquí su línea: lo comprueba
+`test_cada_opcion_del_menu_tiene_su_ayuda`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Area:
+    slug: str                 # parte de la dirección y del nombre de la ruta: /ayuda/<slug>, «ayuda_<slug>»
+    para_que: str
+    no_hace: tuple[str, ...]  # lo propio del área, además de `NO_HACE`
+
+
+# Lo que CerenGEST no hace en ningún sitio (decisiones de partida del proyecto).
+NO_HACE = (
+    "No emite facturas. Las facturas se emiten en la aplicación VERI*FACTU de la AEAT; CerenGEST hace la proforma, "
+    "ayuda a rellenar la factura allí (extensión de Chrome) y después la apunta.",
+    "No presenta impuestos. Prepara el borrador y el fichero de cada modelo; lo presentas tú en la sede de la AEAT y "
+    "anotas aquí el justificante.",
+    "No paga ni cobra, y no se conecta al banco. Prepara los archivos de transferencias y de recibos para que los "
+    "subas a la banca electrónica, y lee los extractos que tú descargas.",
+    "No envía nada por su cuenta. Los correos se abren como borrador en Outlook y nada sale del ordenador (lector "
+    "con Claude, comprobación de un NIF-IVA, consulta al Catastro) si no lo pides en ese momento.",
+    "No decide por ti. Lo automático (lectura de facturas, propuestas del banco, asientos, estimaciones) es siempre "
+    "una propuesta que alguien revisa antes de guardarla.",
+    "No borra la contabilidad. Lo que está mal se deshace con el asiento contrario; lo presentado y lo cerrado ya no "
+    "se cambia.",
+)
+
+AREAS = {
+    "Gestión": Area(
+        "gestion",
+        "El día a día del estudio: los expedientes con su cliente, sus presupuestos y sus documentos, las horas de "
+        "cada persona y la agenda.",
+        ("La calculadora propone los honorarios; el precio del presupuesto lo decides tú.",
+         "No lee por su cuenta el correo ni los chats: se archiva en el expediente lo que tú eliges.")),
+    "Encargos": Area(
+        "encargos",
+        "El seguimiento de los trabajos encargados: qué toca hacer en cada uno, sus plazos y trámites y, en las "
+        "obras, el diario, las fotos y las visitas.",
+        ("No transcribe las notas de voz de las visitas: guarda el audio tal cual.",
+         "No manda nada al seguro, al colegio ni al ayuntamiento: prepara las listas y los documentos.")),
+    "Contabilidad": Area(
+        "contabilidad",
+        "Las cuentas del estudio contadas en llano: eliges qué ha pasado (un gasto, un cobro, un impuesto…) y "
+        "CerenGEST hace el asiento, lleva el IVA y prepara los modelos.",
+        ("No sustituye a la asesoría: lo marcado «a confirmar con la asesoría» sigue pendiente de su respuesta.",)),
+    "Configuración": Area(
+        "configuracion",
+        "Los datos del estudio, las tarifas del año, quién entra y a qué, y lo propio de este ordenador: carpetas, "
+        "copias, claves y sincronización.",
+        ("No guarda las claves en archivos: están en el almacén de credenciales de Windows de cada equipo.",
+         "No sube las bases de datos a Dropbox: por Dropbox solo viajan los diarios de cambios, cifrados.",
+         "No se descarga ni se actualiza solo: actualizar es instalar encima la versión nueva en cada equipo.")),
+}
+
+# Opción del menú (por el nombre de su ruta) → qué hace esa pantalla.
+PANTALLAS = {
+    # Gestión
+    "inicio": "Lo primero que se ve al abrir: los avisos (copias, tareas del año, facturas vencidas, documentos por "
+              "revisar…) y un resumen de lo pendiente. Cada aviso lleva a la pantalla donde se resuelve.",
+    "agenda_pantalla": "Las fechas de todo el estudio en un calendario: entregas, visitas, hitos de facturación, "
+                       "plazos, impuestos, cobros y pagos, vacaciones y festivos, más las reuniones y recordatorios "
+                       "que anotes. Cada usuario ve solo lo de sus módulos y sus expedientes.",
+    "agenda_hoja": "Un único archivo con la agenda de hoy y de la semana, lo atrasado, los plazos y los encargos en "
+                   "curso, para abrirlo en el móvil también sin conexión. Es una copia del momento en que se hace.",
+    "expedientes": "Cada encargo es un expediente: su ficha, su cliente, sus presupuestos, sus documentos y su "
+                   "seguimiento, por bloques. Quien tiene acceso limitado solo ve los expedientes que tiene asignados.",
+    "correos_pantalla": "Los mensajes recientes de Outlook, para archivar en la carpeta del expediente los que "
+                        "elijas, con sus adjuntos. No envía ni borra nada en Outlook.",
+    "whatsapp_pantalla": "Para archivar en el expediente un chat exportado desde el móvil, con sus fotos. WhatsApp "
+                         "no deja leer los chats a otro programa: hay que exportarlos.",
+    "presupuestos": "Todos los presupuestos y su estado. Se hacen dentro del expediente con la calculadora de "
+                    "honorarios; el presupuesto enviado conserva su cálculo y el documento que se mandó.",
+    "terceros": "Clientes, proveedores y demás personas y empresas; avisa si el NIF está mal escrito. Una misma ficha puede "
+                "ser cliente y proveedor.",
+    "horas_pantalla": "Las horas trabajadas: una línea por persona, día y expediente o actividad de gestión. De "
+                      "ellas salen la calibración y la planificación.",
+    "horas_jornada": "El registro de jornada de los empleados: se ficha con «Entrar» y «Salir». No se borra nada; "
+                     "las correcciones las hace un socio y dejan la versión anterior y el motivo.",
+    "horas_movil": "Recoge las horas que cada persona apunta en un archivo de texto desde el móvil. Se revisa cada "
+                   "línea y no se apunta nada hasta que lo confirmas.",
+    "calibracion_pantalla": "Compara, en los expedientes terminados, las horas presupuestadas con las apuntadas. "
+                            "Solo informa: las tareas de la calculadora se ajustan a mano.",
+    "planificacion_pantalla": "Reparte las horas pendientes de cada encargo en la capacidad de su responsable y "
+                              "dice cuándo acabaría cada uno. Es una previsión: no cambia ninguna fecha.",
+    "movil_guia": "Los pasos para hacer desde el móvil lo que se puede: dejar fotos, tickets, horas y visitas en "
+                  "las carpetas de Dropbox. CerenGEST los recoge en el PC y alguien los confirma.",
+    # Encargos
+    "encargos_pantalla": "Los expedientes en encargo con su próxima acción: paso pendiente, plazo más cercano, "
+                         "trámite por revisar y última visita. Arriba, los que tienen algo vencido.",
+    "encargos_plazos": "Los plazos pendientes y vencidos y los trámites abiertos de todos los encargos. También "
+                       "salen en la agenda.",
+    "encargos_obras": "Las obras con su diario: visitas, órdenes, incidencias, actas y certificaciones. Lo anotado "
+                      "en el diario no se modifica: se corrige con otra anotación.",
+    "encargos_rc": "Las obras que se declaran cada año al seguro de responsabilidad civil, con los datos que pide. "
+                   "CerenGEST las propone; revísalas antes de enviarlas tú.",
+    "fotos_pantalla": "Lleva las fotos de obra a la carpeta de su expediente, ordenadas por el día en que se "
+                      "hicieron.",
+    "encargos_visitas_movil": "Recoge las fotos y las notas de voz que se dejan desde el móvil y las guarda como "
+                              "una visita en el diario de la obra que elijas.",
+    # Contabilidad
+    "contabilidad": "El resumen de las cuentas y el sitio donde se apunta todo: eliges qué ha pasado, rellenas el "
+                    "formulario y CerenGEST desglosa el IVA y las retenciones y hace el asiento.",
+    "contabilidad_movimientos": "Lo que entra y sale de cada banco, de la caja y de cada socio, como un extracto. "
+                                "Desde aquí se deshace una operación mal apuntada.",
+    "contabilidad_iva": "El IVA cobrado y pagado, separado como lo piden el 303 y el 390, y los libros registro "
+                        "de facturas emitidas y recibidas.",
+    "contabilidad_bienes": "Ordenadores, programas, muebles y demás bienes que duran varios años, y su "
+                           "amortización de cada año. Se dan de alta solos al apuntar el gasto como inversión.",
+    "contabilidad_cierre": "Cerrar un año: pasa el resultado a los socios según su participación. Todos los años "
+                           "están en la misma base; un año cerrado se puede reabrir, dejando escrito por qué.",
+    "contabilidad_diario": "Los asientos en partida doble que generan las operaciones, para la asesoría. No se "
+                           "modifican ni se borran.",
+    "contabilidad_libros": "El mayor de cada cuenta y el balance de sumas y saldos, para la asesoría. Se pueden "
+                           "llevar a Excel.",
+    "contabilidad_facturas": "Las facturas emitidas ya apuntadas, lo cobrado de cada una y las proformas que "
+                             "faltan por facturar. Las facturas se emiten en la aplicación de la AEAT, no aquí.",
+    "contabilidad_cobros": "Lo que deben los clientes, por antigüedad. Las reclamaciones se preparan como un "
+                           "borrador de correo en Outlook: nunca se envían solas.",
+    "recibidos": "La bandeja de facturas y tickets de proveedores: se suben o se dejan en la carpeta de entrada, "
+                 "CerenGEST lee lo que puede (XML, QR, texto) y, al validar cada uno, se apunta su gasto.",
+    "internacional": "Compras a proveedores de otros países: van aparte del gasto corriente, con sus casillas "
+                     "en el 303 y el 390 y, las de la Unión Europea, en el modelo 349.",
+    "bancos_pantalla": "Importa los extractos que descargas del banco y propone qué es cada movimiento. Tú "
+                       "revisas y apuntas; lo apuntado así lo recuerda para la próxima vez.",
+    "contabilidad_remesas": "Prepara el archivo de recibos domiciliados (SEPA) de las facturas de clientes con "
+                            "mandato firmado, para subirlo tú a la banca electrónica.",
+    "contabilidad_pagos": "Los gastos pendientes de pagar, con su vencimiento. Prepara el archivo de "
+                          "transferencias (SEPA) para la banca electrónica; no paga nada.",
+    "contabilidad_prevision": "El saldo previsto de los bancos en las próximas semanas y meses, con lo que se "
+                              "espera cobrar y pagar y los impuestos que vienen. Solo informa.",
+    "contabilidad_presupuesto": "Los ingresos y gastos previstos del año frente a lo real a hoy y la proyección "
+                                "a final de año.",
+    "modelos_pantalla": "Los modelos de impuestos (303, 111, 349, 390, 190, 184, 347) preparados con la "
+                        "contabilidad: borrador, autorización y fichero para la sede de la AEAT. Lo presentas tú.",
+    # Configuración
+    "estudio": "El nombre, el NIF, la dirección y demás datos del estudio que aparecen en los documentos, las "
+               "categorías y tipos de encargo y las plantillas.",
+    "calculadora_config": "Los precios y parámetros de cada año, los tipos de encargo y el catálogo de tareas de "
+                          "la calculadora de honorarios. Los presupuestos ya enviados conservan su cálculo.",
+    "contabilidad_bolsas": "Las cuentas de la contabilidad: bancos y caja, socios y el resto. Los bancos y los "
+                           "socios son las «bolsas» entre las que se mueve el dinero.",
+    "personas_estudio": "Quién trabaja en el estudio y apunta horas, quién firma y los colaboradores externos, "
+                        "con sus vacaciones y ausencias.",
+    "costes_obras": "Lo que han costado de verdad vuestras obras (ofertas, adjudicaciones, liquidaciones). Cada "
+                    "una mejora la estimación del presupuesto de obra de los expedientes nuevos.",
+    "este_equipo": "La versión del programa y las carpetas de este ordenador (datos, Dropbox, plantillas, "
+                   "copias), el lector con Claude y la seguridad de la sesión. No se sincroniza: es de cada equipo.",
+    "copias_pantalla": "Las copias de seguridad cifradas: hacer una, probarla, restaurarla y exportar la "
+                       "entidad. También la clave de recuperación. Solo socios.",
+    "sincronizacion_pantalla": "Cómo comparte esta entidad sus cambios con los demás equipos por la carpeta de "
+                               "Dropbox, los avisos y la versión del programa de cada equipo. Solo socios.",
+    "tareas_anio_pantalla": "Lo que hay que repetir cada enero (series de la AEAT, precios, festivos, límites "
+                            "fiscales…), para marcarlo cuando está hecho. Solo socios.",
+    "usuarios_pantalla": "Quién entra y qué ve: cada usuario tiene sus módulos y, si su acceso es limitado, solo "
+                         "sus expedientes. También los equipos dados de alta. Solo socios.",
+    "actividad": "El historial de todos los cambios guardados, con quién y cuándo. No se puede borrar ni "
+                 "modificar. Solo socios.",
+    "personal_pantalla": "Los empleados y becarios, sus contratos y sus nóminas. Solo lo ven los socios y nunca "
+                         "llega al equipo de un colaborador.",
+    "personal_tablas": "Las tablas con las que se calculan las nóminas cada año: cotización, retención y "
+                       "convenios, cada dato con su fuente.",
+    "proteccion_datos": "Lo que pide la protección de datos: la cláusula informativa, los consentimientos, los "
+                        "plazos de conservación y los derechos de acceso y supresión de cada persona.",
+}
+
+
+def slug_de(area: str) -> str:
+    return AREAS[area].slug
+
+
+def ruta_de(area: str) -> str:
+    """Nombre de la ruta de la ayuda de un área («ayuda_gestion»)."""
+    return f"ayuda_{AREAS[area].slug}"
+
+
+def de_area(area: str, opciones: list) -> dict:
+    """Lo que enseña la página de ayuda de `area`. `opciones`: las del menú de esa área (etiqueta, ruta, …)."""
+    datos = AREAS[area]
+    pantallas = [{"etiqueta": o[0], "ruta": o[1], "texto": PANTALLAS[o[1]]}
+                 for o in opciones if o[1] and not o[1].startswith("ayuda_")]
+    return {"area": area, "para_que": datos.para_que, "pantallas": pantallas, "no_hace": NO_HACE,
+            "no_hace_aqui": datos.no_hace}

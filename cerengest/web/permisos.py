@@ -19,7 +19,9 @@ from .. import usuarios as us
 # «buscar» (P4) es de todos los módulos: cada resultado se filtra por su módulo y por los expedientes visibles.
 LIBRES = ("static", "entrar", "entrar_nuevo", "salir", "quien", "inicio", "api_aeat_", "mi_contrasena", "buscar",
           # P20: la guía «Desde el móvil» solo tiene pasos (ningún dato); cada apartado sale si se tiene su módulo
-          "movil_guia")
+          "movil_guia",
+          # P16: la ayuda de cada área son textos, sin ningún dato
+          "ayuda_")
 
 # Administrar usuarios, copias, exportaciones y claves: solo socios.
 SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "actividad", "expediente_acceso",

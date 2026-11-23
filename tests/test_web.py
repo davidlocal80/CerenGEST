@@ -56,7 +56,7 @@ def test_todas_las_pantallas(cliente):
                 "/contabilidad/iva?libro=recibidas", "/contabilidad/modelos", "/contabilidad/modelos/303/2026/2T",
                 "/contabilidad/modelos/111/2026/2T", "/contabilidad/modelos/349/2026/2T", "/contabilidad/modelos/390/2026/0A", "/contabilidad/modelos/190/2026/0A", "/contabilidad/modelos/184/2026/0A", "/contabilidad/modelos/347/2026/0A", "/contabilidad/bolsas", "/configuracion/plan-de-cuentas",
                 "/usuarios", "/usuarios/david", "/actividad", "/actividad?usuario=david&tabla=terceros", "/mi-contrasena",
-                "/sincronizacion", "/tareas-del-anio", "/usuarios/equipos", "/copias", "/agenda", "/agenda/hoja", "/agenda?vista=semana",
+                "/sincronizacion", "/tareas-del-anio", "/ayuda/gestion", "/ayuda/configuracion", "/usuarios/equipos", "/copias", "/agenda", "/agenda/hoja", "/agenda?vista=semana",
                 "/agenda?vista=lista", "/agenda?vista=dia", "/agenda?vista=semanas2", "/agenda?vista=semanas4",
                 "/agenda?vista=trimestre", "/agenda?vista=anio", "/agenda?vista=trimestre&fecha=2026-12-31", "/agenda?vista=mes&fecha=2026-02-10",
                 "/agenda?vista=lista&desde=2026-01-01&hasta=2026-12-31", "/agenda/anotacion/nueva",

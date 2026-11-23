@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Ayuda de {{ ayuda.area }}{% endblock %}
+{% block contenido %}
+<h1>Ayuda · {{ ayuda.area }}</h1>
+<p class="sub">{{ ayuda.para_que }}</p>
+<p>{% for a, ruta in otras %}{% if a == ayuda.area %}<strong>{{ a }}</strong>{% else %}<a href="{{ url_for(ruta) }}">{{ a }}</a>{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</p>
+
+<h2>Qué hace cada pantalla</h2>
+<div class="tabla"><table>
+  <tr><th>Pantalla</th><th>Para qué sirve</th></tr>
+  {% for p in ayuda.pantallas %}
+  <tr><td><strong>{{ p.etiqueta }}</strong></td><td>{{ p.texto }}</td></tr>
+  {% endfor %}
+</table></div>
+<p class="sub">En el menú solo ves las pantallas de los módulos que te ha dado un socio.</p>
+
+<h2>Lo que CerenGEST no hace</h2>
+<div class="panel">
+  <ul style="margin:0">
+    {% for texto in ayuda.no_hace_aqui %}<li>{{ texto }}</li>{% endfor %}
+    {% for texto in ayuda.no_hace %}<li>{{ texto }}</li>{% endfor %}
+  </ul>
+</div>
+
+<h2>Si algo falla</h2>
+<div class="panel">
+  <p style="margin:0">Un error tuyo (un dato que falta, una fecha de un año cerrado) se explica en la propia pantalla y
+    conserva lo escrito. Si sale «Algo ha fallado», apunta la hora que enseña: el detalle técnico, sin datos del
+    estudio, queda en el registro de errores de este equipo y sirve a quien lleve el programa. Para cerrar el
+    programa, «Cerrar CerenGEST»: cerrar el navegador no lo cierra.</p>
+</div>
+{% endblock %}

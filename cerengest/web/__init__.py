@@ -139,6 +139,7 @@ AREAS = [
         ("Calibración", "calibracion_pantalla", ("calibracion",), ""),
         ("Planificación", "planificacion_pantalla", ("planificacion",), ""),
         ("Desde el móvil", "movil_guia", ("movil_guia",), ""),
+        ("Ayuda", "ayuda_gestion", ("ayuda_gestion",), ""),
     ]),
     # P9 (David): el seguimiento es de todos los encargos, no solo de las obras: bloque propio.
     ("Encargos", [
@@ -148,6 +149,7 @@ AREAS = [
         ("Obras para el seguro de RC", "encargos_rc", ("encargos_rc",), ""),
         ("Fotos de obra", "fotos_pantalla", ("fotos",), ""),
         ("Visitas desde el móvil", "encargos_visitas_movil", ("encargos_visitas_movil",), ""),
+        ("Ayuda", "ayuda_encargos", ("ayuda_encargos",), ""),
     ]),
     ("Contabilidad", [
         ("Resumen y operaciones", "contabilidad", ("contabilidad",), ""),
@@ -167,6 +169,7 @@ AREAS = [
         ("Previsión de tesorería", "contabilidad_prevision", ("contabilidad_prevision",), ""),
         ("Presupuesto anual", "contabilidad_presupuesto", ("contabilidad_presupuesto",), ""),
         ("Modelos de impuestos", "modelos_pantalla", ("modelo",), ""),
+        ("Ayuda", "ayuda_contabilidad", ("ayuda_contabilidad",), ""),
     ]),
     ("Configuración", [
         ("Datos del estudio", "estudio", ("estudio", "categorias", "procedencias"), ""),
@@ -184,6 +187,7 @@ AREAS = [
         ("Personal", "personal_pantalla", ("personal",), ""),
         ("Tablas de nóminas", "personal_tablas", ("personal_tablas",), ""),
         ("Protección de datos", "proteccion_datos", ("proteccion_datos",), ""),
+        ("Ayuda", "ayuda_configuracion", ("ayuda_configuracion",), ""),
     ]),
 ]
 
@@ -218,7 +222,8 @@ def menu_para(niveles: dict[str, int]) -> list:
     for area, opciones in AREAS:
         visibles = [o for o in opciones
                     if o[1] is None or libre(o[1]) or niveles.get(modulo_de(o[1]) or "", 0) >= 1]
-        if any(o[1] for o in visibles):
+        # La ayuda de un área (P16) no cuenta: sin ninguna otra pantalla suya, el área no sale.
+        if any(o[1] and not o[1].startswith("ayuda_") for o in visibles):
             menu.append((area, visibles))
     return menu
 
@@ -1183,6 +1188,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import tareas_web
 
     tareas_web.registrar(app, con, ejecutar, volver)
+    from . import ayuda_web
+
+    ayuda_web.registrar(app, AREAS)
     from . import recibidos_web
 
     recibidos_web.registrar(app, con, ejecutar, volver, carpeta_recibidos)
