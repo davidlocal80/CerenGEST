@@ -51,8 +51,13 @@ def sobre(cuerpo: bytes) -> bytes:
     return etree.tostring(raiz, xml_declaration=True, encoding="UTF-8", pretty_print=True)
 
 
-def registros_de_prueba(nif: str, nombre: str, ahora: datetime) -> list:
-    """Dos altas y la anulación de la segunda, encadenadas, con la serie de pruebas y un número por segundo."""
+def registros_de_prueba(nif: str, nombre: str, ahora: datetime, cliente: tuple[str, str] | None = None) -> list:
+    """Dos altas y la anulación de la segunda, encadenadas, con la serie de pruebas y un número por segundo.
+
+    El entorno de pruebas comprueba el NIF del cliente contra el censo (error 1239 con uno inventado, primer envío
+    del 23/11/2026): `cliente` (NIF, nombre) permite poner uno que exista sin que sea un cliente de verdad, por
+    ejemplo el de la propia persona que hace la prueba.
+    """
     numero = ahora.strftime("%Y%m%d%H%M%S")          # no se repite entre pruebas (la AEAT rechaza duplicados)
     sistema = ejemplo.SISTEMA.__class__(**{**ejemplo.SISTEMA.__dict__, "productor_nombre": nombre,
                                            "productor_nif": nif})
@@ -60,7 +65,10 @@ def registros_de_prueba(nif: str, nombre: str, ahora: datetime) -> list:
 
     def factura(sufijo: str, base_cent: int) -> Factura:
         f = ejemplo.factura(numero + sufijo, ahora.date(), base_cent=base_cent, serie=SERIE_PRUEBAS)
-        return Factura(**{**f.__dict__, "emisor_nif": nif, "emisor_nombre": nombre})
+        cambios = {"emisor_nif": nif, "emisor_nombre": nombre}
+        if cliente:
+            cambios.update(destinatario_nif=cliente[0], destinatario_nombre=cliente[1])
+        return Factura(**{**f.__dict__, **cambios})
 
     c.alta(factura("1", 100000), ahora)
     segunda = factura("2", 50000)
@@ -97,15 +105,19 @@ Write-Host 'Respuesta guardada en respuesta.xml'
 
 
 def preparar(nif: str, nombre: str, carpeta: Path = CARPETA, ahora: datetime | None = None,
-             direccion: str = DIRECCION_PRUEBAS) -> Path:
+             direccion: str = DIRECCION_PRUEBAS, cliente: tuple[str, str] | None = None) -> Path:
     """Escribe `envio.xml` y `enviar.ps1` en la carpeta de pruebas. No envía nada."""
     if not es_de_pruebas(direccion):
         raise ValueError("El prototipo solo prepara envíos al entorno de pruebas de la AEAT.")
     nif = nif.strip().upper()
     if len(nif) != 9 or not nombre.strip():
         raise ValueError("Hace falta el NIF (9 caracteres) y el nombre del titular del certificado.")
+    if cliente:
+        cliente = (cliente[0].strip().upper(), cliente[1].strip())
+        if len(cliente[0]) != 9 or not cliente[1]:
+            raise ValueError("El cliente necesita NIF (9 caracteres) y nombre.")
     ahora = ahora or datetime.now().astimezone()
-    xml = mensaje(nombre.strip(), nif, registros_de_prueba(nif, nombre.strip(), ahora))
+    xml = mensaje(nombre.strip(), nif, registros_de_prueba(nif, nombre.strip(), ahora, cliente))
     carpeta.mkdir(parents=True, exist_ok=True)
     (carpeta / "envio.xml").write_bytes(sobre(xml))
     (carpeta / "enviar.ps1").write_text(ORDEN_POWERSHELL.format(direccion=direccion), encoding="utf-8-sig")
@@ -153,10 +165,14 @@ def main(argv: list[str] | None = None) -> int:
     pr = sub.add_parser("preparar", help="escribe envio.xml y enviar.ps1")
     pr.add_argument("--nif", required=True, help="NIF del titular del certificado con que se va a enviar")
     pr.add_argument("--nombre", required=True, help="su nombre o razón social, como en el certificado")
+    pr.add_argument("--nif-cliente", help="NIF del cliente de la factura de prueba (tiene que estar en el censo)")
+    pr.add_argument("--nombre-cliente", help="nombre del cliente de la factura de prueba")
     sub.add_parser("leer", help="resume respuesta.xml")
     a = p.parse_args(argv)
     if a.orden == "preparar":
-        carpeta = preparar(a.nif, a.nombre)
+        if bool(a.nif_cliente) != bool(a.nombre_cliente):
+            p.error("--nif-cliente y --nombre-cliente van juntos")
+        carpeta = preparar(a.nif, a.nombre, cliente=(a.nif_cliente, a.nombre_cliente) if a.nif_cliente else None)
         print(f"Preparado en {carpeta}. Ahora, en tu terminal:\n"
               f"  powershell -ExecutionPolicy Bypass -File \"{carpeta / 'enviar.ps1'}\" -Huella <huella del certificado>")
         return 0

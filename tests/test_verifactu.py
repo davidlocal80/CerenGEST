@@ -257,6 +257,19 @@ def test_preparar_el_envio_solo_escribe_archivos_y_solo_a_pruebas(tmp_path):
         envio.preparar("123", "X", tmp_path / "w")
 
 
+def test_preparar_con_un_cliente_que_este_en_el_censo(tmp_path):
+    """El entorno de pruebas rechaza un cliente con NIF inventado (error 1239): se puede poner otro."""
+    from cerengest.verifactu import envio
+
+    carpeta = envio.preparar("89890001K", "Titular", tmp_path, ahora=MOMENTO, cliente=(" 89890003t ", "Persona X"))
+    cuerpo = etree.fromstring((carpeta / "envio.xml").read_bytes())
+    ns = {"sf": rg.NS_SF}
+    assert {d.text for d in cuerpo.iterfind(".//sf:IDDestinatario/sf:NIF", ns)} == {"89890003T"}
+    assert {d.text for d in cuerpo.iterfind(".//sf:IDDestinatario/sf:NombreRazon", ns)} == {"Persona X"}
+    with pytest.raises(ValueError, match="cliente"):
+        envio.preparar("89890001K", "Titular", tmp_path, cliente=("123", "Persona X"))
+
+
 RESPUESTA = """<?xml version="1.0" encoding="UTF-8"?>
 <env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Header/><env:Body>
 <tikR:RespuestaRegFactuSistemaFacturacion xmlns:tikR="{r}" xmlns:tik="{sf}">
