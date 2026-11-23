@@ -51,6 +51,12 @@ AREAS = {
         "Las cuentas del estudio contadas en llano: eliges qué ha pasado (un gasto, un cobro, un impuesto…) y "
         "CerenGEST hace el asiento, lleva el IVA y prepara los modelos.",
         ("No sustituye a la asesoría: lo marcado «a confirmar con la asesoría» sigue pendiente de su respuesta.",)),
+    "Paneles": Area(
+        "paneles",
+        "Cómo va el estudio de un vistazo: el dinero, el trabajo y la rentabilidad, con las cifras de las demás "
+        "pantallas reunidas. Cada bloque exige, además, tener acceso al módulo del que salen sus datos.",
+        ("No cambia nada: los paneles solo leen. Cada cifra se corrige en la pantalla de la que sale.",
+         "No se configuran por usuario: todos ven los mismos bloques, cada uno los de sus módulos.")),
     "Configuración": Area(
         "configuracion",
         "Los datos del estudio, las tarifas del año, quién entra y a qué, y lo propio de este ordenador: carpetas, "
@@ -140,6 +146,9 @@ PANTALLAS = {
                                 "a final de año.",
     "modelos_pantalla": "Los modelos de impuestos (303, 111, 349, 390, 190, 184, 347) preparados con la "
                         "contabilidad: borrador, autorización y fichero para la sede de la AEAT. Lo presentas tú.",
+    # Paneles
+    "panel_estudio": "Tesorería, cobros pendientes, carga de trabajo, IVA, resultado del año, socios, presupuestos "
+                     "y obras, cada bloque con su gráfico y su tabla. Cada uno lleva a la pantalla de la que sale.",
     # Configuración
     "estudio": "El nombre, el NIF, la dirección y demás datos del estudio que aparecen en los documentos, las "
                "categorías y tipos de encargo y las plantillas.",

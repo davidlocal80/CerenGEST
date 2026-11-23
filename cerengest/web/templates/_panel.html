@@ -1,0 +1,142 @@
+{# Bloques del panel del estudio (P12). Los usan la pantalla, el modo pantalla y el informe en archivo: con
+   `enlaces` cada bloque lleva a su pantalla de detalle; sin ellos (el archivo) no hay ningún enlace. #}
+{% from "_graficos.html" import barras, columnas, linea %}
+
+{% macro abrir(enlaces, ruta, texto) %}{% if enlaces %}<a class="sub-ev" href="{{ url_for(ruta) }}">{{ texto }}</a>{% endif %}{% endmacro %}
+
+{% macro tesoreria(t, enlaces) %}
+<section class="panel bloque">
+  <h2>Tesorería {{ abrir(enlaces, 'contabilidad_prevision', 'Abrir la previsión') }}</h2>
+  <div class="rejilla">
+    <div class="cifra"><div class="et">Bancos hoy</div><div class="val">{{ t.saldo | euros }}</div></div>
+    <div class="cifra"><div class="et">Saldo mínimo previsto</div><div class="val {{ 'negativo' if t.bajo_colchon }}">{{ t.minimo | euros }}</div>
+      <div class="et">hacia el {{ t.fecha_minimo | fecha }}{{ ' · bajo el colchón' if t.bajo_colchon }}</div></div>
+  </div>
+  {{ linea(t.grafico, 'Saldo previsto de los bancos en las próximas doce semanas') }}
+  <div class="tabla"><table>
+    <tr><th>Mes</th><th class="num">Entra</th><th class="num">Sale</th><th class="num">Saldo previsto</th></tr>
+    {% for m in t.meses %}<tr><td>{{ m.etiqueta }}</td><td class="num">{{ m.entradas | euros }}</td><td class="num">{{ m.salidas | euros }}</td>
+      <td class="num {{ 'negativo' if m.saldo < t.colchon }}"><strong>{{ m.saldo | euros }}</strong></td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endmacro %}
+
+{% macro cobros(c, enlaces) %}
+<section class="panel bloque">
+  <h2>Pendiente de cobro {{ abrir(enlaces, 'contabilidad_cobros', 'Abrir los cobros pendientes') }}</h2>
+  <div class="rejilla">
+    <div class="cifra"><div class="et">Total pendiente</div><div class="val">{{ c.total | euros }}</div>
+      <div class="et">{{ c.clientes }} cliente{{ 's' if c.clientes != 1 }}</div></div>
+    <div class="cifra"><div class="et">De ello, vencido</div><div class="val {{ 'negativo' if c.vencido }}">{{ c.vencido | euros }}</div></div>
+  </div>
+  {{ barras(c.grafico, 'Pendiente de cobro por antigüedad') }}
+  <div class="tabla"><table>
+    <tr><th>Antigüedad</th><th class="num">Importe</th></tr>
+    {% for t in c.tramos %}<tr><td>{{ t.etiqueta }}</td><td class="num">{{ t.importe | euros }}</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endmacro %}
+
+{% macro carga(c, enlaces) %}
+<section class="panel bloque">
+  <h2>Carga de trabajo, ocho semanas {{ abrir(enlaces, 'planificacion_pantalla', 'Abrir la planificación') }}</h2>
+  {% if c.personas %}
+  {{ columnas(c.grafico, 'Carga de cada persona en las próximas ocho semanas, en tanto por ciento de su capacidad') }}
+  <div class="tabla"><table class="compacta">
+    <tr><th>Semana del</th>{% for s in c.semanas %}<th class="num">{{ s }}</th>{% endfor %}</tr>
+    {% for p in c.personas %}<tr><td>{{ p.nombre }}</td>
+      {% for x in p.carga %}<td class="num {{ 'negativo' if x is not none and x > 100 }}">{{ '—' if x is none else x ~ ' %' }}</td>{% endfor %}</tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="sub">No hay personas activas en el estudio.</p>{% endif %}
+  {% if c.retrasos %}<p class="aviso importante">No llegan a su fecha de entrega:
+    {% for e in c.retrasos %}{% if enlaces %}<a href="{{ url_for('expediente', id_expediente=e.id, bloque='planificacion') }}">{{ e.codigo }}</a>{% else %}{{ e.codigo }}{% endif %}{% if e.etiqueta %} ({{ e.etiqueta }}){% endif %}{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+  {% if c.sin_responsable %}<p class="sub">{{ c.sin_responsable }} encargo{{ 's' if c.sin_responsable != 1 }} sin responsable: no cuenta{{ 'n' if c.sin_responsable != 1 }} en la carga.</p>{% endif %}
+</section>
+{% endmacro %}
+
+{% macro iva(lista, enlaces) %}
+<section class="panel bloque">
+  <h2>IVA del trimestre {{ abrir(enlaces, 'contabilidad', 'Abrir el resumen') }}</h2>
+  <div class="tabla"><table>
+    <tr><th>Trimestre</th><th class="num">Cobrado a clientes</th><th class="num">Pagado a proveedores</th><th class="num">Resultado</th><th></th></tr>
+    {% for t in lista %}<tr><td>{{ t.trimestre }}</td><td class="num">{{ t.repercutido | euros }}</td><td class="num">{{ t.soportado | euros }}</td>
+      <td class="num"><strong>{{ t.resultado | euros }}</strong></td>
+      <td>{% if t.pagado %}<span class="etiqueta terminado">pagado</span>{% elif t.resultado > 0 %}a pagar{% elif t.resultado < 0 %}a compensar{% endif %}</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endmacro %}
+
+{% macro resultado(r, enlaces) %}
+<section class="panel bloque">
+  <h2>Resultado de {{ r.anio }} {{ abrir(enlaces, 'contabilidad', 'Abrir el resumen') }}</h2>
+  <div class="rejilla">
+    <div class="cifra"><div class="et">Resultado hasta hoy</div><div class="val {{ 'negativo' if r.resultado < 0 }}">{{ r.resultado | euros }}</div>
+      <div class="et">ingresos {{ r.ingresos | euros }} · gastos {{ r.gastos | euros }}</div></div>
+    <div class="cifra"><div class="et">{{ r.anio - 1 }}, en los mismos meses</div><div class="val">{{ r.anterior_a_hoy | euros }}</div>
+      <div class="et">{{ 'mejor' if r.diferencia >= 0 else 'peor' }} en {{ (r.diferencia | abs) | euros }} · año entero: {{ r.anterior_anio | euros }}</div></div>
+  </div>
+  {{ columnas(r.grafico, 'Resultado de cada mes frente al del año anterior') }}
+  <div class="tabla"><table class="compacta">
+    <tr><th>Mes</th><th class="num">Ingresos</th><th class="num">Gastos</th><th class="num">Resultado</th><th class="num">{{ r.anio - 1 }}</th></tr>
+    {% for m in r.meses %}<tr><td>{{ m.etiqueta }}</td><td class="num">{{ m.ingresos | euros }}</td><td class="num">{{ m.gastos | euros }}</td>
+      <td class="num {{ 'negativo' if m.resultado < 0 }}">{{ m.resultado | euros }}</td><td class="num">{{ m.anterior | euros }}</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endmacro %}
+
+{% macro socios(lista, enlaces) %}
+<section class="panel bloque">
+  <h2>Socios {{ abrir(enlaces, 'contabilidad_prevision', 'Abrir la previsión') }}</h2>
+  <div class="tabla"><table>
+    <tr><th>Socio</th><th class="num">Beneficio del año</th><th class="num">Cobrado a cuenta</th><th class="num">Cuenta corriente</th></tr>
+    {% for s in lista %}<tr><td>{{ s.socio }}</td><td class="num">{{ s.beneficio | euros }}</td><td class="num">{{ s.cobrado | euros }}</td>
+      <td class="num">{{ s.corriente | euros }} <span class="sub-ev">{{ s.frase }}</span></td></tr>
+    {% else %}<tr><td colspan="4" class="sub">Sin socios.</td></tr>{% endfor %}
+  </table></div>
+  <p class="sub">El beneficio es la parte de cada socio en el rendimiento de lo que va de año.</p>
+</section>
+{% endmacro %}
+
+{% macro presupuestos(p, enlaces) %}
+<section class="panel bloque">
+  <h2>Presupuestos {{ abrir(enlaces, 'presupuestos', 'Abrir los presupuestos') }}</h2>
+  <div class="rejilla">
+    <div class="cifra"><div class="et">Enviados, esperando respuesta</div><div class="val">{{ p.enviados }}</div>
+      <div class="et">{% if p.base_enviados is not none %}{{ p.base_enviados | euros }} sin IVA · {% endif %}{{ p.sin_respuesta }} hace más de 15 días</div></div>
+    <div class="cifra"><div class="et">En borrador</div><div class="val">{{ p.borradores }}</div></div>
+    <div class="cifra"><div class="et">Aceptación en {{ p.aceptacion.anio }}</div>
+      <div class="val">{{ (p.aceptacion.pct | numero) ~ ' %' if p.aceptacion.pct is not none else '—' }}</div>
+      <div class="et">{{ p.aceptacion.aceptados }} de {{ p.aceptacion.decididos }} decididos</div></div>
+  </div>
+</section>
+{% endmacro %}
+
+{% macro obras(o, enlaces, o_hoy) %}
+<section class="panel bloque">
+  <h2>Obras en marcha {{ abrir(enlaces, 'encargos_obras', 'Abrir el diario de obra') }}</h2>
+  {% if o.obras %}<div class="tabla"><table>
+    <tr><th>Expediente</th><th>Obra</th><th>Contratista</th><th>Última anotación</th></tr>
+    {% for x in o.obras %}<tr><td>{% if enlaces %}<a href="{{ url_for('encargos_diario', id_expediente=x.id) }}">{{ x.codigo }}</a>{% else %}{{ x.codigo }}{% endif %}</td>
+      <td>{{ x.titulo }}</td><td>{{ x.contratista or '' }}</td><td>{{ x.ultima | fecha }}</td></tr>{% endfor %}
+  </table></div>{% else %}<p class="sub">Ninguna obra en marcha.</p>{% endif %}
+  <h3>Plazos de los próximos 30 días {{ abrir(enlaces, 'encargos_plazos', 'Abrir plazos y trámites') }}</h3>
+  {% if o.plazos %}<div class="tabla"><table>
+    <tr><th>Fecha</th><th>Expediente</th><th>Plazo</th></tr>
+    {% for x in o.plazos %}<tr><td class="{{ 'negativo' if x.fecha < o_hoy }}">{{ x.fecha | fecha }}{{ ' (vencido)' if x.fecha < o_hoy }}</td>
+      <td>{{ x.codigo }}</td><td>{{ x.descripcion }}</td></tr>{% endfor %}
+  </table></div>{% else %}<p class="sub">Ningún plazo pendiente en ese tiempo.</p>{% endif %}
+</section>
+{% endmacro %}
+
+{% macro bloques(p, enlaces=true) %}
+<div class="panel-bloques">
+  {% if p.tesoreria %}{{ tesoreria(p.tesoreria, enlaces) }}{% endif %}
+  {% if p.cobros %}{{ cobros(p.cobros, enlaces) }}{% endif %}
+  {% if p.carga %}{{ carga(p.carga, enlaces) }}{% endif %}
+  {% if p.iva %}{{ iva(p.iva, enlaces) }}{% endif %}
+  {% if p.resultado %}{{ resultado(p.resultado, enlaces) }}{% endif %}
+  {% if p.socios is not none %}{{ socios(p.socios, enlaces) }}{% endif %}
+  {% if p.presupuestos %}{{ presupuestos(p.presupuestos, enlaces) }}{% endif %}
+  {% if p.obras %}{{ obras(p.obras, enlaces, p.hoy.isoformat()) }}{% endif %}
+</div>
+{% endmacro %}

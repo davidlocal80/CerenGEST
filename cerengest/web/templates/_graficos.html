@@ -1,0 +1,33 @@
+{# Gráficos sin librerías (P12): SVG escrito aquí con la geometría de `cerengest/graficos.py`. Los colores, en panel.css. #}
+{% macro barras(g, descripcion) %}
+<svg class="grafico" viewBox="0 0 {{ g.ancho }} {{ g.alto }}" role="img" aria-label="{{ descripcion }}">
+  {% for f in g.filas %}
+  <text class="g-texto" x="0" y="{{ f.y + g.alto_fila - 6 }}">{{ f.etiqueta }}</text>
+  <rect class="g-barra {{ f.clase }}" x="{{ g.x0 }}" y="{{ f.y }}" width="{{ f.largo }}" height="{{ g.alto_fila }}" rx="3"></rect>
+  <text class="g-valor" x="{{ g.x0 + f.largo + 6 }}" y="{{ f.y + g.alto_fila - 6 }}">{{ f.texto }}</text>
+  {% endfor %}
+</svg>
+{% endmacro %}
+
+{% macro columnas(g, descripcion) %}
+<svg class="grafico" viewBox="0 0 {{ g.ancho }} {{ g.alto }}" role="img" aria-label="{{ descripcion }}">
+  {% for b in g.barras %}<rect class="g-barra {{ b.clase }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.ancho }}" height="{{ b.alto }}"><title>{{ b.titulo }}</title></rect>
+  {% endfor %}
+  <line class="g-eje" x1="0" x2="{{ g.ancho }}" y1="{{ g.y_cero }}" y2="{{ g.y_cero }}"></line>
+  {% for e in g.etiquetas %}<text class="g-texto" text-anchor="middle" x="{{ e.x }}" y="{{ g.y_etiquetas }}">{{ e.texto }}</text>
+  {% endfor %}
+</svg>
+{% if g.series | length > 1 %}<p class="g-leyenda">{% for s in g.series %}<span><i class="g-muestra {{ s.clase }}"></i>{{ s.nombre }}</span>{% endfor %}</p>{% endif %}
+{% endmacro %}
+
+{% macro linea(g, descripcion) %}
+<svg class="grafico" viewBox="0 0 {{ g.ancho }} {{ g.alto }}" role="img" aria-label="{{ descripcion }}">
+  <line class="g-eje" x1="0" x2="{{ g.ancho }}" y1="{{ g.y_cero }}" y2="{{ g.y_cero }}"></line>
+  {% if g.y_referencia is not none %}<line class="g-referencia" x1="0" x2="{{ g.ancho }}" y1="{{ g.y_referencia }}" y2="{{ g.y_referencia }}"><title>{{ g.texto_referencia }}</title></line>
+  <text class="g-texto g-de-referencia" text-anchor="end" x="{{ g.ancho }}" y="{{ g.y_referencia - 3 }}">{{ g.texto_referencia }}</text>{% endif %}
+  <polyline class="g-linea" points="{{ g.trazo }}"></polyline>
+  {% for m in g.marcas %}<circle class="g-punto" cx="{{ m.x }}" cy="{{ m.y }}" r="3"><title>{{ m.titulo }}</title></circle>
+  {% if m.etiqueta %}<text class="g-texto" text-anchor="middle" x="{{ m.x }}" y="{{ g.y_etiquetas }}">{{ m.etiqueta }}</text>{% endif %}
+  {% endfor %}
+</svg>
+{% endmacro %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_panel.html" import bloques %}
+{% block titulo %}Panel del estudio{% endblock %}
+{% block cabecera %}<link rel="stylesheet" href="{{ url_for('static', filename='panel.css') }}">{% endblock %}
+{% block contenido %}
+<h1>Panel del estudio</h1>
+<p class="sub">{{ info.nombre }} · a {{ p.hoy.isoformat() | fecha }}. Solo informa: cada bloque lleva a la pantalla de la que
+  salen sus cifras. Ves los bloques de los módulos a los que tienes acceso.</p>
+{{ bloques(p) }}
+{% endblock %}

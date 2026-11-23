@@ -61,6 +61,8 @@ MODULO_DE_PREFIJO = {
     "vivienda": "contabilidad",
     # impuestos
     "modelo": "impuestos",
+    # paneles e informes (P12): da la pantalla; cada bloque exige además el módulo de sus datos (`panel.datos`)
+    "panel": "paneles",
     # configuración
     "contabilidad_bolsas": "configuracion",
     # personal y protección de datos (P13)

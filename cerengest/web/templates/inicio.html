@@ -8,7 +8,8 @@
 </div>
 {% endif %}
 <h1>{{ info.nombre }}</h1>
-<p class="sub">Entidad «{{ info.id }}» · {{ info.tipo | opcion }}{% if info.id == 'demo' %} · datos inventados para probar{% endif %}</p>
+<p class="sub">Entidad «{{ info.id }}» · {{ info.tipo | opcion }}{% if info.id == 'demo' %} · datos inventados para probar{% endif %}
+  {% if puede('paneles', 1) %} · <a href="{{ url_for('panel_estudio') }}">Panel del estudio</a>{% endif %}</p>
 
 <div class="rejilla">
   {% if 'clientes' in resumen %}<div class="cifra"><div class="et">Clientes</div><div class="val">{{ resumen.clientes }}</div></div>{% endif %}
