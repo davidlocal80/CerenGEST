@@ -22,7 +22,9 @@ CLAUSULA = (
     "proveedores que nos prestan servicios (asesoría, almacenamiento). Derechos: acceso, rectificación, supresión, "
     "oposición, limitación y portabilidad, escribiendo a {email}; y reclamación ante la Agencia Española de "
     "Protección de Datos (www.aepd.es).")
-PLAZOS = {"contabilidad": (6, "Contabilidad y facturas"), "obra": (10, "Documentación de obra (desde el final)"),
+# Obra: los diez años de la responsabilidad decenal más los dos de plazo para reclamar (Ley de Ordenación de la
+# Edificación, arts. 17 y 18). Quien ya había guardado su plazo en pantalla lo conserva.
+PLAZOS = {"contabilidad": (6, "Contabilidad y facturas"), "obra": (12, "Documentación de obra (desde el final)"),
           "presupuestos": (2, "Presupuestos no aceptados"), "personal": (4, "Personal y registro de jornada")}
 CLASES_CONSENTIMIENTO = {"informacion": "Información de protección de datos entregada",
                          "hoja_encargo": "Hoja de encargo firmada", "comunicaciones": "Comunicaciones comerciales",

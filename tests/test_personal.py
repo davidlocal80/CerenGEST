@@ -210,9 +210,9 @@ def test_migracion_m51_pasa_los_fichajes_a_la_persona(tmp_path, monkeypatch):
 
 def test_plazos_y_lo_pasado_de_plazo(base):
     con, b = base
-    assert rgpd.plazos(con) == {"contabilidad": 6, "obra": 10, "presupuestos": 2, "personal": 4}
-    rgpd.guardar_plazos(con, {"obra": "12", "personal": ""})
-    assert rgpd.plazos(con)["obra"] == 12
+    assert rgpd.plazos(con) == {"contabilidad": 6, "obra": 12, "presupuestos": 2, "personal": 4}   # obra: 10 + 2
+    rgpd.guardar_plazos(con, {"obra": "15", "personal": ""})
+    assert rgpd.plazos(con)["obra"] == 15
     with pytest.raises(DatoInvalido, match="años"):
         rgpd.guardar_plazos(con, {"obra": "cien"})
     registrar_asiento(con, "2018-05-01", "Viejo", [Linea("5721", debe_cent=100), Linea("100", haber_cent=100)])
