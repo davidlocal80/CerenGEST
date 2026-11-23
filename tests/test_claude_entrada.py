@@ -8,6 +8,7 @@ import pytest
 from sqlcipher3 import dbapi2 as sqlcipher
 
 from cerengest import claude_entrada as ce
+from cerengest import claude_bandeja as cb
 from cerengest import usuarios as us
 from cerengest.bd import ahora, nuevo_id, transaccion
 from cerengest.terceros import DatoInvalido
@@ -92,7 +93,7 @@ def estudio(tmp_path, copia_demo):
     # La demo trae dos propuestas de ejemplo (tienen su prueba): aquí se parte de una bandeja vacía.
     with transaccion(con):
         con.execute("UPDATE claude_propuestas SET estado = 'descartada', resuelto_por = 'david', resuelto = ?"
-                    " WHERE equipo = ?", (ahora(), ce.EQUIPO_DEMO))
+                    " WHERE equipo = ?", (ahora(), cb.EQUIPO_DEMO))
     yield app, con
     con.close()
 
@@ -345,7 +346,7 @@ def _propuestas(con, estado=None):
     sql = ("SELECT * FROM claude_propuestas WHERE equipo <> ?" + (" AND estado = ?" if estado else "")
            + " ORDER BY id")                          # sin las de ejemplo de la demo
     return [dict(f) | {"datos": json.loads(f["datos"])}
-            for f in con.execute(sql, (ce.EQUIPO_DEMO, estado) if estado else (ce.EQUIPO_DEMO,))]
+            for f in con.execute(sql, (cb.EQUIPO_DEMO, estado) if estado else (cb.EQUIPO_DEMO,))]
 
 
 VISITA = {"expediente": "E26_001", "texto": "Se ha hormigonado el forjado de planta primera.", "fecha": "2026-11-20",

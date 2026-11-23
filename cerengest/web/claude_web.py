@@ -17,6 +17,7 @@ from flask import abort, flash, g, jsonify, redirect, render_template, request, 
 
 from .. import aeat_extension as aeat
 from .. import bd
+from .. import claude_bandeja as cb
 from .. import claude_entrada as ce
 from .. import claude_puente
 from .. import usuarios as us
@@ -33,7 +34,7 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None, carpeta_recib
                                            "cuando": conexiones.cuando()},
                 "CLAUDE_AVISO": ce.AVISO,
                 # Inicio: cuántas propuestas esperan (de las que ve quien mira)
-                "CLAUDE_RESUMEN": lambda: ce.resumen(con, bd.usuario_actual.get())}
+                "CLAUDE_RESUMEN": lambda: cb.resumen(con, bd.usuario_actual.get())}
 
     # --- Encender y apagar (en «Este equipo») ---
     @app.post("/este-equipo/claude")
@@ -69,7 +70,7 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None, carpeta_recib
 
     def propuesta_o_404(id_propuesta):
         try:
-            return ce.obtener(con, id_propuesta, usuario())
+            return cb.obtener(con, id_propuesta, usuario())
         except DatoInvalido:
             abort(404)
 
@@ -91,10 +92,10 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None, carpeta_recib
     @app.get("/claude")
     def claude_propuestas():
         estado = request.args.get("estado", "pendiente")
-        estado = estado if estado in ce.ESTADOS else "pendiente"
+        estado = estado if estado in cb.ESTADOS else "pendiente"
         socio = us.es_socio(con, usuario())
-        return render_template("claude_propuestas.html", estado=estado, propuestas=ce.lista(con, usuario(), estado),
-                               estados=ce.ESTADOS, entrada=ce.estado(con), dias_aviso=ce.DIAS_AVISO,
+        return render_template("claude_propuestas.html", estado=estado, propuestas=cb.lista(con, usuario(), estado),
+                               estados=cb.ESTADOS, entrada=ce.estado(con), dias_aviso=cb.DIAS_AVISO,
                                # lo que ha leído Claude lo ven los socios (lleva el nombre de quien lo pidió)
                                lecturas=ce.lecturas(con, 30) if socio and request.args.get("lecturas") else None,
                                es_socio_aqui=socio)
@@ -110,7 +111,7 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None, carpeta_recib
         id_e = p["apuntado"]["expediente_id"] if p["apuntado"] else p["expediente_id"]
         return render_template("claude_propuesta.html", p=p, accion=accion, valores=valores,
                                elegido=f"e:{id_e}" if id_e else valores.get("destino", ""),
-                               destino=ce.opciones_de_destino(con, usuario(), p), visitas=visitas,
+                               destino=cb.opciones_de_destino(con, usuario(), p), visitas=visitas,
                                puede_apuntar=us.puede(con, usuario(), p["modulo"], 2),
                                hay_carpeta=bool(carpeta_documentos),
                                enlace=enlace_al_apunte(p) if p["estado"] == "confirmada" else None), estado_http
@@ -122,7 +123,7 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None, carpeta_recib
         cambios = {c.nombre: f.get(c.nombre, "") for c in ce.ACCIONES[p["accion"]].campos if c.nombre in f}
         if "destino" in f:
             cambios["destino"] = f.get("destino", "")
-        hecho, ok = ejecutar(ce.confirmar, con, id_propuesta, usuario(), cambios, carpeta_documentos=carpeta_documentos,
+        hecho, ok = ejecutar(cb.confirmar, con, id_propuesta, usuario(), cambios, carpeta_documentos=carpeta_documentos,
                              carpeta_recibidos=carpeta_recibidos, adjuntos=f.getlist("archivo"))
         if not ok:
             # La propuesta sigue pendiente y la pantalla se repinta con lo escrito.
@@ -140,7 +141,7 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None, carpeta_recib
     @app.post("/claude/<id_propuesta>/descartar")
     def claude_propuesta_descartar(id_propuesta):
         propuesta_o_404(id_propuesta)
-        _, ok = ejecutar(ce.descartar, con, id_propuesta, usuario(),
+        _, ok = ejecutar(cb.descartar, con, id_propuesta, usuario(),
                          ok="Propuesta descartada: no se ha apuntado nada. Queda en «Descartadas».")
         return redirect(url_for("claude_propuestas")) if ok else redirect(
             url_for("claude_propuesta", id_propuesta=id_propuesta))

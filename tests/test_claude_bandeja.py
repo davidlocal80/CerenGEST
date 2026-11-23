@@ -8,6 +8,7 @@ from datetime import date, timedelta
 import pytest
 
 from cerengest import claude_entrada as ce
+from cerengest import claude_bandeja as cb
 from cerengest import historial, horas, notas, obra
 from cerengest import usuarios as us
 from cerengest.bd import ahora, nuevo_id, trabajando_como, transaccion
@@ -200,10 +201,10 @@ def test_si_la_funcion_de_siempre_lo_rechaza_no_cambia_nada(bandeja, entrar):
     assert r.status_code == 200 and "no puede pasar de 24" in r.get_data(as_text=True)
     assert _cuentas(con) == antes and _propuestas(con)[0]["estado"] == "pendiente"
     with pytest.raises(DatoInvalido, match="no puede pasar de 24"):
-        ce.confirmar(con, id_p, "david")
-    assert ce.confirmar(con, id_p, "david", {"horas": "1"})["tabla"] == "partes_horas"     # corregido, entra
+        cb.confirmar(con, id_p, "david")
+    assert cb.confirmar(con, id_p, "david", {"horas": "1"})["tabla"] == "partes_horas"     # corregido, entra
     with pytest.raises(DatoInvalido, match="ya está confirmada o descartada"):
-        ce.confirmar(con, id_p, "david")                            # y no se apunta dos veces
+        cb.confirmar(con, id_p, "david")                            # y no se apunta dos veces
     assert con.execute("SELECT count(*) FROM partes_horas WHERE fecha = '2025-12-28'").fetchone()[0] == 2
 
 
@@ -262,16 +263,16 @@ def test_no_se_confirma_sin_el_modulo_o_sin_el_expediente(bandeja, entrar):
     assert c.post(f"/claude/{proforma}/confirmar", data={"_token": t}).status_code == 404
     assert c.post(f"/claude/{proforma}/descartar", data={"_token": t}).status_code == 404
     with pytest.raises(DatoInvalido, match="no existe"):
-        ce.confirmar(con, proforma, "ana")
+        cb.confirmar(con, proforma, "ana")
 
     # Con el módulo solo en consulta, la ve pero no la confirma ni la descarta.
     _dar(con, "ana", agenda=1)
     html = c.get(f"/claude/{agenda}").get_data(as_text=True)
     assert "No tienes permiso de edición en «Agenda»" in html and "Confirmar y apuntar" not in html
     with pytest.raises(DatoInvalido, match="No tienes permiso para apuntar en «Agenda»"):
-        ce.confirmar(con, agenda, "ana")
+        cb.confirmar(con, agenda, "ana")
     with pytest.raises(DatoInvalido, match="No tienes permiso para apuntar en «Agenda»"):
-        ce.descartar(con, agenda, "ana")
+        cb.descartar(con, agenda, "ana")
     c.post(f"/claude/{agenda}/confirmar", data={"_token": t})
     assert _cuentas(con) == antes and [p["estado"] for p in _propuestas(con)] == ["pendiente"] * 3
 
@@ -282,15 +283,15 @@ def test_no_se_confirma_sin_el_modulo_o_sin_el_expediente(bandeja, entrar):
     c2 = como(app, entrar, "colab")
     assert c2.get(f"/claude/{visita}").status_code == 404
     assert c2.post(f"/claude/{visita}/confirmar", data={"_token": _token(c2, "/claude")}).status_code == 404
-    assert [x["accion"] for x in ce.lista(con, "colab")] == ["anotacion_agenda"]     # sin expediente; él, en consulta
+    assert [x["accion"] for x in cb.lista(con, "colab")] == ["anotacion_agenda"]     # sin expediente; él, en consulta
     with pytest.raises(DatoInvalido, match="no existe"):
-        ce.confirmar(con, visita, "colab")
+        cb.confirmar(con, visita, "colab")
     # Y no puede llevarla, corrigiendo, a un expediente que no ve.
     us.asignar_expediente(con, "colab", _id(con, "E26_001"))
     with transaccion(con):
         con.execute("DELETE FROM usuario_expedientes WHERE usuario_id = 'colab' AND expediente_id = ?", (_id(con, "E26_004"),))
     with pytest.raises(DatoInvalido, match="Ese expediente no existe"):
-        ce.confirmar(con, visita, "colab", {"destino": f"e:{_id(con, 'E26_004')}"})
+        cb.confirmar(con, visita, "colab", {"destino": f"e:{_id(con, 'E26_004')}"})
     assert _cuentas(con) == antes
 
     # Ana sí puede con la visita (tiene «Seguimiento de encargos» en edición).
@@ -305,9 +306,9 @@ def test_las_horas_de_otro_solo_las_confirma_un_socio(bandeja):
     _dar(con, "colab", claude=2)
     us.asignar_expediente(con, "colab", _id(con, "E26_004"))
     with pytest.raises(DatoInvalido, match="son de otra persona"):
-        ce.confirmar(con, id_p, "colab")
+        cb.confirmar(con, id_p, "colab")
     us.crear(con, "miguel", "Miguel", "socio")
-    assert ce.confirmar(con, id_p, "miguel")["tabla"] == "partes_horas"
+    assert cb.confirmar(con, id_p, "miguel")["tabla"] == "partes_horas"
 
 
 def test_el_puente_no_llega_a_confirmar(bandeja):
@@ -335,12 +336,14 @@ def test_en_otro_equipo_se_ve_pero_no_se_confirma(bandeja, entrar):
     c = como(app, entrar, "david")
     lista = c.get("/claude").get_data(as_text=True)
     assert "pedida en otro equipo" in lista and "La entrada para Claude está apagada en este equipo" in lista
+    assert cb.resumen(con, "david") == {"pendientes": 0, "viejas": 0}          # Inicio avisa donde se confirma
+    assert "sin revisar" not in c.get("/").get_data(as_text=True)
     html = c.get(f"/claude/{id_p}").get_data(as_text=True)
     assert "se pidió en otro equipo" in html and "Confirmar y apuntar" not in html
     with pytest.raises(DatoInvalido, match="se pidió en otro equipo"):
-        ce.confirmar(con, id_p, "david")
+        cb.confirmar(con, id_p, "david")
     with pytest.raises(DatoInvalido, match="se pidió en otro equipo"):
-        ce.descartar(con, id_p, "david")
+        cb.descartar(con, id_p, "david")
     assert _cuentas(con) == antes
 
 
@@ -350,7 +353,7 @@ def test_la_demo_trae_dos_propuestas_de_ejemplo_que_se_confirman_sin_encender_na
     con, _ = copia_demo(tmp_path / "datos")
     app = crear_app(con, carpeta_recibidos=tmp_path / "recibidos", carpeta_documentos=tmp_path / "expedientes")
     assert not ce.estado(con)["encendida"] and ce.clave_del_equipo() is None      # la entrada sigue apagada
-    visita, proforma = ce.lista(con, "david")
+    visita, proforma = cb.lista(con, "david")
     assert (visita["accion"], visita["expediente"][:7], visita["aqui"]) == ("diario_obra", "E26_001", True)
     assert (proforma["accion"], proforma["expediente"][:7], proforma["datos"]["base"]) == ("proforma_hito", "E26_004", "6.482,50")
     c = entrar(app)
@@ -362,7 +365,7 @@ def test_la_demo_trae_dos_propuestas_de_ejemplo_que_se_confirman_sin_encender_na
     with transaccion(con):
         con.execute("UPDATE metadatos SET valor = 'ceren_prueba' WHERE clave = 'id'")
     with pytest.raises(DatoInvalido, match="se pidió en otro equipo"):
-        ce.confirmar(con, proforma["id"], "david")
+        cb.confirmar(con, proforma["id"], "david")
     con.close()
 
 
@@ -403,7 +406,7 @@ def test_aviso_en_inicio_y_las_de_mas_de_siete_dias(bandeja, entrar):
                     (nuevo_id(), _id(con, "E26_010"),
                      json.dumps({"clase": "nota", "fecha": hace_diez[:10], "texto": "De hace diez días"}),
                      ce.id_equipo(), hace_diez))
-    assert ce.resumen(con, "david") == {"pendientes": 2, "viejas": 1}
+    assert cb.resumen(con, "david") == {"pendientes": 2, "viejas": 1}
     inicio = " ".join(c.get("/").get_data(as_text=True).split())
     assert "2 propuestas de Claude sin revisar (1 desde hace más de siete días)" in inicio
     assert "hace 10 días" in c.get("/claude").get_data(as_text=True)
@@ -427,3 +430,75 @@ def test_pantallas_de_la_bandeja_y_un_get_no_escribe(bandeja, entrar):
     assert "Lo que ha leído Claude" in html and "Expedientes abiertos" in html and "Hitos por facturar" not in html
     assert "Propuestas de Claude" in c.get("/").get_data(as_text=True)               # en el menú de Gestión
     assert c.post(f"/claude/{id_p}/confirmar", data={}).status_code == 403             # sin _token
+
+
+# --- Entre dos equipos de socios -------------------------------------------------------------------------------------------
+
+from test_sincronizacion import entorno, sinc  # noqa: E402,F401 (fixture: dos «PCs» y una carpeta de Dropbox)
+
+
+def test_las_propuestas_viajan_como_rastro_y_se_confirman_donde_se_pidieron(entorno):  # noqa: F811
+    from cerengest import expedientes as exp
+
+    a, b = entorno["a"], entorno["b"]
+    if not us.obtener(a, "david"):
+        us.crear(a, "david", "David", "socio")
+    id_e = exp.crear_expediente(a, "E26_001", "Dirección de obra", estado="encargo")
+    ce.encender(a, "david")
+    equipo_a = ce.id_equipo()
+    with trabajando_como(a, "david"):
+        ce.proponer(a, "david", "nota_expediente", {"expediente": "E26_001", "texto": "Nota pedida en el equipo A"})
+        ce._leer_tipos_de_trabajo(a, "david", {})
+    (id_p,) = (f[0] for f in a.execute("SELECT id FROM claude_propuestas"))
+    sinc(a); sinc(b)                                                                    # noqa: E702
+    # En B se ve, pendiente, con quién la pidió; pero B es otro equipo: ni está encendida allí ni se confirma allí.
+    ce._guardar(ce.NOMBRE_EQUIPO, "equipo-b")
+    assert not ce.estado(b)["encendida"]                           # encender es de cada equipo: no viaja
+    en_b = cb.obtener(b, id_p, "david")
+    assert (en_b["estado"], en_b["pedido_por"], en_b["preparado_por"], en_b["aqui"]) == ("pendiente", "david", "Claude", False)
+    assert b.execute("SELECT consulta, filas FROM claude_lecturas").fetchall()[0][:] == ("tipos_de_trabajo", 6)
+    with pytest.raises(DatoInvalido, match="se pidió en otro equipo"):
+        cb.confirmar(b, id_p, "david")
+    assert b.execute("SELECT count(*) FROM notas_expediente").fetchone()[0] == 0
+    # Se confirma en A, y a B llegan el apunte y el rastro (quién la confirmó), sin que nada se duplique.
+    ce._guardar(ce.NOMBRE_EQUIPO, equipo_a)
+    with trabajando_como(a, "david"):
+        hecho = cb.confirmar(a, id_p, "david", {"texto": "Nota pedida en el equipo A, corregida"})
+    sinc(a); sinc(b); sinc(a)                                                           # noqa: E702
+    ce._guardar(ce.NOMBRE_EQUIPO, "equipo-b")
+    en_b = cb.obtener(b, id_p, "david")
+    assert (en_b["estado"], en_b["resuelto_por"], en_b["id_creado"]) == ("confirmada", "david", hecho["id"])
+    assert en_b["datos"]["texto"] == "Nota pedida en el equipo A" and en_b["apuntado"]["texto"].endswith("corregida")
+    assert [tuple(f) for f in b.execute("SELECT id, expediente_id, texto FROM notas_expediente")] == \
+        [(hecho["id"], id_e, "Nota pedida en el equipo A, corregida")]
+    assert a.execute("SELECT count(*) FROM claude_propuestas").fetchone()[0] == 1 == \
+        b.execute("SELECT count(*) FROM claude_propuestas").fetchone()[0]
+
+
+def test_la_entrada_no_usa_la_bandeja():
+    """Lo que atiende al puente (leer y proponer) y lo que apunta (confirmar) están en módulos distintos, y el
+    primero no conoce al segundo: desde la entrada del puente no hay camino hasta un apunte."""
+    import ast
+    from pathlib import Path
+
+    from cerengest import claude_bandeja as bandeja
+
+    def importa(modulo):
+        arbol = ast.parse(Path(modulo.__file__).read_text(encoding="utf-8"))
+        nombres = set()
+        for nodo in ast.walk(arbol):
+            if isinstance(nodo, ast.ImportFrom) and nodo.level:
+                nombres |= {nodo.module.split(".")[0]} if nodo.module else {a.name for a in nodo.names}
+        return nombres
+
+    assert "claude_bandeja" not in importa(ce) and "claude_bandeja" not in Path(ce.__file__).read_text(encoding="utf-8")
+    assert all(f.__module__ == ce.__name__ for f in ce._HERRAMIENTAS.values())
+    # Las funciones que apuntan (las de las pantallas de siempre) solo las llama la bandeja.
+    fuente = Path(ce.__file__).read_text(encoding="utf-8")
+    for llamada in ("obra.anotar(", "horas.registrar(", "notas.crear(", "proformas.crear(", ".guardar(con",
+                    "recoger(", "visitas_movil"):
+        assert llamada not in fuente, llamada
+    assert set(bandeja._APUNTAR) == set(ce.ACCIONES)
+    # Y la bandeja tampoco toca facturas, contabilidad, impuestos, usuarios (más que para leer permisos), claves…
+    assert importa(bandeja) <= {"usuarios", "bd", "claude_entrada", "terceros", "obra", "visitas_movil", "horas",
+                                "notas", "proformas", "expedientes", "agenda", "agenda_anotaciones"}
