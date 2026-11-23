@@ -91,8 +91,9 @@ registro no lleva las líneas) y los libros registro de IVA se siguen llevando.
 - **Certificado propio de la comunidad:** la FNMT expide un certificado de representante para entidades sin
   personalidad jurídica (NIF que empieza por E), que pide un documento firmado por la mayoría de los comuneros
   (art. 398 del Código Civil) designando al representante (FNMT). *Comprobado en guías de la FNMT de distintas
-  fechas; vigencia y coste, sin comprobar.* Que la AEAT lo admita para este servicio: *sin comprobar* (el servicio
-  pide «certificado electrónico cualificado reconocido», sin distinguir).
+  fechas; vigencia y coste, sin comprobar.* **Comprobado en el entorno de pruebas el 23/11/2026:** CEREN ya tiene
+  ese certificado (a nombre de David) y la AEAT lo aceptó para enviar en su nombre (`docs/verifactu/prueba_envio.md`).
+  En el entorno real, sin comprobar.
 - **Usarlo desde Python sin que la clave pase por archivos:** la clave se queda en el almacén de certificados de
   Windows y el envío lo hace Windows. En el prototipo, una orden de PowerShell (`Invoke-WebRequest
   -CertificateThumbprint`) que ejecuta la persona; en un programa de verdad, una llamada de Windows que use el
@@ -158,11 +159,11 @@ registro no lleva las líneas) y los libros registro de IVA se siguen llevando.
 
 ## Sin saber (para la asesoría o una consulta a la AEAT)
 
-1. Si la AEAT admite el certificado de representante de la comunidad de bienes para este servicio, o si conviene el
-   apoderamiento de un socio.
+1. ~~Si la AEAT admite el certificado de representante de la comunidad de bienes para este servicio.~~ En el entorno
+   de pruebas, sí (envío del 23/11/2026); en el real, sin comprobar.
 2. El texto exacto del art. 201 bis LGT y si la sanción de productor se aplica igual a quien se programa su propio
    sistema sin venderlo.
-3. Si el entorno de pruebas valida los NIF de los destinatarios contra el censo (SWEB 4.1 dice que «Todos los NIFs se
-   tienen que validar», sin distinguir entornos): lo dirá la respuesta del envío de prueba.
+3. ~~Si el entorno de pruebas valida los NIF de los destinatarios contra el censo.~~ Sí: con un NIF inventado, error
+   1239 y registro rechazado (envío del 23/11/2026).
 4. Cómo encaja la declaración responsable en un programa que reparten dos socios a sus equipos (¿una declaración, dos
    números de instalación?). *Deducción:* una declaración por versión y un número por instalación.

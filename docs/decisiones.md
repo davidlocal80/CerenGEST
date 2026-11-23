@@ -2097,6 +2097,11 @@ un prototipo aparte y un informe para que David decida (`docs/verifactu/informe.
 - **Recomendación del informe:** todavía no emitir desde CerenGEST; seguir con la aplicación gratuita hasta que se
   confirme el certificado de la comunidad y la responsabilidad de fabricante, haya un motivo que la gratuita no cubra
   y se haya probado el envío. Emitir costaría cuatro fases (E1–E4 en el informe) y mantenimiento continuo.
-- **Sin verificar:** el envío al entorno de pruebas (necesita un certificado y a David delante); qué certificado
-  acepta la AEAT para una comunidad de bienes; el texto del art. 201 bis LGT; el documento de validaciones y errores.
-- Pruebas: `tests/test_verifactu.py` (23).
+- **Envío al entorno de pruebas (con David delante, `docs/verifactu/prueba_envio.md`):** con el certificado de
+  representante de CEREN, el primer envío se rechazó porque el NIF inventado del cliente no está en el censo (error
+  1239); el segundo, con David como cliente, salió **Correcto** en las dos altas y la anulación (CSV
+  A-VSPYSYT5XF8DSS). El certificado de la comunidad vale para enviar en su nombre y la AEAT da por buena la huella.
+  Se añadió a `envio.py` la opción de elegir el cliente (`--nif-cliente`, `--nombre-cliente`).
+- **Sin verificar:** el certificado en el entorno real; el texto del art. 201 bis LGT; el documento de validaciones y
+  errores; cómo sigue la cadena tras un registro rechazado.
+- Pruebas: `tests/test_verifactu.py` (24).

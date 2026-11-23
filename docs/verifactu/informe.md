@@ -14,13 +14,14 @@ usa su aplicación gratuita, que ya cumple.
 **Recomendación: todavía no.** Seguir expidiendo en la aplicación gratuita de la AEAT y no abrir las fases de emisión
 mientras no se den estas tres condiciones:
 
-1. Que la asesoría (o una consulta escrita a la AEAT) confirme qué certificado o apoderamiento vale para que el
-   programa envíe en nombre de la comunidad de bienes, y cómo se aplica la responsabilidad de fabricante a un programa
-   hecho para uso propio.
+1. Que la asesoría (o una consulta escrita a la AEAT) confirme cómo se aplica la responsabilidad de fabricante a un
+   programa hecho para uso propio. (El certificado ya no es la duda: el de representante de CEREN funcionó en el
+   entorno de pruebas.)
 2. Que el estudio tenga un motivo que la aplicación gratuita no resuelve: facturar a menudo a administraciones con
    Facturae, facturas a varios destinatarios, o un volumen en el que teclear dos veces cueste de verdad.
-3. Que se pruebe un envío completo en el entorno de pruebas de la AEAT con el certificado con que se enviaría de
-   verdad (ver «Envío de prueba», abajo).
+3. ~~Que se pruebe un envío completo en el entorno de pruebas de la AEAT con el certificado con que se enviaría de
+   verdad.~~ **Hecho el 23/11/2026:** con el certificado de representante de CEREN, la AEAT dio por correctos dos
+   registros de alta y uno de anulación del prototipo (ver «Envío de prueba», abajo).
 
 Si se cumplen, la emisión cuesta **cuatro fases** (abajo) y un mantenimiento continuo: cada cambio de la AEAT en sus
 esquemas o validaciones obliga a revisar el programa, y cada versión lleva su declaración responsable. La fecha que
@@ -30,26 +31,27 @@ obliga a CEREN es el **1 de julio de 2027**, pero no importa para esta decisión
 
 | Qué | Resultado | Cómo se comprueba |
 |---|---|---|
-| Registro de alta de una factura inventada | **Cumple el esquema oficial** de la AEAT (versión 1.0, descargado hoy) | `tests/test_verifactu.py` (23 pruebas en total); estas dos filas, 7 pruebas con 11 casos |
+| Registro de alta de una factura inventada | **Cumple el esquema oficial** de la AEAT (versión 1.0, descargado hoy) | `tests/test_verifactu.py` (24 pruebas en total); estas dos filas, 7 pruebas con 11 casos |
 | Registro de anulación y mensaje de envío (hasta 1.000 registros, marca de incidencia) | Cumplen el esquema oficial | idem |
 | Huella SHA-256 | **Coincide con los tres ejemplos oficiales** de la AEAT (alta, alta encadenada y anulación), calculada leyendo el XML ya escrito | 2 pruebas |
 | Cadena de dos altas y una anulación | Encadenada; si se toca un importe o falta un registro, la comprobación lo detecta; no acepta un reloj que vuelve atrás | 2 pruebas |
 | Código QR | Dirección igual a la del ejemplo oficial (con el «&» codificado), nivel M, 35 mm; **dibujado y vuelto a leer** da la misma dirección | 4 pruebas; con zxing-cpp, que el programa ya tenía: **ninguna librería nueva** |
-| Envío al entorno de pruebas | Preparado: mensaje SOAP y orden de PowerShell que usa el certificado del almacén de Windows sin exportarlo y solo envía a la dirección de pruebas. Lectura de la respuesta probada con una respuesta inventada con la forma oficial | 2 pruebas; **el envío real, ver abajo** |
+| Envío al entorno de pruebas | **Correcto:** dos altas y una anulación encadenadas, aceptadas sin errores por la AEAT (CSV `A-VSPYSYT5XF8DSS`), enviadas con el certificado de representante de CEREN desde el almacén de Windows, sin exportarlo | 3 pruebas del envío preparado y de la lectura de la respuesta; el envío real, en `docs/verifactu/prueba_envio.md` |
 | Que el programa siga igual | Nada fuera del prototipo lo importa (prueba que lo vigila); el instalador lo deja fuera; sin tablas, rutas, pantallas ni permisos nuevos | 2 pruebas; suite completa en verde |
 
 ## Envío de prueba
 
-**Sin hacer al cerrar el informe.** Hace falta un certificado electrónico en el almacén de Windows y la persona
-titular delante; la sesión no maneja certificados. Los pasos están en `cerengest/verifactu/envio.py` y son tres
-órdenes (preparar, enviar con la huella digital del certificado y leer la respuesta). El resultado se anota en
-`docs/verifactu/prueba_envio.md`. Lo que se quiere saber con él:
+**Hecho el 23/11/2026, con David delante** (detalle en `docs/verifactu/prueba_envio.md`). Lo envió él desde su
+terminal con tres órdenes; la sesión no tocó el certificado.
 
-- Si el entorno de pruebas acepta el envío con un certificado personal como emisor (y, con un apoderamiento, en
-  nombre de CEREN).
-- Si da por buenos los registros («Correcto»), los acepta con errores o los rechaza, y por qué. En particular, si
-  valida contra el censo el NIF inventado del cliente.
-- Si la conexión con el certificado del almacén de Windows funciona tal cual desde PowerShell 5.1 (TLS 1.2).
+- **El certificado de representante de CEREN (FNMT, entidad sin personalidad jurídica) vale** para enviar en su
+  nombre, al menos en el entorno de pruebas. Funcionó tal cual desde el almacén de Windows con PowerShell 5.1.
+- **Primer envío, rechazado:** el entorno de pruebas comprueba el NIF del cliente contra el censo y el inventado no
+  estaba (error 1239); la anulación falló porque su alta no existía (error 3002).
+- **Segundo envío, correcto:** con un cliente que está en el censo (David, persona física), las dos altas y la
+  anulación salieron **«Correcto»**, con CSV. La AEAT da por buenos el formato, la cadena y la huella del prototipo.
+- Consecuencia para una emisión de verdad: el programa tendría que avisar antes de expedir si el NIF del cliente no
+  está en el censo (la AEAT tiene un servicio de comprobación de NIF), porque si no, el registro se rechaza.
 
 ## Las seis preguntas de la fase, en corto
 
@@ -63,8 +65,9 @@ titular delante; la sesión no maneja certificados. Los pasos están en `cerenge
 3. **Certificado.** Puede enviar el obligado, un apoderado para el trámite o un colaborador social, con certificado
    cualificado. Hay dos caminos: certificado de representante de la comunidad (la FNMT lo expide para entidades sin
    personalidad jurídica con un documento firmado por la mayoría de comuneros) o el certificado personal de un socio
-   con un poder específico para VERI*FACTU en el registro de apoderamientos. **Sin confirmar** cuál acepta la AEAT
-   para este servicio. Desde el programa se usaría el certificado del almacén de Windows sin exportar la clave.
+   con un poder específico para VERI*FACTU en el registro de apoderamientos. **El primero funciona: CEREN ya tiene
+   ese certificado (a nombre de David) y el entorno de pruebas lo aceptó.** Falta confirmarlo en el entorno real, que
+   el prototipo no usa. Desde el programa se usaría el certificado del almacén de Windows sin exportar la clave.
 4. **Dos equipos sin conexión.** Serían **dos sistemas**: cada uno con su número de instalación, **su propia serie** y
    su propia cadena de registros, y cada uno envía lo suyo. Los registros del otro equipo llegarían por la
    sincronización solo para consultarlos.
@@ -132,16 +135,19 @@ titular delante; la sesión no maneja certificados. Los pasos están en `cerenge
   es de octubre de 2026). Cada cambio, revisión y nueva declaración.
 - **Dos equipos y copias.** Dos series, dos instalaciones y una cadena por equipo; una restauración o una reinstalación
   mal hecha rompe la cadena.
-- **Certificado.** Sin la confirmación de la AEAT sobre el certificado de la comunidad, podría haber que depender del
-  certificado personal de un socio con apoderamiento.
+- **Certificado.** El de representante de CEREN funciona en el entorno de pruebas. Está a nombre de un socio: si
+  caduca o cambia el representante, el programa deja de poder enviar hasta renovarlo (los registros esperan en cola).
+- **Clientes fuera del censo.** Un NIF de cliente que la AEAT no tiene da un registro rechazado; habría que
+  comprobarlo antes de expedir.
 - **Importe total.** El del registro y del QR es base + IVA; el que hoy apunta el programa es lo que se cobra (con la
   retención restada). Confundirlos daría registros «aceptados con errores». El prototipo ya lo hace bien, y P14 ya
   acepta los dos importes al leer el QR de la AEAT (ahora confirmado en la fuente: el del QR es base + IVA).
 
 ## Lo que queda sin verificar
 
-- El envío al entorno de pruebas y su respuesta (arriba).
-- Qué certificado acepta la AEAT para una comunidad de bienes; texto exacto del art. 201 bis de la Ley General
-  Tributaria; cómo se aplica la responsabilidad de fabricante a un programa de uso propio.
+- Que el certificado de representante de CEREN valga igual en el entorno real (en pruebas, sí); texto exacto del
+  art. 201 bis de la Ley General Tributaria; cómo se aplica la responsabilidad de fabricante a un programa de uso
+  propio.
+- Cómo sigue la cadena tras un registro rechazado (sobre el rechazado o sobre el último aceptado).
 - El documento de validaciones y errores de la AEAT (lista completa de códigos de error), no leído.
 - La conexión con certificado desde Python sin PowerShell (solo se ha planteado).
