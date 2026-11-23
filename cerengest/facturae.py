@@ -491,3 +491,41 @@ def generar(con, id_operacion: str, pdf: bytes, carpeta_expedientes, carpeta_exp
             (id_fijo("facturae", id_operacion), id_operacion, serie, numero, factura["total_cent"], archivo_xml,
              archivo_pdf, hashlib.sha256(pdf).hexdigest(), usuario_id or usuario_actual.get(), momento, momento))
     return {"carpeta": destino, "archivo": archivo_xml, "pdf": archivo_pdf, "serie": serie, "numero": numero}
+
+
+# --- Seguimiento en FACe, anotado a mano ----------------------------------------------------------------------------
+
+def anotar_seguimiento(con, id_operacion: str, estado: str, fecha_subida: str | None = None,
+                       numero_registro: str | None = None, csv: str | None = None, nota: str | None = None) -> None:
+    """Anota cómo va la factura en FACe: lo escribe la persona con lo que ve en el portal. Aquí no se consulta nada.
+
+    Volver a «generada» (por ejemplo, tras un rechazo por un código DIR3 equivocado) quita la fecha y el registro y
+    deja generar otra vez el archivo.
+    """
+    from datetime import date
+
+    anotado = registro(con, id_operacion)
+    if anotado is None:
+        raise DatoInvalido("Antes hay que generar el Facturae de esa factura.")
+    if estado not in ESTADOS:
+        raise DatoInvalido("Elige el estado de la factura en FACe.", campo="estado")
+    numero_registro, csv, nota = ((v or "").strip() or None for v in (numero_registro, csv, nota))
+    if estado == "generada":
+        fecha_subida = numero_registro = csv = None
+    else:
+        try:
+            fecha_subida = date.fromisoformat((fecha_subida or "").strip()).isoformat()
+        except ValueError as exc:
+            raise DatoInvalido("Escribe la fecha en que se subió a FACe.", campo="fecha_subida") from exc
+        if fecha_subida < anotado["generado"][:10]:
+            raise DatoInvalido("La subida a FACe no puede ser anterior al día en que se generó el archivo.",
+                               campo="fecha_subida")
+        for valor, nombre, campo in ((numero_registro, "El número de registro", "registro"), (csv, "El CSV", "csv")):
+            if valor and len(valor) > 80:
+                raise DatoInvalido(f"{nombre} es demasiado largo.", campo=campo)
+    if nota and len(nota) > 500:
+        raise DatoInvalido("La nota es demasiado larga (500 letras como mucho).", campo="nota")
+    with transaccion(con):
+        con.execute("UPDATE facturae SET estado = ?, fecha_subida = ?, registro = ?, csv = ?, nota = ?, modificado = ?"
+                    " WHERE operacion_id = ?",
+                    (estado, fecha_subida, numero_registro, csv, nota, ahora(), id_operacion))

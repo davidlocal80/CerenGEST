@@ -72,5 +72,23 @@
   <p class="sub">Portal de proveedores de FACe: <a href="https://proveedores.face.gob.es/" target="_blank" rel="noopener noreferrer">proveedores.face.gob.es ↗</a>.
     Los códigos DIR3 de cada administración se consultan allí, en «Buscadores». CerenGEST no envía nada a FACe ni a la AEAT.</p>
 </div>
+
+<form class="panel" method="post">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <input type="hidden" name="accion" value="seguimiento">
+  <h2>Seguimiento en FACe <small class="sub">· {{ ESTADOS_FACTURAE[anotado.estado] | lower }}</small></h2>
+  <p class="sub">Se anota a mano con lo que diga el portal de FACe o sus correos: CerenGEST no lo consulta. Los estados
+    son los de FACe. Si la rechazan y hay que corregir algo (un código DIR3, por ejemplo), vuelve a «generada, sin
+    subir» para poder generar el archivo otra vez.</p>
+  <div class="campos">
+    <label class="{{ 'con-error' if campo_error == 'estado' }}">Estado
+      <select name="estado">{% for k, v in ESTADOS_FACTURAE.items() %}<option value="{{ k }}" {{ 'selected' if k == anotado.estado }}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="{{ 'con-error' if campo_error == 'fecha_subida' }}">Subida a FACe el<input type="date" name="fecha_subida" value="{{ anotado.fecha_subida or '' }}"></label>
+    <label class="{{ 'con-error' if campo_error == 'registro' }}">Número de registro<input name="registro" value="{{ anotado.registro or '' }}" maxlength="80" placeholder="el del justificante"></label>
+    <label class="{{ 'con-error' if campo_error == 'csv' }}">CSV del justificante<input name="csv" value="{{ anotado.csv or '' }}" maxlength="80"></label>
+    <label class="ancho {{ 'con-error' if campo_error == 'nota' }}">Nota<textarea name="nota" rows="2" maxlength="500">{{ anotado.nota or '' }}</textarea></label>
+  </div>
+  <p><button>Anotar</button></p>
+</form>
 {% endif %}
 {% endblock %}

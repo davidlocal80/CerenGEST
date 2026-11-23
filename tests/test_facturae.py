@@ -462,3 +462,64 @@ def test_generar_sin_elegir_el_pdf_no_hace_nada(base, entrar, tmp_path):
     c.post(f"/contabilidad/facturas/{id_f}/facturae", data={"_token": _token(html)})
     assert "Elige el PDF" in c.get(f"/contabilidad/facturas/{id_f}/facturae").get_data(as_text=True)
     assert fe.registro(con, id_f) is None and not (tmp_path / "exportaciones" / "Facturae").exists()
+
+
+# --- Seguimiento en FACe, anotado a mano -----------------------------------------------------------------------------
+
+def test_seguimiento_se_anota_a_mano_con_los_estados_de_face(base, tmp_path):
+    con, _, id_f = base
+    with pytest.raises(DatoInvalido, match="Antes hay que generar"):
+        fe.anotar_seguimiento(con, id_f, "subida", "2026-11-24")
+    fe.generar(con, id_f, _pdf_aeat(), None, tmp_path / "exportaciones")
+    hoy = fe.registro(con, id_f)["generado"][:10]
+    with pytest.raises(DatoInvalido, match="Elige el estado") as error:
+        fe.anotar_seguimiento(con, id_f, "enviada", hoy)
+    assert error.value.campo == "estado"
+    with pytest.raises(DatoInvalido, match="fecha en que se subió") as error:
+        fe.anotar_seguimiento(con, id_f, "subida", "")
+    assert error.value.campo == "fecha_subida"
+    with pytest.raises(DatoInvalido, match="no puede ser anterior"):
+        fe.anotar_seguimiento(con, id_f, "subida", "2026-01-01")
+    fe.anotar_seguimiento(con, id_f, "registrada", hoy, " REGAGE26e00012345678 ", "ABCD-1234", "Justificante en la carpeta")
+    fila = fe.registro(con, id_f)
+    assert (fila["estado"], fila["fecha_subida"], fila["registro"], fila["csv"], fila["nota"]) == (
+        "registrada", hoy, "REGAGE26e00012345678", "ABCD-1234", "Justificante en la carpeta")
+    # una vez anotada la subida, no se vuelve a generar el archivo
+    with pytest.raises(DatoInvalido, match="ya está anotada como subida a FACe"):
+        fe.generar(con, id_f, _pdf_aeat(), None, tmp_path / "exportaciones")
+    for estado in ("registrada_rcf", "en_tramite", "pagada", "rechazada", "anulacion_solicitada", "anulada"):
+        fe.anotar_seguimiento(con, id_f, estado, hoy, fila["registro"])
+        assert fe.registro(con, id_f)["estado"] == estado
+    assert set(fe.ESTADOS) == {"generada", "subida", "registrada", "registrada_rcf", "en_tramite", "pagada",
+                               "rechazada", "anulacion_solicitada", "anulada"}
+    # tras un rechazo se vuelve a «generada»: se quitan la fecha y el registro y se puede generar otra vez
+    fe.anotar_seguimiento(con, id_f, "generada", hoy, "X", "Y", "Rechazada por el código de la unidad tramitadora")
+    fila = fe.registro(con, id_f)
+    assert (fila["estado"], fila["fecha_subida"], fila["registro"], fila["csv"]) == ("generada", None, None, None)
+    assert fila["nota"].startswith("Rechazada por")
+    fe.generar(con, id_f, _pdf_aeat(), None, tmp_path / "exportaciones")
+    # el seguimiento no toca la contabilidad: sigue habiendo una sola operación y la factura sigue pendiente de cobro
+    assert con.execute("SELECT count(*), sum(pendiente) FROM operaciones").fetchone()[:] == (1, 1)
+
+
+def test_pantalla_del_seguimiento(base, entrar, tmp_path):
+    from cerengest.web import crear_app
+
+    con, _, id_f = base
+    fe.generar(con, id_f, _pdf_aeat(), None, tmp_path / "exportaciones")
+    hoy = fe.registro(con, id_f)["generado"][:10]
+    c = entrar(crear_app(con, carpeta_exportaciones=tmp_path / "exportaciones"))
+    url = f"/contabilidad/facturas/{id_f}/facturae"
+    html = c.get(url).get_data(as_text=True)
+    assert "Seguimiento en FACe" in html and "Registrada en el registro contable" in html and "Volver a generar" in html
+    r = c.post(url, data={"_token": _token(html), "accion": "seguimiento", "estado": "registrada",
+                          "fecha_subida": hoy, "registro": "REGAGE26e00012345678", "csv": "", "nota": ""})
+    assert r.status_code == 302
+    html = c.get(url).get_data(as_text=True)
+    assert "Seguimiento en FACe anotado." in html and 'value="REGAGE26e00012345678"' in html
+    assert "Volver a generar" not in html and 'name="pdf"' not in html           # ya subida: no se regenera
+    assert "(registrada)" in c.get("/contabilidad/facturas?anio=2026").get_data(as_text=True)
+    # sin fecha de subida no se anota
+    c.post(url, data={"_token": _token(html), "accion": "seguimiento", "estado": "pagada", "fecha_subida": ""})
+    assert "fecha en que se subió" in c.get(url).get_data(as_text=True)
+    assert fe.registro(con, id_f)["estado"] == "registrada"

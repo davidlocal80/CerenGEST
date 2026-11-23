@@ -520,6 +520,11 @@ def registrar(app, con, ejecutar, volver):
             factura = facturae.revisar(con, id_op)
         except DatoInvalido:
             abort(404)
+        if request.method == "POST" and request.form.get("accion") == "seguimiento":
+            ejecutar(facturae.anotar_seguimiento, con, id_op, request.form.get("estado", ""),
+                     request.form.get("fecha_subida"), request.form.get("registro"), request.form.get("csv"),
+                     request.form.get("nota"), ok="Seguimiento en FACe anotado.")
+            return volver()
         if request.method == "POST":
             pdf = request.files.get("pdf")
             ejecutar(facturae.generar, con, id_op, pdf.read() if pdf and pdf.filename else b"",
