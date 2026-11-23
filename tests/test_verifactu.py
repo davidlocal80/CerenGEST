@@ -230,6 +230,66 @@ def test_textos_obligatorios_alrededor_del_qr():
     assert qr.URL_PRUEBAS.startswith("https://prewww2.aeat.es/")
 
 
+# --- Envío preparado para el entorno de pruebas (tarea 5) ------------------------------------------------------
+
+def test_preparar_el_envio_solo_escribe_archivos_y_solo_a_pruebas(tmp_path):
+    from cerengest.verifactu import envio
+
+    carpeta = envio.preparar("89890001K", "Titular de pruebas", tmp_path / "v", ahora=MOMENTO)
+    sobre = etree.fromstring((carpeta / "envio.xml").read_bytes())
+    cuerpo = sobre.find(f"{{{envio.NS_SOAP}}}Body")[0]
+    rg.validar(etree.tostring(cuerpo))                               # el mensaje de dentro cumple el esquema
+    ns = {"sf": rg.NS_SF}
+    altas = cuerpo.findall(".//sf:RegistroAlta", ns)
+    anulaciones = cuerpo.findall(".//sf:RegistroAnulacion", ns)
+    assert len(altas) == 2 and len(anulaciones) == 1
+    assert all(_sf(a, "sf:IDFactura/sf:NumSerieFactura").startswith("PRUEBA-CG-20261123192030") for a in altas)
+    from cerengest.verifactu import cadena as ca
+    assert ca.comprobar([*altas, *anulaciones]) == []
+    orden = (carpeta / "enviar.ps1").read_text(encoding="utf-8-sig")
+    hosts = set(re.findall(r"https://([a-z0-9.]+)/", orden))
+    assert hosts == {"prewww1.aeat.es", "prewww10.aeat.es"}            # la dirección y la comprobación
+    assert "Cert:\\CurrentUser\\My" in orden and "Password" not in orden and "pfx" not in orden.lower()
+    with pytest.raises(ValueError, match="entorno de pruebas"):
+        envio.preparar("89890001K", "X", tmp_path / "w", direccion="https://www1.agenciatributaria.gob.es/wlpl/"
+                       "TIKE-CONT/ws/SistemaFacturacion/VerifactuSOAP")
+    with pytest.raises(ValueError, match="9 caracteres"):
+        envio.preparar("123", "X", tmp_path / "w")
+
+
+RESPUESTA = """<?xml version="1.0" encoding="UTF-8"?>
+<env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Header/><env:Body>
+<tikR:RespuestaRegFactuSistemaFacturacion xmlns:tikR="{r}" xmlns:tik="{sf}">
+ <tikR:CSV>A-PRUEBA123</tikR:CSV>
+ <tikR:DatosPresentacion><tik:NIFPresentador>89890001K</tik:NIFPresentador>
+  <tik:TimestampPresentacion>2026-11-23T19:20:33+01:00</tik:TimestampPresentacion></tikR:DatosPresentacion>
+ <tikR:Cabecera><tik:ObligadoEmision><tik:NombreRazon>Titular</tik:NombreRazon><tik:NIF>89890001K</tik:NIF>
+  </tik:ObligadoEmision></tikR:Cabecera>
+ <tikR:TiempoEsperaEnvio>60</tikR:TiempoEsperaEnvio>
+ <tikR:EstadoEnvio>ParcialmenteCorrecto</tikR:EstadoEnvio>
+ <tikR:RespuestaLinea><tikR:IDFactura><tik:IDEmisorFactura>89890001K</tik:IDEmisorFactura>
+  <tik:NumSerieFactura>PRUEBA-CG-1</tik:NumSerieFactura><tik:FechaExpedicionFactura>23-11-2026</tik:FechaExpedicionFactura>
+  </tikR:IDFactura><tikR:Operacion><tik:TipoOperacion>Alta</tik:TipoOperacion></tikR:Operacion>
+  <tikR:EstadoRegistro>AceptadoConErrores</tikR:EstadoRegistro><tikR:CodigoErrorRegistro>9999</tikR:CodigoErrorRegistro>
+  <tikR:DescripcionErrorRegistro>Error inventado para la prueba</tikR:DescripcionErrorRegistro></tikR:RespuestaLinea>
+</tikR:RespuestaRegFactuSistemaFacturacion></env:Body></env:Envelope>"""
+
+
+def test_leer_la_respuesta_de_la_aeat():
+    """Respuesta inventada con la forma del esquema oficial (RespuestaSuministro.xsd)."""
+    from cerengest.verifactu import envio
+
+    r = envio.leer_respuesta(RESPUESTA.format(r=envio.NS_RESPUESTA, sf=rg.NS_SF).encode())
+    assert r["estado"] == "ParcialmenteCorrecto" and r["csv"] == "A-PRUEBA123" and r["espera_segundos"] == "60"
+    assert r["registros"] == [{"factura": "PRUEBA-CG-1", "operacion": "Alta", "estado": "AceptadoConErrores",
+                               "codigo_error": "9999", "error": "Error inventado para la prueba"}]
+    fallo = envio.leer_respuesta(
+        b'<env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Body><env:Fault>'
+        b'<faultcode>env:Client</faultcode><faultstring>Codigo[4102].Formato incorrecto</faultstring>'
+        b'</env:Fault></env:Body></env:Envelope>')
+    assert fallo == {"fallo": {"codigo": "env:Client", "texto": "Codigo[4102].Formato incorrecto"}}
+
+
 def test_el_esquema_rechaza_lo_que_no_cumple():
     alta = rg.alta(ejemplo.factura(dia=MOMENTO.date()), ejemplo.SISTEMA, None, MOMENTO, "C" * 65)
     with pytest.raises(ValueError, match="esquema oficial"):
