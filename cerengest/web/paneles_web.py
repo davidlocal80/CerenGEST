@@ -17,6 +17,9 @@ from .. import rentabilidad as rent
 from .. import usuarios as us
 
 
+REFRESCO_SEGUNDOS = 300      # modo pantalla: cada cuánto se vuelve a pedir el panel
+
+
 def registrar(app, con, ejecutar, volver, carpeta_exportaciones: Path | None = None):
 
     def _exigir(*modulos: str) -> None:
@@ -33,6 +36,18 @@ def registrar(app, con, ejecutar, volver, carpeta_exportaciones: Path | None = N
     @app.get("/panel")
     def panel_estudio():
         return render_template("panel.html", p=_panel())
+
+    # --- Modo pantalla: el panel sin menú, para dejarlo en un monitor. Se pide de nuevo cada pocos minutos, y cada
+    # petición renueva la sesión (como cualquier otra), así que no se cierra por inactividad mientras esté abierto.
+    # De partida va sin cifras económicas; con ellas, solo si un socio lo pide a propósito.
+
+    @app.get("/panel/pantalla")
+    def panel_pantalla():
+        cifras = request.args.get("cifras") == "1"
+        if cifras and not us.es_socio(con, bd.usuario_actual.get()):
+            abort(403)
+        return render_template("panel_pantalla.html", p=_panel(cifras=cifras), cifras=cifras,
+                               segundos=REFRESCO_SEGUNDOS, ahora=datetime.now().strftime("%H:%M"))
 
     # --- Informes en archivo: el estado lo ve quien tiene «paneles»; hacerlos y activarlos, solo un socio ---
 

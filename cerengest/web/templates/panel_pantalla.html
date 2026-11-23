@@ -1,0 +1,25 @@
+{# Modo pantalla (P12): el panel del estudio sin menú, para dejarlo en un monitor. No hereda de base.html: no lleva
+   menú, buscador ni formularios. Se actualiza solo (la página se vuelve a pedir; sin JavaScript). #}
+{% from "_panel.html" import bloques %}
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="{{ segundos }}">
+<title>Panel del estudio · CerenGEST</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='panel.css') }}">
+</head>
+<body class="modo-pantalla">
+<header class="cabecera-pantalla">
+  <h1>{{ info.nombre }}</h1>
+  <p class="sub">{{ p.hoy.isoformat() | fecha }} · actualizado a las {{ ahora }} · se actualiza solo cada {{ segundos // 60 }} minutos
+    · {{ 'con cifras económicas' if cifras else 'sin cifras económicas' }} · pantalla completa: F11
+    · <a href="{{ url_for('panel_estudio') }}">Salir del modo pantalla</a>
+    {% if es_socio %}· <a href="{{ url_for('panel_pantalla', cifras=none if cifras else 1) }}">{{ 'Quitar las cifras' if cifras else 'Enseñar las cifras' }}</a>{% endif %}</p>
+</header>
+{% if es_demo %}<div class="banda-prueba" role="note">DATOS DE PRUEBA · entidad de demostración, datos inventados</div>{% endif %}
+{{ bloques(p, false) }}
+</body>
+</html>

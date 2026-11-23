@@ -5,6 +5,8 @@
 {% block contenido %}
 <h1>Panel del estudio</h1>
 <p class="sub">{{ info.nombre }} · a {{ p.hoy.isoformat() | fecha }}. Solo informa: cada bloque lleva a la pantalla de la que
-  salen sus cifras. Ves los bloques de los módulos a los que tienes acceso.</p>
+  salen sus cifras. Ves los bloques de los módulos a los que tienes acceso.
+  <a href="{{ url_for('panel_pantalla') }}">Modo pantalla</a> (sin menú ni cifras económicas, para dejarlo en un monitor){% if es_socio %}
+  · <a href="{{ url_for('panel_pantalla', cifras=1) }}">con cifras</a>{% endif %}.</p>
 {{ bloques(p) }}
 {% endblock %}

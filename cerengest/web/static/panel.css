@@ -8,6 +8,12 @@
 .bloque .tabla { margin-top: 8px; }
 .bloque .negativo { color: var(--error); }
 .bloque table.compacta th, .bloque table.compacta td { padding: 4px 6px; font-size: 12px; white-space: nowrap; }
+/* Modo pantalla: sin menú, a todo el ancho y con la letra algo mayor, para verlo de lejos */
+.modo-pantalla { padding: 16px 20px; font-size: 16px; }
+.modo-pantalla .cabecera-pantalla { margin-bottom: 12px; }
+.modo-pantalla .cabecera-pantalla h1 { margin: 0; }
+.modo-pantalla .panel-bloques { grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); }
+.modo-pantalla .cifra .val { font-size: 26px; }
 .grafico { display: block; width: 100%; height: auto; margin: 8px 0 4px; }
 .grafico-solo { max-width: 640px; margin-bottom: 8px; }
 .g-barra { fill: var(--acento); }

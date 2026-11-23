@@ -177,12 +177,56 @@ def test_sin_contabilidad_no_ve_ninguna_cifra_economica(web, entrar):
         assert oculto not in html, oculto
 
 
+def test_modo_pantalla_sin_menu_sin_cifras_y_se_actualiza_solo(web, entrar):
+    app, con = web
+    c = como(app, entrar, "david")
+    antes = con.total_changes
+    html = c.get("/panel/pantalla").get_data(as_text=True)
+    assert con.total_changes == antes
+    assert '<meta http-equiv="refresh" content="300">' in html and "cada 5 minutos" in html
+    assert 'class="lateral"' not in html and "<form" not in html and "<script" not in html     # ni menú ni acciones
+    assert "Carga de trabajo" in html and "Obras en marcha" in html and "<h2>Presupuestos" in html
+    assert "€" not in html and "Tesorería" not in html and "sin cifras económicas" in html
+    # Con cifras, solo si un socio lo pide a propósito.
+    con_cifras = c.get("/panel/pantalla?cifras=1").get_data(as_text=True)
+    assert "Tesorería" in con_cifras and euros(tesoreria.prevision(con)["saldo"]) in con_cifras
+    assert "con cifras económicas" in con_cifras and '<meta http-equiv="refresh" content="300">' in con_cifras
+    us.crear(con, "socia", "Consulta", "empleado", niveles={"paneles": 1, "contabilidad": 1})
+    consulta = como(app, entrar, "socia")
+    assert consulta.get("/panel/pantalla?cifras=1").status_code == 403         # aunque vea la contabilidad
+    sin = consulta.get("/panel/pantalla").get_data(as_text=True)
+    assert "€" not in sin and "Enseñar las cifras" not in sin
+    assert 'href="/panel/pantalla"' in c.get("/panel").get_data(as_text=True)
+
+
+def test_el_modo_pantalla_mantiene_la_sesion_abierta(tmp_path, copia_demo, entrar, monkeypatch):
+    """Cada actualización es una petición más: la sesión no caduca mientras la pantalla siga abierta."""
+    import time
+
+    from cerengest.web import sesion
+
+    con, _ = copia_demo(tmp_path / "datos")
+    try:
+        app = crear_app(con)
+        c = como(app, entrar, "david")
+        monkeypatch.setattr(sesion, "minutos_inactividad", lambda: 10)
+        reloj = [time.time()]
+        monkeypatch.setattr(sesion.time, "time", lambda: reloj[0])
+        for _ in range(6):                                  # media hora de pantalla, pidiéndola cada 5 minutos
+            reloj[0] += 300
+            assert c.get("/panel/pantalla").status_code == 200
+        reloj[0] += 11 * 60                                 # cerrada la pantalla, a los 10 minutos caduca
+        assert c.get("/panel/pantalla").status_code == 302
+    finally:
+        con.close()
+
+
 def test_sin_el_modulo_paneles_no_hay_panel(web, entrar):
     app, con = web
     us.crear(con, "ana", "Ana", "empleado")
     us.crear(con, "gestoria", "Asesoría", "asesoria")                # con contabilidad, pero sin paneles
     for usuario in ("ana", "gestoria"):
         c = como(app, entrar, usuario)
-        assert c.get("/panel").status_code == 403
+        assert c.get("/panel").status_code == 403 and c.get("/panel/pantalla").status_code == 403
         inicio = c.get("/").get_data(as_text=True)
         assert 'href="/panel"' not in inicio and ">Paneles</a>" not in inicio
