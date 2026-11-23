@@ -76,13 +76,16 @@ def atribucion(con, desde: str, hasta: str) -> dict:
 def datos_130(con, ejercicio: int, periodo: str) -> list[dict]:
     """Para el 130 de cada socio (en sus cuentas personales): lo acumulado del 1 de enero al final del trimestre.
 
-    Casillas 01 (ingresos), 02 (gastos) y 06 (retenciones) por su parte; el porcentaje de gastos de difícil
-    justificación no va en el 130 (sí en la renta).
+    Casillas 01 (ingresos), 02 (gastos) y 06 (retenciones) por su parte. La 02 incluye el porcentaje de gastos de
+    difícil justificación de lo acumulado, con el tope anual por socio: lo dicen las instrucciones del 130 para la
+    modalidad simplificada (docs/consultas/respuesta_asesoria.md, punto 14). Va también aparte, en `dj`, porque el
+    tope es uno solo para todas las actividades del socio y él puede tener que rebajarlo.
     """
     _, hasta = op.trimestre_fechas(f"{ejercicio}-{periodo}")
     a = atribucion(con, f"{ejercicio}-01-01", hasta)
-    return [{"socio": s["socio"]["nombre"], "participacion": s["participacion"], "01": s["ingresos"], "02": s["gastos"],
-             "03": s["previo"], "06": s["retenciones"]} for s in a["socios"]]
+    return [{"socio": s["socio"]["nombre"], "participacion": s["participacion"], "01": s["ingresos"],
+             "02": s["gastos"] + s["provision"], "dj": s["provision"], "03": s["rendimiento"],
+             "06": s["retenciones"]} for s in a["socios"]]
 
 
 def _borrador_184(con, ejercicio: int, periodo: str) -> Borrador:

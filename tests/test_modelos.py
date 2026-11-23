@@ -239,9 +239,10 @@ def test_184_y_datos_del_130(base):
     assert e_k[75:79] == "EK03" and e_k[232:244] == "000000150000"
     assert s_d[75] == "S" and s_d[76:78] == "37" and s_d[85:92] == "0500000" and s_d[92:95] == "D02"
     assert s_d[95:108] == " 000000427500" and s_d[159:171] == "000000022500"
-    # datos para el 130 del 2T: acumulado de enero a junio, por socio
+    # datos para el 130 del 2T: acumulado de enero a junio, por socio; la casilla 02 lleva los 500 € de gastos
+    # más los 225 € de difícil justificación (instrucciones del 130, modalidad simplificada)
     d130 = md.datos_130(con, 2026, "2T")
-    assert [(x["01"], x["02"], x["03"], x["06"]) for x in d130] == [(500000, 50000, 450000, 75000)] * 2
+    assert [(x["01"], x["02"], x["dj"], x["03"], x["06"]) for x in d130] == [(500000, 72500, 22500, 427500, 75000)] * 2
 
 
 def test_347_operaciones_con_terceros(base):

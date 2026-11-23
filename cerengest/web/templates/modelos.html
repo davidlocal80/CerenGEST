@@ -24,14 +24,17 @@
 <h2>Datos para el 130 de cada socio</h2>
 <p class="sub">El 130 lo presenta cada socio en sus cuentas personales, sumando sus otras actividades si las tiene.
   Esto es lo que le corresponde de CEREN, acumulado desde el 1 de enero hasta el final de cada trimestre, en sus
-  casillas: [01] ingresos, [02] gastos, [03] rendimiento y [06] retenciones. El {{ LIMITE('dificil_justificacion_pct') }} % de gastos de difícil
-  justificación no va en el 130: va en la renta, y lo declara el 184.</p>
+  casillas: [01] ingresos, [02] gastos, [03] rendimiento y [06] retenciones. La [02] ya incluye el {{ LIMITE('dificil_justificacion_pct') }} % de gastos
+  de difícil justificación de lo acumulado (columna de al lado), con el tope de {{ LIMITE('dificil_justificacion_maximo_cent') }} € al año. Ese tope es
+  uno solo para todas las actividades del socio: si tiene otra en estimación directa simplificada, que lo ajuste.</p>
 <div class="tabla"><table>
   <tr><th>Trimestre</th><th>Socio</th><th class="num">[01] Ingresos</th><th class="num">[02] Gastos</th>
+    <th class="num">de ellos, difícil justificación</th>
     <th class="num">[03] Rendimiento</th><th class="num">[06] Retenciones</th></tr>
   {% for per, filas_s in datos_130 %}{% for s in filas_s %}
   <tr><td>{{ per if loop.first }}</td><td>{{ s.socio }} <span class="sub">{{ s.participacion }} %</span></td>
     <td class="num">{{ s['01'] | euros }}</td><td class="num">{{ s['02'] | euros }}</td>
+    <td class="num">{{ s['dj'] | euros }}</td>
     <td class="num">{{ s['03'] | euros }}</td><td class="num">{{ s['06'] | euros }}</td></tr>
   {% endfor %}{% endfor %}
 </table></div>
