@@ -61,6 +61,7 @@ propia.
 | `tests/test_<modulo>.py` | Una prueba por comportamiento, con la entidad de `conftest.py` (`con`). |
 | `extension_chrome/` | Extensión que rellena la factura en la aplicación de la AEAT. Solo lee de CerenGEST. |
 | `empaquetado/` | Hacer el instalador de Windows (`construir.py`) y probar un programa instalado (`probar_instalado.py`). |
+| `cerengest/claude_*.py` | La entrada para Claude (P22): `claude_herramientas` (la lista cerrada, solo datos), `claude_entrada` (encender, lecturas y propuestas; es lo único que atiende al puente), `claude_bandeja` (ver, confirmar y descartar: lo único que apunta) y `claude_puente` (el programa que arranca Claude; no importa nada más del programa). |
 | `cerengest/verifactu/` | Prototipo de P21 (emisión con VERI*FACTU). **No lo importa nada del programa** (lo vigila `test_nada_del_programa_usa_el_prototipo`) y el instalador lo deja fuera. |
 
 Módulos de más de ~800 líneas (`operaciones.py`, `modelos.py`, `migracion_contable.py`, `calculadora.py`): no
@@ -81,7 +82,7 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 ## Migraciones del esquema
 
 - Una migración publicada no se edita. Lo nuevo va al final: `_Mnn = """..."""`, función `_semillas_mnn(con)` si
-  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M66**.
+  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M67**.
 - Toda tabla nueva lleva clave primaria de texto y se sincroniza sola (cualquier tabla que no empiece por `sync_`).
   Lo que sea propio de un equipo va en `metadatos` con una clave que no esté en `METADATOS_SINCRONIZADOS`, o en
   `%APPDATA%\CerenGEST\equipo.json` (`equipo.guardar_seccion`).
@@ -172,6 +173,13 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 - Servicios externos permitidos: AEAT (consulta), VIES, Catastro, API de Anthropic. Cualquier otro se consulta
   antes con David.
 - Datos personales: no se escriben datos reales de clientes en pruebas, ejemplos ni documentos; usar inventados.
+- **La entrada para Claude (P22) solo prepara propuestas.** Una herramienta nueva para Claude es una decisión de
+  David, no un arreglo: va en `claude_herramientas` (lo que ve Claude), en `claude_entrada` (lo que atiende
+  CerenGEST) y en `HERRAMIENTAS_ESPERADAS` de `tests/test_claude_entrada.py`. Nunca una que confirme, borre o toque
+  facturas, contabilidad, impuestos, usuarios, claves, copias, sincronización o configuración; lo que lea Claude se
+  anota en `claude_lecturas`; y confirmar llama siempre a la función de la pantalla de siempre.
+- Ningún documento del proyecto se llama `claude.md`: en Windows es lo mismo que `CLAUDE.md` y Claude Code lo
+  cargaría como instrucciones de esa carpeta.
 
 ## Módulos de permisos (desde P2; claves desde P6)
 

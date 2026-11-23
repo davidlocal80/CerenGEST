@@ -12,7 +12,9 @@ que el programa ya aplica a lo que llega del móvil y al lector de facturas: nad
 
 **Depende de:** P2 (usuarios, permisos e historial), P3 (horas), P9 (diario de obra), P10 (proformas y facturas
 emitidas), P17 (agenda). **Desbloquea:** el acta de visita dictada (requisitos iniciales, automatización 8).
-**Migración de esquema:** una, la siguiente libre. **Estado:** pendiente. **Empieza con ronda de definición.**
+**Migración de esquema:** M66. **Estado:** hecha el 23/11/2026 (rama `p22-claude`); lo hecho, en
+`docs/decisiones.md` («P22: una entrada para Claude»). Falta probarla con la aplicación de Claude de verdad:
+`docs/pruebas/entrada_claude.md`.
 
 Leer antes: `docs/requisitos.md` (automatizaciones 5 y 8, y lo que dice de la clave y de los datos que viajan a
 Claude), `docs/decisiones.md` (lector con Claude de la fase 6; P20 parte 1, visitas y horas desde el móvil),
@@ -81,6 +83,11 @@ consulta, pero comparte avisos y registro de uso).
 - ¿Se sincronizan las propuestas entre equipos? Propuesta: no; son de este equipo hasta que se confirman, y lo
   confirmado viaja como cualquier apunte.
 
+**Respuestas de David (23/11/2026):** las propuestas tal cual, salvo la última. Las propuestas **sí viajan** entre
+los equipos de los socios, como rastro (el historial solo recoge tablas que se sincronizan), pero **solo se
+confirman en el equipo donde se pidieron**. Además: constan a nombre del socio que enciende la entrada en ese
+equipo; las horas, solo las de quien lo pide; y ninguna librería nueva (el protocolo, a mano).
+
 ## Criterios de aceptación
 
 - Con la entrada apagada, nada responde. Con la clave equivocada, tampoco.
@@ -94,6 +101,20 @@ consulta, pero comparte avisos y registro de uso).
 Que Claude maneje las pantallas, que apunte sin confirmación, contabilidad e impuestos, expedir facturas, enviar
 correos, la transcripción de audio, el uso desde el móvil, y «preguntar a los datos» (P19, tarea 7).
 
+## Pendiente de confirmar (valores puestos)
+
+- El nombre del cliente solo sale si quien encendió la entrada tiene el módulo de clientes.
+- Los hitos por facturar se leen sin importe.
+- Tope de 50 propuestas sin revisar a la vez.
+- La clave es una por equipo, no por entidad.
+
 ## Ideas para después
 
-(vacío)
+- Abrirla a empleados y colaboradores (hoy `mod:claude` lleva las propuestas de todos: habría que repartirlas por módulo y expediente).
+- Dictado por voz y transcripción de las notas de voz de las visitas (decide qué audio sale del ordenador).
+- El acta de visita dictada (automatización 8): proponer el cuerpo del acta además de la entrada del diario.
+- Proponer horas de otra persona, o varias líneas de una vez («las horas de la semana»).
+- Proponer una proforma que no salga de un hito, o con varias líneas.
+- Que Claude pueda consultar el estado de sus propuestas (hoy no lee la bandeja).
+- Un empaquetado para instalarlo en la aplicación de Claude con un clic, en vez de editar su configuración.
+- Pieza «Puente para Claude» en la comprobación del programa (`comprobacion.PIEZAS`).

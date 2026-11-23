@@ -2105,3 +2105,100 @@ un prototipo aparte y un informe para que David decida (`docs/verifactu/informe.
 - **Sin verificar:** el certificado en el entorno real; el texto del art. 201 bis LGT; el documento de validaciones y
   errores; cómo sigue la cadena tras un registro rechazado.
 - Pruebas: `tests/test_verifactu.py` (24).
+
+## P22: una entrada para Claude (23/11/2026, rama `p22-claude`, esquema M66)
+
+Rama desde `p21-verifactu`, sin subir ni fusionar. Siguiente migración libre: **M67**. Un commit por tarea (siete).
+Sale de la pregunta de David «¿puede Claude manejar el programa?»: puede **preparar**; apuntar, solo una persona.
+
+- **Decisiones de David en la ronda de definición (23/11/2026, plan aceptado tal cual):**
+  - La usan **solo los socios**: módulo nuevo `claude` («Claude (propuestas)»), que de partida solo tienen ellos.
+  - Se conecta con la **aplicación de escritorio de Claude y Claude Code**, con la suscripción; sin clave de API.
+  - **Sin voz ni transcripción** en esta fase. Claude puede leer el **nombre del cliente** (solo el nombre).
+  - Las propuestas **no caducan**; se avisa de las de más de siete días.
+  - **Las propuestas sí viajan entre los equipos de los socios, como rastro, pero solo se confirman en el equipo
+    donde se pidieron.** Cambia la propuesta inicial del archivo de la fase («no se sincronizan») porque el historial
+    solo recoge tablas que se sincronizan.
+  - Constan **a nombre del socio que enciende la entrada** en ese equipo. **Las horas, solo las suyas.**
+  - **Ninguna librería nueva:** la parte del protocolo que hace falta está escrita a mano.
+- **Comprobado en la documentación oficial antes de proponer:** una herramienta local se da de alta en la aplicación
+  de escritorio en Ajustes → Developer → «Edit Config» (`%APPDATA%\Claude\claude_desktop_config.json`, orden y
+  argumentos; hay que cerrarla del todo) y en Claude Code con `claude mcp add --transport stdio <nombre> -- <orden>`;
+  el protocolo (MCP, versión 2025-06-18) por entrada y salida estándar son mensajes JSON-RPC en UTF-8, uno por línea;
+  la librería oficial (`mcp` 2.3.0) arrastra unas quince dependencias, y por eso no se usa.
+- **Tarea 1 · M66 y módulo.** `claude_propuestas` (acción, módulo, expediente, lo propuesto en JSON, lo que se pidió,
+  si sale de un documento, estado, quién la pidió, «Claude», equipo, quién la resolvió, lo apuntado si se corrigió y
+  el apunte creado) y `claude_lecturas` (cada consulta: qué, de quién, sobre qué y cuántas filas; no su contenido).
+  Compartimento `mod:claude`. **La base** no deja borrar una propuesta, ni cambiar lo que propuso Claude, ni tocar
+  una ya confirmada o descartada, ni cambiar o borrar una lectura (disparadores).
+- **Tarea 2 · La entrada, apagada de partida** (`claude_entrada.py`, `web/claude_web.py`). La enciende un socio en
+  Configuración → Este equipo → «Entrada para Claude», con el aviso de lo que sale del ordenador. **La clave está en
+  el almacén de credenciales de Windows** (`claude:entrada`; el identificador del equipo, `claude:equipo`); en la
+  base (`metadatos`, clave `claude_entrada`, que no se sincroniza) solo quedan quién, desde cuándo y la huella de la
+  clave: **una base llevada a otro equipo llega apagada**, y si quien la encendió deja de ser socio, también. La
+  entrada del puente es `POST /api/claude/<herramienta>`: sin sesión ni `_token`, con la clave en una cabecera,
+  **nunca desde un navegador** (una petición con «Origin» no existe) y **apagada no responde nada** (404 vacío; con
+  la clave equivocada, 401 vacío). No hay `GET` (cada lectura se anota, y un GET no escribe).
+- **Tarea 3 · Lo que puede leer** (tres consultas, anotadas una a una): expedientes abiertos (código, título, nombre
+  del cliente y si es presupuesto o encargo; con filtro de texto para no traer toda la lista), tipos de trabajo y
+  actividades de las horas, e hitos por facturar de un expediente (**número, nombre y porcentaje, sin importes**).
+  Con el alcance y los módulos de quien encendió la entrada; el mismo mensaje si el expediente no existe, está
+  cerrado o no es suyo.
+- **Tarea 4 · Las cinco propuestas** (lista cerrada, `claude_herramientas.py`): entrada del diario de obra (visita,
+  incidencia o nota; **las órdenes y asistencias del libro de órdenes, no**), parte de horas (a un expediente o a una
+  actividad), nota del bloc, proforma de un hito y anotación de agenda. Cada una comprueba lo que llega y deja una
+  fila pendiente: **no apunta nada**. No admite ningún dato fuera de su lista. Tope de 50 sin revisar; la misma
+  propuesta repetida no se duplica.
+  - **Proforma:** Claude solo elige el hito. El concepto, la base, el IVA y la retención los pone CerenGEST (lo mismo
+    que el formulario abierto desde ese hito; la retención por defecto pasa a `proformas.retencion_propuesta`) y
+    **los importes no vuelven a Claude**. «En borrador» es la propuesta: al confirmarla queda como cualquier
+    proforma, pendiente de factura, y su documento se genera en Facturas emitidas. No toca el hito ni la contabilidad.
+  - **De un documento:** si Claude dice que la petición sale de un texto que ha leído y no de lo dictado, la
+    propuesta lo marca y la pantalla lo avisa en rojo. Con marca o sin ella, nada entra sin confirmar.
+- **Tarea 5 · Bandeja** (`claude_bandeja.py`; Gestión → **«Propuestas de Claude»**): pendientes, confirmadas y
+  descartadas. Va en un módulo aparte de la entrada, que no lo conoce: desde el puente no hay camino a un apunte. Cada propuesta
+  enseña campo a campo lo que se va a apuntar; se corrige, se confirma o se descarta. **Confirmar llama a la función
+  de la pantalla de siempre** (`obra.anotar` o `visitas_movil.recoger`, `horas.registrar`, `notas.crear`,
+  `proformas.crear`, `agenda_anotaciones.guardar`) con los permisos de quien confirma y en la misma transacción que
+  el cambio de estado: si esa función rechaza algo, la propuesta sigue pendiente. Lo corregido va a `apuntado`; lo
+  propuesto no se toca. En una visita se pueden adjuntar las fotos y notas de voz de `Entrada/Visitas` (las elige la
+  persona; Claude no las ve). Quien no tiene el módulo o el expediente de una propuesta no la ve (404); con el módulo
+  en consulta, la ve y no la confirma. Aviso en Inicio (de las que se confirman en ese equipo). Los socios ven
+  también lo que ha leído Claude. **El rastro** está en el historial de la propia fila: el alta, a nombre de quien la
+  pidió, con «Claude» y lo propuesto; el cambio, a nombre de quien confirma o descarta.
+- **Tarea 6 · El puente** (`claude_puente.py`): el programa que arranca Claude. Saludo, lista de herramientas y
+  llamada; no abre la base. Lee la clave del almacén (en la configuración de Claude no va ninguna) y llama al
+  CerenGEST abierto en 127.0.0.1; si está cerrado, apagada o con otra clave, se lo dice a Claude. En desarrollo es
+  `python -m cerengest.claude_puente`; instalado, `CerenGEST.exe --claude [--puerto N]`.
+- **Tarea 7 · Ayuda y demo.** `/ayuda/claude` («Pedirle cosas a Claude»): qué se le puede pedir, qué no, qué sale
+  del ordenador y los pasos de alta con la orden exacta de ese equipo. `docs/pruebas/entrada_claude.md`: cómo
+  conectarlo y probarlo de verdad. La demo trae dos propuestas de ejemplo (una visita y una proforma) que se
+  confirman sin encender nada.
+- **Decidido al hacerlo (se cambia fácil):**
+  - La clave es una por equipo (no por entidad): «Cambiar la clave» en una entidad apaga la entrada de las demás
+    entidades de ese equipo hasta que se vuelvan a encender.
+  - Apagar la entrada no impide confirmar o descartar lo que ya estaba en la bandeja.
+  - El nombre del cliente solo sale si quien encendió la entrada tiene el módulo de clientes.
+  - Los hitos se leen sin importes (lectura mínima).
+  - Las propuestas de ejemplo de la demo llevan el equipo «demo» y solo valen en la entidad de demostración.
+  - El archivo de pasos no se llama `claude.md`: en Windows sería un `CLAUDE.md` y Claude Code lo cargaría como
+    instrucciones de esa carpeta.
+- **Reglas comprobadas con pruebas:** apagada o con otra clave, nada responde; ninguna herramienta de facturación,
+  contabilidad, impuestos, usuarios, claves, copias, sincronización, configuración ni borrado, ni ninguna que
+  confirme (`test_la_lista_de_herramientas_es_cerrada_y_no_tiene_nada_prohibido`, que mira también qué módulos usa
+  la entrada); un texto con instrucciones escondidas se queda en propuesta; el apunte confirmado es igual al de su
+  pantalla; el puente no llega a confirmar; un GET no escribe; rutas con módulo; dos equipos sincronizados no
+  duplican nada. La lista `PROHIBIDOS` de la extensión no se ha tocado.
+- **Pendiente de confirmar con David (valores puestos):** que el nombre del cliente dependa del módulo de clientes;
+  que los hitos vayan sin importe; el tope de 50 propuestas sin revisar; que las propuestas de un socio las vea y
+  confirme el otro en el mismo equipo (sí, si tiene el módulo).
+- **Sin verificar (lo tiene que hacer David, `docs/pruebas/entrada_claude.md`):** **nada se ha probado con la
+  aplicación de Claude ni con Claude Code de verdad** (no se toca la configuración de Claude del equipo): que la
+  aplicación arranque el puente, que acepte la versión del protocolo (2025-06-18; el puente contesta también a
+  2025-03-26 y 2024-11-05), cómo pide permiso en cada llamada y cómo redacta Claude las propuestas. Sí está
+  comprobado, con el programa construido (sin consola), que `CerenGEST.exe --claude` saluda y enseña las ocho
+  herramientas por la entrada y la salida estándar. El instalador no se ha rehecho ni se ha subido la versión.
+- Pruebas: `tests/test_claude_entrada.py`, `tests/test_claude_bandeja.py` y `tests/test_claude_puente.py`
+  (85), con Claude simulado. Suite completa: 1216 en verde (1131 al empezar). Comprobado en el
+  navegador con la demo: «Este equipo» (encender y apagar), el aviso de Inicio, la bandeja, una propuesta de
+  proforma confirmada y la ayuda.
