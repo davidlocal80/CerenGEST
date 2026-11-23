@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block titulo %}Imputación de la comunidad{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('modelos_pantalla', anio=anio) }}">← Modelos de impuestos</a></p>
+<h1>Imputación de la comunidad</h1>
+<p class="sub">Tu parte de la comunidad de bienes, tal como la publica ella: ingresos, gastos, rendimiento y retenciones
+  acumulados del 1 de enero al final de cada trimestre. Aquí es de solo lectura: alimenta tu 130 y el resumen para tu
+  renta. Si la comunidad corrige algo y vuelve a publicar, al traerla sustituye a la anterior y queda el historial.</p>
+
+<h2>Comunidades vinculadas</h2>
+<div class="dos">
+  <div class="panel">
+    {% for v in vinculos %}
+    <div class="fila"><strong>{{ v.nombre }}</strong> <span class="sub">{{ v.nif_comunidad }} · desde el {{ v.creado | fecha }}</span>
+      <form method="post" action="{{ url_for('modelo_imputaciones_anular') }}" data-confirmar="¿Anular el vínculo con {{ v.nombre }}? Lo ya traído se conserva.">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="vinculo" value="{{ v.id }}">
+        <button class="enlace">Anular</button></form></div>
+    {% else %}<p class="sub" style="margin:0">Aún no has vinculado ninguna comunidad.</p>{% endfor %}
+  </div>
+  <form method="post" action="{{ url_for('modelo_imputaciones_vincular') }}" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h3 style="margin-top:0">Vincular con una comunidad</h3>
+    <p class="sub">Se hace una vez. En la entidad de la comunidad, un socio pulsa «Vincular con su entidad» en tu fila
+      y te dice el código que aparece.</p>
+    <div class="campos">
+      <label>Nombre de la comunidad<input name="nombre" value="{{ previo.get('nombre', '') }}" required></label>
+      <label>NIF de la comunidad<input name="nif" value="{{ previo.get('nif', '') }}" required></label>
+      <label class="ancho">Código del vínculo<input name="codigo" autocomplete="off" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" required></label>
+    </div>
+    <p><button>Vincular</button></p>
+  </form>
+</div>
+
+<h2>Traer una imputación</h2>
+<div class="dos">
+  <div class="panel">
+    <h3 style="margin-top:0">De la carpeta de exportaciones</h3>
+    {% if en_carpeta %}
+    <div class="tabla"><table>
+      <tr><th>Comunidad</th><th>Periodo</th><th>Publicada</th><th></th></tr>
+      {% for a in en_carpeta %}<tr><td>{{ a.comunidad }}</td><td>{{ PERIODOS[a.periodo] }} de {{ a.ejercicio }}</td>
+        <td>{{ a.publicada_en | momento }}</td>
+        <td>{% if a.traida %}<span class="sub">ya traída</span>{% else %}
+          <form method="post" action="{{ url_for('modelo_imputaciones_traer') }}" style="margin:0">
+            <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="de_carpeta" value="{{ a.archivo }}">
+            <button class="primario">Traer</button></form>{% endif %}</td></tr>{% endfor %}
+    </table></div>
+    {% else %}<p class="sub" style="margin:0">No hay archivos para esta entidad en
+      {{ (carpeta ~ '/imputaciones') if carpeta else 'la carpeta de exportaciones (este equipo no la tiene configurada)' }}.</p>{% endif %}
+  </div>
+  <form method="post" action="{{ url_for('modelo_imputaciones_traer') }}" enctype="multipart/form-data" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h3 style="margin-top:0">De un archivo</h3>
+    <p class="sub">Si la comunidad se lleva en otro ordenador: el archivo «.cgimp» que te hayan pasado.</p>
+    <div class="campos"><label>Archivo<input type="file" name="archivo" accept=".cgimp" required></label></div>
+    <p><button>Traer</button></p>
+  </form>
+</div>
+
+<form class="fila" method="get"><h2 style="margin:0">Traídas en</h2>
+  <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>
+<div class="tabla"><table>
+  <tr><th>Comunidad</th><th>Periodo</th><th class="num">Ingresos</th><th class="num">Gastos</th>
+    <th class="num">Difícil justificación</th><th class="num">Rendimiento</th><th class="num">Retenciones</th>
+    <th class="num">Cobrado a cuenta</th><th>Publicada</th></tr>
+  {% for f in recibidas %}<tr><td>{{ f.comunidad }} <span class="sub">{{ f.datos.participacion }} %</span></td>
+    <td>{{ PERIODOS[f.periodo] }}</td><td class="num">{{ f.datos.ingresos | euros }}</td>
+    <td class="num">{{ f.datos.gastos | euros }}</td><td class="num">{{ f.datos.dificil_justificacion | euros }}</td>
+    <td class="num"><strong>{{ f.datos.rendimiento | euros }}</strong></td><td class="num">{{ f.datos.retenciones | euros }}</td>
+    <td class="num">{{ f.datos.pagos_a_cuenta | euros }}</td>
+    <td>{{ f.publicada_en | momento }} <a href="{{ url_for('modelo_imputaciones_informe', id_i=f.id) }}">Ver</a></td></tr>
+  {% else %}<tr><td colspan="9" class="sub">Ninguna imputación traída de {{ anio }}.</td></tr>{% endfor %}
+</table></div>
+
+{% if historial %}
+<h2>Historial</h2>
+<p class="sub">Imputaciones a las que sustituyó otra posterior del mismo periodo. No se borran.</p>
+<div class="tabla"><table>
+  <tr><th>Traída</th><th>Comunidad</th><th>Periodo</th><th class="num">Rendimiento</th><th class="num">Retenciones</th><th></th></tr>
+  {% for h in historial %}<tr class="sub"><td>{{ h.recibida_en | momento }}</td><td>{{ h.comunidad }}</td>
+    <td>{{ PERIODOS[h.periodo] }} de {{ h.ejercicio }}</td><td class="num">{{ h.datos.rendimiento | euros }}</td>
+    <td class="num">{{ h.datos.retenciones | euros }}</td>
+    <td><a href="{{ url_for('modelo_imputaciones_informe', id_i=h.id) }}">Ver</a></td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

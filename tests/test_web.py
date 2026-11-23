@@ -64,6 +64,7 @@ def test_todas_las_pantallas(cliente):
                 "/panel", "/ayuda/paneles", "/panel/rentabilidad", "/panel/rentabilidad?estado=terminados",
                 "/panel/comercial", "/panel/comercial?anio=2026", "/panel/comercial?anio=2019", "/panel/informes",
                 "/panel/pantalla", "/panel/pantalla?cifras=1",
+                "/contabilidad/modelos/imputaciones", "/contabilidad/modelos/imputaciones?anio=2025",
                 "/claude", "/claude?estado=confirmada", "/claude?estado=descartada", "/claude?lecturas=1", "/ayuda/claude"]:
         _get(c, url)
     for (id_e,) in con.execute("SELECT id FROM expedientes"):

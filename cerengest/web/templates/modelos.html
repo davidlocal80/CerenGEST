@@ -21,7 +21,14 @@
     {% endfor %}</tr>
   {% endfor %}
 </table></div>
+{% if es_persona %}
+<h2>Tu parte de la comunidad</h2>
+<p><a href="{{ url_for('modelo_imputaciones', anio=anio) }}">Imputación de la comunidad</a>
+  <span class="sub">· lo que te atribuye la comunidad de bienes: se trae de ella y alimenta tu 130 y tu renta.</span></p>
+{% else %}
 <h2>Datos para el 130 de cada socio</h2>
+<p><a href="{{ url_for('modelo_imputaciones', anio=anio) }}">Publicar la imputación de cada socio</a>
+  <span class="sub">· para que le llegue sola a su entidad o dársela como informe para imprimir.</span></p>
 <p class="sub">El 130 lo presenta cada socio en sus cuentas personales, sumando sus otras actividades si las tiene.
   Esto es lo que le corresponde de CEREN, acumulado desde el 1 de enero hasta el final de cada trimestre, en sus
   casillas: [01] ingresos, [02] gastos, [03] rendimiento y [06] retenciones. La [02] ya incluye el {{ LIMITE('dificil_justificacion_pct') }} % de gastos
@@ -38,4 +45,5 @@
     <td class="num">{{ s['03'] | euros }}</td><td class="num">{{ s['06'] | euros }}</td></tr>
   {% endfor %}{% endfor %}
 </table></div>
+{% endif %}
 {% endblock %}

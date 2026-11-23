@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block titulo %}Imputación a los socios{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('modelos_pantalla', anio=anio) }}">← Modelos de impuestos</a></p>
+<h1>Imputación a los socios</h1>
+<p class="sub">Lo que la comunidad atribuye a cada socio, acumulado del 1 de enero al final de cada trimestre: los
+  mismos datos del 184 y de su 130. Al publicarla queda guardada y, si el socio lleva sus cuentas en CerenGEST, se
+  escribe un archivo cifrado que solo abre su entidad; él lo trae desde allí. Si no, se le da el informe para imprimir.
+  Nada sale de este ordenador: el archivo queda en la carpeta de exportaciones.</p>
+
+{% if codigo_nuevo %}
+<div class="aviso ok"><span>Código del vínculo con <strong>{{ codigo_nuevo.socio }}</strong>:
+  <code style="font-size:18px">{{ codigo_nuevo.codigo }}</code>. Escríbelo en su entidad (Modelos de impuestos →
+  Imputación de la comunidad → Vincular). No se vuelve a enseñar: si se pierde, se vincula otra vez.</span></div>
+{% endif %}
+
+<form class="fila" method="get"><h2 style="margin:0">Año</h2>
+  <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>
+
+{% for s in socios %}
+<h2>{{ s.socio.nombre }} <span class="sub">{{ s.socio.participacion }} %</span></h2>
+<div class="fila">
+  {% if s.vinculo %}<span class="etiqueta">Su entidad está vinculada desde el {{ s.vinculo.creado | fecha }}</span>
+  <form method="post" action="{{ url_for('modelo_imputaciones_anular') }}" data-confirmar="¿Anular el vínculo con la entidad de {{ s.socio.nombre }}? Los archivos ya publicados dejarán de servirle.">
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="vinculo" value="{{ s.vinculo.id }}">
+    <button class="enlace">Anular el vínculo</button></form>
+  {% else %}<span class="sub">Sin vincular: recibe su parte como informe para imprimir.</span>{% endif %}
+  <form method="post" action="{{ url_for('modelo_imputaciones_vincular') }}"
+        {% if s.vinculo %}data-confirmar="¿Vincular de nuevo? El código anterior deja de valer y habrá que escribir el nuevo en su entidad."{% endif %}>
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="socio" value="{{ s.socio.codigo }}">
+    <button>{{ 'Vincular de nuevo' if s.vinculo else 'Vincular con su entidad' }}</button></form>
+</div>
+<div class="tabla"><table>
+  <tr><th>Periodo</th><th class="num">Ingresos</th><th class="num">Gastos</th><th class="num">Difícil justificación</th>
+    <th class="num">Rendimiento</th><th class="num">Retenciones</th><th class="num">Pagado a cuenta</th><th>Publicada</th><th></th></tr>
+  {% for p in s.periodos %}
+  <tr><td>{{ PERIODOS[p.periodo] }}</td>
+    {% if p.datos %}
+    <td class="num">{{ p.datos.ingresos | euros }}</td><td class="num">{{ p.datos.gastos | euros }}</td>
+    <td class="num">{{ p.datos.dificil_justificacion | euros }}</td><td class="num"><strong>{{ p.datos.rendimiento | euros }}</strong></td>
+    <td class="num">{{ p.datos.retenciones | euros }}</td><td class="num">{{ p.datos.pagos_a_cuenta | euros }}</td>
+    {% else %}<td colspan="6" class="sub">{{ p.error }}</td>{% endif %}
+    <td>{% if p.publicada %}{{ p.publicada.publicada_en | momento }}
+        {% if p.cambiada %}<br><span class="etiqueta aviso">los datos han cambiado: vuelve a publicarla</span>{% endif %}
+        <br><a href="{{ url_for('modelo_imputaciones_informe', id_i=p.publicada.id) }}">Informe para imprimir</a>
+      {% else %}<span class="sub">—</span>{% endif %}</td>
+    <td>{% if p.datos %}<form method="post" action="{{ url_for('modelo_imputaciones_publicar') }}" style="margin:0">
+      <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="socio" value="{{ s.socio.codigo }}">
+      <input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="periodo" value="{{ p.periodo }}">
+      <button class="{{ 'primario' if p.cambiada or not p.publicada }}">{{ 'Publicar de nuevo' if p.publicada else 'Publicar imputación' }}</button></form>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}
+<p class="sub">No hay socios con participación: dalos de alta en Configuración → Plan de cuentas.</p>
+{% endfor %}
+
+{% if historial %}
+<h2>Historial</h2>
+<p class="sub">Publicaciones a las que sustituyó otra posterior del mismo periodo. No se borran.</p>
+<div class="tabla"><table>
+  <tr><th>Publicada</th><th>Socio</th><th>Periodo</th><th class="num">Rendimiento</th><th class="num">Retenciones</th><th></th></tr>
+  {% for h in historial %}<tr class="sub"><td>{{ h.publicada_en | momento }}</td><td>{{ nombres.get(h.socio, h.socio) }}</td>
+    <td>{{ PERIODOS[h.periodo] }} de {{ h.ejercicio }}</td><td class="num">{{ h.datos.rendimiento | euros }}</td>
+    <td class="num">{{ h.datos.retenciones | euros }}</td>
+    <td><a href="{{ url_for('modelo_imputaciones_informe', id_i=h.id) }}">Ver</a></td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

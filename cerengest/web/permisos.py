@@ -31,7 +31,9 @@ SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "activid
                # P12: los informes en archivo llevan todas las cifras del estudio y salen sin cifrar
                "panel_informes_hacer", "este_equipo_informes",
                # P22: encender, apagar y cambiar la clave de la entrada para Claude
-               "claude_entrada")
+               "claude_entrada",
+               # P15: vincular esta entidad con otra (la comunidad con la de un socio) y anular el vínculo
+               "modelo_imputaciones_vincular", "modelo_imputaciones_anular")
 
 MODULO_DE_PREFIJO = {
     # expedientes

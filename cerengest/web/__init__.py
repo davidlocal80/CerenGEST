@@ -1259,6 +1259,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import modelos_web
 
     modelos_web.registrar(app, con, ejecutar, volver)
+    from . import imputaciones_web      # P15: imputación de la comunidad a sus socios
+
+    imputaciones_web.registrar(app, con, ejecutar, volver)
 
     from . import copias_web
 

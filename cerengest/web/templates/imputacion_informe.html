@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Imputación · {{ PERIODOS[d.periodo] }} de {{ d.ejercicio }}{% endblock %}
+{% block contenido %}
+<p class="sub no-imprimir"><a href="{{ url_for('modelo_imputaciones', anio=d.ejercicio) }}">← Imputaciones</a> ·
+  Para dárselo al socio: imprime esta página desde el navegador (Ctrl+P) o guárdala como PDF.</p>
+<h1>Rendimiento atribuido por {{ d.comunidad.nombre }}</h1>
+<p>{{ d.comunidad.nombre }} ({{ d.comunidad.nif }}), entidad en régimen de atribución de rentas, atribuye a
+  <strong>{{ d.socio.nombre }}</strong> ({{ d.socio.nif }}), con una participación del {{ d.participacion }} %, lo
+  siguiente, acumulado del {{ d.desde | fecha }} al {{ d.hasta | fecha }} ({{ PERIODOS[d.periodo] | lower }} de {{ d.ejercicio }}):</p>
+{% if i.estado == 'sustituida' %}<p class="aviso">Esta imputación fue sustituida por otra posterior del mismo periodo.</p>{% endif %}
+{% if cambiada %}<p class="aviso no-imprimir">Los datos de la comunidad han cambiado desde que se publicó: vuelve a publicarla.</p>{% endif %}
+<div class="tabla"><table>
+  <tr><th>Para el modelo 130 del socio</th><th class="num">Importe</th></tr>
+  <tr><td>[01] Ingresos computables</td><td class="num">{{ d.ingresos | euros }}</td></tr>
+  <tr><td>Gastos fiscalmente deducibles de la comunidad</td><td class="num">{{ d.gastos | euros }}</td></tr>
+  <tr><td>Gastos de difícil justificación <span class="sub">(el tope anual es uno solo para todas las actividades del socio)</span></td>
+    <td class="num">{{ d.dificil_justificacion | euros }}</td></tr>
+  <tr><td>[02] Gastos, con los de difícil justificación</td><td class="num">{{ (d.gastos + d.dificil_justificacion) | euros }}</td></tr>
+  <tr><td><strong>[03] Rendimiento neto atribuido</strong></td><td class="num"><strong>{{ d.rendimiento | euros }}</strong></td></tr>
+  <tr><td>[06] Retenciones e ingresos a cuenta atribuidos</td><td class="num">{{ d.retenciones | euros }}</td></tr>
+</table></div>
+<div class="tabla"><table>
+  <tr><th>Otros datos</th><th class="num">Importe</th></tr>
+  <tr><td>Cobrado de la comunidad a cuenta del beneficio <span class="sub">(no es renta: es dinero ya recibido)</span></td>
+    <td class="num">{{ d.pagos_a_cuenta | euros }}</td></tr>
+  <tr><td>De los ingresos, facturado con retención <span class="sub">(para saber si hay obligación de presentar el 130)</span></td>
+    <td class="num">{{ d.ingresos_con_retencion | euros }}</td></tr>
+</table></div>
+<p class="sub">Publicada el {{ i.publicada_en | momento }}. {{ 'El ejercicio está cerrado en la comunidad.' if d.ejercicio_cerrado else 'El ejercicio no está cerrado en la comunidad: las cifras pueden cambiar.' }}
+  Comprobación: {{ i.huella[:16] }}.</p>
+{% endblock %}
