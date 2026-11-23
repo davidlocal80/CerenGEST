@@ -154,6 +154,8 @@ PANTALLAS = {
                           "procedencia. Pide además acceso a contabilidad y a horas.",
     "panel_comercial": "Cuántos presupuestos se aceptan: por años, por procedencia y por tipo de encargo, con el "
                        "importe medio y el tiempo que tarda el cliente en contestar. Pide además acceso a honorarios.",
+    "panel_informes": "El panel y cinco informes (cobros, tesorería, IVA, carga de trabajo y obras para el seguro) en "
+                      "archivos para consultar desde el móvil. Los rehace un socio; salen sin el cifrado de CerenGEST.",
     # Configuración
     "estudio": "El nombre, el NIF, la dirección y demás datos del estudio que aparecen en los documentos, las "
                "categorías y tipos de encargo y las plantillas.",

@@ -190,7 +190,7 @@ def _archivos_del_programa(carpeta: Path) -> str:
 
     web = Path(__file__).parent / "web"
     necesarios = [web / "templates" / "base.html", web / "templates" / "inicio.html", web / "static" / "estilo.css",
-                  web / "static" / "formularios.js", costes.ARCHIVO, pem.CSV_CATASTRO, plan_cuentas.CSV_PGC,
+                  web / "static" / "formularios.js", web / "static" / "panel.css", costes.ARCHIVO, pem.CSV_CATASTRO, plan_cuentas.CSV_PGC,
                   impresos.REFERENCIAS, cajetin.RUTINA, Path(comun.__file__).parent.parent / "disenos" / "aeat_390.json"]
     if not equipo.en_desarrollo():
         necesarios.append(equipo.RAIZ / "extension_chrome" / "manifest.json")

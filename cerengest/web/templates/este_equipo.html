@@ -48,6 +48,20 @@
     {% if hay_clave %}<button name="accion" value="borrar_clave" class="enlace">Borrar la clave de este equipo</button>{% endif %}</p>
 </form>
 
+{% if es_socio %}
+<h2>Informes en archivo</h2>
+<form method="post" action="{{ url_for('este_equipo_informes') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label style="display:block"><input type="checkbox" name="diarios" value="1" {{ 'checked' if INFORMES_DIARIOS() }}>
+    Rehacer los informes en archivo de «{{ info.nombre }}» una vez al día, al abrir CerenGEST en este equipo</label>
+  <p class="aviso importante" style="margin:10px 0">Esos archivos (panel del estudio, cobros, tesorería, IVA, carga de
+    trabajo y obras para el seguro) salen <strong>sin el cifrado de CerenGEST</strong> y llevan las cifras del estudio.
+    Si la carpeta de exportaciones está en Dropbox, los lee cualquiera con acceso a esa carpeta.</p>
+  <button>Guardar</button>
+  <span class="sub">Sin marcar, solo se rehacen con el botón de <a href="{{ url_for('panel_informes') }}">Informes en archivo</a>.</span>
+</form>
+{% endif %}
+
 <h2>Seguridad de este equipo</h2>
 <div class="panel">
   <p><strong>Desde dónde se entra:</strong> solo desde este ordenador

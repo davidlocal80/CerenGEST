@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titulo %}Informes en archivo{% endblock %}
+{% block contenido %}
+<h1>Informes en archivo</h1>
+<p class="sub">El panel del estudio y cinco informes más, en archivos que se abren sin CerenGEST: en el móvil, si la carpeta de
+  exportaciones está en Dropbox. Cada informe es un único archivo que se abre sin conexión y se imprime a PDF desde el
+  navegador; además van todos en un Excel. Son una copia del momento en que se hacen.</p>
+<p class="aviso importante">{{ AVISO }}</p>
+
+{% if not estado.carpeta %}
+<p class="aviso error">No hay carpeta de exportaciones configurada en este equipo: ponla en
+  <a href="{{ url_for('este_equipo') }}">Este equipo</a>.</p>
+{% else %}
+<div class="panel">
+  <p style="margin-top:0"><strong>Carpeta:</strong> <code>{{ estado.carpeta }}</code></p>
+  <div class="tabla"><table>
+    <tr><th>Informe</th><th>Archivo</th><th>Hecho</th></tr>
+    {% for a in estado.archivos %}
+    <tr><td>{{ a.titulo }}</td><td><code>{{ a.nombre }}</code></td>
+      <td>{% if a.hecho %}{{ a.hecho.strftime('%d/%m/%Y %H:%M') }}{% else %}<span class="sub">todavía no</span>{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>
+  <form method="post" style="margin-top:12px">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <button class="primario">Rehacer los informes ahora</button>
+    <span class="sub">Sustituyen a los anteriores. Llevan las cifras de todo el estudio: solo los hace un socio.</span>
+  </form>
+</div>
+<p class="sub">{% if estado.diarios %}En este equipo se rehacen solos una vez al día, al abrir CerenGEST.
+  {% else %}En este equipo solo se rehacen con el botón.{% endif %}
+  {% if es_socio %}Se cambia en <a href="{{ url_for('este_equipo') }}">Este equipo</a>.{% endif %}</p>
+{% endif %}
+{% endblock %}

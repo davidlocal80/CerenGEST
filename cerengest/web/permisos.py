@@ -25,7 +25,9 @@ LIBRES = ("static", "entrar", "entrar_nuevo", "salir", "quien", "inicio", "api_a
 
 # Administrar usuarios, copias, exportaciones y claves: solo socios.
 SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "actividad", "expediente_acceso",
-               "sincronizacion", "tareas_anio")
+               "sincronizacion", "tareas_anio",
+               # P12: los informes en archivo llevan todas las cifras del estudio y salen sin cifrar
+               "panel_informes_hacer", "este_equipo_informes")
 
 MODULO_DE_PREFIJO = {
     # expedientes

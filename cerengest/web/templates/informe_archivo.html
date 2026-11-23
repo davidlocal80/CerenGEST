@@ -1,0 +1,125 @@
+{# Informe en archivo (P12): un solo HTML que se abre sin conexión. Sin programas, imágenes ni enlaces; los estilos,
+   dentro. No hereda de base.html: no es una pantalla de la aplicación. Lo escribe `informes_archivo.py`. #}
+{% import "_panel.html" as bloques %}
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{ titulo }} · {{ d.entidad }}</title>
+<style>
+:root { --fondo: #f6f5f1; --panel: #ffffff; --lateral: #efede6; --texto: #1f1f1d; --suave: #6b6a65; --borde: #dddbd2;
+  --acento: #185fa5; --ok: #2f6b12; --ok-fondo: #eaf3de; --error: #a32d2d; --error-fondo: #fcebeb; --aviso: #854f0b;
+  --aviso-fondo: #faeeda; --radio: 8px; color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root { --fondo: #1c1c1a; --panel: #262624; --lateral: #20201e; --texto: #ecebe6; --suave: #a3a29b; --borde: #3a3a37;
+    --acento: #85b7eb; --ok: #97c459; --ok-fondo: #1f3310; --error: #f09595; --error-fondo: #4a1717; --aviso: #fac775;
+    --aviso-fondo: #3d2a08; color-scheme: dark; }
+}
+body { margin: 0; padding: 14px; font: 14px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; background: var(--fondo);
+  color: var(--texto); }
+h1 { font-size: 20px; margin: 0; } h2 { font-size: 16px; margin: 20px 0 8px; } h3 { font-size: 14px; margin: 14px 0 6px; }
+.sub { color: var(--suave); font-size: 13px; margin: 2px 0 10px; } .sub-ev { color: var(--suave); font-size: 12px; }
+.panel { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 12px 14px;
+  margin-bottom: 14px; min-width: 0; }
+.rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.cifra { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 10px 12px; }
+.cifra .et { color: var(--suave); font-size: 12px; } .cifra .val { font-size: 19px; font-weight: 600; }
+.tabla { border: 1px solid var(--borde); border-radius: var(--radio); overflow-x: auto; background: var(--panel); }
+table { border-collapse: collapse; min-width: 100%; }
+th, td { text-align: left; padding: 6px 9px; border-top: 1px solid var(--borde); vertical-align: top; }
+tr:first-child th, tr:first-child td { border-top: 0; } th { font-size: 12px; color: var(--suave); font-weight: 600; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.aviso { padding: 8px 12px; border-radius: var(--radio); margin: 10px 0; }
+.aviso.importante { background: var(--aviso-fondo); color: var(--aviso); }
+.etiqueta { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; background: var(--lateral);
+  color: var(--suave); } .etiqueta.terminado { background: var(--ok-fondo); color: var(--ok); }
+.negativo { color: var(--error); }
+footer { margin-top: 24px; color: var(--suave); font-size: 12px; }
+@media print { body { background: #fff; padding: 0; } .panel-bloques { display: block; } .bloque { break-inside: avoid; } }
+{{ estilos }}
+</style>
+</head>
+<body>
+<h1>{{ titulo }}</h1>
+<p class="sub">{{ d.entidad }} · a {{ d.hoy | fecha }}. Hecho el {{ hecho }}. Es una copia: lo que cambie después no sale aquí.</p>
+<p class="aviso importante">{{ aviso }}</p>
+
+{% set p = d.panel %}
+{% if informe == 'panel_del_estudio' %}
+{{ bloques.bloques(p, false) }}
+
+{% elif informe == 'pendiente_de_cobro' %}
+<div class="panel-bloques">{{ bloques.cobros(p.cobros, false) }}</div>
+<h2>Facturas pendientes, por vencimiento</h2>
+<div class="tabla"><table>
+  <tr><th>Cliente</th><th>Factura</th><th>Fecha</th><th>Vence</th><th class="num">Días vencida</th><th class="num">Pendiente</th></tr>
+  {% for f in d.facturas %}<tr><td>{{ f.cliente }}</td><td>{{ f.referencia }}</td><td>{{ f.fecha | fecha }}</td>
+    <td class="{{ 'negativo' if f.dias }}">{{ f.vencimiento | fecha }}</td><td class="num">{{ f.dias if f.dias else '' }}</td>
+    <td class="num">{{ f.pendiente | euros }}</td></tr>
+  {% else %}<tr><td colspan="6" class="sub">No hay facturas pendientes de cobro.</td></tr>{% endfor %}
+  {% if d.facturas %}<tr><th colspan="5">Total</th><th class="num">{{ p.cobros.total | euros }}</th></tr>{% endif %}
+</table></div>
+
+{% elif informe == 'prevision_de_tesoreria' %}
+<div class="panel-bloques">{{ bloques.tesoreria(p.tesoreria, false) }}</div>
+{% for nombre, filas in (('Próximas 12 semanas', d.prevision.semanas), ('Próximos 6 meses', d.prevision.meses)) %}
+<h2>{{ nombre }}</h2>
+<div class="tabla"><table>
+  <tr><th>Desde</th><th>Hasta</th><th class="num">Entra</th><th class="num">Sale</th><th class="num">Saldo previsto</th></tr>
+  {% for f in filas %}<tr><td>{{ f.desde | fecha }}</td><td>{{ f.hasta | fecha }}</td><td class="num">{{ f.entradas | euros }}</td>
+    <td class="num">{{ f.salidas | euros }}</td>
+    <td class="num {{ 'negativo' if f.saldo < d.prevision.colchon }}"><strong>{{ f.saldo | euros }}</strong></td></tr>{% endfor %}
+</table></div>
+{% endfor %}
+<h2>Lo que se espera cobrar y pagar</h2>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Qué es</th><th>Concepto</th><th class="num">Importe</th></tr>
+  {% for x in d.prevision.lineas %}<tr><td>{{ x.fecha | fecha }}</td><td>{{ x.grupo }}</td>
+    <td>{{ x.concepto }}{% if x.dudosa %} <span class="sub-ev">(dudoso)</span>{% endif %}</td>
+    <td class="num {{ 'negativo' if x.clase == 'salida' }}">{{ '−' if x.clase == 'salida' }}{{ x.importe | euros }}</td></tr>
+  {% else %}<tr><td colspan="4" class="sub">Nada previsto.</td></tr>{% endfor %}
+</table></div>
+
+{% elif informe == 'iva_del_trimestre' %}
+<div class="panel-bloques">{{ bloques.iva(p.iva, false) }}</div>
+<h2>Impuestos pendientes</h2>
+<div class="tabla"><table>
+  <tr><th>Modelo</th><th>Hasta el</th><th class="num">A pagar</th></tr>
+  {% for i in d.impuestos %}<tr><td>{{ i.texto }}</td><td class="{{ 'negativo' if i.vencido }}">{{ i.limite | fecha }}{{ ' (fuera de plazo)' if i.vencido }}</td>
+    <td class="num">{{ '—' if i.informativo else i.importe | euros }}</td></tr>
+  {% else %}<tr><td colspan="3" class="sub">Nada pendiente.</td></tr>{% endfor %}
+</table></div>
+<p class="sub">Los importes del trimestre en curso están calculados a hoy.</p>
+
+{% elif informe == 'carga_de_trabajo' %}
+<div class="panel-bloques">{{ bloques.carga(p.carga, false) }}</div>
+<h2>Encargos con horas pendientes</h2>
+<div class="tabla"><table>
+  <tr><th>Encargo</th><th>Responsable</th><th class="num">Horas pendientes</th><th>Acaba</th><th>Entrega</th><th>Situación</th></tr>
+  {% for e in d.encargos %}<tr><td><strong>{{ e.codigo }}</strong>{% if e.etiqueta %} · {{ e.etiqueta }}{% endif %}<br><span class="sub-ev">{{ e.titulo }}</span></td>
+    <td>{{ e.responsable }}</td><td class="num">{{ e.horas | numero }}</td><td>{{ e.fin | fecha if e.fin else 'sin fin previsto' }}</td>
+    <td>{{ e.entrega | fecha }}</td><td class="{{ 'negativo' if e.aviso in ('No llega', 'No acaba') }}">{{ e.aviso }}</td></tr>
+  {% else %}<tr><td colspan="6" class="sub">Ningún encargo con horas pendientes.</td></tr>{% endfor %}
+</table></div>
+
+{% elif informe == 'obras_para_la_rc' %}
+{% for grupo in d.rc %}
+<h2>Obras de {{ grupo.anio }}</h2>
+<div class="tabla"><table>
+  <tr><th>Expediente</th><th>Obra</th><th>Municipio</th><th>Intervención y uso</th><th class="num">Superficie (m²)</th>
+    <th class="num">PEM</th><th>Visado</th><th>Inicio</th><th>Fin</th><th class="num">% coautoría</th></tr>
+  {% for o in grupo.obras %}<tr><td><strong>{{ o.codigo }}</strong></td><td>{{ o.titulo }}{% if o.nota %}<br><span class="sub-ev">{{ o.nota }}</span>{% endif %}</td>
+    <td>{{ o.municipio or '' }}</td><td>{{ o.clase_intervencion or '' }}{{ ' · ' if o.clase_intervencion and o.uso }}{{ o.uso or '' }}</td>
+    <td class="num">{{ o.superficie | numero }}</td><td class="num">{{ o.pem_cent | euros }}</td><td>{{ o.fecha_visado | fecha }}</td>
+    <td>{{ o.fecha_inicio | fecha }}</td><td>{{ o.fecha_fin | fecha }}</td><td class="num">{{ o.coautoria_pct | numero }}</td></tr>
+  {% else %}<tr><td colspan="10" class="sub">Ninguna obra anotada para la declaración de {{ grupo.anio }}.</td></tr>{% endfor %}
+</table></div>
+{% endfor %}
+<p class="sub">Son las obras anotadas en «Obras para el seguro de RC». Revísalas allí antes de enviarlas al seguro.</p>
+{% endif %}
+
+<footer>CerenGEST · archivo sin el cifrado de CerenGEST. Bórralo del móvil cuando no lo necesites.</footer>
+</body>
+</html>

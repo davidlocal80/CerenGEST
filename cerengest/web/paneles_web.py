@@ -12,6 +12,7 @@ from pathlib import Path
 from flask import abort, flash, render_template, request
 
 from .. import bd, comercial, panel
+from .. import informes_archivo as ia
 from .. import rentabilidad as rent
 from .. import usuarios as us
 
@@ -32,6 +33,31 @@ def registrar(app, con, ejecutar, volver, carpeta_exportaciones: Path | None = N
     @app.get("/panel")
     def panel_estudio():
         return render_template("panel.html", p=_panel())
+
+    # --- Informes en archivo: el estado lo ve quien tiene «paneles»; hacerlos y activarlos, solo un socio ---
+
+    app.jinja_env.globals["INFORMES_DIARIOS"] = lambda: ia.diarios_activos(con)
+
+    @app.get("/panel/informes")
+    def panel_informes():
+        return render_template("panel_informes.html", estado=ia.estado(con, carpeta_exportaciones), AVISO=ia.AVISO)
+
+    @app.post("/panel/informes")
+    def panel_informes_hacer():                 # en `permisos.SOLO_SOCIOS`: llevan todas las cifras del estudio
+        destino, ok = ejecutar(ia.generar, con, carpeta_exportaciones)
+        if ok:
+            flash(f"Informes rehechos en {destino}. Llevan las cifras del estudio y no van cifrados: guárdalos con "
+                  "cuidado.", "ok")
+        return volver()
+
+    @app.post("/este-equipo/informes")
+    def este_equipo_informes():                 # en `permisos.SOLO_SOCIOS`
+        activo = bool(request.form.get("diarios"))
+        ia.activar_diarios(con, activo)
+        flash("Desde ahora los informes en archivo se rehacen una vez al día al abrir CerenGEST en este equipo. "
+              "Salen sin el cifrado de CerenGEST." if activo
+              else "Los informes en archivo ya no se rehacen solos en este equipo: solo con su botón.", "ok")
+        return volver()
 
     # --- Estadísticas comerciales: aceptación de presupuestos (honorarios) ---
 

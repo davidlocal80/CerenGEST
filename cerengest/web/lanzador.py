@@ -96,6 +96,7 @@ class Lanzador:
             problemas = salud.comprobar_si_toca(con, self.rutas.get("expedientes"), self.rutas.get("recibidos"))
             if problemas:
                 self.avisar(f"Comprobación semanal: {len(problemas)} aviso(s); se ven en Inicio.")
+            self._informes_del_dia(con)
             app = crear_app(con, recuperacion, clave=clave, carpeta_copias=self.rutas.get("copias"),
                             carpeta_copias2=self.rutas.get("copias2"),
                             carpeta_exportaciones=self.rutas.get("exportaciones"),
@@ -115,6 +116,20 @@ class Lanzador:
         if sincronizador is not None and sync.configuracion(con) is not None:
             sincronizador.arrancar()
         equipo.anotar_uso(id_entidad, datetime.now().isoformat(timespec="minutes"))
+
+    def _informes_del_dia(self, con) -> None:
+        """P12: si un socio lo activó en «Este equipo», rehace los informes en archivo una vez al día. Un fallo aquí
+        no impide abrir la entidad: se anota y se avisa."""
+        from .. import informes_archivo, registro
+
+        try:
+            hechos = informes_archivo.hacer_si_toca(con, self.rutas.get("exportaciones"))
+        except Exception as exc:        # noqa: BLE001  (carpeta sin permiso, disco lleno, un dato inesperado…)
+            registro.anotar_error("ARRANQUE", "informes en archivo", exc)
+            self.avisar("No se han podido rehacer los informes en archivo de hoy (queda anotado en el registro).")
+            return
+        if hechos:
+            self.avisar(f"Informes en archivo del día: {hechos}")
 
     def cerrar(self) -> None:
         if self.actual is not None:

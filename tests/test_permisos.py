@@ -322,6 +322,7 @@ POST_POR_MODULO = {
     "agenda": ("/agenda/nota-del-dia", {"fecha": "2026-01-02", "texto": "Nota"}),
     "personal": ("/personal", {"persona": "no-existe", "fecha_alta": "2026-01-02"}),
     "obra": ("/encargos/{id_expediente}/pasos", {"texto": "Paso de la prueba de permisos"}),
+    "paneles": ("/panel/rentabilidad/exportar", {}),     # (los informes en archivo, además, solo socios)
 }
 
 
