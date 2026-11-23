@@ -61,6 +61,7 @@ propia.
 | `tests/test_<modulo>.py` | Una prueba por comportamiento, con la entidad de `conftest.py` (`con`). |
 | `extension_chrome/` | Extensión que rellena la factura en la aplicación de la AEAT. Solo lee de CerenGEST. |
 | `empaquetado/` | Hacer el instalador de Windows (`construir.py`) y probar un programa instalado (`probar_instalado.py`). |
+| `cerengest/verifactu/` | Prototipo de P21 (emisión con VERI*FACTU). **No lo importa nada del programa** (lo vigila `test_nada_del_programa_usa_el_prototipo`) y el instalador lo deja fuera. |
 
 Módulos de más de ~800 líneas (`operaciones.py`, `modelos.py`, `migracion_contable.py`, `calculadora.py`): no
 crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tarea de P7, no algo que se haga de paso.

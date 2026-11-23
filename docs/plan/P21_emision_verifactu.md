@@ -16,7 +16,8 @@ real de la AEAT. La lista `PROHIBIDOS` de `extension_chrome/rellenar.js` no se t
 
 **Depende de:** P10 (facturas emitidas) y P14 (generador de Facturae, que se aprovecharía). **Desbloquea:** la
 decisión sobre una posible fase de emisión (tres o cuatro fases más, según lo que salga aquí).
-**Migración de esquema:** ninguna. **Estado:** pendiente.
+**Migración de esquema:** ninguna. **Estado:** hecha el 23/11/2026 (rama `p21-verifactu`); requisitos en
+`docs/verifactu/requisitos.md`, informe en `docs/verifactu/informe.md` y lo hecho en `docs/decisiones.md`.
 
 Leer antes: `docs/consultas/respuesta_aeat.md` (puntos 1, 4, 5 y 6), `docs/consultas/respuesta_asesoria.md`
 (puntos 25 a 30 y «Revisión de las fuentes»), `docs/plan/P14_facturae.md`, `cerengest/facturae.py` (o como se
@@ -93,4 +94,5 @@ emitidas, tocar la extensión, generar el PDF definitivo de la factura, la decla
 
 ## Ideas para después
 
-(vacío)
+- `tests/test_facturae.py::test_pantalla_del_facturae` (de P14) falla a veces: genera dos veces el PDF de prueba y
+  Pillow le pone la fecha de creación con segundos; si cambia el segundo entre las dos, no coinciden.

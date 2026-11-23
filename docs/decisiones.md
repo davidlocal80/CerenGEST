@@ -2068,3 +2068,35 @@ aplicación de la AEAT, no una emisión (decisión de David del 23/11/2026; zona
   archivo en un formato que FACe acepte y con qué certificado firma la comunidad de bienes; y el validador de FACe
   con un archivo firmado.
 - Pruebas: `tests/test_facturae.py` (32). Suite completa: 1107 en verde (1075 al empezar).
+
+## P21: prototipo de emisión con VERI*FACTU (23/11/2026, rama `p21-verifactu`, sin migración: sigue M65)
+
+Rama desde `p14-facturae`, sin subir ni fusionar. **La regla «CerenGEST no emite facturas» sigue en pie**: la fase es
+un prototipo aparte y un informe para que David decida (`docs/verifactu/informe.md`).
+
+- **Decisiones de David (plan aceptado tal cual):** descargar los esquemas oficiales y guardarlos con su origen; el
+  instalador deja fuera el prototipo; envío de prueba con el NIF del titular del certificado como emisor y un cliente
+  inventado con NIF de pruebas; ninguna librería nueva.
+- **Comprobado en la fuente** (detalle y citas en `docs/verifactu/requisitos.md`): CEREN queda obligada el
+  1/7/2027 (RD 1007/2023, art. 3.1.d, y RDL 15/2025, convalidado); un programa propio necesita la declaración
+  responsable de quien lo hace; en VERI*FACTU no hay firma, ni registro de eventos, ni conservación obligatoria en el
+  programa; una cadena por sistema y obligado, y dos equipos sin conexión serían dos sistemas (número de instalación y
+  serie propios); se pueden usar a la vez varios sistemas; el importe total del registro y del QR es base + IVA, sin
+  la retención; una «factura de prueba» enviada al entorno real es real.
+- **Lo hecho (`cerengest/verifactu/`):**
+  - `esquemas/`: XSD y WSDL oficiales (versión 1.0), con origen, fecha y SHA-256 en `LEEME.md`; git los guarda sin
+    tocar los finales de línea (`.gitattributes`).
+  - `registro.py`: registro de alta, de anulación y mensaje de envío, comprobados contra el esquema; importes en
+    céntimos.
+  - `huella.py` y `cadena.py`: huella SHA-256 leída del XML escrito (coincide con los tres ejemplos de la AEAT) y
+    cadena con comprobación de huellas, enlaces y reloj.
+  - `qr.py`: dirección de cotejo, QR de nivel M con zxing-cpp (ya instalado) y textos obligatorios.
+  - `envio.py`: prepara el mensaje SOAP y una orden de PowerShell que usa el certificado del almacén de Windows y solo
+    envía a `prewww1`/`prewww10`; lee la respuesta. Archivos en `.claude/pruebas/verifactu/` (fuera de git).
+  - Ninguna pantalla, ruta, tabla ni permiso nuevo; `empaquetado/construir.py` excluye el paquete y sus datos.
+- **Recomendación del informe:** todavía no emitir desde CerenGEST; seguir con la aplicación gratuita hasta que se
+  confirme el certificado de la comunidad y la responsabilidad de fabricante, haya un motivo que la gratuita no cubra
+  y se haya probado el envío. Emitir costaría cuatro fases (E1–E4 en el informe) y mantenimiento continuo.
+- **Sin verificar:** el envío al entorno de pruebas (necesita un certificado y a David delante); qué certificado
+  acepta la AEAT para una comunidad de bienes; el texto del art. 201 bis LGT; el documento de validaciones y errores.
+- Pruebas: `tests/test_verifactu.py` (23).
