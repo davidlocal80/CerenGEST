@@ -68,4 +68,13 @@ Actualización automática por internet. Firma de código. Versión para otros s
 
 ## Ideas para después
 
-(vacío)
+- Icono propio para `CerenGEST.exe` y los accesos directos (hoy, el de PyInstaller).
+- Firmar el programa para que SmartScreen y los antivirus no avisen (fuera de alcance de la fase).
+- Botón «Comprobar la instalación» en «Este equipo» (hoy, `CerenGEST.exe --comprobar`).
+- Que el aviso «hay equipos sin actualizar» llegue también a los equipos con acceso limitado (lo reenviado no
+  lleva la versión del programa).
+- Llevar al archivo de límites del año la provisión del 20 % de tesorería y el IVA del vehículo si la asesoría
+  confirma que son criterios que cambian con los años.
+- «Dar por hechas todas» en la lista de tareas del primer año, y permitir tareas propias del estudio.
+- Empaquetar o publicar la extensión de Chrome (solo si David lo pide).
+- Icono en la zona de notificación de Windows para ver que CerenGEST sigue abierto y cerrarlo desde ahí.

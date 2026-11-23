@@ -25,7 +25,7 @@ propia.
   `.venv\Scripts\python.exe -m pip freeze | findstr /v /i cerengest > requisitos-fijados.txt`
   (sin la línea del propio proyecto). Para montar un entorno nuevo idéntico:
   `pip install -r requisitos-fijados.txt` y después `pip install -e .[dev]`.
-- Pruebas rápidas: `.venv\Scripts\python.exe -m pytest -q -m "not lenta"` (algo más de 1 minuto). Son las
+- Pruebas rápidas: `.venv\Scripts\python.exe -m pytest -q -m "not lenta"` (unos 3 minutos desde P16). Son las
   «pruebas rápidas» que piden las fases al terminar cada tarea.
 - Suite completa: `.venv\Scripts\python.exe -m pytest -q` (unos 3 minutos; la exportación con contraseña sola
   tarda ~1 minuto). Se pasa al cerrar una fase.
@@ -41,6 +41,11 @@ propia.
   de claves en memoria y rehace sus datos en cada arranque. **Nunca** crear entidades de prueba que guarden su clave
   en el almacén de Windows con un id que ya exista («demo», «ceren_prueba»): la clave va por id y se pisaría.
 - Flask guarda las plantillas en caché: tras cambiar una plantilla HTML hay que reiniciar el servidor.
+- **El programa se usa instalado (P16)**, sin consola y con su carpeta sustituida en cada actualización: nada de
+  `print` para avisar a la persona (no se ve), nada de datos dentro de la carpeta del programa y toda ruta de datos
+  por `equipo.leer()`. Un archivo que el programa necesite fuera del paquete `cerengest` hay que añadirlo en
+  `empaquetado/construir.py` y en `comprobacion._archivos_del_programa`. Una librería nueva con parte nativa
+  lleva su pieza en `comprobacion.PIEZAS`. El número de versión solo está en `cerengest/__init__.py`.
 - `.claude/launch.json` y `.claude/pruebas/` no se suben al historial.
 
 ## Estructura del código
@@ -55,6 +60,7 @@ propia.
 | `cerengest/esquema.py` | Migraciones numeradas `_Mnn` y lista `MIGRACIONES`. |
 | `tests/test_<modulo>.py` | Una prueba por comportamiento, con la entidad de `conftest.py` (`con`). |
 | `extension_chrome/` | Extensión que rellena la factura en la aplicación de la AEAT. Solo lee de CerenGEST. |
+| `empaquetado/` | Hacer el instalador de Windows (`construir.py`) y probar un programa instalado (`probar_instalado.py`). |
 
 Módulos de más de ~800 líneas (`operaciones.py`, `modelos.py`, `migracion_contable.py`, `calculadora.py`): no
 crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tarea de P7, no algo que se haga de paso.
@@ -99,6 +105,10 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 - Cada tipo de gasto queda ligado a: cuenta del PGC, tratamiento de IVA (casillas del 303/390, deducible o no, bien
   de inversión), tratamiento de IRPF (deducible o no, límites) y apartado de gastos del 184.
 - Cuentas: códigos del PGC de pymes; subcuentas por prefijo (`saldo(con, "572")` suma todas las 572x).
+- **Ningún importe ni porcentaje fiscal que cambie con los años va escrito en el código ni en una plantilla
+  (P16):** va en `cerengest/referencias/limites_<año>.json`, con su fuente, y se lee con `limites.de_fecha(fecha)`
+  o `limites.del_anio(ejercicio)`; en las plantillas, `{{ LIMITE('clave') }}`. Uno nuevo se añade a `limites.py`
+  (`CLAVES` y `Limites`) y a `test_ningun_limite_fiscal_escrito_en_el_codigo`.
 - Criterios fiscales: `docs/gastos_deducibles.md` y las secciones de migración de `docs/decisiones.md`. Lo marcado
   «a confirmar con la asesoría» se implementa con el valor por defecto escrito y se deja ajustable.
 
@@ -127,7 +137,8 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 - Archivos que salen al navegador: como descarga (`as_attachment=True`) salvo PDF e imágenes, y con la cabecera
   `Content-Security-Policy: sandbox`. Si una pantalla los enseña en un `<iframe>`, su ruta va en
   `seguridad.EN_MARCO_PROPIO`.
-- Una opción nueva del menú se añade en `AREAS` con sus prefijos de ruta. Desde P2, **toda ruta nueva declara su
+- Una opción nueva del menú se añade en `AREAS` con sus prefijos de ruta (antes de «Ayuda», que cierra cada
+  área) y con su línea en `ayuda.PANTALLAS` (P16: si falta, falla `test_cada_opcion_del_menu_tiene_su_ayuda`). Desde P2, **toda ruta nueva declara su
   módulo** en `web/permisos.py` (`MODULO_DE_PREFIJO`; si no, da 403 y falla `test_ninguna_ruta_sin_modulo`) y, si
   lista o abre expedientes, respeta el alcance (`usuarios.filtro_expedientes`; los objetos que cuelgan de un
   expediente se añaden a `permisos._EXPEDIENTE_DE`). Una tabla nueva se ve en el historial sin hacer nada.

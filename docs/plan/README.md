@@ -61,7 +61,7 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P13B | `P13B_calculo_nominas.md` | Cálculo de nóminas desde el convenio (añadida por David el 18/11/2026) | P13 | hecha (18/11/2026) |
 | P14 | `P14_facturae.md` | Facturae para administraciones | P10 | pendiente (bloqueada: duda legal) |
 | P15 | `P15_entidades.md` | Personas físicas, economía personal e imputaciones entre entidades | P6, P7 | pendiente |
-| P16 | `P16_instalador_mantenimiento.md` | Instalador de Windows, actualizaciones y tareas de cada enero | P5 | pendiente |
+| P16 | `P16_instalador_mantenimiento.md` | Instalador de Windows, actualizaciones y tareas de cada enero | P5 | hecha (23/11/2026); falta probar la instalación en otro equipo (`docs/pruebas/instalacion.md`) |
 | P17 | `P17_agenda.md` | Agenda y dietario: fechas de expedientes, hitos, plazos, impuestos y vacaciones, más reuniones y recordatorios | P2, P3 | hecha (18/11/2026) |
 | P18 | `P18_tareas_equipo.md` | Tareas con tablero y plan semanal, ausencias con visto bueno, producción del mes, subcontratos y pedidos (añadida el 19/11/2026) | P3, P9, P17 | pendiente |
 | P19 | `P19_comercial_cliente.md` | Oportunidades, posibles clientes, currículum de proyectos, informe de estado para el cliente y preguntas a los datos (añadida el 19/11/2026) | P4, P8, P9, P13, P17 | pendiente |
@@ -142,3 +142,7 @@ socio en el 184; Facturae desde una factura ya emitida.
 ## Para empezar una sesión
 
 Mensaje tipo: «Haz la fase P1 del plan de `docs/plan/`». Con eso basta: `CLAUDE.md` remite aquí.
+
+Desde P16 el programa se instala en otros equipos con `dist/CerenGEST-instalar-<versión>.exe`
+(`empaquetado/construir.py`; pasos en `docs/pruebas/instalacion.md`). Tras una fase que cambie el programa, si
+David lo va a repartir: subir la versión en `cerengest/__init__.py` y rehacer el instalador.

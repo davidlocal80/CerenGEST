@@ -1802,3 +1802,91 @@ Texto completo y cuadro de consecuencias en `docs/consultas/respuesta_aeat.md`. 
   compras de hasta 150 €.
 - **Por comprobar a mano:** que la aplicación de la AEAT admite el guion bajo en el nombre de la serie («F26_»); si
   no, la serie sería «F26» y habría que cambiar el corte en `aeat_extension.py`.
+
+## P16: instalador de Windows, actualizaciones y tareas de cada enero (23/11/2026)
+
+Rama `p16-instalador` (desde `p20-movil`), sin subir ni fusionar. Esquema **M64** (siguiente libre: **M65**). Plan
+aprobado por David el 23/11/2026 con las propuestas por defecto. Un commit por tarea.
+
+- **Carpetas fuera del programa** (`equipo.py`). En desarrollo (hay `pyproject.toml` junto al paquete) siguen
+  dentro de la carpeta del código. En una instalación: datos y copias en `%LOCALAPPDATA%\CerenGEST`; plantillas,
+  expedientes, recibidos y sincronización en `Documentos\CerenGEST` (la carpeta «Documentos» se pregunta a Windows);
+  **exportaciones y personal, que van en abierto, no se ponen en «Documentos» si está dentro de OneDrive**: van a
+  `%LOCALAPPDATA%` y «Este equipo» lo avisa (y avisa de cualquier carpeta de datos, exportaciones o personal que
+  quede dentro de OneDrive). Nada se mueve solo: al arrancar desde el código se anota dónde está
+  (`equipo.json`, sección «programa»), y una instalación posterior en ese equipo sigue usando las carpetas de
+  allí que tengan datos, con aviso, hasta que la persona escriba otra ruta. «Carpetas configuradas» pasa a ser
+  «alguien ha guardado las rutas», no «existe `equipo.json`».
+- **Versión del programa** por fecha, `AAAA.MM.N` (hoy **2026.11.1**), escrita solo en `cerengest/__init__.py`
+  (`pyproject.toml` la lee). Se ve en «Este equipo» con el esquema y con si está instalado o en desarrollo.
+- **Versión de cada equipo (M63).** Cada cambio que un equipo envía lleva su versión (`prog` en el evento; los
+  equipos anteriores lo ignoran). Quien lo recibe anota la del último cambio de cada equipo en `sync_equipos`,
+  tabla propia de cada equipo (no se sincroniza: así un colaborador no tiene que escribir en el compartimento
+  `admin`). «Sincronización» enseña la versión de cada equipo y avisa de «Hay equipos sin actualizar» (un equipo
+  cuyos cambios no traen versión cuenta como anterior) y de cuándo es este el que va por detrás. Lo reenviado a
+  un colaborador no lleva versión: los equipos limitados no ven ese aviso.
+- **Instalador (decisión de David: opción (a), PyInstaller, e instalador propio).** `empaquetado/construir.py`
+  hace `CerenGEST.exe` con su carpeta `_internal` (Python y todas las librerías dentro, sin consola) y un único
+  `dist/CerenGEST-instalar-<versión>.exe` (61 MB) que la lleva comprimida. PyInstaller 6.22 (GPL 2 con excepción:
+  lo generado se distribuye sin condiciones) se instala solo en el `.venv` (`pip install -e .[empaquetar]`).
+  El instalador (`cerengest/instalacion.py`): pide al CerenGEST abierto que se cierre (lo conoce por el archivo de
+  instancia), descomprime al lado y cambia la carpeta de una vez (`%LOCALAPPDATA%\Programs\CerenGEST`; si algo
+  falla, lo instalado sigue igual), crea los accesos directos del Escritorio y del menú Inicio y la entrada de
+  «Aplicaciones instaladas» del usuario (HKCU). Sin administrador. **Actualizar es instalar encima.** Quitarlo
+  (`CerenGEST.exe --desinstalar`, desde Windows) borra programa y accesos; nunca datos, copias, configuración ni
+  claves. No instala en una carpeta que no esté vacía y no sea suya. Opciones para pruebas: `--silencioso`,
+  `--sin-accesos`, `--destino`.
+- **Sin consola.** Los errores de arranque salen en una ventana y van al registro (sin datos); el programa
+  instalado nunca deja salir la traza. Se cierra con **«Cerrar CerenGEST»** (bajo el nombre de la entidad y en la
+  pantalla de entidades; `POST /entidades/apagar`, con la última sincronización): cerrar el navegador no lo cierra.
+- **`CerenGEST.exe --comprobar [archivo] [--con-word]`** (`comprobacion.py`): prueba una a una las piezas con parte
+  nativa (base cifrada, almacén de claves, cifrado, QR dentro de un PDF, texto de PDF, plantilla Word, PDF con
+  Word, pywin32, Excel, XML y esquemas SEPA, archivos del programa, pantallas, lector). Guarda y borra una clave de
+  prueba con nombre único en el almacén de Windows.
+- **Extensión de Chrome.** Página «Facturas emitidas → Cómo instalarla y comprobar que conecta»: pasos, carpeta de
+  la extensión en este equipo (va dentro del programa instalado), dirección y clave. CerenGEST recuerda **en
+  memoria** (lo anota un GET: no se guarda) cuándo ha llamado la extensión y si traía la clave buena. La extensión
+  (versión 0.2.0) prueba la conexión al guardar sus opciones y dice «Conecta con <entidad>». No se empaqueta ni se
+  publica (David no lo ha pedido).
+- **Tareas del año (M64).** «Configuración → Tareas del año», solo socios. Diez tareas en `tareas_anuales.py`
+  (series de la AEAT, precios, Catastro y costes, visado, festivos y coste hora, límites, diseños de la AEAT,
+  lector, copia y accesos, piezas del programa e instalador). En la base solo va lo marcado (`tareas_anuales`: año,
+  tarea, quién, cuándo, nota; id fijo por año y tarea, módulo `configuracion`), así que **el 1 de enero la lista
+  del año aparece entera y sin marcar sin escribir nada**. Inicio avisa a los socios mientras quede algo y la
+  agenda la enseña el 1 de enero (y la del año siguiente, sin enlace). La lista de 2026 sale ya, sin marcar.
+- **Límites fiscales del año** en `cerengest/referencias/limites_2026.json`, cada uno con lo que es y su fuente
+  (`limites.py`): manutención diaria (26,67 y 53,34 €), 1 % de atenciones a clientes, bienes de escaso valor (300 y
+  25.000 €), tabla de amortización, umbrales del 347 (3.005,06 y 6.000 €), gastos de difícil justificación (5 %,
+  2.000 €) y **suministros de la vivienda afecta (30 %), añadido** por ser del mismo tipo. Se leen con el año de
+  la operación o del ejercicio; sin archivo de un año vale el anterior más cercano (lo migrado de 2025 usa el de
+  2026) y «Tareas del año» lo avisa y enseña la tabla con sus fuentes. Los textos de pantalla citan el valor del
+  archivo. `CLASES_BIEN` queda en (nombre, cuenta de amortización acumulada). **Se quedan donde estaban:** tipos de
+  IVA (son casillas de los modelos), tratamiento de cada tipo de gasto (incluido el 50 % del IVA del vehículo),
+  tablas de nóminas, calendario de impuestos (su tabla de la agenda), precios del lector y la provisión del 20 %
+  de tesorería.
+- **Ayuda.** Opción «Ayuda» al final de cada área del menú (`/ayuda/<área>`): para qué sirve cada pantalla y qué no
+  hace el programa (no emite facturas, no presenta impuestos, no paga ni se conecta al banco, no envía nada solo,
+  no decide, no borra la contabilidad). Textos sin datos (`ayuda.py`): la ve cualquier usuario con sesión, pero no
+  abre en el menú un área que el usuario no tiene. Los textos salen de lo que dice cada pantalla de sí misma.
+- **Probado de verdad en este PC** (con `empaquetado/probar_instalado.py`, en `C:\CerenGEST1\build`, con su propio
+  `equipo.json`): el instalador en silencio; `--comprobar --con-word` con las 13 piezas bien, incluidos Word y el
+  almacén de Windows real; arrancar sin consola, crear una entidad (id único; sus claves se borraron del almacén
+  al acabar), «Este equipo» dice «instalado», hoja de encargo con su PDF hecho por Word, QR de una factura en PDF
+  leído, «Cerrar CerenGEST»; actualizar encima con el programa abierto (lo cierra y lo sustituye); el borrado
+  diferido al desinstalar; la entrada de «Aplicaciones instaladas» con una clave de prueba del registro, borrada.
+- **Aceptación.** (1) Instalación y arranque sin consola ni administrador: hecho en este usuario de Windows, **no
+  en uno limpio** (ver «No verificado»). (2) La lista del año aparece el 1 de enero sin marcar y avisa en Inicio:
+  con pruebas. (3) Buscar importes y porcentajes fiscales en el código solo da con el archivo de límites:
+  `test_ningun_limite_fiscal_escrito_en_el_codigo`.
+- **No verificado** (pasos en `docs/pruebas/instalacion.md`): instalar en **otro ordenador o en un usuario de
+  Windows limpio** (crear uno pide administrador: no se hizo), con doble clic y sus ventanas, el aviso de
+  SmartScreen o del antivirus (el programa no va firmado), los accesos directos y «Aplicaciones instaladas» de
+  verdad, y desinstalar desde Windows; un equipo sin Word o con otra versión de Windows; la extensión cargada en
+  Chrome diciendo «Conecta con…»; dos equipos reales con versiones distintas viendo el aviso de «sin actualizar».
+- **Pendiente de confirmar (valores puestos):** que la lista de 2026 salga ya sin marcar en noviembre (se marca o
+  se deja); las fuentes legales escritas en `limites_2026.json` (de memoria, a cotejar) y el 5 % de difícil
+  justificación de 2026.
+- Pruebas nuevas: `test_equipo`, `test_version`, `test_instalacion`, `test_tareas_anuales`, `test_limites`,
+  `test_ayuda`, cuatro en `test_lanzador` y tres en `test_web`. Comprobado en el navegador con la demo: «Este
+  equipo», «Cerrar CerenGEST», la página de la extensión, «Tareas del año» (marcar una) y la ayuda. Suite completa:
+  1046 pruebas (986 al empezar). La batería rápida tarda ya unos 3 minutos, no 1.
