@@ -1,3 +1,4 @@
 """CerenGEST — ERP del estudio CEREN Arquitectura C.B."""
 
-__version__ = "0.1.0"
+# Versión del programa: AAAA.MM.N (ver cerengest/version.py). Es el único sitio donde se escribe.
+__version__ = "2026.11.1"

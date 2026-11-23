@@ -32,6 +32,7 @@ from pathlib import Path
 from . import sync_diario as diario
 from . import sync_mapa as mapa
 from .bd import ahora, nuevo_id, transaccion
+from .version import PROGRAMA
 
 EXTENSION_DIARIO = ".cglog"
 TABLAS_SOLO_ANADIR = {"asientos", "apuntes", "obra_diario", "obra_adjuntos"}
@@ -338,7 +339,7 @@ def _enviar(con, cfg: Config, llavero: diario.Llavero, firma: bytes) -> int:
     def escribir(ev: dict, comp: str) -> None:
         nonlocal seq, anterior
         hlc = _siguiente_hlc(con, cfg.dispositivo)
-        ev.update(id=nuevo_id(), hlc=hlc, disp=cfg.dispositivo, usr=cfg.usuario)
+        ev.update(id=nuevo_id(), hlc=hlc, disp=cfg.dispositivo, usr=cfg.usuario, prog=PROGRAMA)
         pk_txt = _pk_texto(ev["pk"])
         if ev["op"] == "upsert":
             # Qué versión de cada campo pisaba este cambio: quien lo reciba sabe si se había enterado de la suya.
@@ -718,13 +719,31 @@ def estado(con) -> dict | None:
 
 
 def equipos(con) -> list[dict]:
-    """Equipos dados de alta, con su usuario y su último cambio conocido aquí."""
+    """Equipos dados de alta, con su usuario, su último cambio conocido aquí y la versión del programa con la que
+    lo mandó (P16). `estado`: «igual», «anterior», «posterior» o None si aún no se sabe."""
+    from . import version
+
     ultimos = dict(con.execute("SELECT dispositivo, max(momento) FROM sync_historial"
                                " WHERE dispositivo IS NOT NULL GROUP BY dispositivo").fetchall())
     propio = _meta(con, "sync_dispositivo")
-    return [{"id": f["id"], "usuario": f["usuario_id"], "nombre": f["nombre"], "creado": f["creado"],
-             "ultimo": ultimos.get(f["id"]), "este": f["id"] == propio}
-            for f in con.execute("SELECT * FROM dispositivos ORDER BY creado").fetchall()]
+    versiones = version.de_los_equipos(con)
+    lista = []
+    for f in con.execute("SELECT * FROM dispositivos ORDER BY creado").fetchall():
+        este = f["id"] == propio
+        conocida = versiones.get(f["id"])
+        lista.append({"id": f["id"], "usuario": f["usuario_id"], "nombre": f["nombre"], "creado": f["creado"],
+                      "ultimo": ultimos.get(f["id"]), "este": este, "activo": bool(f["activo"]),
+                      "version": PROGRAMA if este else (conocida["version"] if conocida else None),
+                      "estado": "igual" if este else (conocida["estado"] if conocida else None)})
+    return lista
+
+
+def equipos_sin_actualizar(con) -> dict[str, list[str]]:
+    """Nombres de los equipos activos con una versión del programa anterior a la de este («anteriores») y con una
+    posterior («posteriores»: es este el que hay que actualizar)."""
+    lista = [e for e in equipos(con) if e["activo"] and not e["este"]]
+    return {"anteriores": [e["nombre"] for e in lista if e["estado"] == "anterior"],
+            "posteriores": [e["nombre"] for e in lista if e["estado"] == "posterior"]}
 
 
 def estrenar_equipo(con) -> None:

@@ -2095,6 +2095,17 @@ CREATE INDEX importaciones_movil_huella ON importaciones_movil(clase, persona_id
 """
 
 
+# P16: versión del programa con la que cada equipo mandó su último cambio. Propia de cada equipo (no se
+# sincroniza): se rellena al recibir. `version_programa` vacía = un programa anterior a que la versión viajara.
+_M63 = """
+CREATE TABLE sync_equipos (
+    dispositivo       TEXT PRIMARY KEY,
+    version_programa  TEXT,
+    momento           TEXT NOT NULL
+);
+"""
+
+
 def _semillas_m57(con) -> None:
     from .seguimiento import sembrar
 
@@ -2165,6 +2176,7 @@ MIGRACIONES = [
     (_M60, None),
     (_M61, None),
     (_M62, None),
+    (_M63, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

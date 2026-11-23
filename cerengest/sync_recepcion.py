@@ -298,6 +298,23 @@ def _avisar_referencias(con, antes: set[tuple]) -> None:
 
 # --- Recibir ---------------------------------------------------------------------------------------
 
+def _anotar_versiones(con, archivos: list[_Archivo]) -> None:
+    """Con qué versión del programa mandó cada equipo su último cambio (P16). Lo reenviado por un socio no
+    cuenta: trae cambios de otros equipos."""
+    from datetime import datetime, timezone
+
+    from . import version
+
+    for a in archivos:
+        propios = [ev for ev, _ in a.eventos if ev.get("disp") == a.dispositivo] if not a.reenvio else []
+        if not propios:
+            continue
+        ultimo = max(propios, key=lambda ev: ev["hlc"])
+        ms, _ = _partir_hlc(ultimo["hlc"])
+        momento = datetime.fromtimestamp(ms / 1000, timezone.utc).isoformat(timespec="seconds")
+        version.anotar_recibida(con, a.dispositivo, ultimo.get("prog"), momento)
+
+
 def recibir(con, cfg: Config, llavero: diario.Llavero, *, limitado: bool = False) -> tuple[int, list[str]]:
     """Aplica lo nuevo de los diarios de los demás. Devuelve (cambios aplicados, avisos de esta vez).
 
@@ -353,6 +370,7 @@ def recibir(con, cfg: Config, llavero: diario.Llavero, *, limitado: bool = False
                     " ON CONFLICT(archivo) DO UPDATE SET posicion = excluded.posicion, seq = excluded.seq,"
                     " hash = excluded.hash",
                     [(a.rel, a.posicion, a.seq, a.hash) for a in validos])
+                _anotar_versiones(con, validos)
                 con.execute("UPDATE sync_control SET aplicando = 0 WHERE id = 1")
             break
         except _Rechazo as r:

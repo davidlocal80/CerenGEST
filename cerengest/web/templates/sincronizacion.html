@@ -47,13 +47,30 @@
 </div>
 
 <h2>Equipos</h2>
+{% if sin_actualizar.posteriores %}
+<p class="aviso importante">Este equipo tiene una versión de CerenGEST anterior a la de
+  {{ sin_actualizar.posteriores | join(', ') }}. Actualiza CerenGEST aquí: mientras tanto, puede dejar de recibir
+  sus cambios.</p>
+{% endif %}
+{% if sin_actualizar.anteriores %}
+<p class="aviso importante">Hay equipos sin actualizar: {{ sin_actualizar.anteriores | join(', ') }}. Hasta que
+  instalen la versión {{ version_programa }} pueden dejar de recibir los cambios de este equipo. Lo mejor es
+  actualizar todos los equipos el mismo día.</p>
+{% endif %}
 <div class="tabla"><table>
-  <tr><th>Equipo</th><th>Usuario</th><th>Dado de alta</th><th>Último cambio</th></tr>
+  <tr><th>Equipo</th><th>Usuario</th><th>Dado de alta</th><th>Último cambio</th><th>Versión de CerenGEST</th></tr>
   {% for e in equipos %}
-  <tr><td>{{ e.nombre }}{% if e.este %} <span class="etiqueta">este</span>{% endif %}</td><td>{{ e.usuario }}</td>
-    <td>{{ e.creado | fecha }}</td><td>{{ e.ultimo | momento if e.ultimo else '—' }}</td></tr>
+  <tr><td>{{ e.nombre }}{% if e.este %} <span class="etiqueta">este</span>{% endif %}
+      {% if not e.activo %} <span class="sub">(dado de baja)</span>{% endif %}</td><td>{{ e.usuario }}</td>
+    <td>{{ e.creado | fecha }}</td><td>{{ e.ultimo | momento if e.ultimo else '—' }}</td>
+    <td>{% if e.version %}{{ e.version }}{% elif e.estado == 'anterior' %}anterior a la 2026.11
+      {% else %}<span class="sub">aún no se sabe</span>{% endif %}
+      {% if e.estado == 'anterior' and e.activo %} <span class="etiqueta">sin actualizar</span>
+      {% elif e.estado == 'posterior' %} <span class="etiqueta">más nueva</span>{% endif %}</td></tr>
   {% endfor %}
 </table></div>
+<p class="sub">La versión de cada equipo se sabe por el último cambio que ha mandado. Actualizar es instalar encima
+  la versión nueva; conviene hacerlo en todos los equipos el mismo día.</p>
 
 {% if cruzados or repetidos %}
 <p class="aviso importante">

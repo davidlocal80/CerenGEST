@@ -16,6 +16,7 @@ from .. import bd
 from .. import sincronizacion as sync
 from .. import sync_codigos as codigos
 from .. import sync_recepcion as recepcion
+from .. import version
 
 
 def registrar(app, con, ejecutar, volver, *, clave=None, sincronizador=None, carpeta_sincronizacion=None):
@@ -43,6 +44,7 @@ def registrar(app, con, ejecutar, volver, *, clave=None, sincronizador=None, car
     def sincronizacion_pantalla():
         avisos = recepcion.avisos(con)
         return render_template("sincronizacion.html", estado=sync.estado(con), equipos=sync.equipos(con),
+                               sin_actualizar=sync.equipos_sin_actualizar(con), version_programa=version.PROGRAMA,
                                avisos=[a for a in avisos if a["clase"] != "cruzado"],
                                cruzados=sum(a["clase"] == "cruzado" for a in avisos),
                                repetidos=len(codigos.repetidos(con)), hay_clave=bool(clave),

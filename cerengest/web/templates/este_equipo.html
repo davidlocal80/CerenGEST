@@ -1,7 +1,14 @@
 {% extends "base.html" %}
 {% block titulo %}Este equipo{% endblock %}
 {% block contenido %}
-<h1>Carpetas de este equipo</h1>
+<h1>Este equipo</h1>
+<div class="panel">
+  <p style="margin:0"><strong>CerenGEST {{ programa.programa }}</strong> · esquema de datos M{{ programa.esquema }} ·
+    {% if programa.instalado %}instalado en{% else %}en desarrollo, desde{% endif %} <code>{{ programa.carpeta }}</code></p>
+  <p class="sub" style="margin-bottom:0">Para actualizar, instala encima la versión nueva: los datos no se tocan y, si
+    el esquema cambia, se hace antes una copia. CerenGEST no se descarga ni se actualiza solo.</p>
+</div>
+<h2>Carpetas de este equipo</h2>
 <p class="sub">Cada ordenador tiene su estructura de carpetas. Estas rutas son solo de este equipo: no se sincronizan.
   Se guardan en <code>{{ archivo }}</code>. Si dejas una vacía, se usa la de partida (la que se muestra).</p>
 {% if aviso_disco %}<p class="aviso importante">{{ aviso_disco }}</p>{% endif %}
