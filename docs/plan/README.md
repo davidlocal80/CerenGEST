@@ -56,7 +56,7 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P9 | `P09_obra.md` | Seguimiento de encargos (bloque «Encargos»): pasos, plazos, trámites, diario de obra, actas, certificaciones, RC | P2, P8 | hecha (19/11/2026) |
 | P10 | `P10_emitidas_cobros.md` | Importar facturas de la AEAT, vencimientos y reclamación de cobros | P7 | hecha (18/11/2026), salvo importar de la AEAT (aplazada: aún no se emite con VERI*FACTU) |
 | P11 | `P11_tesoreria_pagos.md` | Previsión de tesorería e impuestos, remesas de pagos, presupuesto anual | P10 | hecha (18/11/2026) |
-| P12 | `P12_paneles_movil.md` | Paneles e informes (el móvil, en P20) | P9, P11 | pendiente |
+| P12 | `P12_paneles_movil.md` | Paneles e informes (el móvil, en P20) | P9, P11 | hecha (23/11/2026); la producción y las oportunidades del panel, cuando estén P18 y P19 |
 | P13 | `P13_personal_rgpd.md` | Personal, nóminas, registro de jornada y protección de datos | P2, P7 | hecha (18/11/2026); el cálculo de nóminas, en P13B |
 | P13B | `P13B_calculo_nominas.md` | Cálculo de nóminas desde el convenio (añadida por David el 18/11/2026) | P13 | hecha (18/11/2026) |
 | P14 | `P14_facturae.md` | Facturae para administraciones | P10 | pendiente (bloqueada: duda legal) |

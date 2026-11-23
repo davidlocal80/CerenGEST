@@ -146,6 +146,13 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
   `us.crear(...)` y elegirlo en `/quien` (ver `tests/test_permisos.py`, `como`).
 - Estilo visual: el de `estilo.css` (paneles, tablas, `class="sub"`, `class="num"`). No rediseñar: David traerá
   bocetos.
+- **Gráficos sin librerías (P12):** la geometría, en enteros, en `graficos.py` (`barras`, `columnas`, `linea`); el
+  dibujo, SVG escrito por las macros de `_graficos.html`; los colores, en `static/panel.css`. Siempre con su tabla
+  de datos al lado.
+- **Un bloque nuevo del panel del estudio (P12):** su función en `panel.py` (llamando a la misma función que su
+  pantalla de detalle), su entrada en `panel.datos` con el módulo que exige, su macro en `_panel.html` (con
+  `enlaces` falso no lleva ningún enlace: la usan también el modo pantalla y el informe en archivo) y una prueba
+  que compare sus cifras con las de esa pantalla. Si lleva dinero, va en `panel.BLOQUES_ECONOMICOS`.
 
 ## Pruebas
 

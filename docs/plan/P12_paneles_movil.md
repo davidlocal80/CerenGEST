@@ -66,6 +66,23 @@ quedan los paneles, la rentabilidad y los informes en archivo.
 
 Paneles configurables por el usuario. (El acceso desde el móvil, en `P20_movil.md`.)
 
+## Estado (23/11/2026)
+
+**Hecha** (rama `p12-paneles`, sin migración: el esquema sigue en M64): tareas 1, 2, 3, 4 y el modo pantalla de la
+tarea 7. Ver «P12» en `docs/decisiones.md`. **No hechas a propósito:** las tareas 5 y 6 (móvil, en `P20_movil.md`) y
+la segunda mitad de la tarea 7 (producción y carga, oportunidades), que depende de P18 y P19: cuando se hagan, cada
+una añade su bloque al panel (`panel.py` y `_panel.html`).
+
 ## Ideas para después
 
-(vacío)
+- PDF directo de los informes en archivo (hoy se imprime desde el navegador): pide Word en cada arranque o una
+  librería nueva.
+- Filtro por año en «Rentabilidad» (hoy: en curso, terminados o todos, de siempre).
+- Exportar a Excel las estadísticas comerciales.
+- Elegir qué informes se rehacen cada día, y rehacer con ellos la hoja del día de P20.
+- Colores propios para más de cuatro personas en el gráfico de carga de trabajo (hoy se repiten).
+- Juntar en un módulo sin Flask los formatos de euros, fechas y números (hay copias en la web, la hoja del día, el
+  panel y los informes en archivo).
+- Intervalo del modo pantalla configurable (hoy, 5 minutos fijos).
+- La demo de pruebas del navegador (`.claude/pruebas/demo_pruebas.py`) usa el `equipo.json` de verdad: darle uno
+  propio, como hacen las pruebas, para poder pulsar en ella los botones que guardan ajustes del equipo.

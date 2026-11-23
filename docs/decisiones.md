@@ -1890,3 +1890,92 @@ aprobado por David el 23/11/2026 con las propuestas por defecto. Un commit por t
   `test_ayuda`, cuatro en `test_lanzador` y tres en `test_web`. Comprobado en el navegador con la demo: «Este
   equipo», «Cerrar CerenGEST», la página de la extensión, «Tareas del año» (marcar una) y la ayuda. Suite completa:
   1046 pruebas (986 al empezar). La batería rápida tarda ya unos 3 minutos, no 1.
+
+## P12: paneles e informes (23/11/2026)
+
+Rama `p12-paneles` (desde `p16-instalador`), sin subir ni fusionar. **Sin migración:** el esquema sigue en **M64**
+(siguiente libre: **M65**); los paneles solo leen. Plan aprobado por David el 23/11/2026 con las seis propuestas por
+defecto («Sí, adelante»). Un commit por tarea.
+
+- **Decidido en la ronda de definición.** (1) Arriba del panel: tesorería, pendiente de cobro y carga de trabajo.
+  (2) Área nueva **«Paneles»** en el menú; Inicio se queda como está, con un enlace al panel. (3) Rentabilidad con
+  dos márgenes, sin y con estructura, y sin enseñar nunca el coste de una persona. (4) Informes en archivo en HTML
+  de un solo archivo más Excel, **sin PDF directo** (pediría Word en cada arranque o una librería nueva): se imprime
+  a PDF desde el navegador. (5) Los informes los hace solo un socio; cada día, solo si lo activa en «Este equipo».
+  (6) Modo pantalla cada 5 minutos, sin cifras de partida.
+- **Permisos.** El módulo `paneles` (ya existía en la lista; ningún perfil lo trae de partida salvo el socio) da
+  acceso a las pantallas «panel…»; **cada bloque o pantalla exige además el módulo del que salen sus datos**:
+  tesorería, cobros, IVA, resultado y socios → `contabilidad`; presupuestos y «Estadísticas comerciales» →
+  `honorarios`; carga de trabajo → `horas`; obras y plazos → `obra`; «Rentabilidad» → `contabilidad` y `horas`.
+  Sin el módulo, el bloque no se calcula (no es que se oculte) y la pantalla da 403. Hacer los informes en archivo
+  y activar los diarios: solo socios (`SOLO_SOCIOS`). Todo respeta el alcance por expediente, aunque quien solo ve
+  lo asignado no puede tener `paneles`.
+- **Tarea 1 · Panel del estudio** (`panel.py`, `/panel`). Ocho bloques, cada uno con sus cifras, su gráfico y su
+  tabla, y un enlace a la pantalla de la que sale: tesorería (bancos hoy, saldo mínimo previsto y saldo a fin de
+  cada uno de los 3 próximos meses; línea de 12 semanas con el colchón), pendiente de cobro por antigüedad, carga
+  de trabajo de 8 semanas por persona (y los encargos que no llegan a su fecha), IVA del trimestre en curso y del
+  anterior, resultado del año frente al anterior en los mismos meses, socios (beneficio del año, cobrado a cuenta y
+  cuenta corriente), presupuestos (enviados sin respuesta, borradores y aceptación del año) y obras en marcha con
+  los plazos de 30 días. **Cada bloque llama a la misma función que su pantalla de detalle**, así que las cifras
+  coinciden (hay pruebas que las comparan).
+- **Gráficos sin librerías.** `graficos.py` calcula la geometría en enteros (barras, columnas agrupadas con
+  negativos, una línea con raya de referencia) y las macros de `_graficos.html` escriben el SVG, con el escapado de
+  siempre; colores en `static/panel.css`. `base.html` tiene un bloque `cabecera` para que una pantalla cargue su
+  hoja de estilos.
+- **Tarea 2 · Rentabilidad** (`rentabilidad.py`, `/panel/rentabilidad`). Por expediente en curso, terminado o
+  archivado con algo facturado, apuntado o gastado: **facturado** (la base de la cuenta 705 con ese expediente: lo
+  mismo que «Facturado (base)» de su ficha; una rectificativa o una factura deshecha restan solas) **− horas
+  apuntadas × coste hora de cada persona en el año del parte − gastos** (cuentas del grupo 6 con ese expediente) =
+  margen, en euros y en %, y €/h real. El coste hora de la persona es su coste anual ÷ (jornada × % facturable) de
+  «Personas del estudio», del último año con costes hasta el del parte; si esa persona no tiene, el coste hora de su
+  ficha; sin ninguno, cuenta a 0 y la fila lleva un asterisco. **«Con estructura»** resta además las horas por el
+  coste indirecto por hora de la calculadora de ese año. Agregada por tipo de encargo (el del expediente), cliente y
+  procedencia; filtro «en curso / terminados»; exportación a Excel (cuenta como lectura). **Aviso en el expediente**
+  (arriba, bajo las cifras) cuando las horas apuntadas superan las rentables de su presupuesto aceptado, y más
+  fuerte cuando superan las que cubren costes; solo lo ve quien tiene horas y honorarios.
+  - Comprobado a mano con la demo: E26_002, 143,18 € facturados − (4 h × 31,50 € + 3 h × 25 €) = **−57,82 €**.
+- **Tarea 3 · Estadísticas comerciales** (`comercial.py`, `/panel/comercial`). Como las estadísticas de
+  «Presupuestos», cuenta **el último presupuesto aceptado o rechazado de cada expediente**, en el año de su fecha.
+  Evolución por años (decididos, aceptados, % de aceptación, importe medio, importe medio de los aceptados, total
+  aceptado, tiempo medio del envío a la respuesta y €/h), y lo mismo por procedencia y por tipo de encargo (el del
+  presupuesto), con filtro de año. La aceptación del panel es la fila del año en curso de esta pantalla. Las tablas
+  de «Presupuestos» siguen donde estaban.
+- **Tarea 4 · Informes en archivo** (`informes_archivo.py`, `/panel/informes`). En
+  `<exportaciones>/Informes/<entidad>/`: `panel_del_estudio`, `pendiente_de_cobro` (factura a factura),
+  `prevision_de_tesoreria` (12 semanas, 6 meses y cada cobro y pago esperado), `iva_del_trimestre` (con los
+  impuestos pendientes), `carga_de_trabajo` (con cada encargo y si llega a su fecha) y `obras_para_la_rc` (año en
+  curso y anterior), cada uno en un `.html` que se abre sin conexión (estilos dentro; sin programas, imágenes ni
+  enlaces), más `informes.xlsx` con una hoja por informe. Se rehacen enteros y sustituyen a los anteriores. Son del
+  estudio entero, con todas las cifras. **Aviso siempre a la vista** (pantalla, «Este equipo» y dentro de cada
+  archivo): salen sin el cifrado de CerenGEST.
+  - **Una vez al día:** casilla en «Este equipo» (solo socios), apagada de partida. Es un ajuste de cada equipo y
+    por entidad (`equipo.json`, sección «informes»: entidades activadas y día en que se hicieron); no va a la base.
+    Los rehace el arranque al abrir la entidad, como la copia diaria; un fallo se anota y no impide entrar. Nunca en
+    un equipo con acceso limitado.
+- **Tarea 5 · Modo pantalla** (`/panel/pantalla`). El panel sin menú, buscador ni formularios, con la letra algo
+  mayor. La página se vuelve a pedir sola cada 5 minutos (`<meta http-equiv="refresh">`, sin JavaScript) y cada
+  petición renueva la sesión, así que **no se cierra por inactividad mientras esté abierta** (al cerrarla, caduca
+  como siempre). **De partida, sin cifras económicas** (ni los bloques de contabilidad ni el importe de los
+  presupuestos); con `?cifras=1`, solo un socio. La pantalla completa es la del navegador (F11).
+- **Ayuda:** área «Paneles» con sus cuatro pantallas.
+- **No hecho, a propósito:** las tareas 5 y 6 del archivo de la fase (móvil: son de P20) y la segunda mitad de la 7
+  (producción frente a facturado, tareas vencidas e importe de las oportunidades), que depende de P18 y P19.
+- **Pendiente de confirmar (valores puestos):** que el bloque del IVA pida `contabilidad` y no `impuestos`; que en
+  rentabilidad no entren los expedientes en presupuesto o rechazados aunque tengan horas; el coste hora de la ficha
+  para quien no tiene coste del año; que el estado de los informes (carpeta y fechas) lo vea cualquiera con
+  `paneles`; 5 minutos fijos en el modo pantalla.
+- **No verificado:** el modo pantalla dejado horas en un monitor (probado que se pinta, que lleva la orden de
+  actualizarse y, con pruebas, que la sesión aguanta); abrir los informes en un móvil desde Dropbox e imprimirlos a
+  PDF; el Excel abierto en Excel; los informes diarios con un arranque de verdad del programa instalado (probado
+  el paso del arranque con pruebas); el panel con datos reales (cifras grandes, más de cuatro personas en el
+  gráfico de carga). **Los botones «Rehacer los informes ahora» y la casilla de «Este equipo» no se pulsaron en el
+  navegador**: la demo de pruebas usa el `equipo.json` de verdad y habrían escrito en él; están probados con pruebas
+  y los archivos se vieron hechos con una demo aparte. Pasos: Paneles → Informes en archivo → «Rehacer los
+  informes ahora», abrir la carpeta que dice y, con la de exportaciones dentro de Dropbox, abrirlos en el móvil.
+- Pruebas nuevas: `test_panel` (gráficos, cifras frente a sus pantallas, permisos por bloque, modo pantalla y
+  sesión), `test_rentabilidad` (un expediente al céntimo, costes por año, agregados, Excel, la demo a mano, el
+  aviso del expediente), `test_comercial`, `test_informes_archivo` (sin nada de fuera, escapado, una vez al día,
+  fallo en el arranque, solo socios) y las pantallas nuevas en `test_web` y `test_permisos`. Comprobado en el
+  navegador con la demo: el panel, «Rentabilidad», el aviso en E26_002, «Estadísticas comerciales», «Informes en
+  archivo» y «Este equipo» (sin pulsar), el modo pantalla con y sin cifras, y el informe del panel abierto como
+  archivo. Suite completa: 1074 pruebas (1046 al empezar).
