@@ -67,10 +67,15 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P19 | `P19_comercial_cliente.md` | Oportunidades, posibles clientes, currículum de proyectos, informe de estado para el cliente y preguntas a los datos (añadida el 19/11/2026) | P4, P8, P9, P13, P17 | pendiente |
 | P20 | `P20_movil.md` | Acceso desde el móvil (estaba en el esquema inicial): carpetas e informes, y aplicación que funciona sin conexión como un equipo limitado más | P2, P6 | parte 1 hecha (19/11/2026); parte 2 pendiente (empieza por su prototipo) |
 | P21 | `P21_emision_verifactu.md` | Prototipo para saber si CerenGEST puede expedir las facturas cumpliendo VERI*FACTU; acaba en un informe para que David decida (añadida el 23/11/2026) | P10, P14 | hecha (23/11/2026): informe en `docs/verifactu/informe.md`; envío al entorno de pruebas correcto con el certificado de CEREN (`docs/verifactu/prueba_envio.md`) |
+| P22 | `P22_entrada_claude.md` | Una entrada para Claude: lo que se le pide con palabras (una visita de obra, unas horas, una proforma) llega como propuesta que una persona confirma en pantalla (añadida el 23/11/2026) | P2, P3, P9, P10, P17 | pendiente |
 
 P21 sale de una pregunta de David del 23/11/2026. **No cambia la regla de que CerenGEST no emite facturas**: es un
 prototipo aparte, que no toca las pantallas ni usa el entorno real de la AEAT, y termina en un informe. Emitir de
 verdad sería otra decisión y varias fases más.
+
+P22 sale de otra pregunta de David del mismo día: si Claude puede manejar el programa. La respuesta es una entrada
+propia en la que **todo lo que hace Claude es una propuesta por confirmar**, apagada de partida, solo en el equipo
+y con lo que puede leer tasado. Empieza con ronda de definición.
 
 P3B y P3C se añadieron el 17/11/2026 tras la revisión de P3 por David (expedientes, calculadora y PEM «algo
 caóticos»): van después de P3 y antes de P4, que se ha aligerado (sus tareas de ficha e hitos pasan a ellas).
