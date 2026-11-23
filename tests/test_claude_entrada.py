@@ -552,6 +552,6 @@ def test_la_lista_de_herramientas_es_cerrada_y_no_tiene_nada_prohibido(encendida
             if isinstance(nodo, ast.ImportFrom) and nodo.level:
                 usados.update(a.name for a in nodo.names) if not nodo.module else usados.add(nodo.module.split(".")[0])
     assert usados <= {"usuarios", "bd", "terceros", "horas", "notas", "obra", "proformas", "documentos",
-                      "agenda", "agenda_anotaciones", "visitas_movil", "expedientes"}, usados
+                      "agenda", "agenda_anotaciones", "visitas_movil", "expedientes", "claude_herramientas"}, usados
     assert not usados & {"operaciones", "modelos", "facturas", "facturae", "copias", "sincronizacion", "claves",
                          "entidad", "bancos", "personal", "ejercicios", "verifactu", "equipo"}

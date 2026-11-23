@@ -102,6 +102,26 @@ def _borrar_claves(id_entidad: str) -> int:
     return borradas
 
 
+def puente_de_claude(exe: Path, entorno: dict | None = None) -> None:
+    """P22: `CerenGEST.exe --claude` habla por su entrada y su salida estándar, aunque el programa no tenga consola.
+    Solo el saludo y la lista de herramientas: no hace falta CerenGEST abierto ni se toca el almacén de claves."""
+    mensajes = [{"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                 "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "prueba"}}},
+                {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}]
+    r = subprocess.run([str(exe), "--claude"], env=entorno, capture_output=True, timeout=120,
+                       input=b"".join(json.dumps(m).encode("utf-8") + b"\n" for m in mensajes))
+    lineas = [x for x in r.stdout.split(b"\n") if x.strip()]
+    if r.returncode != 0 or len(lineas) != 2:
+        raise Fallo(f"El puente para Claude no contesta (código {r.returncode}, {len(lineas)} líneas): "
+                    f"{r.stdout[:300]!r} {r.stderr[:300]!r}")
+    saludo, lista = (json.loads(x.decode("utf-8")) for x in lineas)
+    herramientas = [h["name"] for h in lista["result"]["tools"]]
+    if saludo["result"]["serverInfo"]["name"] != "cerengest" or "expedientes_abiertos" not in herramientas:
+        raise Fallo(f"El puente para Claude contesta otra cosa: {saludo} {herramientas}")
+    paso(f"puente para Claude (--claude): saluda y enseña {len(herramientas)} herramientas")
+
+
 def probar(programa: Path, trabajo: Path, puerto: int, con_word: bool) -> None:
     exe = programa / "CerenGEST.exe"
     if not exe.is_file():
@@ -125,6 +145,7 @@ def probar(programa: Path, trabajo: Path, puerto: int, con_word: bool) -> None:
     if codigo != 0:
         raise Fallo("La comprobación de piezas falla:\n" + texto)
     paso(f"comprobación de las {texto.count('[bien]')} piezas" + (" (con Word)" if con_word else ""))
+    puente_de_claude(exe, entorno)
 
     proceso = subprocess.Popen([str(exe), "--sin-navegador", "--puerto", str(puerto)], env=entorno)
     instancia = config / f"instancia-puerto-{puerto}.json"

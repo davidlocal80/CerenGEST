@@ -8,6 +8,7 @@ Instalado (P16) es `CerenGEST.exe`, sin consola: lo que aquí se imprime no se v
 en una ventana y el programa se cierra con «Cerrar CerenGEST» (o con Ctrl+C si hay consola). Además:
     --comprobar [ARCHIVO]   comprueba, una a una, las piezas que necesita el programa en este equipo
     --desinstalar           quita el programa de este equipo (los datos no se tocan)
+    --claude [--puerto N]   el puente que arranca Claude para hablar con el CerenGEST abierto (P22); no abre nada
 """
 
 from __future__ import annotations
@@ -50,6 +51,12 @@ def _apagar_en_un_momento() -> None:
 
 
 def main(argumentos: list[str] | None = None) -> int:
+    if "--claude" in (sys.argv[1:] if argumentos is None else argumentos):
+        # P22: no es el programa, sino el puente que Claude arranca para hablar con el CerenGEST ya abierto. Va
+        # antes que nada: no abre la base ni el navegador, y por su salida estándar solo sale el protocolo.
+        from .. import claude_puente
+
+        return claude_puente.principal(argumentos)
     p = argparse.ArgumentParser(description="CerenGEST — interfaz local")
     p.add_argument("--puerto", type=int, default=8765)
     p.add_argument("--sin-navegador", action="store_true")
