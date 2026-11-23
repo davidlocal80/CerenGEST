@@ -58,6 +58,13 @@
   <a href="{{ url_for('presupuestos') }}">Ver cuáles</a></div>
 {% endif %}
 
+{% if puede('claude', 1) %}{% set cl = CLAUDE_RESUMEN() %}{% if cl.pendientes %}
+<div class="aviso importante" style="margin-top:12px">{{ cl.pendientes }} propuesta{{ 's' if cl.pendientes > 1 }} de Claude
+  sin revisar{% if cl.viejas %} ({{ cl.viejas }} desde hace más de siete días){% endif %}: no está{{ 'n' if cl.pendientes > 1 }}
+  apuntada{{ 's' if cl.pendientes > 1 }} hasta que la{{ 's' if cl.pendientes > 1 }} confirmes.
+  <a href="{{ url_for('claude_propuestas') }}">Propuestas de Claude</a></div>
+{% endif %}{% endif %}
+
 {% set ag = AGENDA_INICIO() %}
 {% if ag is not none %}
 {% from "_agenda_evento.html" import evento %}

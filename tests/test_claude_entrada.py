@@ -12,7 +12,7 @@ from cerengest import usuarios as us
 from cerengest.bd import ahora, nuevo_id, transaccion
 from cerengest.terceros import DatoInvalido
 from cerengest.web import crear_app
-from tests.test_permisos import _token, como
+from test_permisos import _token, como
 
 
 # --- Tarea 1: esquema M66 y módulo «claude» -----------------------------------------------------------------------------
@@ -89,6 +89,10 @@ def estudio(tmp_path, copia_demo):
     con, _ = copia_demo(tmp_path / "datos")
     app = crear_app(con, carpeta_recibidos=tmp_path / "recibidos", carpeta_documentos=tmp_path / "expedientes")
     app.testing = True
+    # La demo trae dos propuestas de ejemplo (tienen su prueba): aquí se parte de una bandeja vacía.
+    with transaccion(con):
+        con.execute("UPDATE claude_propuestas SET estado = 'descartada', resuelto_por = 'david', resuelto = ?"
+                    " WHERE equipo = ?", (ahora(), ce.EQUIPO_DEMO))
     yield app, con
     con.close()
 
@@ -173,7 +177,7 @@ def test_apagar_y_cambiar_la_clave(estudio):
 
 
 def test_una_base_llevada_a_otro_equipo_llega_apagada(estudio):
-    from tests.conftest import equipo_nuevo
+    from conftest import equipo_nuevo
 
     app, con = estudio
     ce.encender(con, "david")
@@ -338,8 +342,10 @@ def _cuentas(con):
 
 
 def _propuestas(con, estado=None):
-    sql = "SELECT * FROM claude_propuestas" + (" WHERE estado = ?" if estado else "") + " ORDER BY id"
-    return [dict(f) | {"datos": json.loads(f["datos"])} for f in con.execute(sql, (estado,) if estado else ())]
+    sql = ("SELECT * FROM claude_propuestas WHERE equipo <> ?" + (" AND estado = ?" if estado else "")
+           + " ORDER BY id")                          # sin las de ejemplo de la demo
+    return [dict(f) | {"datos": json.loads(f["datos"])}
+            for f in con.execute(sql, (ce.EQUIPO_DEMO, estado) if estado else (ce.EQUIPO_DEMO,))]
 
 
 VISITA = {"expediente": "E26_001", "texto": "Se ha hormigonado el forjado de planta primera.", "fecha": "2026-11-20",
@@ -546,6 +552,6 @@ def test_la_lista_de_herramientas_es_cerrada_y_no_tiene_nada_prohibido(encendida
             if isinstance(nodo, ast.ImportFrom) and nodo.level:
                 usados.update(a.name for a in nodo.names) if not nodo.module else usados.add(nodo.module.split(".")[0])
     assert usados <= {"usuarios", "bd", "terceros", "horas", "notas", "obra", "proformas", "documentos",
-                      "agenda", "agenda_anotaciones", "visitas_movil", "archivo", "contabilidad"}, usados
+                      "agenda", "agenda_anotaciones", "visitas_movil", "expedientes"}, usados
     assert not usados & {"operaciones", "modelos", "facturas", "facturae", "copias", "sincronizacion", "claves",
                          "entidad", "bancos", "personal", "ejercicios", "verifactu", "equipo"}

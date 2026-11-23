@@ -152,6 +152,7 @@ AREAS = [
         ("Calibración", "calibracion_pantalla", ("calibracion",), ""),
         ("Planificación", "planificacion_pantalla", ("planificacion",), ""),
         ("Desde el móvil", "movil_guia", ("movil_guia",), ""),
+        ("Propuestas de Claude", "claude_propuestas", ("claude_propuesta",), ""),
         ("Ayuda", "ayuda_gestion", ("ayuda_gestion",), ""),
     ]),
     # P9 (David): el seguimiento es de todos los encargos, no solo de las obras: bloque propio.

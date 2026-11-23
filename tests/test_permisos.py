@@ -279,6 +279,7 @@ def cuatro(demo):
         "id_tercero": con.execute("SELECT id FROM terceros LIMIT 1").fetchone()[0],
         "id_op": (con.execute("SELECT id FROM operaciones LIMIT 1").fetchone() or ["x"])[0],
         "id_doc": "x", "id_p": "x", "id_r": "x", "id_e": "x", "id_adjunto": "x", "id_adjunto_obra": "x", "id_entrada": "x", "id_acta": "x", "id_hito": "x", "id_rc": "x", "modelo": "303", "anio": 2026, "id_evento": "x", "periodo": "2T", "tipo": "gasto_factura",
+        "id_propuesta": "x",
     }
     return app, con, valores
 
@@ -323,6 +324,7 @@ POST_POR_MODULO = {
     "personal": ("/personal", {"persona": "no-existe", "fecha_alta": "2026-01-02"}),
     "obra": ("/encargos/{id_expediente}/pasos", {"texto": "Paso de la prueba de permisos"}),
     "paneles": ("/panel/rentabilidad/exportar", {}),     # (los informes en archivo, además, solo socios)
+    "claude": ("/claude/no-existe/descartar", {}),       # P22 (404 para quien tiene el módulo: no existe)
 }
 
 

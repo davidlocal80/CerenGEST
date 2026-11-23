@@ -4,15 +4,19 @@
   cabecera. Solo `POST` (anota cada lectura y deja propuestas), sin sesión ni `_token`, como la extensión; nunca
   desde un navegador (una petición con «Origin» se rechaza). Apagada, no responde nada.
 - `/este-equipo/claude`: encender, apagar y cambiar la clave (solo socios).
+- `/claude`: la bandeja de propuestas. Confirmar y descartar son de aquí, con sesión y `_token`, como cualquier
+  pantalla: el puente no llega a ellas.
 """
 
 from __future__ import annotations
 
-from flask import jsonify, redirect, request, url_for
+from flask import abort, flash, g, jsonify, redirect, render_template, request, url_for
 
 from .. import aeat_extension as aeat
 from .. import bd
 from .. import claude_entrada as ce
+from .. import usuarios as us
+from .. import visitas_movil as vm
 from ..terceros import DatoInvalido
 
 
@@ -23,7 +27,9 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None, carpeta_recib
     def claude_ctx():
         return {"CLAUDE_ENTRADA": lambda: {**ce.estado(con), "conexion": conexiones.estado(),
                                            "cuando": conexiones.cuando()},
-                "CLAUDE_AVISO": ce.AVISO}
+                "CLAUDE_AVISO": ce.AVISO,
+                # Inicio: cuántas propuestas esperan (de las que ve quien mira)
+                "CLAUDE_RESUMEN": lambda: ce.resumen(con, bd.usuario_actual.get())}
 
     # --- Encender y apagar (en «Este equipo») ---
     @app.post("/este-equipo/claude")
@@ -39,6 +45,88 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None, carpeta_recib
             ejecutar(ce.cambiar_clave, con, usuario,
                      ok="Clave cambiada. Claude la toma sola la próxima vez que llame: no hay que copiarla.")
         return redirect(url_for("este_equipo"))
+
+    # --- La bandeja: ver, corregir, confirmar y descartar ---
+    def usuario():
+        return bd.usuario_actual.get()
+
+    def propuesta_o_404(id_propuesta):
+        try:
+            return ce.obtener(con, id_propuesta, usuario())
+        except DatoInvalido:
+            abort(404)
+
+    def enlace_al_apunte(p) -> str | None:
+        """Dónde ver lo que se apuntó al confirmar (si quien mira tiene esa pantalla)."""
+        id_e = (p["apuntado"] or {}).get("expediente_id") or p["expediente_id"]
+        if p["tabla_creada"] == "obra_diario" and id_e:
+            return url_for("encargos_diario", id_expediente=id_e)
+        if p["tabla_creada"] == "partes_horas":
+            return url_for("horas_pantalla")
+        if p["tabla_creada"] == "notas_expediente" and id_e:
+            return url_for("expediente", id_expediente=id_e)
+        if p["tabla_creada"] == "proformas" and us.puede(con, usuario(), "contabilidad", 1):
+            return url_for("contabilidad_facturas")
+        if p["tabla_creada"] == "agenda_eventos" and p["id_creado"]:
+            return url_for("agenda_anotacion", id_evento=p["id_creado"])
+        return None
+
+    @app.get("/claude")
+    def claude_propuestas():
+        estado = request.args.get("estado", "pendiente")
+        estado = estado if estado in ce.ESTADOS else "pendiente"
+        socio = us.es_socio(con, usuario())
+        return render_template("claude_propuestas.html", estado=estado, propuestas=ce.lista(con, usuario(), estado),
+                               estados=ce.ESTADOS, entrada=ce.estado(con), dias_aviso=ce.DIAS_AVISO,
+                               # lo que ha leído Claude lo ven los socios (lleva el nombre de quien lo pidió)
+                               lecturas=ce.lecturas(con, 30) if socio and request.args.get("lecturas") else None,
+                               es_socio_aqui=socio)
+
+    @app.get("/claude/<id_propuesta>")
+    def claude_propuesta(id_propuesta, estado_http: int = 200):
+        p = propuesta_o_404(id_propuesta)
+        accion = ce.ACCIONES[p["accion"]]
+        visitas = []
+        if p["estado"] == "pendiente" and p["accion"] == "diario_obra" and carpeta_recibidos:
+            visitas = vm.pendientes(carpeta_recibidos)
+        valores = p["apuntado"] or p["datos"]
+        id_e = p["apuntado"]["expediente_id"] if p["apuntado"] else p["expediente_id"]
+        return render_template("claude_propuesta.html", p=p, accion=accion, valores=valores,
+                               elegido=f"e:{id_e}" if id_e else valores.get("destino", ""),
+                               destino=ce.opciones_de_destino(con, usuario(), p), visitas=visitas,
+                               puede_apuntar=us.puede(con, usuario(), p["modulo"], 2),
+                               hay_carpeta=bool(carpeta_documentos),
+                               enlace=enlace_al_apunte(p) if p["estado"] == "confirmada" else None), estado_http
+
+    @app.post("/claude/<id_propuesta>/confirmar")
+    def claude_propuesta_confirmar(id_propuesta):
+        p = propuesta_o_404(id_propuesta)
+        f = request.form
+        cambios = {c.nombre: f.get(c.nombre, "") for c in ce.ACCIONES[p["accion"]].campos if c.nombre in f}
+        if "destino" in f:
+            cambios["destino"] = f.get("destino", "")
+        hecho, ok = ejecutar(ce.confirmar, con, id_propuesta, usuario(), cambios, carpeta_documentos=carpeta_documentos,
+                             carpeta_recibidos=carpeta_recibidos, adjuntos=f.getlist("archivo"))
+        if not ok:
+            # La propuesta sigue pendiente y la pantalla se repinta con lo escrito.
+            g.previo = {k: v for k, v in f.items() if k != "_token"}
+            return claude_propuesta(id_propuesta, 200)
+        flash(f"Confirmado y apuntado: {p['accion_nombre'].lower()}"
+              + (" (con lo que has corregido)." if hecho["corregido"] else "."), "ok")
+        for aviso in hecho["avisos"]:
+            flash(aviso, "importante")
+        if p["accion"] == "proforma_hito":
+            flash("La proforma está en Facturas emitidas, pendiente de factura: su documento se genera allí, "
+                  "como siempre.", "importante")
+        return redirect(url_for("claude_propuestas"))
+
+    @app.post("/claude/<id_propuesta>/descartar")
+    def claude_propuesta_descartar(id_propuesta):
+        propuesta_o_404(id_propuesta)
+        _, ok = ejecutar(ce.descartar, con, id_propuesta, usuario(),
+                         ok="Propuesta descartada: no se ha apuntado nada. Queda en «Descartadas».")
+        return redirect(url_for("claude_propuestas")) if ok else redirect(
+            url_for("claude_propuesta", id_propuesta=id_propuesta))
 
     # --- La entrada del puente ---
     @app.post("/api/claude/<herramienta>")

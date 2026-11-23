@@ -72,6 +72,9 @@ def crear_demo(carpeta: Path | str, carpeta_expedientes: Path | str | None = Non
     completar_demo_superficies(con)
     completar_demo_agenda(con)
     completar_demo_seguimiento(con, carpeta_expedientes)
+    from . import claude_entrada
+
+    claude_entrada.proponer_ejemplos(con)       # P22: dos propuestas de Claude por confirmar, para probar la bandeja
 
     # Contabilidad con operaciones guiadas (como la haría alguien sin formación contable)
     from . import operaciones as op

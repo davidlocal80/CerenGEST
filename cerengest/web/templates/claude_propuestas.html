@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block titulo %}Propuestas de Claude{% endblock %}
+{% block contenido %}
+<h1>Propuestas de Claude</h1>
+<p class="sub">Lo que Claude ha preparado cuando se lo has pedido con tus palabras. <strong>Nada de esto está apuntado</strong>
+  hasta que lo revisas y lo confirmas: al confirmar se apunta como si lo hubieras hecho en su pantalla. Lo descartado
+  no se borra: queda aquí, con quién lo descartó.</p>
+
+{% if not entrada.encendida %}
+<div class="aviso importante">La entrada para Claude está apagada en este equipo: Claude no puede dejar propuestas ni
+  leer nada. {% if es_socio_aqui %}Se enciende en <a href="{{ url_for('este_equipo') }}#claude">Este equipo</a>.{% else %}La
+  enciende un socio en «Este equipo».{% endif %} <a href="{{ url_for('ayuda_gestion') }}#claude">Cómo se usa</a></div>
+{% endif %}
+
+<div class="pestanas">
+  {% for k, t in estados.items() %}<a class="{{ 'activa' if k == estado }}"
+    href="{{ url_for('claude_propuestas', estado=k) }}">{{ t }}</a>{% endfor %}
+</div>
+
+{% if propuestas %}
+<div class="tabla"><table>
+  <tr><th>Qué</th><th>Expediente</th><th>Lo propuesto</th><th>Pedido por</th>
+    <th>{{ 'Llegó' if estado == 'pendiente' else ('Confirmada' if estado == 'confirmada' else 'Descartada') }}</th><th></th></tr>
+  {% for p in propuestas %}
+  <tr>
+    <td>{{ p.accion_nombre }}{% if p.de_documento %}<br><span class="etiqueta rechazado">de un documento</span>{% endif %}</td>
+    <td>{{ p.expediente or '—' }}</td>
+    <td>{{ p.titulo }}{% if p.apuntado %} <span class="sub">(corregida al confirmar)</span>{% endif %}</td>
+    <td>{{ p.pedido_por_nombre }}<br><span class="sub">preparada por {{ p.preparado_por }}</span></td>
+    <td>{% if estado == 'pendiente' %}{{ p.creado | momento }}
+      {% if p.vieja %}<br><span class="etiqueta rechazado">hace {{ p.dias }} días</span>{% endif %}
+      {% else %}{{ p.resuelto | momento }}<br><span class="sub">por {{ p.resuelto_por_nombre }}</span>{% endif %}</td>
+    <td><a href="{{ url_for('claude_propuesta', id_propuesta=p.id) }}">{{ 'Revisar' if estado == 'pendiente' and p.aqui else 'Ver' }}</a>
+      {% if estado == 'pendiente' and not p.aqui %}<br><span class="sub">pedida en otro equipo</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% if estado == 'pendiente' %}<p class="sub">Las propuestas no caducan. Se avisa en Inicio mientras haya alguna, y aquí
+  de las que llevan más de {{ dias_aviso }} días.</p>{% endif %}
+{% else %}
+<p class="sub">{{ 'No hay propuestas esperando.' if estado == 'pendiente' else 'Ninguna.' }}</p>
+{% endif %}
+
+{% if es_socio_aqui %}
+<h2>Lo que ha leído Claude</h2>
+{% if lecturas is none %}
+<p class="sub">Cada consulta de Claude queda anotada (qué pidió y cuántas filas se llevó).
+  <a href="{{ url_for('claude_propuestas', estado=estado, lecturas=1) }}">Ver las últimas</a></p>
+{% elif lecturas %}
+<div class="tabla"><table>
+  <tr><th>Cuándo</th><th>A nombre de</th><th>Qué consultó</th><th>Sobre</th><th class="num">Filas</th></tr>
+  {% for l in lecturas %}<tr><td>{{ l.momento | momento }}</td><td>{{ l.nombre_usuario or l.usuario }}</td>
+    <td>{{ l.consulta | opcion }}</td><td>{{ l.detalle or '—' }}</td><td class="num">{{ l.filas }}</td></tr>{% endfor %}
+</table></div>
+<p class="sub">Solo puede consultar el código, el título y el cliente de los expedientes abiertos, los tipos de trabajo
+  y los hitos por facturar (sin importes) del expediente que se le nombre.</p>
+{% else %}<p class="sub">Claude no ha consultado nada todavía.</p>{% endif %}
+{% endif %}
+{% endblock %}

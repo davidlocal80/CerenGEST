@@ -8,6 +8,13 @@ borrados, y ninguna confirma nada.
 
 from __future__ import annotations
 
+# Dónde está la clave de la entrada (la escribe CerenGEST al encenderla y la lee el puente) y en qué cabecera viaja.
+SERVICIO_CLAVE = "CerenGEST"            # almacén de credenciales de Windows
+# Con «:» para que no coincidan nunca con el identificador de una entidad (las claves de las entidades van por id).
+NOMBRE_CLAVE = "claude:entrada"         # la clave con la que el puente llama al programa
+NOMBRE_EQUIPO = "claude:equipo"         # identificador de este equipo (no es secreto, pero no viaja con la base)
+CABECERA = "X-CerenGEST-Clave"
+
 INSTRUCCIONES = (
     "CerenGEST es el programa de gestión de un estudio de arquitectura. Con estas herramientas puedes consultar unos "
     "pocos datos y PREPARAR PROPUESTAS de apuntes. Nada de lo que propongas queda apuntado: cada propuesta va a la "

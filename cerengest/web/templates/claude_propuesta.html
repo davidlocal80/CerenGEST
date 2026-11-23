@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block titulo %}Propuesta de Claude{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('claude_propuestas', estado=p.estado) }}">← Propuestas de Claude</a></p>
+<h1>{{ accion.nombre }}</h1>
+{% set editable = p.estado == 'pendiente' and p.aqui and puede_apuntar and puede('claude') %}
+
+<div class="panel">
+  <p style="margin-top:0"><strong>Pedida por {{ p.pedido_por_nombre }}</strong> y preparada por {{ p.preparado_por }}
+    el {{ p.creado | momento }}.
+    {% if p.estado == 'confirmada' %}<span class="etiqueta terminado">Confirmada</span> por {{ p.resuelto_por_nombre }}
+    el {{ p.resuelto | momento }}.{% if enlace %} <a href="{{ enlace }}">Ver lo apuntado</a>{% endif %}
+    {% elif p.estado == 'descartada' %}<span class="etiqueta rechazado">Descartada</span> por {{ p.resuelto_por_nombre }}
+    el {{ p.resuelto | momento }}: no se apuntó nada.
+    {% else %}<span class="etiqueta encargo">Pendiente</span> No está apuntada.{% endif %}</p>
+  {% if p.peticion %}<p>Lo que se le pidió, según Claude: «{{ p.peticion }}»</p>{% endif %}
+  {% if p.de_documento %}
+  <p class="aviso error" style="margin-bottom:0"><strong>Sale de un documento que leyó Claude</strong>, no de algo que
+    le dijeras tú directamente. Un texto puede traer instrucciones escondidas: revisa cada campo antes de confirmar.</p>
+  {% endif %}
+</div>
+
+{% if p.estado == 'pendiente' and not p.aqui %}
+<div class="aviso importante">Esta propuesta se pidió en otro equipo: se confirma o se descarta allí. Aquí solo se ve.</div>
+{% elif p.estado == 'pendiente' and not puede_apuntar %}
+<div class="aviso importante">No tienes permiso de edición en «{{ p.modulo_nombre }}»: no puedes confirmarla.</div>
+{% endif %}
+
+<h2>{{ 'Esto es lo que se va a apuntar' if p.estado == 'pendiente' else ('Lo que se apuntó' if p.estado == 'confirmada' else 'Lo que proponía') }}</h2>
+<form class="panel" method="post" action="{{ url_for('claude_propuesta_confirmar', id_propuesta=p.id) }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  {% set dis = '' if editable else 'disabled' %}
+
+  {# El destino: un expediente y, en las horas, también una actividad #}
+  {% set elegido = previo.get('destino', elegido) %}
+  <label style="display:block">{{ 'Expediente o actividad' if p.accion == 'parte_horas' else 'Expediente' }}
+    <select name="destino" {{ dis }} {{ 'required' if destino.clase == 'si' or p.accion == 'parte_horas' }}>
+      {% if destino.clase == 'opcional' and p.accion != 'parte_horas' %}<option value="">— sin expediente —</option>{% endif %}
+      {% for id_e, texto in destino.expedientes %}<option value="e:{{ id_e }}" {{ 'selected' if elegido == 'e:' ~ id_e }}>{{ texto }}</option>{% endfor %}
+      {% for codigo, texto in destino.actividades %}<option value="a:{{ codigo }}" {{ 'selected' if elegido == 'a:' ~ codigo }}>{{ codigo }} · {{ texto }}</option>{% endfor %}
+    </select></label>
+
+  {% for c in accion.campos %}
+  {% set v = previo.get(c.nombre, valores.get(c.nombre, '')) %}
+  <label style="display:block;margin-top:10px">{{ c.etiqueta }}
+    {% if c.clase == 'area' %}<textarea name="{{ c.nombre }}" rows="{{ 5 if c.nombre in ('texto', 'concepto') else 2 }}" cols="90" {{ dis }} {{ 'required' if c.obligatorio }}>{{ v }}</textarea>
+    {% elif c.clase == 'opcion' %}<select name="{{ c.nombre }}" {{ dis }}>
+      {% for valor, texto in c.opciones %}<option value="{{ valor }}" {{ 'selected' if v == valor }}>{{ texto }}</option>{% endfor %}</select>
+    {% elif c.clase == 'fecha' %}<input type="date" name="{{ c.nombre }}" value="{{ v }}" {{ dis }} {{ 'required' if c.obligatorio }}>
+    {% elif c.clase == 'hora' %}<input type="time" name="{{ c.nombre }}" value="{{ v }}" {{ dis }}>
+    {% elif c.clase == 'numero' %}<input name="{{ c.nombre }}" value="{{ v }}" inputmode="decimal" size="12" {{ dis }} {{ 'required' if c.obligatorio }}>
+    {% else %}<input name="{{ c.nombre }}" value="{{ v }}" size="70" {{ dis }} {{ 'required' if c.obligatorio }}>{% endif %}
+    {% if c.ayuda %}<span class="sub">{{ c.ayuda }}</span>{% endif %}</label>
+  {% endfor %}
+
+  {% if p.accion == 'parte_horas' %}<p class="sub">Las horas son de {{ p.pedido_por_nombre }} (quien lo pidió).</p>{% endif %}
+  {% if p.accion == 'proforma_hito' %}<p class="sub">Claude solo eligió el hito: el concepto y los importes los ha
+    puesto CerenGEST, como el formulario de la proforma. Una proforma no es una factura: la factura la expides tú
+    después, donde siempre.</p>{% endif %}
+
+  {% if editable and p.accion == 'diario_obra' and visitas %}
+  <h3>Adjuntar lo que espera en «Entrada/Visitas»</h3>
+  <p class="sub">Fotos y notas de voz dejadas desde el móvil. Claude no las ve: las eliges tú. Solo para una visita
+    {% if not hay_carpeta %}(este equipo no tiene carpeta de expedientes: no se pueden guardar){% endif %}.</p>
+  <div class="tabla"><table>
+    <tr><th></th><th>Archivo</th><th>Qué es</th><th>Fecha</th></tr>
+    {% for f in visitas %}<tr><td><input type="checkbox" name="archivo" value="{{ f.nombre }}" aria-label="Adjuntar {{ f.nombre }}"></td>
+      <td>{{ f.nombre }}</td><td>{{ 'Foto' if f.clase == 'foto' else 'Nota de voz' }}</td><td>{{ f.fecha | fecha }}</td></tr>{% endfor %}
+  </table></div>
+  {% endif %}
+
+  {% if editable %}
+  <p style="margin-bottom:0"><button class="primario">Confirmar y apuntar</button>
+    <span class="sub">Se apunta tal como está aquí, con lo que hayas corregido. Queda anotado que lo pidió
+      {{ p.pedido_por_nombre }}, que lo preparó Claude y que lo confirmas tú.</span></p>
+  {% endif %}
+</form>
+
+{% if editable %}
+<form method="post" action="{{ url_for('claude_propuesta_descartar', id_propuesta=p.id) }}"
+  data-confirmar="¿Descartar esta propuesta? No se apunta nada; queda en «Descartadas».">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <button class="enlace">Descartar la propuesta</button>
+</form>
+{% endif %}
+
+{% if p.apuntado %}
+<h2>Lo que había propuesto Claude</h2>
+<div class="panel"><table>
+  {% for c in accion.campos %}{% if p.datos.get(c.nombre, '') != p.apuntado.get(c.nombre, '') %}
+  <tr><th style="text-align:left">{{ c.etiqueta }}</th><td>{{ p.datos.get(c.nombre, '') or '—' }}</td></tr>
+  {% endif %}{% endfor %}
+  {% if p.apuntado.expediente_id != p.expediente_id %}<tr><th style="text-align:left">Expediente</th><td>{{ p.expediente or '—' }}</td></tr>{% endif %}
+</table>
+<p class="sub" style="margin-bottom:0">Solo se enseña lo que cambiaste al confirmar.</p></div>
+{% endif %}
+{% endblock %}

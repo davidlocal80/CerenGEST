@@ -76,6 +76,9 @@ PANTALLAS = {
                        "que anotes. Cada usuario ve solo lo de sus módulos y sus expedientes.",
     "agenda_hoja": "Un único archivo con la agenda de hoy y de la semana, lo atrasado, los plazos y los encargos en "
                    "curso, para abrirlo en el móvil también sin conexión. Es una copia del momento en que se hace.",
+    "claude_propuestas": "Lo que Claude ha preparado cuando se lo has pedido con tus palabras (una visita de obra, unas "
+                         "horas, una nota, una proforma, una anotación de agenda). Nada está apuntado hasta que lo "
+                         "revisas y lo confirmas aquí; también puedes corregirlo o descartarlo.",
     "expedientes": "Cada encargo es un expediente: su ficha, su cliente, sus presupuestos, sus documentos y su "
                    "seguimiento, por bloques. Quien tiene acceso limitado solo ve los expedientes que tiene asignados.",
     "correos_pantalla": "Los mensajes recientes de Outlook, para archivar en la carpeta del expediente los que "
