@@ -12,7 +12,6 @@ trabajo → `horas`; obras y plazos → `obra`.
 from __future__ import annotations
 
 from datetime import date, timedelta
-from decimal import ROUND_HALF_UP, Decimal
 
 from . import graficos
 
@@ -28,13 +27,6 @@ def _eur(cent: int) -> str:
     """Céntimos (entero) → «1.234,56 €». Sin `float`."""
     entero, dec = divmod(abs(int(cent)), 100)
     return ("-" if cent < 0 else "") + f"{entero:,}".replace(",", ".") + f",{dec:02d} €"
-
-
-def _pct(parte: int, total: int) -> Decimal | None:
-    """Porcentaje con un decimal, o None si no hay sobre qué calcularlo."""
-    if not total:
-        return None
-    return (Decimal(parte) * 100 / Decimal(total)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
 
 
 # --- Bloques con dinero (módulo contabilidad) --------------------------------------------------------------------------
@@ -104,17 +96,10 @@ def socios(con, hoy: date) -> list[dict]:
 
 # --- Bloques de trabajo ----------------------------------------------------------------------------------------------------
 
-def aceptacion(con, anio: int) -> dict:
-    """Presupuestos decididos en el año (aceptados o rechazados; el último de cada expediente) y los aceptados."""
-    from . import presupuestos as pres
-
-    filas = pres.estadisticas(con, desde=f"{anio}-01-01")["procedencia"]
-    decididos, aceptados = sum(f["presupuestos"] for f in filas), sum(f["aceptados"] for f in filas)
-    return {"anio": anio, "decididos": decididos, "aceptados": aceptados, "pct": _pct(aceptados, decididos)}
-
-
 def presupuestos(con, hoy: date, filtro: str = "", params=(), *, cifras: bool = True) -> dict:
-    """Presupuestos en curso (enviados sin respuesta y borradores) y tasa de aceptación del año."""
+    """Presupuestos en curso (enviados sin respuesta y borradores) y tasa de aceptación del año, que es la fila
+    de ese año en «Estadísticas comerciales»."""
+    from . import comercial
     from . import registro_presupuestos as reg
 
     enviados = reg.filas(con, {"estado": "enviado"}, filtro, list(params), hoy=hoy)
@@ -122,7 +107,7 @@ def presupuestos(con, hoy: date, filtro: str = "", params=(), *, cifras: bool = 
     sin_respuesta = [f for f in enviados if (f["dias_sin_respuesta"] or 0) >= DIAS_SIN_RESPUESTA]
     return {"enviados": len(enviados), "borradores": len(borradores), "sin_respuesta": len(sin_respuesta),
             "base_enviados": reg.totales(enviados)["base_cent"] if cifras else None,
-            "aceptacion": aceptacion(con, hoy.year)}
+            "aceptacion": comercial.aceptacion(con, hoy.year, filtro, list(params))}
 
 
 def carga(con, hoy: date, filtro: str = "", params=()) -> dict:

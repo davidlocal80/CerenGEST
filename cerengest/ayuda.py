@@ -152,6 +152,8 @@ PANTALLAS = {
     "panel_rentabilidad": "Lo facturado de cada expediente frente a lo que ha costado: horas apuntadas por el coste "
                           "hora de cada persona y gastos del expediente. Agrupada por tipo de encargo, cliente y "
                           "procedencia. Pide además acceso a contabilidad y a horas.",
+    "panel_comercial": "Cuántos presupuestos se aceptan: por años, por procedencia y por tipo de encargo, con el "
+                       "importe medio y el tiempo que tarda el cliente en contestar. Pide además acceso a honorarios.",
     # Configuración
     "estudio": "El nombre, el NIF, la dirección y demás datos del estudio que aparecen en los documentos, las "
                "categorías y tipos de encargo y las plantillas.",

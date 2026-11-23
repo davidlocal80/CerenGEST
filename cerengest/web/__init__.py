@@ -175,6 +175,7 @@ AREAS = [
     ("Paneles", [
         ("Panel del estudio", "panel_estudio", ("panel_estudio",), ""),
         ("Rentabilidad", "panel_rentabilidad", ("panel_rentabilidad",), ""),
+        ("Estadísticas comerciales", "panel_comercial", ("panel_comercial",), ""),
         ("Ayuda", "ayuda_paneles", ("ayuda_paneles",), ""),
     ]),
     ("Configuración", [

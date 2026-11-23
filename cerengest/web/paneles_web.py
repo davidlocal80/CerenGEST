@@ -11,7 +11,7 @@ from pathlib import Path
 
 from flask import abort, flash, render_template, request
 
-from .. import bd, panel
+from .. import bd, comercial, panel
 from .. import rentabilidad as rent
 from .. import usuarios as us
 
@@ -32,6 +32,19 @@ def registrar(app, con, ejecutar, volver, carpeta_exportaciones: Path | None = N
     @app.get("/panel")
     def panel_estudio():
         return render_template("panel.html", p=_panel())
+
+    # --- Estadísticas comerciales: aceptación de presupuestos (honorarios) ---
+
+    @app.get("/panel/comercial")
+    def panel_comercial():
+        _exigir("honorarios")
+        try:
+            anio = int(request.args["anio"]) if request.args.get("anio") else None
+        except ValueError:
+            abort(404)
+        filtro, params = us.filtro_expedientes(con, bd.usuario_actual.get())
+        return render_template("comercial.html", d=comercial.datos(con, filtro, params, anio),
+                               AGRUPACIONES=comercial.AGRUPACIONES)
 
     # --- Rentabilidad: lo facturado (contabilidad) frente a las horas apuntadas (horas) ---
 

@@ -37,7 +37,7 @@ def columnas(grupos: list[tuple], series: list[tuple], *, ancho: int = ANCHO, al
     arriba, abajo = 8, 18
     maximo, rango, util = _escala([v for g in grupos for v in g[1] if v is not None], alto, arriba, abajo)
     y_cero = arriba + maximo * util // rango
-    paso = ancho // max(len(grupos), 1)
+    paso = min(ancho // max(len(grupos), 1), 90)          # con pocos grupos, columnas de ancho razonable
     ancho_barra = max((paso - 8) // max(len(series), 1), 2)
     barras_, etiquetas = [], []
     for i, (texto, valores, escritos) in enumerate(grupos):

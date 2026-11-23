@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_graficos.html" import barras, columnas %}
+{% block titulo %}Estadísticas comerciales{% endblock %}
+{% block cabecera %}<link rel="stylesheet" href="{{ url_for('static', filename='panel.css') }}">{% endblock %}
+{% block contenido %}
+<h1>Estadísticas comerciales</h1>
+<p class="sub">Cuenta el último presupuesto aceptado o rechazado de cada expediente, en el año de su fecha. Los que siguen
+  esperando respuesta están en <a href="{{ url_for('presupuestos', estado='enviado') }}">Presupuestos</a>. Solo informa.</p>
+
+<form method="get" class="fila" style="margin-bottom:12px">
+  <label>Año<select name="anio" data-enviar-al-cambiar><option value="">Todos</option>
+    {% for a in d.anios %}<option {{ 'selected' if d.anio == a }}>{{ a }}</option>{% endfor %}</select></label>
+</form>
+
+{% macro pct(x) %}{{ (x | numero) ~ ' %' if x is not none else '—' }}{% endmacro %}
+{% macro cifras(f) %}
+  <td class="num">{{ f.decididos }}</td><td class="num">{{ f.aceptados }}</td><td class="num"><strong>{{ pct(f.pct) }}</strong></td>
+  <td class="num">{{ f.base_media | euros if f.base_media is not none else '—' }}</td>
+  <td class="num">{{ f.base_media_aceptados | euros if f.base_media_aceptados is not none else '—' }}</td>
+  <td class="num">{{ f.base_aceptada | euros }}</td>
+  <td class="num">{{ (f.dias_respuesta | numero) ~ ' días' if f.dias_respuesta is not none else '—' }}</td>
+  <td class="num">{{ f.eur_h | numero if f.eur_h is not none else '—' }}</td>
+{% endmacro %}
+{% macro cabecera(primera) %}
+  <tr><th>{{ primera }}</th><th class="num">Decididos</th><th class="num">Aceptados</th><th class="num">Aceptación</th>
+    <th class="num">Importe medio</th><th class="num">Medio de los aceptados</th><th class="num">Total aceptado</th>
+    <th class="num">Tiempo de respuesta</th><th class="num">€/h</th></tr>
+{% endmacro %}
+
+<div class="rejilla bloque" style="margin-bottom:12px">
+  <div class="cifra"><div class="et">Aceptación{{ ' en ' ~ d.anio if d.anio }}</div><div class="val">{{ pct(d.total.pct) }}</div>
+    <div class="et">{{ d.total.aceptados }} de {{ d.total.decididos }} decididos</div></div>
+  <div class="cifra"><div class="et">Importe medio (sin IVA)</div><div class="val">{{ d.total.base_media | euros if d.total.base_media is not none else '—' }}</div>
+    <div class="et">de los aceptados: {{ d.total.base_media_aceptados | euros if d.total.base_media_aceptados is not none else '—' }}</div></div>
+  <div class="cifra"><div class="et">Tiempo medio de respuesta</div>
+    <div class="val">{{ (d.total.dias_respuesta | numero) ~ ' días' if d.total.dias_respuesta is not none else '—' }}</div>
+    <div class="et">del envío a la respuesta del cliente</div></div>
+  <div class="cifra"><div class="et">Total aceptado (sin IVA)</div><div class="val">{{ d.total.base_aceptada | euros }}</div></div>
+</div>
+
+<h2>Evolución por años</h2>
+{% if d.por_anios %}
+<div class="bloque">
+  <div class="panel grafico-solo">{{ columnas(d.grafico_anios, 'Presupuestos decididos y aceptados de cada año') }}</div>
+  <div class="tabla"><table class="compacta">
+    {{ cabecera('Año') }}
+    {% for f in d.por_anios %}<tr><td><a href="{{ url_for('panel_comercial', anio=f.clave) }}">{{ f.clave }}</a></td>{{ cifras(f) }}</tr>{% endfor %}
+  </table></div>
+</div>
+{% else %}<p class="sub">Aparecerá cuando haya presupuestos aceptados o rechazados.</p>{% endif %}
+
+{% for clave, titulo in AGRUPACIONES.items() %}
+<h2>{{ titulo }}{{ ' · ' ~ d.anio if d.anio }}</h2>
+{% if d.grupos[clave] %}
+<div class="bloque">
+  <div class="panel grafico-solo">{{ barras(d.graficos[clave], 'Aceptación ' ~ (titulo | lower)) }}</div>
+  <div class="tabla"><table class="compacta">
+    {{ cabecera(titulo | replace('Por ', '') | capitalize) }}
+    {% for f in d.grupos[clave] %}<tr><td>{{ f.clave }}</td>{{ cifras(f) }}</tr>{% endfor %}
+  </table></div>
+</div>
+{% else %}<p class="sub">Sin presupuestos decididos{{ ' en ' ~ d.anio if d.anio }}.</p>{% endif %}
+{% endfor %}
+{% endblock %}

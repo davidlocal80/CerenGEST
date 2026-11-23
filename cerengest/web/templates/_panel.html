@@ -99,7 +99,7 @@
 
 {% macro presupuestos(p, enlaces) %}
 <section class="panel bloque">
-  <h2>Presupuestos {{ abrir(enlaces, 'presupuestos', 'Abrir los presupuestos') }}</h2>
+  <h2>Presupuestos {{ abrir(enlaces, 'presupuestos', 'Abrir los presupuestos') }} {{ abrir(enlaces, 'panel_comercial', 'Estadísticas comerciales') }}</h2>
   <div class="rejilla">
     <div class="cifra"><div class="et">Enviados, esperando respuesta</div><div class="val">{{ p.enviados }}</div>
       <div class="et">{% if p.base_enviados is not none %}{{ p.base_enviados | euros }} sin IVA · {% endif %}{{ p.sin_respuesta }} hace más de 15 días</div></div>

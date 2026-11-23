@@ -9,6 +9,7 @@
 .bloque .negativo { color: var(--error); }
 .bloque table.compacta th, .bloque table.compacta td { padding: 4px 6px; font-size: 12px; white-space: nowrap; }
 .grafico { display: block; width: 100%; height: auto; margin: 8px 0 4px; }
+.grafico-solo { max-width: 640px; margin-bottom: 8px; }
 .g-barra { fill: var(--acento); }
 .g-barra.b { fill: var(--suave); }
 .g-barra.c { fill: var(--ok); }

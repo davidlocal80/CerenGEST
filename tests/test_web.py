@@ -61,7 +61,8 @@ def test_todas_las_pantallas(cliente):
                 "/agenda?vista=trimestre", "/agenda?vista=anio", "/agenda?vista=trimestre&fecha=2026-12-31", "/agenda?vista=mes&fecha=2026-02-10",
                 "/agenda?vista=lista&desde=2026-01-01&hasta=2026-12-31", "/agenda/anotacion/nueva",
                 "/contabilidad/modelos/calendario/2026", "/correos", "/correos?dias=30", "/fotos", "/whatsapp", "/movil", "/encargos/visitas-movil", "/horas/movil", "/horas/movil?mes=2026-10", "/encargos", "/encargos/plazos", "/encargos/obras", "/encargos/rc", "/encargos/rc?anio=2026",
-                "/panel", "/ayuda/paneles", "/panel/rentabilidad", "/panel/rentabilidad?estado=terminados"]:
+                "/panel", "/ayuda/paneles", "/panel/rentabilidad", "/panel/rentabilidad?estado=terminados",
+                "/panel/comercial", "/panel/comercial?anio=2026", "/panel/comercial?anio=2019"]:
         _get(c, url)
     for (id_e,) in con.execute("SELECT id FROM expedientes"):
         for b in ("datos", "seguimiento", "presupuestos", "planificacion"):
