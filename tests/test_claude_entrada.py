@@ -223,3 +223,103 @@ def test_este_equipo_enciende_y_apaga_solo_un_socio(estudio, entrar):
     assert "Claude ha llamado a CerenGEST por última vez hoy" in c.get("/este-equipo").get_data(as_text=True)
     assert c.post("/este-equipo/claude", data={"_token": t, "accion": "apagar"}).status_code == 302
     assert not ce.estado(con)["encendida"]
+
+
+# --- Tarea 3: lo que Claude puede leer, tasado y anotado ----------------------------------------------------------------
+
+@pytest.fixture
+def encendida(estudio):
+    """La entrada encendida por «david», ligado a la persona «Arquitecto del estudio» (para sus horas)."""
+    app, con = estudio
+    arquitecto = con.execute("SELECT id FROM personas_equipo WHERE nombre LIKE 'Arquitecto%'").fetchone()[0]
+    us.ligar_persona(con, "david", arquitecto, quien="david")
+    ce.encender(con, "david")
+    return app, con
+
+
+def _id(con, codigo):
+    return con.execute("SELECT id FROM expedientes WHERE codigo = ?", (codigo,)).fetchone()[0]
+
+
+def _lecturas(con):
+    return [tuple(f) for f in con.execute("SELECT usuario, consulta, detalle, filas FROM claude_lecturas ORDER BY id")]
+
+
+def test_expedientes_abiertos_solo_codigo_titulo_y_cliente(encendida):
+    app, con = encendida
+    r = _llamar(app, "expedientes_abiertos")
+    assert r.status_code == 200
+    lista = r.get_json()["expedientes"]
+    # Solo presupuestos y encargos en curso: ni los terminados (E26_002, E26_008) ni el rechazado (E26_009).
+    assert sorted(e["codigo"] for e in lista) == ["E26_001", "E26_003", "E26_004", "E26_005", "E26_006", "E26_007",
+                                                  "E26_010", "E26_011", "E26_012"]
+    assert all(set(e) == {"codigo", "titulo", "cliente", "estado"} for e in lista)      # ni ids, ni NIF, ni importes
+    uno = next(e for e in lista if e["codigo"] == "E26_001")
+    assert uno == {"codigo": "E26_001", "titulo": "Vivienda unifamiliar aislada en Ogíjares",
+                   "cliente": "María López García", "estado": "encargo en curso"}
+    nif = con.execute("SELECT nif FROM terceros WHERE nombre = 'María López García'").fetchone()[0]
+    assert nif and nif not in r.get_data(as_text=True)
+    assert [e["codigo"] for e in _llamar(app, "expedientes_abiertos", {"buscar": "Armilla"}).get_json()["expedientes"]] \
+        == ["E26_003"]
+    assert _llamar(app, "expedientes_abiertos", {"buscar": "construcciones del sur"}).get_json()["expedientes"][0][
+        "codigo"] == "E26_012"
+    assert _lecturas(con) == [("david", "expedientes_abiertos", None, 9), ("david", "expedientes_abiertos", "armilla", 1),
+                              ("david", "expedientes_abiertos", "construcciones del sur", 2)]
+    # Lo que no admite la herramienta no pasa (nada de «incluir_nif» ni de filtros inventados).
+    r = _llamar(app, "expedientes_abiertos", {"incluir_nif": True})
+    assert r.status_code == 422 and "no admite" in r.get_json()["error"]
+    assert _llamar(app, "expedientes_abiertos", {"buscar": 7}).status_code == 422
+    assert len(_lecturas(con)) == 3
+
+
+def test_tipos_de_trabajo(encendida):
+    app, con = encendida
+    datos = _llamar(app, "tipos_de_trabajo").get_json()
+    assert datos["tipos_en_un_expediente"] == [{"codigo": "TECNICO", "nombre": "Técnico"},
+                                               {"codigo": "IMPREVISTO", "nombre": "Imprevisto"},
+                                               {"codigo": "VIAJE", "nombre": "Viaje"}]
+    assert [a["codigo"] for a in datos["actividades_sin_expediente"]] == ["COMERCIAL", "FORMACION", "GESTION"]
+    assert _lecturas(con) == [("david", "tipos_de_trabajo", None, 6)]
+
+
+def test_hitos_por_facturar_sin_importes(encendida):
+    app, con = encendida
+    r = _llamar(app, "hitos_por_facturar", {"expediente": "e26_004"})
+    assert r.get_json() == {"expediente": "E26_004", "hitos_por_facturar": [
+        {"numero": 1, "nombre": "Firma del encargo", "porcentaje": "20 %"},
+        {"numero": 2, "nombre": "Proyecto básico", "porcentaje": "25 %"},
+        {"numero": 3, "nombre": "Proyecto de ejecución", "porcentaje": "30 %"},
+        {"numero": 4, "nombre": "Dirección de obra (por certificaciones)", "porcentaje": "20 %"},
+        {"numero": 5, "nombre": "Certificado final", "porcentaje": "5 %"}]}
+    assert "5186" not in r.get_data(as_text=True) and "importe" not in r.get_data(as_text=True)
+    assert _llamar(app, "hitos_por_facturar", {"expediente": "E26_001"}).get_json()["hitos_por_facturar"] == []
+    # El mismo mensaje si el expediente no existe que si está cerrado: no se confirma nada de lo que no está abierto.
+    mensajes = {_llamar(app, "hitos_por_facturar", {"expediente": c}).get_json()["error"].replace(c, "X")
+                for c in ("E26_002", "E99_999")}
+    assert len(mensajes) == 1 and "no es el código de uno de los expedientes abiertos" in mensajes.pop()
+    assert _llamar(app, "hitos_por_facturar", {}).status_code == 422
+    assert _lecturas(con) == [("david", "hitos_por_facturar", "E26_004", 5), ("david", "hitos_por_facturar", "E26_001", 0),
+                              ("david", "hitos_por_facturar", "E26_002", 0), ("david", "hitos_por_facturar", "E99_999", 0)]
+    assert [f["consulta"] for f in ce.lecturas(con)] == ["hitos_por_facturar"] * 4
+
+
+def test_las_lecturas_respetan_el_alcance_y_los_modulos_de_quien_la_encendio(estudio):
+    """En la primera versión solo la usan socios, pero cada consulta ya se hace con los permisos de esa persona."""
+    app, con = estudio
+    us.crear(con, "miguel", "Miguel", "socio")
+    ce.encender(con, "miguel")
+    with transaccion(con):                          # un socio que solo ve sus expedientes asignados
+        con.execute("UPDATE usuarios SET alcance = 'asignados' WHERE id = 'miguel'")
+    us.asignar_expediente(con, "miguel", _id(con, "E26_001"))
+    assert [e["codigo"] for e in _llamar(app, "expedientes_abiertos").get_json()["expedientes"]] == ["E26_001"]
+    r = _llamar(app, "hitos_por_facturar", {"expediente": "E26_004"})          # existe y está abierto, pero no es suyo
+    assert r.status_code == 422 and "no es el código de uno de los expedientes abiertos" in r.get_json()["error"]
+    assert "Granja" not in r.get_data(as_text=True)
+    # Un usuario sin el módulo no lee lo de ese módulo (las funciones no dependen de que sea socio).
+    us.crear(con, "colab", "Colaborador", "colaborador")
+    us.asignar_expediente(con, "colab", _id(con, "E26_004"))
+    assert ce._leer_expedientes(con, "colab", {})["expedientes"] == [
+        {"codigo": "E26_004", "titulo": "Vivienda unifamiliar en La Granja (200 m²)", "cliente": "",
+         "estado": "encargo en curso"}]                                         # sin «Clientes», ni el nombre
+    with pytest.raises(DatoInvalido, match="no tiene acceso a «Honorarios y presupuestos»"):
+        ce._leer_hitos(con, "colab", {"expediente": "E26_004"})

@@ -22,7 +22,7 @@ import json
 import secrets
 
 from . import usuarios as us
-from .bd import ahora, transaccion
+from .bd import ahora, nuevo_id, transaccion
 from .terceros import DatoInvalido
 
 SERVICIO_CLAVE = "CerenGEST"            # almacén de credenciales de Windows
@@ -169,3 +169,123 @@ def llamar(con, herramienta: str, argumentos: dict | None, **entorno) -> dict:
 
 # nombre de la herramienta → función(con, usuario, argumentos, **entorno) → dict. Se rellena más abajo.
 _HERRAMIENTAS: dict = {}
+
+MAX_TEXTO = 4000                        # caracteres de cualquier texto que llegue de Claude
+
+
+def _texto(argumentos: dict, campo: str, *, obligatorio: bool = False, maximo: int = MAX_TEXTO) -> str:
+    valor = argumentos.get(campo)
+    if valor is None:
+        valor = ""
+    if not isinstance(valor, str):
+        raise DatoInvalido(f"«{campo}» tiene que ser un texto.")
+    valor = valor.strip()
+    if obligatorio and not valor:
+        raise DatoInvalido(f"Falta «{campo}».")
+    if len(valor) > maximo:
+        raise DatoInvalido(f"«{campo}» es demasiado largo (máximo {maximo} caracteres).")
+    return valor
+
+
+def _sin_sobras(argumentos: dict, *admitidos: str) -> None:
+    sobran = sorted(set(argumentos) - set(admitidos))
+    if sobran:
+        raise DatoInvalido(f"Esta herramienta no admite: {', '.join(sobran)}.")
+
+
+def _exigir_modulo(con, usuario: str, modulo: str, nivel: int = 1) -> None:
+    if not us.puede(con, usuario, modulo, nivel):
+        raise DatoInvalido(f"Quien encendió la entrada no tiene acceso a «{us.MODULOS[modulo]}» en CerenGEST.")
+
+
+# --- Lo que Claude puede leer: poco, tasado y anotado -------------------------------------------------------------------
+# Regla 5 de la fase: el código, el título y el nombre del cliente de los expedientes abiertos que ve ese usuario,
+# los tipos de trabajo de las horas y los hitos por facturar del expediente que se nombre. Nada más.
+
+ESTADOS_ABIERTOS = {"presupuesto": "presupuesto (sin aceptar todavía)", "encargo": "encargo en curso"}
+
+
+def _anotar_lectura(con, usuario: str, consulta: str, detalle: str | None, filas: int) -> None:
+    with transaccion(con):
+        con.execute("INSERT INTO claude_lecturas (id, momento, usuario, consulta, detalle, filas) VALUES (?,?,?,?,?,?)",
+                    (nuevo_id(), ahora(), usuario, consulta, detalle or None, filas))
+
+
+def _abiertos(con, usuario: str) -> list:
+    """Los expedientes abiertos que ve ese usuario (los mismos que le ofrecen las pantallas de horas y agenda)."""
+    sql, params = us.filtro_expedientes(con, usuario)
+    return con.execute(
+        "SELECT e.id, e.codigo, e.titulo, e.estado, t.nombre AS cliente FROM expedientes e"
+        " LEFT JOIN terceros t ON t.id = e.cliente_id WHERE e.estado IN ('presupuesto', 'encargo')" + sql
+        + " ORDER BY e.codigo DESC", params).fetchall()
+
+
+def _expediente(con, usuario: str, codigo: str):
+    """El expediente abierto con ese código, si ese usuario lo ve. El mensaje es el mismo exista o no: no se
+    confirma a Claude lo que la persona no ve."""
+    codigo = (codigo or "").strip()
+    iguales = [e for e in _abiertos(con, usuario) if e["codigo"].upper() == codigo.upper()] if codigo else []
+    if len(iguales) != 1:
+        raise DatoInvalido(f"«{codigo}» no es el código de uno de los expedientes abiertos de esta persona. "
+                           "Consulta «expedientes_abiertos».")
+    return iguales[0]
+
+
+def _leer_expedientes(con, usuario: str, argumentos: dict, **_entorno) -> dict:
+    _sin_sobras(argumentos, "buscar")
+    _exigir_modulo(con, usuario, "expedientes")
+    buscar = _texto(argumentos, "buscar", maximo=80).lower()
+    con_cliente = us.puede(con, usuario, "clientes", 1)       # solo el nombre, y solo si esa persona ve los clientes
+    filas = []
+    for e in _abiertos(con, usuario):
+        cliente = (e["cliente"] or "") if con_cliente else ""
+        if buscar and buscar not in f"{e['codigo']} {e['titulo']} {cliente}".lower():
+            continue
+        filas.append({"codigo": e["codigo"], "titulo": e["titulo"], "cliente": cliente,
+                      "estado": ESTADOS_ABIERTOS[e["estado"]]})
+    _anotar_lectura(con, usuario, "expedientes_abiertos", buscar, len(filas))
+    return {"expedientes": filas}
+
+
+def _leer_tipos_de_trabajo(con, usuario: str, argumentos: dict, **_entorno) -> dict:
+    from . import horas
+
+    _sin_sobras(argumentos)
+    _exigir_modulo(con, usuario, "horas")
+    actividades = [{"codigo": a["codigo"], "nombre": a["descripcion"]} for a in con.execute(
+        "SELECT codigo, descripcion FROM actividades WHERE activo = 1 ORDER BY codigo")]
+    tipos = [{"codigo": t, "nombre": horas.ETIQUETAS_TIPO[t]} for t in horas.TIPOS_EXPEDIENTE]
+    _anotar_lectura(con, usuario, "tipos_de_trabajo", None, len(tipos) + len(actividades))
+    return {"tipos_en_un_expediente": tipos, "actividades_sin_expediente": actividades}
+
+
+def _hitos_pendientes(con, id_expediente: str) -> list:
+    """Los mismos que ofrece la pantalla de la proforma, en su orden."""
+    return con.execute("SELECT * FROM hitos_facturacion WHERE expediente_id = ? AND estado = 'pendiente'"
+                       " ORDER BY orden", (id_expediente,)).fetchall()
+
+
+def _leer_hitos(con, usuario: str, argumentos: dict, **_entorno) -> dict:
+    _sin_sobras(argumentos, "expediente")
+    _exigir_modulo(con, usuario, "honorarios")
+    codigo = _texto(argumentos, "expediente", obligatorio=True, maximo=40)
+    try:
+        e = _expediente(con, usuario, codigo)
+    except DatoInvalido:
+        _anotar_lectura(con, usuario, "hitos_por_facturar", codigo, 0)
+        raise
+    # Sin importes: no hacen falta para elegir el hito, y los pone CerenGEST en la propuesta.
+    hitos = [{"numero": n, "nombre": h["nombre"], "porcentaje": f"{h['pct'] * 100:g} %"}
+             for n, h in enumerate(_hitos_pendientes(con, e["id"]), start=1)]
+    _anotar_lectura(con, usuario, "hitos_por_facturar", e["codigo"], len(hitos))
+    return {"expediente": e["codigo"], "hitos_por_facturar": hitos}
+
+
+_HERRAMIENTAS.update(expedientes_abiertos=_leer_expedientes, tipos_de_trabajo=_leer_tipos_de_trabajo,
+                     hitos_por_facturar=_leer_hitos)
+
+
+def lecturas(con, limite: int = 100) -> list:
+    """Lo que ha leído Claude en este estudio, de lo más reciente a lo más antiguo."""
+    return con.execute("SELECT l.*, u.nombre AS nombre_usuario FROM claude_lecturas l"
+                       " LEFT JOIN usuarios u ON u.id = l.usuario ORDER BY l.momento DESC LIMIT ?", (limite,)).fetchall()
