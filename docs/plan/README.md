@@ -59,7 +59,7 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P12 | `P12_paneles_movil.md` | Paneles e informes (el móvil, en P20) | P9, P11 | hecha (23/11/2026); la producción y las oportunidades del panel, cuando estén P18 y P19 |
 | P13 | `P13_personal_rgpd.md` | Personal, nóminas, registro de jornada y protección de datos | P2, P7 | hecha (18/11/2026); el cálculo de nóminas, en P13B |
 | P13B | `P13B_calculo_nominas.md` | Cálculo de nóminas desde el convenio (añadida por David el 18/11/2026) | P13 | hecha (18/11/2026) |
-| P14 | `P14_facturae.md` | Facturae para administraciones | P10 | pendiente (bloqueada: duda legal) |
+| P14 | `P14_facturae.md` | Facturae para administraciones, como cambio de formato de una factura ya emitida en la AEAT | P10 | pendiente (desbloqueada por David el 23/11/2026, con las condiciones de su archivo) |
 | P15 | `P15_entidades.md` | Personas físicas, economía personal e imputaciones entre entidades | P6, P7 | pendiente |
 | P16 | `P16_instalador_mantenimiento.md` | Instalador de Windows, actualizaciones y tareas de cada enero | P5 | hecha (23/11/2026); falta probar la instalación en otro equipo (`docs/pruebas/instalacion.md`) |
 | P17 | `P17_agenda.md` | Agenda y dietario: fechas de expedientes, hitos, plazos, impuestos y vacaciones, más reuniones y recordatorios | P2, P3 | hecha (18/11/2026) |

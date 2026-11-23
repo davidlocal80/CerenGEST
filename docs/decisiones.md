@@ -1979,3 +1979,39 @@ defecto («Sí, adelante»). Un commit por tarea.
   navegador con la demo: el panel, «Rentabilidad», el aviso en E26_002, «Estadísticas comerciales», «Informes en
   archivo» y «Este equipo» (sin pulsar), el modo pantalla con y sin cifras, y el informe del panel abierto como
   archivo. Suite completa: 1074 pruebas (1046 al empezar).
+
+## Respuestas de la asesoría y ajustes (23/11/2026, rama `ajustes-asesoria`, sin migración: sigue M64)
+
+Las respuestas a `docs/consultas/consulta_asesoria.md` están en `docs/consultas/respuesta_asesoria.md`, punto por
+punto, con lo que supone cada una para el programa, las preguntas que quedan sin contestar y una **revisión de las
+fuentes** hecha el mismo día (instrucciones del 130, Manual de Renta 2025, consultas de la DGT y ayuda de la
+aplicación de la AEAT). El texto es un análisis sin firma: se toma como criterio orientativo.
+
+- **Decisiones de David:**
+  - **IVA de los vehículos, al 50 %.** El tipo «Vehículo» no cambia. A mano: registro de viajes que lo sostenga.
+  - **Facturae: se hace**, como cambio de formato de una factura ya emitida en la AEAT. P14 queda desbloqueada con
+    las condiciones escritas en `docs/plan/P14_facturae.md`. Riesgo de zona gris conocido y asumido.
+  - **Compras de fuera de la UE sin DUA** (IVA cobrado por la tienda): no se deduce; gasto por el total. Ya era así.
+- **Cambios hechos:**
+  - **130:** la casilla 02 de los datos de cada socio incluye el porcentaje de gastos de difícil justificación de
+    lo acumulado, con el tope anual, y la 03 baja en lo mismo (`modelo_184.datos_130`). Se enseña la cifra aparte
+    porque el tope es uno solo para todas las actividades del socio. Antes se dejaba fuera.
+  - **Factura a nombre de un socio:** no deduce IVA; va entero al gasto (`preparar_gastos`). En las comidas en
+    viaje, la casilla del socio dice de quién es la comida y manda el justificante, como antes.
+  - **Documentación de obra:** 12 años de partida (antes 10). Quien ya guardó su plazo lo conserva.
+  - **Página de la extensión:** avisa de que la aplicación de la AEAT no admite varios destinatarios, pone ella la
+    fecha de expedición y solo admite números de factura numéricos.
+- **Pendiente de la asesoría (no se toca hasta entonces):**
+  - Gastos a nombre de un socio (colegio, responsabilidad civil): según el Manual de Renta, son de la entidad si se
+    pacta su pago con cargo a ella, y del socio si no. El programa los lleva hoy a gastos de CEREN y se los carga
+    enteros a ese socio en el 184, que no es ninguna de las dos cosas. Elegir vía y, si es el pacto, escribirlo.
+  - Autónomos y seguro de salud pagados por CEREN: retirada del socio, salvo que digan otra cosa.
+  - Regularizaciones: Dropbox de años anteriores, lo deducido entero en 2025 (CYPE, ordenador, móvil), anticipos
+    de 2025 cobrados sin factura.
+  - Confirmar lo que vienen presentando en el 390, el 347 y el 184.
+- **Anotado para más adelante, sin hacer:** IVA de los anticipos en el trimestre del cobro (el programa solo conoce
+  la fecha de la factura, y la AEAT pone la del día en que se emite); límites de manutención en el extranjero;
+  paquete trimestral para la asesoría; cuadro de conciliación del 184; hoja con la especificación de la extensión;
+  copia de la factura con formato propio.
+- **Carpetas:** `docs/carpetas.md` reúne qué carpetas usa el programa en el disco local y en Dropbox.
+- Pruebas: `test_factura_a_nombre_de_un_socio_no_deduce_el_iva` (nueva) y las del 130 y de los plazos, ajustadas.
