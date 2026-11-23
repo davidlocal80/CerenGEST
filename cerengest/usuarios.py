@@ -33,9 +33,11 @@ MODULOS = {
     "personal": "Personal y nóminas",
     "paneles": "Paneles e informes",
     "configuracion": "Configuración",
+    "claude": "Claude (propuestas)",          # P22: de partida solo los socios (lo tienen todo)
 }
 # Módulos cuyos datos no cuelgan de un expediente: quien solo ve sus expedientes asignados no puede tenerlos.
-MODULOS_SIN_EXPEDIENTE = ("clientes", "contabilidad", "impuestos", "personal", "paneles", "configuracion")
+MODULOS_SIN_EXPEDIENTE = ("clientes", "contabilidad", "impuestos", "personal", "paneles", "configuracion",
+                          "claude")
 
 NIVELES = {0: "Sin acceso", 1: "Consulta", 2: "Edición"}
 ALCANCES = {"todos": "Todos los expedientes", "asignados": "Solo los expedientes asignados"}

@@ -113,6 +113,9 @@ MAPA: dict[str, Sitio] = {
     "agenda_excepciones": Sitio("agenda", "evento_id→agenda_eventos"),
     "agenda_notas_dia": Sitio("agenda"), "agenda_preferencias": Sitio("agenda"),
     "agenda_calendario_fiscal": Sitio("agenda"),
+    # P22: propuestas de Claude y registro de lo que lee. Compartimento propio, que de partida solo tienen los
+    # socios: una propuesta puede llevar texto de cualquier módulo y no se reparte por expediente.
+    "claude_propuestas": Sitio("claude"), "claude_lecturas": Sitio("claude"),
 }
 
 # Columnas que solo tienen sentido juntas: si cambia una, el evento lleva todas y ganan o pierden a la vez.

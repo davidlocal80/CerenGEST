@@ -2157,6 +2157,56 @@ CREATE UNIQUE INDEX facturae_operacion ON facturae(operacion_id);
 """
 
 
+# P22: la entrada para Claude. Lo que Claude prepara es siempre una propuesta: no cambia nada del estudio hasta que
+# una persona la confirma en pantalla (y entonces se apunta con la función de siempre). `datos` es lo que propuso,
+# tal como llegó, y no se cambia; lo corregido al confirmar va en `apuntado`. Las propuestas no se borran: se
+# descartan y queda el rastro. `equipo` es el ordenador donde se pidió: solo ahí se confirma (en los demás se ve).
+# `claude_lecturas` anota cada consulta que hace Claude (qué, de quién y cuántas filas se llevó; no su contenido).
+_M66 = """
+CREATE TABLE claude_propuestas (
+    id             TEXT PRIMARY KEY,
+    accion         TEXT NOT NULL CHECK (accion IN ('diario_obra', 'parte_horas', 'nota_expediente', 'proforma_hito',
+                                                   'anotacion_agenda')),
+    modulo         TEXT NOT NULL,                -- el módulo que hace falta para verla y confirmarla
+    expediente_id  TEXT REFERENCES expedientes(id),
+    datos          TEXT NOT NULL,                -- lo propuesto (JSON)
+    peticion       TEXT,                         -- lo que pidió la persona, contado por Claude
+    de_documento   INTEGER NOT NULL DEFAULT 0,   -- 1: sale de un documento que leyó Claude, no de lo dictado
+    estado         TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'confirmada', 'descartada')),
+    pedido_por     TEXT NOT NULL,                -- el usuario que tenía encendida la entrada
+    preparado_por  TEXT NOT NULL DEFAULT 'Claude',
+    equipo         TEXT NOT NULL,
+    creado         TEXT NOT NULL,
+    resuelto_por   TEXT,
+    resuelto       TEXT,
+    apuntado       TEXT,                         -- lo que se apuntó (JSON), si se corrigió algo al confirmar
+    tabla_creada   TEXT,
+    id_creado      TEXT
+);
+CREATE INDEX claude_propuestas_estado ON claude_propuestas(estado, creado);
+CREATE TRIGGER claude_propuestas_no_borrar BEFORE DELETE ON claude_propuestas
+BEGIN SELECT RAISE(ABORT, 'Las propuestas de Claude no se borran: se descartan y queda el rastro.'); END;
+CREATE TRIGGER claude_propuestas_lo_propuesto
+BEFORE UPDATE OF accion, datos, peticion, de_documento, pedido_por, preparado_por, equipo, creado ON claude_propuestas
+BEGIN SELECT RAISE(ABORT, 'Lo que propuso Claude no se cambia: se corrige al confirmar.'); END;
+CREATE TRIGGER claude_propuestas_resuelta BEFORE UPDATE ON claude_propuestas WHEN OLD.estado <> 'pendiente'
+BEGIN SELECT RAISE(ABORT, 'Esa propuesta ya está confirmada o descartada.'); END;
+CREATE TABLE claude_lecturas (
+    id        TEXT PRIMARY KEY,
+    momento   TEXT NOT NULL,
+    usuario   TEXT NOT NULL,
+    consulta  TEXT NOT NULL,
+    detalle   TEXT,
+    filas     INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX claude_lecturas_momento ON claude_lecturas(momento);
+CREATE TRIGGER claude_lecturas_no_modificar BEFORE UPDATE ON claude_lecturas
+BEGIN SELECT RAISE(ABORT, 'El registro de lo que lee Claude no se modifica.'); END;
+CREATE TRIGGER claude_lecturas_no_borrar BEFORE DELETE ON claude_lecturas
+BEGIN SELECT RAISE(ABORT, 'El registro de lo que lee Claude no se borra.'); END;
+"""
+
+
 def _semillas_m57(con) -> None:
     from .seguimiento import sembrar
 
@@ -2230,6 +2280,7 @@ MIGRACIONES = [
     (_M63, None),
     (_M64, None),
     (_M65, None),
+    (_M66, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
