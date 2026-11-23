@@ -21,13 +21,17 @@ LIBRES = ("static", "entrar", "entrar_nuevo", "salir", "quien", "inicio", "api_a
           # P20: la guía «Desde el móvil» solo tiene pasos (ningún dato); cada apartado sale si se tiene su módulo
           "movil_guia",
           # P16: la ayuda de cada área son textos, sin ningún dato
-          "ayuda_")
+          "ayuda_",
+          # P22: la entrada del puente de Claude usa la clave de este equipo, como la extensión
+          "api_claude_")
 
 # Administrar usuarios, copias, exportaciones y claves: solo socios.
 SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "actividad", "expediente_acceso",
                "sincronizacion", "tareas_anio",
                # P12: los informes en archivo llevan todas las cifras del estudio y salen sin cifrar
-               "panel_informes_hacer", "este_equipo_informes")
+               "panel_informes_hacer", "este_equipo_informes",
+               # P22: encender, apagar y cambiar la clave de la entrada para Claude
+               "claude_entrada")
 
 MODULO_DE_PREFIJO = {
     # expedientes
@@ -85,6 +89,8 @@ MODULO_DE_PREFIJO = {
     "sincronizacion": "configuracion",
     "exportar": "configuracion",
     "clave_de_recuperacion": "configuracion",
+    # P22: propuestas de Claude (la bandeja y encender la entrada en «Este equipo»)
+    "claude": "claude",
 }
 
 

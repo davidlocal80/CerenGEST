@@ -36,7 +36,7 @@ from .. import usuarios as us
 MINUTOS_POR_DEFECTO = 120
 CABECERA_REENTRADA = "X-CerenGEST-Reentrada"
 # Rutas que no necesitan sesión: los archivos estáticos, la entrada y la API de la extensión (con su propia clave).
-LIBRES = ("/static/", "/api/aeat/")
+LIBRES = ("/static/", "/api/aeat/", "/api/claude/")
 _ENTRADA = ("/entrar", "/entrar/nuevo")
 # Rutas a las que se llega con sesión pero aún sin usuario.
 SIN_USUARIO = ("/quien",)

@@ -48,6 +48,46 @@
     {% if hay_clave %}<button name="accion" value="borrar_clave" class="enlace">Borrar la clave de este equipo</button>{% endif %}</p>
 </form>
 
+{% if es_socio and puede('claude') %}
+{% set ce = CLAUDE_ENTRADA() %}
+<h2 id="claude">Entrada para Claude</h2>
+<p class="sub">Para pedirle a Claude con tus palabras que prepare una visita de obra, unas horas, una nota, una
+  proforma o una anotación de agenda. <strong>Nada entra solo:</strong> lo que prepara llega como propuesta y la
+  confirmas tú en pantalla. Es de este equipo y está apagada mientras no la enciendas.</p>
+<div class="panel">
+  {% if ce.encendida %}
+  <p class="aviso ok" style="margin-top:0"><strong>Encendida</strong> por {{ ce.nombre }} desde el
+    {{ ce.desde|momento }}. Lo que proponga Claude en este equipo consta como pedido por {{ ce.nombre }}.</p>
+  {% if ce.conexion == 'conecta' %}
+  <p>Claude ha llamado a CerenGEST por última vez {{ ce.cuando }}.</p>
+  {% elif ce.conexion == 'clave' %}
+  <p class="aviso error">Algo ha llamado {{ ce.cuando }} con una clave que no es la de este equipo: no se le ha
+    respondido nada.</p>
+  {% else %}
+  <p class="sub">Claude todavía no ha llamado desde que se abrió CerenGEST (esto no se guarda).</p>
+  {% endif %}
+  <form method="post" action="{{ url_for('claude_entrada_cambiar') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <button name="accion" value="apagar" class="primario">Apagar</button>
+    <button name="accion" value="clave" class="enlace"
+      data-confirmar="¿Cambiar la clave de la entrada? La anterior deja de valer al momento.">Cambiar la clave</button>
+  </form>
+  {% else %}
+  <p style="margin-top:0"><strong>Apagada.</strong> No responde a nada.
+    {% if ce.caducada %}<span class="sub">Estuvo encendida, pero ya no vale en este equipo (la base viene de otro
+    ordenador, se cambió la clave o quien la encendió ya no es socio): enciéndela de nuevo si la quieres.</span>{% endif %}</p>
+  <p class="aviso importante">{{ CLAUDE_AVISO }}</p>
+  <form method="post" action="{{ url_for('claude_entrada_cambiar') }}"
+    data-confirmar="¿Encender la entrada para Claude en este equipo? Lo que le dictes y lo que lea saldrá de este ordenador.">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <button name="accion" value="encender">Encender en este equipo</button>
+  </form>
+  {% endif %}
+  <p class="sub" style="margin-bottom:0">La clave con la que llama Claude está en el almacén de credenciales de
+    Windows de este equipo: no se copia a ningún sitio ni se sincroniza.</p>
+</div>
+{% endif %}
+
 {% if es_socio %}
 <h2>Informes en archivo</h2>
 <form method="post" action="{{ url_for('este_equipo_informes') }}" class="panel">

@@ -318,8 +318,10 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             # Un formulario de otra página (aunque sea del mismo equipo) no puede enviar aquí.
             if not seguridad.origen_valido():
                 abort(403)
-            # La reentrada lleva su propia clave en una cabecera; la API de la extensión no tiene POST.
-            if request.path != "/entrar/nuevo" and request.form.get("_token") != token:
+            # La reentrada lleva su propia clave en una cabecera; la API de la extensión no tiene POST. La entrada
+            # del puente de Claude (P22) tampoco lleva `_token`: la protege la clave de este equipo.
+            if (request.path != "/entrar/nuevo" and not request.path.startswith("/api/claude/")
+                    and request.form.get("_token") != token):
                 abort(403)
 
     @app.errorhandler(Exception)
@@ -1228,6 +1230,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import recibidos_web
 
     recibidos_web.registrar(app, con, ejecutar, volver, carpeta_recibidos)
+    from . import claude_web
+
+    claude_web.registrar(app, con, ejecutar, volver, carpeta_documentos, carpeta_recibidos)
 
     from . import internacional_web
 
