@@ -305,3 +305,11 @@ def test_seguimiento_y_reclamacion_en_outlook(web, monkeypatch):
     c.post("/contabilidad/cobros/reclamar", data={"_token": _token(html), "factura": id_f, "como": "outlook"},
            headers=H)
     assert con.execute("SELECT count(*) FROM reclamaciones WHERE operacion_id = ?", (id_f,)).fetchone()[0] == 1
+
+
+def test_p19_ayuda_para_pedir_las_facturas_por_correo(web):
+    """P19, tarea 6: en la bandeja de recibidos, el texto para pedir a los proveedores el PDF con el código del
+    expediente en el asunto (lo demás ya lo hace P8: proponer por código y «Llevar a recibidos»)."""
+    c = web[0]
+    html = c.get("/recibidos").get_data(as_text=True)
+    assert "pedir-a-proveedores" in html and "código del expediente" in html

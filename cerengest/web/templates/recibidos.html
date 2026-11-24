@@ -4,6 +4,19 @@
 <h1>Facturas y tickets recibidos</h1>
 <p class="sub">Sube los PDF o las fotos, o déjalos en la carpeta de entrada (también desde el móvil) y pulsa «Recoger».
   Cada documento se revisa junto a sus datos y, al validarlo, se apunta el gasto enlazado a él.</p>
+<details class="panel" id="pedir-a-proveedores">
+  <summary>Que los proveedores manden sus facturas por correo (texto para pedírselo)</summary>
+  <p class="sub">Si el proveedor está dado de alta con su correo y pone el código del expediente en el asunto, en
+    <a href="{{ url_for('correos_pantalla') }}">Correos</a> se propone ya ese expediente; al archivarlo, su PDF pasa aquí
+    con «Llevar a recibidos». Para pedírselo, copia este texto:</p>
+  <blockquote class="texto-largo">Hola:
+
+Para tramitar vuestras facturas más rápido, os pedimos que nos las enviéis en PDF por correo electrónico, una por
+mensaje, y que en el asunto pongáis el código del expediente que os hayamos dado (por ejemplo, «E26_014 · Factura
+123»). Si la factura no es de ningún expediente, basta con el asunto «Factura».
+
+Muchas gracias.</blockquote>
+</details>
 
 {% if faltan %}
 <div class="panel">
