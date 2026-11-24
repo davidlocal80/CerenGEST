@@ -111,6 +111,28 @@
 </section>
 {% endmacro %}
 
+{% macro oportunidades(o, enlaces) %}
+<section class="panel bloque">
+  <h2>Oportunidades {{ abrir(enlaces, 'oportunidades_pantalla', 'Abrir las oportunidades') }}</h2>
+  <div class="rejilla">
+    <div class="cifra"><div class="et">Abiertas</div><div class="val">{{ o.n }}</div>
+      <div class="et">{{ o.sin_accion }} sin próxima acción · {{ o.sin_contacto }} con más de 30 días sin contacto</div></div>
+    {% if o.ponderado is not none %}<div class="cifra"><div class="et">Importe ponderado</div><div class="val">{{ o.ponderado | euros }}</div>
+      <div class="et">de {{ o.importe | euros }} sin IVA</div></div>{% endif %}
+  </div>
+  {% if o.grafico %}{{ barras(o.grafico, 'Importe ponderado de las oportunidades por etapa' if o.ponderado is not none else 'Oportunidades por etapa') }}{% endif %}
+  <div class="tabla"><table class="compacta">
+    <tr><th>Etapa</th><th class="num">Cuántas</th>{% if o.ponderado is not none %}<th class="num">Ponderado</th>{% endif %}</tr>
+    {% for e in o.etapas %}<tr><td>{{ e.nombre }}</td><td class="num">{{ e.n }}</td>{% if o.ponderado is not none %}<td class="num">{{ e.ponderado | euros }}</td>{% endif %}</tr>{% endfor %}
+  </table></div>
+  {% if o.por_mes %}<div class="tabla"><table class="compacta">
+    <tr><th>Mes de decisión prevista</th><th class="num">Ponderado</th></tr>
+    {% for m in o.por_mes %}<tr><td>{{ m.mes }}</td><td class="num">{{ m.ponderado | euros }}</td></tr>{% endfor %}
+    {% if o.sin_fecha %}<tr><td>Sin fecha</td><td class="num">{{ o.sin_fecha | euros }}</td></tr>{% endif %}
+  </table></div>{% endif %}
+</section>
+{% endmacro %}
+
 {% macro obras(o, enlaces, o_hoy) %}
 <section class="panel bloque">
   <h2>Obras en marcha {{ abrir(enlaces, 'encargos_obras', 'Abrir el diario de obra') }}</h2>
@@ -169,6 +191,7 @@
   {% if p.resultado %}{{ resultado(p.resultado, enlaces) }}{% endif %}
   {% if p.socios is not none %}{{ socios(p.socios, enlaces) }}{% endif %}
   {% if p.presupuestos %}{{ presupuestos(p.presupuestos, enlaces) }}{% endif %}
+  {% if p.oportunidades %}{{ oportunidades(p.oportunidades, enlaces) }}{% endif %}
   {% if p.obras %}{{ obras(p.obras, enlaces, p.hoy.isoformat()) }}{% endif %}
   {% if p.produccion %}{{ produccion(p.produccion, enlaces) }}{% endif %}
   {% if p.tareas %}{{ tareas(p.tareas, enlaces) }}{% endif %}

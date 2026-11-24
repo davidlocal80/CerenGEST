@@ -263,3 +263,51 @@ def test_sin_honorarios_no_ve_oportunidades(web, entrar):
     c2 = como(app, entrar, "ana")
     assert c2.get("/oportunidades").status_code == 403
     assert c2.get("/oportunidades/perdidas").status_code == 403
+
+
+# --- Tesorería y panel (lo que P11 y P12 dejaron esperando) ------------------------------------------------------
+
+def test_probable_aparte_de_la_tesoreria(con):
+    from cerengest import tesoreria
+
+    antes = tesoreria.prevision(con, HOY)
+    e = exp.crear_expediente(con, "E26_811", "Proyecto")
+    with transaccion(con):
+        _vivo(con, "pq", e, 1000000, fases=[{"nombre": "Básico", "pct": "0.4"}, {"nombre": "Ejecución", "pct": "0.6"},
+                                            {"nombre": "Dirección de obra", "pct": "0"}],
+              hitos=[{"nombre": "Básico", "semanas": 4}, {"nombre": "Ejecución", "semanas": 6}])
+    op.guardar(con, e, probabilidad="50", decision_prevista="2026-12-01")
+    p = op.probable_por_meses(con, hoy=HOY)
+    assert [f["importe"] for f in p["meses"]] == [0, 242000, 0, 363000, 0, 0]
+    assert (p["total"], p["despues"]) == (605000, 0)
+    # Nunca entra en la previsión: el saldo y cada mes quedan igual.
+    despues = tesoreria.prevision(con, HOY)
+    assert [m["saldo"] for m in despues["meses"]] == [m["saldo"] for m in antes["meses"]]
+    assert despues["minimo"] == antes["minimo"]
+
+
+def test_el_panel_cuenta_lo_mismo_que_la_pantalla(con):
+    from cerengest import panel
+
+    a = exp.crear_expediente(con, "E26_821", "A")
+    exp.crear_expediente(con, "E26_822", "B")
+    with transaccion(con):
+        _vivo(con, "pz", a, 100000, estado="enviado", envio="2026-11-01")
+    op.guardar(con, a, probabilidad="35", decision_prevista="2026-12-15")
+    r = op.resumen(op.lista(con, hoy=HOY), HOY)
+    b = panel.oportunidades(con, HOY)
+    assert (b["n"], b["ponderado"], b["importe"]) == (r["n"], r["ponderado"], r["importe"]) == (2, 35000, 100000)
+    assert [e["n"] for e in b["etapas"]] == [1, 0, 1, 0]
+    sin = panel.oportunidades(con, HOY, cifras=False)
+    assert sin["ponderado"] is None and sin["importe"] is None and sin["por_mes"] == []
+    assert all(e["ponderado"] is None for e in sin["etapas"])
+    # Sin honorarios no se calcula.
+    assert panel.datos(con, {"paneles": 1, "obra": 1}, hoy=HOY)["oportunidades"] is None
+    assert panel.datos(con, {"paneles": 1, "honorarios": 1}, hoy=HOY)["oportunidades"]["n"] == 2
+
+
+def test_web_prevision_y_panel(web):
+    app, c, con = web
+    html = c.get("/contabilidad/prevision").get_data(as_text=True)
+    assert "Probable (oportunidades), aparte" in html
+    assert "Oportunidades" in c.get("/panel").get_data(as_text=True)

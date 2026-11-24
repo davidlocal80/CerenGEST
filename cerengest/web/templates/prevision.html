@@ -32,6 +32,25 @@
 {{ tabla(p.semanas, "Próximas 12 semanas") }}
 {{ tabla(p.meses, "Próximos 6 meses") }}
 
+{% if probable %}
+<h2 id="probable">Probable (oportunidades), aparte</h2>
+<p class="sub">Lo que se cobraría de los presupuestos aún sin respuesta, por su probabilidad (importe ponderado con IVA),
+  repartido por los hitos de cada presupuesto como si se aceptara el día de su decisión prevista. <strong>No entra en el
+  saldo previsto</strong>: es solo para hacerse una idea. Detalle en <a href="{{ url_for('oportunidades_pantalla') }}">Oportunidades</a>.</p>
+<div class="tabla"><table>
+  <tr><th>Desde</th><th>Hasta</th><th class="num">Probable</th><th>Detalle</th></tr>
+  {% for f in probable.meses %}
+  <tr><td>{{ f.desde | fecha }}</td><td>{{ f.hasta | fecha }}</td><td class="num">{{ f.importe | euros if f.importe }}</td>
+    <td>{% if f.lineas %}<details><summary>{{ f.lineas | length }} hito{{ 's' if f.lineas | length > 1 }}</summary>
+      {% for l in f.lineas %}<div class="fila-pend sub"><span>{{ l.fecha | fecha }} · {{ l.concepto }}</span><span>{{ l.importe | euros }}</span></div>{% endfor %}
+    </details>{% endif %}</td></tr>
+  {% endfor %}
+  {% if probable.despues %}<tr><td colspan="2">Más adelante</td><td class="num">{{ probable.despues | euros }}</td><td></td></tr>{% endif %}
+  {% if probable.sin_fecha %}<tr><td colspan="2">Sin fecha (hitos de la obra)</td><td class="num">{{ probable.sin_fecha | euros }}</td><td></td></tr>{% endif %}
+  <tr><th colspan="2">Total probable</th><th class="num">{{ probable.total | euros }}</th><th></th></tr>
+</table></div>
+{% endif %}
+
 <div class="dos" style="margin-top:12px">
   <div class="panel">
     <h2 style="margin-top:0">Impuestos</h2>

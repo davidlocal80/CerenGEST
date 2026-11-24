@@ -31,7 +31,8 @@ def registrar(app, con, ejecutar, volver, carpeta_exportaciones: Path | None = N
     def _panel(*, cifras: bool = True) -> dict:
         usuario = bd.usuario_actual.get()
         filtro, params = us.filtro_expedientes(con, usuario)
-        return panel.datos(con, us.permisos(con, usuario), filtro=filtro, params=params, cifras=cifras)
+        return panel.datos(con, us.permisos(con, usuario), filtro=filtro, params=params, cifras=cifras,
+                           usuario=usuario)
 
     @app.get("/panel")
     def panel_estudio():

@@ -396,5 +396,25 @@ def probable(con, oportunidades: list[dict], hoy: date | None = None) -> list[di
             total = base + _redondear(Decimal(base) * tipo_iva)
             salida.append({"expediente_id": o["id"], "codigo": o["codigo"], "hito": f["nombre"],
                            "fecha": h["fecha_prevista"], "importe": total,
-                           "concepto": f"{o['codigo']} · {f['nombre']} ({o['probabilidad']} %)"})
+                           "concepto": f"{o['codigo']} · {f['nombre']} ({str(o['probabilidad']).replace('.', ',')} %)"})
     return salida
+
+
+def probable_por_meses(con, filtro: str = "", params=(), *, hoy: date | None = None,
+                       usuario: str | None = None) -> dict:
+    """La línea «Probable (oportunidades)» de la previsión de tesorería: lo de `probable` en los mismos seis meses
+    que la previsión, más lo que cae después y lo que no tiene fecha. Aparte: no entra en ningún saldo."""
+    from . import tesoreria
+
+    hoy = hoy or date.today()
+    _, meses = tesoreria._periodos(hoy)
+    lineas = probable(con, lista(con, filtro, params, hoy=hoy, usuario=usuario), hoy)
+    filas = [{"desde": d, "hasta": h, "lineas": [x for x in lineas if x["fecha"] and d.isoformat() <= x["fecha"]
+                                                  <= h.isoformat()]} for d, h in meses]
+    for f in filas:
+        f["importe"] = sum(x["importe"] for x in f["lineas"])
+    despues = [x for x in lineas if x["fecha"] and x["fecha"] > meses[-1][1].isoformat()]
+    sin_fecha = [x for x in lineas if not x["fecha"]]
+    return {"meses": filas, "despues": sum(x["importe"] for x in despues),
+            "sin_fecha": sum(x["importe"] for x in sin_fecha), "sin_fecha_lineas": sin_fecha,
+            "total": sum(x["importe"] for x in lineas)}

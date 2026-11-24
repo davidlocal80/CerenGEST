@@ -7,6 +7,8 @@ from datetime import date
 from flask import abort, flash, jsonify, redirect, render_template, request, url_for
 
 from .. import aeat_extension as aeat
+from .. import bd
+from .. import usuarios as us
 from .. import ejercicios as ej
 from .. import facturas as fac
 from .. import informes_contables as inf
@@ -325,9 +327,16 @@ def registrar(app, con, ejecutar, volver):
                      ok="Ajustes guardados.")
             return volver()
         hoy = date.today()
+        probable = None
+        usuario = bd.usuario_actual.get()
+        if us.puede(con, usuario, "honorarios"):        # P19: sale de los presupuestos, que son de los honorarios
+            from .. import oportunidades
+
+            filtro, params = us.filtro_expedientes(con, usuario)
+            probable = oportunidades.probable_por_meses(con, filtro, params, hoy=hoy, usuario=usuario)
         return render_template("prevision.html", p=tesoreria.prevision(con, hoy),
                                impuestos=tesoreria.impuestos(con, hoy), socios=tesoreria.provision_socios(con, hoy),
-                               colchon_escrito=tesoreria.ajuste(con, "colchon_cent"))
+                               colchon_escrito=tesoreria.ajuste(con, "colchon_cent"), probable=probable)
 
     # --- Presupuesto anual (P11) ---
     @app.route("/contabilidad/presupuesto", methods=["GET", "POST"])

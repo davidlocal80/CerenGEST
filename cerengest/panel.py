@@ -177,13 +177,31 @@ def tareas(con, hoy: date, filtro: str = "", params=()) -> dict:
             "abiertas": sum(p["abiertas"] for p in personas)}
 
 
+def oportunidades(con, hoy: date, filtro: str = "", params=(), *, cifras: bool = True,
+                  usuario: str | None = None) -> dict:
+    """P19: oportunidades por etapa y su importe ponderado (el mismo resumen que la pantalla «Oportunidades»). Sin
+    `cifras`, solo cuántas hay."""
+    from . import oportunidades as opo
+
+    r = opo.resumen(opo.lista(con, filtro, params, hoy=hoy, usuario=usuario), hoy)
+    etapas = [{"nombre": e["nombre"], "n": e["n"], "ponderado": e["ponderado"] if cifras else None}
+              for e in r["por_etapa"]]
+    return {"n": r["n"], "sin_accion": r["sin_accion"], "sin_contacto": r["sin_contacto"], "etapas": etapas,
+            "importe": r["importe"] if cifras else None, "ponderado": r["ponderado"] if cifras else None,
+            "por_mes": r["por_mes"] if cifras else [], "sin_fecha": r["sin_fecha"] if cifras else None,
+            "grafico": graficos.barras([(e["nombre"], e["ponderado"] if cifras else e["n"],
+                                         _eur(e["ponderado"]) if cifras else str(e["n"]), "") for e in etapas])
+            if r["n"] else None}
+
+
 # --- El panel entero -------------------------------------------------------------------------------------------------------
 
 def datos(con, niveles: dict[str, int], *, filtro: str = "", params=(), hoy: date | None = None,
-          cifras: bool = True) -> dict:
+          cifras: bool = True, usuario: str | None = None) -> dict:
     """Los bloques que le tocan a quien tiene esos `niveles`. Un bloque que no le toca vale None.
 
-    `filtro` y `params`: el alcance por expediente del usuario (`usuarios.filtro_expedientes`)."""
+    `filtro` y `params`: el alcance por expediente del usuario (`usuarios.filtro_expedientes`). `usuario`: para lo
+    que se lee de su agenda (la próxima acción de las oportunidades); sin él, toda."""
     hoy = hoy or date.today()
 
     def ve(modulo: str) -> bool:
@@ -198,6 +216,8 @@ def datos(con, niveles: dict[str, int], *, filtro: str = "", params=(), hoy: dat
         "resultado": resultado(con, hoy) if dinero else None,
         "socios": socios(con, hoy) if dinero else None,
         "presupuestos": presupuestos(con, hoy, filtro, params, cifras=cifras) if ve("honorarios") else None,
+        "oportunidades": oportunidades(con, hoy, filtro, params, cifras=cifras, usuario=usuario)
+        if ve("honorarios") else None,
         "carga": carga(con, hoy, filtro, params) if ve("horas") else None,
         "obras": obras(con, hoy, filtro, params) if ve("obra") else None,
         "tareas": tareas(con, hoy, filtro, params) if ve("obra") else None,
