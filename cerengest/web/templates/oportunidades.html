@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titulo %}Oportunidades{% endblock %}
+{% block cabecera %}<link rel="stylesheet" href="{{ url_for('static', filename='tareas.css') }}">{% endblock %}
+{% block contenido %}
+<h1>Oportunidades</h1>
+<p class="sub">Los expedientes en presupuesto, por etapas. La etapa sale sola (visita anotada, presupuesto enviado,
+  una nota o una llamada después del envío) y se puede fijar a mano en el expediente. La probabilidad de partida es la
+  aceptación histórica de esa procedencia y ese tipo de encargo; con menos de cinco casos, la general del estudio.
+  <a href="{{ url_for('oportunidades_perdidas') }}">Informe de pérdidas</a></p>
+
+<div class="rejilla" style="margin-bottom:12px">
+  <div class="cifra"><div class="et">Abiertas</div><div class="val">{{ r.n }}</div></div>
+  <div class="cifra"><div class="et">Importe (sin IVA)</div><div class="val">{{ r.importe | euros }}</div></div>
+  <div class="cifra"><div class="et">Importe ponderado</div><div class="val">{{ r.ponderado | euros }}</div>
+    <div class="et">importe × probabilidad</div></div>
+  <div class="cifra"><div class="et">Sin próxima acción</div><div class="val {{ 'negativo' if r.sin_accion }}">{{ r.sin_accion }}</div>
+    <div class="et">{{ r.sin_contacto }} con más de {{ dias_sin_contacto }} días sin contacto</div></div>
+</div>
+
+{% if r.por_mes or r.sin_fecha %}
+<details class="panel" style="margin-bottom:12px"><summary>Ponderado por mes de decisión prevista</summary>
+  <div class="tabla"><table class="compacta">
+    <tr><th>Mes</th><th class="num">Ponderado</th></tr>
+    {% for m in r.por_mes %}<tr><td>{{ m.mes }}</td><td class="num">{{ m.ponderado | euros }}</td></tr>{% endfor %}
+    {% if r.sin_fecha %}<tr><td>Sin fecha de decisión</td><td class="num">{{ r.sin_fecha | euros }}</td></tr>{% endif %}
+  </table></div>
+  <p class="sub">Una fecha de decisión ya pasada cuenta en el mes actual.</p>
+</details>
+{% endif %}
+
+<div class="tablero">
+  {% for etapa in r.por_etapa %}
+  <section class="columna-tareas" aria-label="{{ etapa.nombre }}">
+    <h2><span>{{ etapa.nombre }}</span><span class="sub">{{ etapa.n }}</span></h2>
+    {% if etapa.n %}<p class="sub" style="margin:0 4px 8px">{{ etapa.importe | euros }} · ponderado {{ etapa.ponderado | euros }}</p>{% endif %}
+    {% for o in columnas[etapa.etapa] %}
+    <article class="tarjeta {{ 'vencida' if o.avisos and not o.proxima }}" style="cursor:default">
+      <a class="titulo-tarjeta" href="{{ url_for('expediente', id_expediente=o.id, bloque='presupuestos') }}">{{ o.codigo }} · {{ o.titulo }}</a>
+      <div class="datos-tarjeta">
+        {{ o.cliente or 'Sin cliente' }}
+        <br>{% if o.importe is not none %}{{ o.importe | euros }} · {{ o.probabilidad | numero }} % → {{ o.ponderado | euros }}{% else %}Sin presupuesto{% endif %}
+        {% if o.etapa_fijada %}<br><em>etapa fijada a mano</em>{% endif %}
+        {% if o.decision_prevista %}<br>Decisión prevista: {{ o.decision_prevista | fecha }}{% endif %}
+        {% if o.dias_sin_contacto is not none %}<br>Último contacto hace {{ o.dias_sin_contacto }} día{{ 's' if o.dias_sin_contacto != 1 }}{% endif %}
+        <br>{% if o.proxima %}Próxima: {{ o.proxima.fecha | fecha }}{% if o.proxima.hora %} {{ o.proxima.hora }}{% endif %} · {{ o.proxima.titulo }}
+        {% else %}<span class="vencida-texto">Sin próxima acción</span>{% endif %}
+        {% for a in o.avisos if a != 'sin próxima acción' %}<br><span class="vencida-texto">{{ a }}</span>{% endfor %}
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</div>
+{% if not r.n %}<p class="sub">No hay expedientes en presupuesto.</p>{% endif %}
+{% endblock %}

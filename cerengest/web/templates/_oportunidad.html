@@ -1,0 +1,34 @@
+{# P19: el expediente como oportunidad (en presupuesto) o su motivo de pérdida (rechazado). Módulo honorarios. #}
+{% if e.estado == 'presupuesto' %}{% set o = OPORTUNIDAD_DE(e.id) %}{% if o %}
+<section class="panel" id="oportunidad" style="margin-top:12px">
+  <h2 style="margin-top:0">Oportunidad <a class="sub-ev" href="{{ url_for('oportunidades_pantalla') }}">Ver todas</a></h2>
+  <p>Etapa: <strong>{{ ETAPAS_OPORTUNIDAD[o.etapa] }}</strong>{% if o.etapa_fijada %} (fijada a mano; la calculada es «{{ ETAPAS_OPORTUNIDAD[o.etapa_calculada] }}»){% endif %}
+    · {% if o.importe is not none %}{{ o.importe | euros }} sin IVA × {{ o.probabilidad | numero }} % = <strong>{{ o.ponderado | euros }}</strong> ponderado{% else %}sin presupuesto todavía{% endif %}
+    <br><span class="sub">Probabilidad: {{ o.origen }}.
+    {% if o.proxima %}Próxima acción: {{ o.proxima.fecha | fecha }} · {{ o.proxima.titulo }}.{% else %}Sin próxima acción en la agenda.{% endif %}
+    {% if o.dias_sin_contacto is not none %}Último contacto hace {{ o.dias_sin_contacto }} día{{ 's' if o.dias_sin_contacto != 1 }}.{% endif %}</span></p>
+  <form method="post" action="{{ url_for('oportunidad_guardar', id_expediente=e.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label>Probabilidad (%)<input name="probabilidad" value="{{ o.probabilidad | numero if o.probabilidad_anotada else '' }}" placeholder="{{ o.probabilidad | numero }}" inputmode="decimal" size="6">
+        <small class="sub">vacío: la de partida</small></label>
+      <label>Decisión prevista<input type="date" name="decision_prevista" value="{{ o.decision_prevista or '' }}"></label>
+      <label>Etapa<select name="etapa_fijada"><option value="">La calculada ({{ ETAPAS_OPORTUNIDAD[o.etapa_calculada] }})</option>
+        {% for k, v in ETAPAS_OPORTUNIDAD.items() %}<option value="{{ k }}" {{ 'selected' if k == o.etapa_fijada }}>{{ v }}</option>{% endfor %}</select></label>
+    </div>
+    <p><button>Guardar</button> <a href="{{ url_for('agenda_anotacion_nueva', expediente=e.id) }}">Anotar la próxima acción en la agenda</a></p>
+  </form>
+</section>
+{% endif %}
+{% elif e.estado == 'rechazado' %}{% set x = PERDIDA_DE(e.id) %}
+<section class="panel" id="oportunidad" style="margin-top:12px">
+  <h2 style="margin-top:0">Motivo de pérdida <a class="sub-ev" href="{{ url_for('oportunidades_perdidas') }}">Informe de pérdidas</a></h2>
+  <form method="post" action="{{ url_for('oportunidad_perdida', id_expediente=e.id) }}" class="fila">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>Motivo<select name="motivo_perdida"><option value="">Sin indicar</option>
+      {% for m in MOTIVOS_PERDIDA(true) %}{% if m.activo or (x and x.motivo_perdida == m.codigo) %}<option value="{{ m.codigo }}" {{ 'selected' if x and x.motivo_perdida == m.codigo }}>{{ m.nombre }}</option>{% endif %}{% endfor %}</select></label>
+    <label>Nota<input name="nota_perdida" value="{{ x.nota_perdida if x and x.nota_perdida else '' }}" size="30"></label>
+    <button>Guardar</button>
+  </form>
+</section>
+{% endif %}

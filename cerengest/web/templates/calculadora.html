@@ -25,7 +25,9 @@
     <details><summary>Rechazado…</summary>
       <form class="fila" method="post" action="{{ url_for('presupuesto_accion', id_presupuesto=p.id, accion='rechazar') }}">
         <input type="hidden" name="_token" value="{{ token }}">
-        <input name="motivo" placeholder="motivo (opcional)"><button>Marcar rechazado</button></form>
+        <select name="motivo_perdida" title="Por qué se ha perdido (para el informe de pérdidas)">
+          <option value="">Motivo…</option>{% for m in MOTIVOS_PERDIDA() %}<option value="{{ m.codigo }}">{{ m.nombre }}</option>{% endfor %}</select>
+        <input name="motivo" placeholder="nota (opcional)"><button>Marcar rechazado</button></form>
     </details>
     {% endif %}
     <a class="boton" href="#documento"><button type="button">Documento Word / PDF</button></a>

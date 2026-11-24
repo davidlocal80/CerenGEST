@@ -421,8 +421,11 @@ def registrar(app, con, ejecutar, volver):
                 id_e = con.execute("SELECT expediente_id FROM presupuestos WHERE id = ?", (id_presupuesto,)).fetchone()[0]
                 al_aceptar(con, id_e, current_app.config.get("CARPETA_EXPEDIENTES"))
         elif accion == "rechazar":
-            ejecutar(pres.rechazar, con, id_presupuesto, request.form.get("fecha") or None,
-                     request.form.get("motivo") or None, ok="Marcado como rechazado.")
+            from .. import oportunidades      # P19: con el motivo de pérdida, si el expediente queda rechazado
+
+            ejecutar(oportunidades.rechazar, con, id_presupuesto, request.form.get("fecha") or None,
+                     request.form.get("motivo") or None, request.form.get("motivo_perdida") or None,
+                     ok="Marcado como rechazado.")
         elif accion == "borrar":
             id_e, ok = ejecutar(pres.borrar, con, id_presupuesto, ok="Borrador eliminado.")
             if ok:

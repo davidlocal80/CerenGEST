@@ -53,6 +53,7 @@ MODULO_DE_PREFIJO = {
     "calibracion": "honorarios",
     "autopromocion": "honorarios",
     "subcontrato": "honorarios",              # P18: subcontratos y pedidos
+    "oportunidad": "honorarios",              # P19: oportunidades e informe de pérdidas
     "planificacion": "horas",
     "agenda": "agenda",
     # horas

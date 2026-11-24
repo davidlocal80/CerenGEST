@@ -162,6 +162,26 @@
   <button>Añadir</button>
 </form>
 
+<h2 id="motivos-perdida">Motivos de pérdida</h2>
+<p class="sub">Lo que se elige al rechazar un presupuesto, para el informe de pérdidas de «Oportunidades». Uno desmarcado
+  deja de ofrecerse; los expedientes que lo tenían lo conservan.</p>
+<form method="post" action="{{ url_for('estudio_motivos_perdida') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="tabla"><table>
+    <tr><th>Nombre</th><th>Se ofrece</th></tr>
+    {% for m in MOTIVOS_PERDIDA(true) %}
+    <tr><td><input name="motivo_nombre:{{ m.codigo }}" value="{{ m.nombre }}" aria-label="Nombre del motivo"></td>
+      <td><input type="checkbox" name="motivo_activo:{{ m.codigo }}" value="1" {{ 'checked' if m.activo }} aria-label="{{ m.nombre }} se ofrece"></td></tr>
+    {% endfor %}
+  </table></div>
+  <p><button class="primario">Guardar cambios</button></p>
+</form>
+<form method="post" action="{{ url_for('estudio_motivos_perdida') }}" class="fila" style="margin-top:8px">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Motivo nuevo<input name="motivo_nuevo" placeholder="Financiación, licencia…"></label>
+  <button>Añadir</button>
+</form>
+
 {% if carpeta_plantillas %}
 <h2>Plantillas Word</h2>
 <p class="sub">Están en <code>{{ carpeta_plantillas }}</code>. Ábrelas con Word y cámbialas a tu gusto (logo, textos, formato),

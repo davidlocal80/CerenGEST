@@ -2464,6 +2464,40 @@ BEGIN SELECT RAISE(ABORT, 'Esa propuesta ya está confirmada o descartada.'); EN
 """
 
 
+# P19: oportunidades. Lo comercial de un expediente en presupuesto va en una tabla aparte, una fila por expediente
+# con id fijo (`bd.id_fijo("oportunidad", expediente)`), y no en columnas de `expedientes`: así pertenece al módulo de
+# honorarios y no llega a quien solo tiene el de expedientes (un colaborador). `probabilidad` en tanto por ciento (texto
+# con el número exacto; vacía = la de partida, calculada); `etapa_fijada` vacía = la calculada. `motivos_perdida`:
+# lista editable con códigos fijos. `terceros.posible_cliente`: alta de un contacto que aún no tiene expediente.
+_M73 = """
+CREATE TABLE motivos_perdida (
+    codigo  TEXT PRIMARY KEY,
+    nombre  TEXT NOT NULL,
+    activo  INTEGER NOT NULL DEFAULT 1,
+    orden   INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE oportunidades (
+    id                 TEXT PRIMARY KEY,
+    expediente_id      TEXT NOT NULL REFERENCES expedientes(id),
+    probabilidad       TEXT,
+    decision_prevista  TEXT,
+    etapa_fijada       TEXT CHECK (etapa_fijada IS NULL OR etapa_fijada IN ('contacto', 'visita', 'enviado',
+                                                                            'negociacion')),
+    motivo_perdida     TEXT REFERENCES motivos_perdida(codigo),
+    nota_perdida       TEXT,
+    modificado         TEXT NOT NULL
+);
+CREATE INDEX oportunidades_expediente ON oportunidades(expediente_id);
+ALTER TABLE terceros ADD COLUMN posible_cliente INTEGER NOT NULL DEFAULT 0;
+"""
+
+
+def _semillas_m73(con) -> None:
+    from .oportunidades import sembrar
+
+    sembrar(con)
+
+
 def _semillas_m57(con) -> None:
     from .seguimiento import sembrar
 
@@ -2544,6 +2578,7 @@ MIGRACIONES = [
     (_M70, None),
     (_M71, None),
     (_M72, None),
+    (_M73, _semillas_m73),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

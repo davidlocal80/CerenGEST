@@ -130,6 +130,8 @@ MAPA: dict[str, Sitio] = {
     # P18: subcontratos y las facturas del proveedor ligadas a cada uno
     "subcontratos": Sitio("honorarios", _EXP),
     "subcontrato_gastos": Sitio("honorarios", "subcontrato_id→subcontratos"),
+    # P19: lo comercial de un expediente en presupuesto, con sus honorarios; la lista de motivos, con la configuración
+    "oportunidades": Sitio("honorarios", _EXP), "motivos_perdida": Sitio("configuracion"),
 }
 
 # Columnas que solo tienen sentido juntas: si cambia una, el evento lleva todas y ganan o pierden a la vez.

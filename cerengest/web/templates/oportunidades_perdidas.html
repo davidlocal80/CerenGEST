@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}Informe de pérdidas{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('oportunidades_pantalla') }}">← Oportunidades</a></p>
+<h1>Informe de pérdidas{% if d.anio %} de {{ d.anio }}{% endif %}</h1>
+<form method="get" class="fila no-imprimir">
+  <label>Año<select name="anio" data-enviar-al-cambiar><option value="">Todos</option>
+    {% for a in d.anios %}<option value="{{ a }}" {{ 'selected' if a == d.anio }}>{{ a }}</option>{% endfor %}</select></label>
+  <button>Ver</button>
+</form>
+<p class="sub">Expedientes rechazados con el motivo que se anotó al rechazar su presupuesto (o después, en el expediente).
+  El importe es la base del último presupuesto rechazado; el año, el de su respuesta.</p>
+
+{% if d.filas %}
+<div class="dos">
+  {% for clave, titulo in agrupaciones.items() %}
+  <div class="panel">
+    <h2 style="margin-top:0">{{ titulo }}</h2>
+    <div class="tabla"><table class="compacta">
+      <tr><th></th><th class="num">Perdidos</th><th class="num">Importe</th></tr>
+      {% for g in d.grupos[clave] %}<tr><td>{{ g.clave }}</td><td class="num">{{ g.n }}</td><td class="num">{{ g.importe | euros }}</td></tr>{% endfor %}
+    </table></div>
+  </div>
+  {% endfor %}
+</div>
+
+<h2>Uno a uno</h2>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Expediente</th><th>Cliente</th><th>Procedencia</th><th>Tipo</th><th>Motivo</th><th class="num">Importe</th></tr>
+  {% for f in d.filas %}
+  <tr><td>{{ f.fecha | fecha }}</td><td><a href="{{ url_for('expediente', id_expediente=f.id, bloque='presupuestos') }}">{{ f.codigo }}</a> {{ f.titulo }}</td>
+    <td>{{ f.cliente or '' }}</td><td>{{ f.procedencia }}</td><td>{{ f.tipo }}</td>
+    <td>{{ f.motivo }}{% if f.nota_perdida %}<br><span class="sub">{{ f.nota_perdida }}</span>{% endif %}</td>
+    <td class="num">{{ f.base_cent | euros if f.base_cent is not none }}</td></tr>
+  {% endfor %}
+  <tr><th colspan="6">Total: {{ d.total.n }}</th><th class="num">{{ d.total.importe | euros }}</th></tr>
+</table></div>
+{% else %}<p class="sub">No hay expedientes rechazados{% if d.anio %} en {{ d.anio }}{% endif %}.</p>{% endif %}
+{% endblock %}

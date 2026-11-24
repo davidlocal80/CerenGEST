@@ -93,6 +93,10 @@ PANTALLAS = {
                          "no deja leer los chats a otro programa: hay que exportarlos.",
     "presupuestos": "Todos los presupuestos y su estado. Se hacen dentro del expediente con la calculadora de "
                     "honorarios; el presupuesto enviado conserva su cálculo y el documento que se mandó.",
+    "oportunidades_pantalla": "Los expedientes en presupuesto como posibles encargos, por etapas (contacto, visita, "
+                              "presupuesto enviado, en negociación): importe, probabilidad, importe ponderado y "
+                              "próxima acción de la agenda. Avisa de las que no tienen próxima acción o llevan más de "
+                              "30 días sin contacto. Desde aquí, el informe de pérdidas por motivo.",
     "terceros": "Clientes, proveedores y demás personas y empresas; avisa si el NIF está mal escrito. Una misma ficha puede "
                 "ser cliente y proveedor.",
     "horas_pantalla": "Las horas trabajadas: una línea por persona, día y expediente o actividad de gestión. De "

@@ -146,6 +146,7 @@ AREAS = [
         ("Correos", "correos_pantalla", ("correo",), ""),
         ("Chats de WhatsApp", "whatsapp_pantalla", ("whatsapp",), ""),
         ("Presupuestos", "presupuestos", ("presupuesto",), ""),
+        ("Oportunidades", "oportunidades_pantalla", ("oportunidad",), ""),
         ("Clientes y proveedores", "terceros", ("tercero",), ""),
         ("Horas", "horas_pantalla", ("horas",), ""),
         ("Registro de jornada", "horas_jornada", ("horas_jornada", "horas_fichar"), ""),
@@ -1233,6 +1234,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import subcontratos_web       # P18: subcontratos y pedidos
 
     subcontratos_web.registrar(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
+    from . import oportunidades_web      # P19: oportunidades
+
+    oportunidades_web.registrar(app, con, ejecutar, volver)
     seguimiento_web.registrar_hitos_y_rc(app, con, ejecutar, volver)
     from . import obra_web
 
