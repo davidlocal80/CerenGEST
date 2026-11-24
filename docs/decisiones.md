@@ -2537,3 +2537,49 @@ por correo; preguntar a los datos; demo y cierre).
 - **Fuera de alcance (como decía la fase):** emitir facturas, FACe por servicio web, gestor de correo, portales en
   línea, conexión con el banco, con servicios de boletines o con la web, clasificar con IA, varios idiomas, campañas,
   encuestas y redes sociales. No se ha rehecho el instalador ni subido la versión.
+
+## Repaso del código de P14–P22 (24/11/2026, rama `repaso-codigo`, esquema M77)
+
+Lo pidió David tras fusionar todo en `main` (f43b5d0): nadie había leído junto el código de P14, P15, P18, P19, P22 y
+los ajustes del 23/11. Informe completo, con cada hallazgo y los dos inventarios: `docs/repaso_codigo_2026-11.md`.
+David contestó «Empieza con todo» a las propuestas (todas menos V8 y F8, que el informe desaconsejaba).
+
+- **Nóminas (lo que pidió David).** Al elegir convenio y nivel, la ficha de personal enseña lo que paga el convenio
+  ese año con esa jornada (`nominas_calculo.salario_convenio`, con las mismas piezas que la nómina del mes). La casilla
+  pasa a «Salario bruto anual pactado»: vacía, el del convenio (en gris dentro); mayor, la diferencia entra en la
+  nómina como «Mejora voluntaria sobre convenio» repartida en doce meses; menor, no se guarda. **Decidido con David:**
+  el pactado es el total fijo del año y el complemento fijo cuenta dentro; si un año la tabla sube por encima del
+  pactado, se paga el convenio y la nómina avisa. Antes el salario anual se guardaba y no lo usaba nada. Categoría y
+  grupo de cotización van por desplegable y salen del nivel (M77: `convenio_tablas.grupo_cotizacion` y `categorias`;
+  los grupos de partida son una **propuesta a revisar**, sin proponer en Valladolid porque sus niveles solo dicen
+  «Nivel 0…»). La ficha enseña los niveles de la tabla de este año (antes, de la más reciente). Sin JavaScript en
+  línea (`static/personal_ficha.js`); sin él, el servidor rellena lo mismo al guardar. Vale para cualquier convenio de
+  las tablas: el de oficinas (Salamanca o Valladolid) sigue sin decidir.
+- **Fallos arreglados, cada uno con su prueba.** Coste hora de una persona buscado con el último año de cualquiera
+  (I1); producción que podía dejar un mes negativo (M1) y guardar a medias (M3); el enlace factura–subcontrato con id
+  al azar que chocaba al sincronizar (M2); dos tareas de un mismo correo o nota y pasar un correo a tarea sin ver los
+  correos (m2, m3); los currículum generados, visibles para quien solo ve sus expedientes (m4); las rectificativas en
+  el aviso de «no obligado al 130» (m5); y las dos pruebas que fallaban de vez en cuando, que eran de la prueba (el PDF
+  lleva la hora al segundo; dos lecturas del reloj en la misma milésima). «Usar el coste de sus nóminas» copia antes
+  el año entero de costes, como la pantalla.
+- **Ventanas: pestañas de una entrada del menú** (`web.PESTANAS`). Agenda (Calendario · Hoja del día); Comercial
+  (Oportunidades · Aceptación de presupuestos, antes «Estadísticas comerciales» en Paneles · Pérdidas); Desde el móvil
+  (Cómo se hace · Horas · Visitas de obra); Control de encargos (Encargos en curso · Plazos y trámites); Tareas
+  (Tablero · Plan de la semana); Cobros, pagos y tesorería (cuatro); Libros para el asesor (dos); en Configuración,
+  Este equipo, copias y sincronización (tres), Usuarios y permisos · Actividad, Personal · Tablas de nóminas. La
+  Planificación pasa a Encargos. Datos del estudio, en cuatro apartados. La lista de Presupuestos deja de repetir la
+  aceptación por procedencia y tipo (enlaza a Comercial; fuera `presupuestos.estadisticas`, que la calculaba en coma
+  flotante). El menú baja de 75 entradas a 61; ninguna pantalla ni ruta desaparece y cada una conserva su módulo.
+- **Funciones unidas.** `formato` (trece copias del formato de importes, cuatro resultados distintos y dos con
+  `float`), `numeros`, `fechas` (nueve validaciones de fecha con cinco mensajes; ahora «Falta la fecha» o «Fecha no
+  válida (AAAA-MM-DD)»), `personas.CostesHora`, `usuarios.persona_id_de`, `usuarios.expedientes_abiertos`,
+  `usuarios.solo_asignados`, `web/permisos.exigir` y lo común de los Excel (`excel.libro_nuevo`, `hoja`, `euros`). La
+  entrada para Claude puede importar `formato` (solo escribe importes). **No se ha unido** el camino de Word y PDF
+  (F8): no se puede probar sin Word.
+- **Duda que queda para la asesoría (d1):** los gastos de difícil justificación de cada socio se calculan sobre el
+  rendimiento de la comunidad por su participación, no sobre lo que le queda tras sus gastos imputados. Cambia el
+  reparto entre socios, no la suma. No se ha tocado.
+- **No verificado:** nada con los datos reales de David (ni las migraciones ni las fichas de personal que existan);
+  el arrastre del ratón y los PDF de Word, como antes; M2 con dos equipos de verdad. Las pantallas cambiadas se han
+  mirado en el navegador con una demo aislada (`.claude/pruebas/demo_repaso.py`, puerto 8775). No se ha rehecho el
+  instalador ni subido la versión.

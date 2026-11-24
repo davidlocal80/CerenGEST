@@ -81,6 +81,13 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
   intermedios, con `Decimal` y redondeo `ROUND_HALF_UP` (como `operaciones._r`). **Nunca `float` ni `round()` para
   dinero o porcentajes de dinero.**
 - Fechas: texto ISO (`AAAA-MM-DD`); marcas de tiempo con `bd.ahora()` (UTC).
+- **Un solo sitio para lo de siempre (repaso de noviembre):** escribir importes, números y fechas, `formato`
+  (`euros`, `importe`, `casilla`, `numero`, `fecha`; en las plantillas, los filtros `euros`, `importe` y `numero`);
+  leer y redondear números, `numeros` (`leer`, `leer_pct`, `centimos`, `decimal`); fechas, meses y trimestres
+  escritos, `fechas` (`leer`, `leer_mes`, `fin_de_mes`, `meses`, `trimestre_fechas`, `trimestre_de`); el coste de una
+  hora de una persona, `personas.CostesHora`; «qué persona soy» y «mis expedientes abiertos»,
+  `usuarios.persona_id_de` y `usuarios.expedientes_abiertos`; «solo ve lo asignado», `usuarios.solo_asignados`; una
+  ruta que además toca datos de otro módulo, `web/permisos.exigir`. No se copian en un módulo nuevo.
 - Escrituras siempre dentro de `with transaccion(con):`.
 - Errores de datos del usuario: `raise DatoInvalido("mensaje en llano", campo="nombre_del_campo")`. La web los
   enseña y marca la casilla; el formulario conserva lo escrito (`formularios.js`).
@@ -89,7 +96,7 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 ## Migraciones del esquema
 
 - Una migración publicada no se edita. Lo nuevo va al final: `_Mnn = """..."""`, función `_semillas_mnn(con)` si
-  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M77**.
+  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M78**.
 - Toda tabla nueva lleva clave primaria de texto y se sincroniza sola (cualquier tabla que no empiece por `sync_`).
   Lo que sea propio de un equipo va en `metadatos` con una clave que no esté en `METADATOS_SINCRONIZADOS`, o en
   `%APPDATA%\CerenGEST\equipo.json` (`equipo.guardar_seccion`).
@@ -153,10 +160,16 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 - Toda ruta o nombre de archivo que venga de la base (o de otro equipo) pasa por `rutas.dentro_de` o
   `rutas.nombre_simple` antes de abrir, servir, mover o borrar nada.
 - Excel: escribir filas con `excel.anadir_fila(hoja, valores)`, nunca `hoja.append`, para que un texto con «=» no
-  se guarde como fórmula.
+  se guarde como fórmula. Libro y hojas con `excel.libro_nuevo()` y `excel.hoja(libro, título, cabecera)`; los
+  importes, con `excel.euros(cent)`.
 - Archivos que salen al navegador: como descarga (`as_attachment=True`) salvo PDF e imágenes, y con la cabecera
   `Content-Security-Policy: sandbox`. Si una pantalla los enseña en un `<iframe>`, su ruta va en
   `seguridad.EN_MARCO_PROPIO`.
+- **Pestañas (repaso de noviembre):** las pantallas que van juntas son pestañas de una sola entrada del menú
+  (`web.PESTANAS`: grupo → pestañas con su endpoint y sus prefijos). La entrada lleva a la primera que puede ver quien
+  mira y `base.html` pinta la barra con las que puede abrir; cada pestaña conserva su ruta, su módulo y su ayuda (en
+  la ayuda sale como «Entrada › Pestaña»). Una pantalla nueva que pertenezca a una de esas entradas se añade como
+  pestaña, no como entrada del menú.
 - Una opción nueva del menú se añade en `AREAS` con sus prefijos de ruta (antes de «Ayuda», que cierra cada
   área) y con su línea en `ayuda.PANTALLAS` (P16: si falta, falla `test_cada_opcion_del_menu_tiene_su_ayuda`). Desde P2, **toda ruta nueva declara su
   módulo** en `web/permisos.py` (`MODULO_DE_PREFIJO`; si no, da 403 y falla `test_ninguna_ruta_sin_modulo`) y, si

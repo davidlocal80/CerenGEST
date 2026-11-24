@@ -21,7 +21,14 @@ Actualizado: 24/11/2026.
   fusionar; `main` sigue en la fase 8.
 - [ ] **Carpeta de exportaciones dentro de Dropbox, sí o no.** Hace falta para ver en el móvil la hoja del día y los
   informes, pero esos archivos salen sin el cifrado de CerenGEST.
-- [ ] **Convenio de oficinas y despachos** que se aplica a las nóminas: Salamanca o Valladolid.
+- [ ] **Convenio de oficinas y despachos** que se aplica a las nóminas: Salamanca o Valladolid. Cuando lo sepas,
+  revisa en Configuración → Personal y nóminas → «Tablas de nóminas» la columna «Grupo de cotización» de ese
+  convenio: los grupos que trae CerenGEST son una propuesta (los de Valladolid salen vacíos), y la ficha de personal
+  los propone al elegir el nivel (repaso de noviembre).
+- [ ] **Fichas de personal reales con «Salario bruto anual»** (repaso de noviembre): desde ahora ese salario entra en
+  la nómina como total fijo del año (lo que pase del convenio va como «mejora voluntaria»; el complemento fijo cuenta
+  dentro). Antes se guardaba y no lo usaba nada. Si alguna ficha lo tiene escrito, ábrela y comprueba la línea
+  «Mejora sobre el convenio» antes de calcular la próxima nómina.
 - [ ] **Valores puestos por defecto que esperan tu sí** (están en `docs/decisiones.md`, al final de cada fase, como
   «Pendiente de confirmar»):
   - móvil (P20): los partes del archivo entran siempre como trabajo «técnico»; una sola línea de jornada por día;
@@ -54,6 +61,10 @@ Actualizado: 24/11/2026.
   - si los gastos tuyos ligados a la comunidad (vivienda, colegio, responsabilidad civil) restan en tu 130;
   - en qué actividad resta la vivienda afecta;
   - los topes de la mutualidad y del seguro de salud (el programa hoy no los aplica: solo avisa).
+- [ ] **Una pregunta del repaso de noviembre:** los gastos de difícil justificación de cada socio en el 184 (y en los
+  datos del 130) se calculan sobre el rendimiento de la comunidad por su participación. Si un socio tiene gastos a su
+  nombre que paga la comunidad, ¿se calculan sobre lo que le queda a él después de esos gastos? Cambia el reparto entre
+  los dos socios, no la suma (`docs/repaso_codigo_2026-11.md`, duda d1).
 - [ ] **Saber de dónde salen las respuestas del 23/11/2026** y si van firmadas: son un análisis sin firma y se han
   tratado como orientativas.
 - [ ] **Repasar con ellos los límites fiscales de 2026** (Configuración → Tareas del año): las fuentes se escribieron
@@ -84,8 +95,9 @@ Actualizado: 24/11/2026.
 
 ## 6. Pruebas
 
-El instalador nuevo ya está hecho (2026.11.2, 24/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (108 pruebas en 13 bloques,
-para imprimir y marcar).
+El instalador nuevo ya está hecho (2026.11.2, 24/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (114 pruebas en 14 bloques,
+para imprimir y marcar). Desde el repaso de noviembre varias ventanas van como pestañas de una entrada del menú: la
+hoja ya dice el camino nuevo.
 
 - [ ] 1. Instalar y actualizar (7)
 - [ ] 2. Que no se pueda perder nada (9)
@@ -100,8 +112,14 @@ para imprimir y marcar).
 - [ ] 11. Tus números (8)
 - [ ] 12. Tareas, equipo y producción (8)
 - [ ] 13. Comercial, currículum y cliente (9)
+- [ ] 14. Repaso de noviembre: nóminas, menú y arreglos (6)
 
 ## Hecho
+
+- 24/11/2026 · Repaso del código de P14–P22 (rama `repaso-codigo`, M77): nóminas con el salario del convenio
+  propuesto y desplegables, siete fallos arreglados, 75 entradas del menú bajan a 61 con pestañas y las funciones
+  repetidas unidas. Informe: `docs/repaso_codigo_2026-11.md`. Falta probarlo a mano (bloque 14 de la hoja) y
+  rehacer el instalador cuando se fusione.
 
 - 24/11/2026 · Instalador 2026.11.2 rehecho con todo hasta P19 (`dist\CerenGEST-instalar-2026.11.2.exe`). Probado
   en una carpeta aparte de este equipo: las 13 piezas, el puente para Claude, crear una entidad, PDF con Word, QR y
