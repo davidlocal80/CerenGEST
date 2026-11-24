@@ -10,8 +10,9 @@ Actualizado: 24/11/2026.
 - [ ] **Currículum de proyectos (P19):** dejar un ejemplo real del currículum que usáis hoy en
   `C:\CerenGEST1\datos_prueba\curriculum\`, para ajustar a él la plantilla `curriculum.docx` (hoy tiene un formato
   de partida: ficha por proyecto con fotos o listado en tabla).
-- [ ] **Instalar la versión 2026.11.2** en tu equipo (instalar encima de la anterior: no toca datos) con
-  `C:\CerenGEST1\dist\CerenGEST-instalar-2026.11.2.exe`, y en el otro equipo el mismo día. Es la prueba 1.1 de la hoja.
+- [ ] **Instalar la versión 2026.11.3** en tu equipo (instalar encima de la anterior: no toca datos) con
+  `C:\CerenGEST1\dist\CerenGEST-instalar-2026.11.3.exe`, y en el otro equipo el mismo día. Es la prueba 1.1 de la
+  hoja. Lleva el esquema M77: al abrir cada entidad hace antes una copia.
 
 ## 2. Decisiones
 
@@ -95,7 +96,7 @@ Actualizado: 24/11/2026.
 
 ## 6. Pruebas
 
-El instalador nuevo ya está hecho (2026.11.2, 24/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (114 pruebas en 14 bloques,
+El instalador nuevo ya está hecho (2026.11.3, 24/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (114 pruebas en 14 bloques,
 para imprimir y marcar). Desde el repaso de noviembre varias ventanas van como pestañas de una entrada del menú: la
 hoja ya dice el camino nuevo.
 
@@ -115,6 +116,10 @@ hoja ya dice el camino nuevo.
 - [ ] 14. Repaso de noviembre: nóminas, menú y arreglos (6)
 
 ## Hecho
+
+- 24/11/2026 · Instalador 2026.11.3 con el repaso del código, las ventanas unidas y nóminas con el salario del
+  convenio (`dist\CerenGEST-instalar-2026.11.3.exe`). Todo fusionado en `main`. Probado en una carpeta aparte de
+  este equipo; sin probar en otro equipo ni encima del tuyo.
 
 - 24/11/2026 · Repaso del código de P14–P22 (rama `repaso-codigo`, M77): nóminas con el salario del convenio
   propuesto y desplegables, siete fallos arreglados, 75 entradas del menú bajan a 61 con pestañas y las funciones
