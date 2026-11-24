@@ -1,0 +1,97 @@
+# Lo que depende de David
+
+Lista única de lo que está en manos de David. La mantiene la conversación «Pendientes de David»; las fases, al
+cerrar, añaden aquí lo que dejen en su mano. Lo hecho no se borra: pasa a «Hecho», con su fecha.
+
+Actualizado: 24/11/2026.
+
+## 1. Para que el trabajo siga (lo primero)
+
+- [ ] **P18 (tareas, equipo y producción):** contestar sus preguntas de definición y escribirle «empieza» en su
+  conversación.
+- [ ] **P19 (comercial, currículum y cliente):** contestar sus preguntas y dejarle un ejemplo real del currículum de
+  proyectos que usáis hoy. «Empieza», cuando P18 haya cerrado.
+- [ ] **Instalador nuevo:** se rehace cuando acaben P18 y P19 (decisión del 24/11/2026). Pedirlo entonces en la
+  conversación de coordinación.
+
+## 2. Decisiones
+
+- [ ] **Emitir o no con VERI\*FACTU desde CerenGEST.** El informe (`docs/verifactu/informe.md`) recomienda no emitir
+  todavía: CEREN pasaría a ser «fabricante» del programa. La obligación empieza el 1 de julio de 2027.
+- [ ] **Fusionar las ramas en `main`** (y subirlas, si quieres copia fuera). Hoy todo está en una cadena de ramas sin
+  fusionar; `main` sigue en la fase 8.
+- [ ] **Carpeta de exportaciones dentro de Dropbox, sí o no.** Hace falta para ver en el móvil la hoja del día y los
+  informes, pero esos archivos salen sin el cifrado de CerenGEST.
+- [ ] **Convenio de oficinas y despachos** que se aplica a las nóminas: Salamanca o Valladolid.
+- [ ] **Valores puestos por defecto que esperan tu sí** (están en `docs/decisiones.md`, al final de cada fase, como
+  «Pendiente de confirmar»):
+  - móvil (P20): los partes del archivo entran siempre como trabajo «técnico»; una sola línea de jornada por día;
+    la hoja del día la puede hacer quien tiene la agenda solo en consulta;
+  - paneles (P12): el bloque del IVA pide el módulo de contabilidad; en rentabilidad no entran los expedientes en
+    presupuesto o rechazados; el modo pantalla se actualiza cada 5 minutos;
+  - instalador (P16): la lista de tareas de 2026 sale ya sin marcar; el 5 % de difícil justificación de 2026.
+
+## 3. Con la asesoría
+
+- [ ] **Enviarles las consultas que siguen abiertas** (`docs/consultas/respuesta_asesoria.md`, apartado «Preguntas
+  que quedan sin contestar»):
+  - gastos con la factura a nombre de un socio: si hay pacto para cargarlos a la comunidad o son del socio;
+  - cuotas de autónomos (RETA) y seguro de salud pagados por CEREN: si son retirada del socio;
+  - regularizaciones de años anteriores y de 2025 y 2026;
+  - qué presentan ellos en el 390, el 347 y el 184, para que el programa saque lo mismo;
+  - cómo afecta ser «fabricante» de un programa de facturación hecho para uso propio.
+- [ ] **Tres preguntas nuevas de las personas físicas (P15):**
+  - si los gastos tuyos ligados a la comunidad (vivienda, colegio, responsabilidad civil) restan en tu 130;
+  - en qué actividad resta la vivienda afecta;
+  - los topes de la mutualidad y del seguro de salud (el programa hoy no los aplica: solo avisa).
+- [ ] **Saber de dónde salen las respuestas del 23/11/2026** y si van firmadas: son un análisis sin firma y se han
+  tratado como orientativas.
+- [ ] **Repasar con ellos los límites fiscales de 2026** (Configuración → Tareas del año): las fuentes se escribieron
+  de memoria.
+
+## 4. Papeles y datos que hay que conseguir
+
+- [ ] **Epígrafe del IAE** tal como figura en el certificado censal (el programa usa el 843.2 de la sección 1ª).
+- [ ] **Contrato del coworking.**
+- [ ] **Resolución del Kit Digital.**
+- [ ] **Registro de viajes del vehículo**, para sostener el 50 % de IVA deducible que has decidido mantener.
+- [ ] **Modelo 036:** declarar en el censo la afectación de la vivienda, si la llevas a tu entidad.
+- [ ] **Códigos DIR3** de los clientes que sean administración (cuando haya una factura para alguno).
+
+## 5. En tus equipos
+
+- [ ] **Claude:** en `claude_desktop_config.json`, quitar `"--puerto", "8772"` del bloque «cerengest» (hoy apunta a
+  la demo) y reiniciar la aplicación. Cuando esté el instalador nuevo, poner la ruta del programa instalado.
+- [ ] **Usuarios:** ligar tu usuario a tu persona del estudio (Configuración → Usuarios y permisos), para que Claude
+  pueda proponerte horas.
+- [ ] **Tu entidad personal de verdad:** crearla, escribir tu nombre como «Apellido1 Apellido2 Nombre» y vincularla
+  con CEREN. Pasos: `docs/pruebas/personas_fisicas.md`.
+- [ ] **Migración de tu Excel personal:** decidir las dudas que dejó (45 filas sin cuenta, 3 con fecha de otro año,
+  2 facturas sin número).
+- [ ] **Dropbox:** no compartir la carpeta `Dropbox\CerenGEST` entera. La de sincronización es solo de los socios;
+  cada colaborador tiene su carpeta de intercambio. Esquema: `docs/carpetas.md`.
+
+## 6. Pruebas
+
+Empiezan cuando esté el instalador nuevo. La hoja es `docs/pruebas/hoja_de_pruebas.html` (91 pruebas en 11 bloques,
+para imprimir y marcar); P18 y P19 añadirán su bloque al cerrar.
+
+- [ ] 1. Instalar y actualizar (7)
+- [ ] 2. Que no se pueda perder nada (9)
+- [ ] 3. Dos equipos a la vez (8)
+- [ ] 4. Un colaborador con acceso limitado (7)
+- [ ] 5. Lo que depende de otros programas (15)
+- [ ] 6. Desde el móvil (5)
+- [ ] 7. Paneles e informes (8)
+- [ ] 8. Tu entidad personal (10)
+- [ ] 9. Pedirle cosas a Claude (7)
+- [ ] 10. Lo que sale hacia fuera (7)
+- [ ] 11. Tus números (8)
+
+Se puede adelantar sin esperar al instalador: la firma y el validador de FACe con el archivo de ejemplo (prueba
+10.6) y el repaso del plan de cuentas con la asesoría (11.5).
+
+## Hecho
+
+- 24/11/2026 · Prueba real de la entrada para Claude con la demo, en Claude Code y en un chat normal
+  (`docs/pruebas/entrada_claude.md`).

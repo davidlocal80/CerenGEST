@@ -1,0 +1,823 @@
+{
+ "version": "24/11/2026 · esquema M67",
+ "antes": [
+  "Usa una **entidad de pruebas** o la demo. Nada de esto se hace con los datos reales del estudio, salvo donde se dice.",
+  "No uses los identificadores «demo», «ceren» ni «ceren_prueba» para una entidad nueva.",
+  "En el banco, en la AEAT, en FACe y en la Seguridad Social: **no firmes, no emitas y no presentes**. Solo se mira si aceptan el archivo.",
+  "Si algo falla, anota en la línea de la prueba qué hiciste y qué salió, y haz una captura (sin claves a la vista). El detalle técnico queda en `%APPDATA%\\CerenGEST\\registro\\cerengest.log`.",
+  "Para arrancar: el acceso directo de CerenGEST. Si aún no está instalado, empieza por el bloque 1."
+ ],
+ "bloques": [
+  {
+   "titulo": "Instalar y actualizar",
+   "con": "Tú solo; mejor en otro PC o en otro usuario de Windows · 40 minutos",
+   "nota": "El instalador es un solo archivo, `CerenGEST-instalar-(versión).exe`. No lleva datos ni claves: se puede pasar por USB o por Dropbox. Los pasos largos están en `docs/pruebas/instalacion.md`.",
+   "pruebas": [
+    {
+     "titulo": "Instalar con doble clic",
+     "pasos": [
+      "Copia el instalador al equipo y haz doble clic.",
+      "Si sale «Windows protegió su PC»: Más información → Ejecutar de todas formas.",
+      "«Se va a instalar CerenGEST…» → Aceptar → «¿Abrirlo ahora?» → Sí."
+     ],
+     "debe": "No pide administrador ni sale ninguna ventana negra. Quedan los accesos directos en el Escritorio y en el menú Inicio, y se abre la pantalla «CerenGEST · Entidades» en el navegador."
+    },
+    {
+     "titulo": "Comprobar las piezas en ese equipo",
+     "pasos": [
+      "Abre PowerShell y ejecuta: `& \"$env:LOCALAPPDATA\\Programs\\CerenGEST\\CerenGEST.exe\" --comprobar \"$env:USERPROFILE\\Desktop\\cerengest-comprobacion.txt\" --con-word`",
+      "Abre el archivo que deja en el Escritorio."
+     ],
+     "debe": "Todas las líneas dicen [bien] (base cifrada, almacén de claves, QR, PDF, Word, Excel…). Anota la que diga [FALLA]."
+    },
+    {
+     "titulo": "«Este equipo» dice lo que hay",
+     "pasos": [
+      "Entra en una entidad → Configuración → Este equipo.",
+      "Revisa las carpetas (sobre todo las de Dropbox) y pulsa «Guardar»."
+     ],
+     "debe": "Arriba dice la versión nueva, el esquema y «instalado en…». Si «Documentos» está dentro de OneDrive, lo avisa y deja fuera las exportaciones y los documentos de personal."
+    },
+    {
+     "titulo": "Actualizar encima, con el programa abierto",
+     "pasos": [
+      "En un equipo con la versión anterior y CerenGEST abierto, ejecuta el instalador nuevo.",
+      "Abre CerenGEST desde el acceso directo y entra en tu entidad."
+     ],
+     "debe": "Cierra el programa él solo, instala y, al abrir la entidad, hace antes una copia (carpeta «antes-de-migrar» de los datos). Tus datos, copias y carpetas siguen igual."
+    },
+    {
+     "titulo": "Cerrar CerenGEST de verdad",
+     "pasos": [
+      "Cierra el navegador y pulsa otra vez el acceso directo.",
+      "Pulsa «Cerrar CerenGEST» (bajo el nombre de la entidad) y vuelve a abrirlo."
+     ],
+     "debe": "Al cerrar solo el navegador, el programa sigue y el acceso directo vuelve a entrar. Con «Cerrar CerenGEST» se cierra del todo (con su última sincronización) y el acceso directo lo arranca de nuevo."
+    },
+    {
+     "titulo": "Tareas del año y Ayuda",
+     "pasos": [
+      "Configuración → Tareas del año: marca una tarea con una nota.",
+      "Abre «Ayuda» al final de dos áreas del menú."
+     ],
+     "debe": "La lista del año sale entera, la tarea queda marcada con tu nombre e Inicio avisa de las que faltan. La ayuda explica cada pantalla del área y qué no hace el programa."
+    },
+    {
+     "titulo": "Quitarlo y volver a ponerlo (en el equipo de pruebas)",
+     "pasos": [
+      "Configuración de Windows → Aplicaciones instaladas → CerenGEST → Desinstalar.",
+      "Instálalo otra vez y ábrelo."
+     ],
+     "debe": "Desinstalar borra el programa y los accesos directos, pero no los datos, las copias, la configuración ni las claves. Al reinstalar, las entidades siguen ahí."
+    }
+   ]
+  },
+  {
+   "titulo": "Que no se pueda perder nada",
+   "con": "Tú solo, en tu PC · unos 40 minutos",
+   "nota": "Hazlo con una entidad de pruebas nueva. No uses los identificadores «demo», «ceren» ni «ceren_prueba».",
+   "pruebas": [
+    {
+     "titulo": "Crear la entidad de pruebas",
+     "pasos": [
+      "Pantalla «CerenGEST · Entidades» → «Crear una entidad nueva».",
+      "Identificador: pruebas1 · Nombre: Pruebas · Tipo: comunidad de bienes → «Crear»."
+     ],
+     "debe": "Se abre la entidad y enseña la clave de recuperación (grupos de 4 letras)."
+    },
+    {
+     "titulo": "Imprimir la clave de recuperación",
+     "pasos": [
+      "Configuración → Copias y claves → «Ver la clave de recuperación para imprimirla».",
+      "Imprímela."
+     ],
+     "debe": "Pide tu contraseña (si tienes) y sale una página limpia con la clave."
+    },
+    {
+     "titulo": "Nadie más entra por el navegador",
+     "pasos": [
+      "Con CerenGEST abierto, abre una ventana privada del navegador.",
+      "Escribe la dirección 127.0.0.1:8765"
+     ],
+     "debe": "No enseña ningún dato: pide abrir CerenGEST desde su acceso directo."
+    },
+    {
+     "titulo": "Usuario con contraseña",
+     "pasos": [
+      "Configuración → Usuarios y permisos → «Dar de alta un usuario».",
+      "Perfil Socio, contraseña de 10 caracteres o más → «Dar de alta».",
+      "Pulsa «Salir» y vuelve a entrar con él."
+     ],
+     "debe": "Pregunta «¿Quién eres?» y entra con la contraseña. Con una mala, no."
+    },
+    {
+     "titulo": "«Recordarme en este equipo»",
+     "pasos": [
+      "Entra marcando «Recordarme en este equipo».",
+      "Cierra CerenGEST del todo y vuelve a abrirlo.",
+      "Cambia tu contraseña y repite."
+     ],
+     "debe": "La segunda vez entra sin preguntar. Tras cambiar la contraseña, vuelve a preguntar."
+    },
+    {
+     "titulo": "Meter unos datos",
+     "pasos": [
+      "Crea un cliente, un expediente con ese cliente y un presupuesto.",
+      "Contabilidad → Resumen y operaciones → «Gasto con factura»: apunta uno cualquiera."
+     ],
+     "debe": "Todo queda guardado y el gasto aparece en Movimientos."
+    },
+    {
+     "titulo": "Hacer y probar una copia",
+     "pasos": [
+      "Configuración → Copias y claves → «Hacer copia ahora».",
+      "En esa copia, pulsa «Probar»."
+     ],
+     "debe": "La copia sale en la lista. «Probar» da un resumen con expedientes, clientes y asientos, sin errores."
+    },
+    {
+     "titulo": "Restaurar la copia",
+     "pasos": [
+      "Crea un cliente llamado BORRAR.",
+      "En la copia de antes: escribe «Pruebas» para confirmar → «Restaurar al volver a abrir».",
+      "Cierra CerenGEST y vuelve a abrirlo."
+     ],
+     "debe": "El cliente BORRAR ya no está. El expediente, el presupuesto y el gasto sí."
+    },
+    {
+     "titulo": "Exportar la entidad",
+     "pasos": [
+      "Copias y claves → «Exportar la entidad»: contraseña de 10 caracteres → «Exportar con contraseña».",
+      "Después, «Exportar en abierto: Excel»."
+     ],
+     "debe": "Aparecen un archivo .cgexp y un Excel en la carpeta de exportaciones. El Excel se abre y se lee."
+    }
+   ]
+  },
+  {
+   "titulo": "Dos equipos a la vez",
+   "con": "Con Miguel, o con un segundo usuario de Windows en tu PC · una hora",
+   "nota": "«A» es tu equipo y «B» el segundo. La carpeta de sincronización tiene que estar dentro de Dropbox en los dos.",
+   "pruebas": [
+    {
+     "titulo": "Vincular la entidad con Dropbox (en A)",
+     "pasos": [
+      "Configuración → Este equipo (carpetas): pon la carpeta de sincronización dentro de tu Dropbox → «Guardar».",
+      "Configuración → Sincronización: nombre de este equipo y tu usuario → «Vincular»."
+     ],
+     "debe": "Sin avisos. En Dropbox aparece una carpeta «pruebas1» con archivos."
+    },
+    {
+     "titulo": "Unirse desde el segundo equipo (en B)",
+     "pasos": [
+      "Abre CerenGEST → pantalla de entidades → «Unirme a una entidad que ya existe».",
+      "Carpeta de sincronización, identificador pruebas1, tu usuario y la clave de recuperación → «Unirme»."
+     ],
+     "debe": "Se abre la entidad en B con los mismos clientes, expediente y gasto que en A."
+    },
+    {
+     "titulo": "De A a B",
+     "pasos": [
+      "En A crea un expediente nuevo.",
+      "«Sincronizar ahora» en A y luego en B (o espera 5 minutos)."
+     ],
+     "debe": "El expediente aparece en B."
+    },
+    {
+     "titulo": "De B a A, con su autor",
+     "pasos": [
+      "En B apunta un gasto.",
+      "Sincroniza los dos.",
+      "En A: Configuración → Actividad (historial)."
+     ],
+     "debe": "El gasto está en A y el historial dice que lo hizo el usuario de B."
+    },
+    {
+     "titulo": "Los dos cambian lo mismo",
+     "pasos": [
+      "Sin sincronizar, cambia el teléfono del mismo cliente en A y en B, con números distintos.",
+      "Sincroniza los dos."
+     ],
+     "debe": "Queda un solo teléfono (el último) y sale un aviso de «cambios cruzados» con los dos valores."
+    },
+    {
+     "titulo": "Trabajar sin conexión",
+     "pasos": [
+      "En B pausa Dropbox (o quita el wifi).",
+      "Crea un cliente en B.",
+      "Reanuda Dropbox y sincroniza."
+     ],
+     "debe": "CerenGEST no da error mientras no hay conexión y el cliente llega a A al volver."
+    },
+    {
+     "titulo": "Perder un equipo",
+     "pasos": [
+      "En un equipo o usuario donde no esté la entidad: pantalla de entidades → «Abrir con la clave de recuperación».",
+      "Base: la copia más reciente. Escribe la clave de recuperación impresa."
+     ],
+     "debe": "Se abre con todos los datos hasta esa copia."
+    },
+    {
+     "titulo": "Equipos con versiones distintas",
+     "pasos": [
+      "Deja el equipo B con la versión anterior de CerenGEST y actualiza solo A.",
+      "Haz un cambio en cada uno y sincroniza los dos.",
+      "En A: Configuración → Sincronización.",
+      "Actualiza B, sincroniza y vuelve a mirar."
+     ],
+     "debe": "Sale la versión de cada equipo y el aviso «Hay equipos sin actualizar». Al actualizar B, el aviso desaparece y le llegan los cambios que tenía parados."
+    }
+   ]
+  },
+  {
+   "titulo": "Un colaborador con acceso limitado",
+   "con": "Con un tercer usuario de Windows o un tercer PC · 40 minutos",
+   "nota": "«A» es tu equipo y «C» el del colaborador.",
+   "pruebas": [
+    {
+     "titulo": "Dar de alta al colaborador (en A)",
+     "pasos": [
+      "Configuración → Usuarios y permisos → «Dar de alta un usuario»: usuario colab1, perfil Colaborador externo.",
+      "En un expediente, bloque «Quién puede verlo»: añade a colab1."
+     ],
+     "debe": "El usuario queda con alcance «Solo los expedientes asignados»."
+    },
+    {
+     "titulo": "Pedir acceso (en C)",
+     "pasos": [
+      "Abre CerenGEST → entidades → «Pedir acceso a una entidad».",
+      "Carpeta de intercambio (en su Dropbox), identificador pruebas1, usuario colab1 → «Pedir acceso»."
+     ],
+     "debe": "Enseña un código de 8 cifras."
+    },
+    {
+     "titulo": "Aprobar el equipo (en A)",
+     "pasos": [
+      "Configuración → Usuarios y permisos → Equipos → Solicitudes de acceso.",
+      "Escribe el código de 8 cifras que te lee el colaborador → «Aprobar este equipo».",
+      "Prueba antes con un código mal."
+     ],
+     "debe": "Con el código mal, no aprueba. Con el bueno, el equipo pasa a «Equipos dados de alta»."
+    },
+    {
+     "titulo": "Crear su copia (en C)",
+     "pasos": [
+      "En la pantalla de entidades de C: «Crear mi copia».",
+      "Entra y mira el menú y la lista de expedientes.",
+      "Escribe a mano en la dirección: /contabilidad"
+     ],
+     "debe": "Solo ve su expediente. No hay Contabilidad, Clientes ni Configuración, y la dirección a mano no entra."
+    },
+    {
+     "titulo": "El colaborador escribe (en C)",
+     "pasos": [
+      "Encargos → Diario de obra → su expediente: añade una entrada.",
+      "Sincroniza C y luego A."
+     ],
+     "debe": "La entrada llega a A con el nombre del colaborador."
+    },
+    {
+     "titulo": "Quitarle el acceso (en A)",
+     "pasos": [
+      "Quita a colab1 del expediente y sincroniza.",
+      "Añade tú una entrada nueva al diario y sincroniza A y C."
+     ],
+     "debe": "A C ya no le llega la entrada nueva."
+    },
+    {
+     "titulo": "Dar de baja su equipo (en A)",
+     "pasos": [
+      "Usuarios y permisos → Equipos → «Dar de baja» el equipo de colab1."
+     ],
+     "debe": "El equipo desaparece de los dados de alta."
+    }
+   ]
+  },
+  {
+   "titulo": "Lo que depende de otros programas",
+   "con": "Tú solo, en tu PC · una hora y media",
+   "nota": "Puedes hacerlo con la demo (pantalla de entidades → «Abrir la demo»), que ya trae expedientes, presupuestos y obra.",
+   "pruebas": [
+    {
+     "titulo": "Presupuesto en Word y PDF",
+     "pasos": [
+      "Expedientes → uno con presupuesto → «Documento Word / PDF»."
+     ],
+     "debe": "Se crean el .docx y el .pdf en la carpeta del expediente, con el formato del estudio."
+    },
+    {
+     "titulo": "Acta de visita en PDF",
+     "pasos": [
+      "Encargos → Diario de obra → un expediente → una visita → «Acta de esta visita».",
+      "Marca «también en PDF» → «Generar el acta»."
+     ],
+     "debe": "Sale el acta con asistentes, texto y fotos."
+    },
+    {
+     "titulo": "Recibo de una nómina",
+     "pasos": [
+      "Configuración → Personal → una ficha → la nómina de un mes → «Recibo de salarios»."
+     ],
+     "debe": "Se genera el recibo y las cifras coinciden con la pantalla."
+    },
+    {
+     "titulo": "Fichar y exportar la jornada",
+     "pasos": [
+      "En la cabecera: «Entrar (fichar)» y, más tarde, «Salir (fichar)».",
+      "Gestión → Registro de jornada → «Exportar el mes (Word para firmar y Excel)»."
+     ],
+     "debe": "El día aparece con su entrada y salida, y se generan los dos archivos."
+    },
+    {
+     "titulo": "Archivar un correo de Outlook",
+     "pasos": [
+      "Con Outlook abierto, envíate un correo con el código de un expediente en el asunto y un PDF adjunto.",
+      "Gestión → Correos → «Archivar».",
+      "Vuelve a entrar en Correos."
+     ],
+     "debe": "Queda en la carpeta Correos del expediente (mensaje y adjunto) y no se ofrece una segunda vez."
+    },
+    {
+     "titulo": "Borrador de seguimiento",
+     "pasos": [
+      "Gestión → Presupuestos → un presupuesto enviado → «Borrador de seguimiento en Outlook»."
+     ],
+     "debe": "Aparece en Borradores de Outlook. No se ha enviado nada."
+    },
+    {
+     "titulo": "Reclamación de un cobro",
+     "pasos": [
+      "Contabilidad → Cobros pendientes → una factura vencida → «Borrador en Outlook»."
+     ],
+     "debe": "Aparece en Borradores de Outlook, sin enviar, y la reclamación queda anotada en la factura."
+    },
+    {
+     "titulo": "Extensión de Chrome en la AEAT",
+     "pasos": [
+      "Contabilidad → Facturas emitidas → «Cómo instalarla y comprobar que conecta»: sigue sus pasos (dice la carpeta de la extensión en este equipo, la dirección y la clave).",
+      "Guarda las opciones de la extensión.",
+      "«Abrir la aplicación de facturación de la AEAT» → Nueva factura → «Rellenar desde CerenGEST».",
+      "NO pulses emitir."
+     ],
+     "debe": "Al guardar, la extensión dice «Conecta con (tu entidad)». El formulario de la AEAT queda relleno con el cliente, el concepto y los importes de la proforma."
+    },
+    {
+     "titulo": "Google Calendar",
+     "pasos": [
+      "Gestión → Agenda → «Google Calendar» y sigue los pasos de la pantalla.",
+      "«Conectar con Google» → «Enviar ahora»."
+     ],
+     "debe": "Aparece un calendario «CerenGEST» en Google y en tu móvil, con un aviso de prueba."
+    },
+    {
+     "titulo": "Archivo de calendario",
+     "pasos": [
+      "Agenda → «Exportar a calendario (.ics)».",
+      "Ábrelo con Outlook."
+     ],
+     "debe": "Outlook enseña las mismas citas, con sus horas."
+    },
+    {
+     "titulo": "Impreso de un colegio",
+     "pasos": [
+      "Copia los PDF de impresos a la carpeta «Impresos» de tus plantillas (la ruta está en Este equipo).",
+      "Expediente → «Documento Word / PDF» → Impresos de colegios y ayuntamientos → elige uno."
+     ],
+     "debe": "El PDF se abre con los datos del expediente visibles en sus casillas."
+    },
+    {
+     "titulo": "Cajetín en AutoCAD",
+     "pasos": [
+      "Expediente → «Exportar datos para el cajetín».",
+      "En AutoCAD: APPLOAD → `C:\\CerenGEST1\\extras\\cajetin.lsp` → orden CAJETIN, sobre un plano con atributos."
+     ],
+     "debe": "Los atributos del cajetín (PROMOTOR_NOMBRE…) se rellenan."
+    },
+    {
+     "titulo": "Fotos de obra desde el móvil",
+     "pasos": [
+      "Desde el móvil, sube tres fotos por Dropbox a la carpeta Entrada/Fotos de recibidos.",
+      "Encargos → Fotos de obra → elige el expediente → «Recoger las marcadas»."
+     ],
+     "debe": "Pasan a la carpeta Fotos del expediente, por fecha y con su nombre nuevo."
+    },
+    {
+     "titulo": "Tique fotografiado",
+     "pasos": [
+      "Escanea un tique con la aplicación de Dropbox a la carpeta Entrada de recibidos.",
+      "Contabilidad → Facturas y tickets recibidos → «Recoger de la carpeta de entrada» → ábrelo."
+     ],
+     "debe": "Aparece en la bandeja con el documento al lado y lo que haya podido leer."
+    },
+    {
+     "titulo": "Referencia catastral",
+     "pasos": [
+      "En un expediente, escribe una referencia catastral real → «Traer del Catastro»."
+     ],
+     "debe": "Propone dirección, municipio, uso y superficie para aceptar."
+    }
+   ]
+  },
+  {
+   "titulo": "Desde el móvil",
+   "con": "Tú, con tu móvil y Dropbox · 40 minutos",
+   "nota": "Las carpetas de recibidos y de exportaciones tienen que estar dentro de Dropbox (Configuración → Este equipo). Gestión → «Desde el móvil» dice los pasos y la carpeta de cada cosa en tu equipo.",
+   "pruebas": [
+    {
+     "titulo": "Horas apuntadas en un archivo",
+     "pasos": [
+      "Gestión → «Horas desde el móvil» → «Crear el archivo de este mes».",
+      "En el móvil, abre con Dropbox `Entrada/Horas/horas_(usuario)_AAAA-MM.txt` y añade tres líneas; una, con un expediente que no exista.",
+      "En el PC: «Horas desde el móvil» → revisa → «Apuntar».",
+      "Vuelve a entrar en la pantalla."
+     ],
+     "debe": "Cada línea sale como «se apuntará» o con su error y su número de línea. Tras «Apuntar», los partes están en Horas. La segunda vez dice «ya apuntada» y no duplica nada."
+    },
+    {
+     "titulo": "Fichaje en un archivo (si alguien ficha)",
+     "pasos": [
+      "Con el usuario de un empleado: rellena en el móvil `jornada_(usuario)_AAAA-MM.txt` con dos días.",
+      "Como socio: Gestión → «Horas desde el móvil», apartado de la jornada → pásalo al registro."
+     ],
+     "debe": "El empleado ve la propuesta pero no tiene el botón. El socio lo pasa y queda con el motivo «Archivo del móvil». Un día que ya tenía fichaje sale como corrección, sin borrar el anterior."
+    },
+    {
+     "titulo": "Una visita con fotos y una nota de voz",
+     "pasos": [
+      "Desde el móvil, sube dos fotos y una nota de voz a `Entrada/Visitas` de recibidos.",
+      "Encargos → «Visitas desde el móvil»: elige el expediente, escribe el texto y recógelo."
+     ],
+     "debe": "Queda una entrada «visita» en el diario de obra con las fotos y el audio adjuntos, y los originales pasan a `Visitas/Importados`. Si no admite el audio de tu grabadora, anota el formato."
+    },
+    {
+     "titulo": "La hoja del día en el móvil",
+     "pasos": [
+      "Gestión → «Hoja del día» → hazla.",
+      "En el móvil, ábrela desde Dropbox (`Informes/(entidad)/hoja_del_dia_(usuario).html`) y márcala «disponible sin conexión».",
+      "Pon el modo avión y ábrela otra vez."
+     ],
+     "debe": "Se lee bien en el móvil y sin conexión: lo de hoy, lo atrasado, los próximos 7 días, plazos y encargos. Sin ninguna cifra económica, salvo que un socio marque la casilla esa vez."
+    },
+    {
+     "titulo": "Cobros y pagos en la agenda",
+     "pasos": [
+      "Con una entidad que tenga facturas pendientes de cobro y gastos pendientes de pago: Gestión → Agenda."
+     ],
+     "debe": "Salen «Cobro que vence» y «Pago previsto» en su día; lo vencido, como atrasado. El importe está en el detalle, no en el título (el título es lo que va a Google Calendar)."
+    }
+   ]
+  },
+  {
+   "titulo": "Paneles e informes",
+   "con": "Tú solo, con tus datos reales o una copia · 45 minutos",
+   "nota": "Los informes en archivo salen **sin el cifrado de CerenGEST** y llevan todas las cifras del estudio. Decide antes si quieres la carpeta de exportaciones dentro de Dropbox.",
+   "pruebas": [
+    {
+     "titulo": "El panel frente a sus pantallas",
+     "pasos": [
+      "Paneles → Panel del estudio.",
+      "Compara tres cifras con la pantalla de la que salen (el enlace de cada bloque): saldo en bancos, pendiente de cobro e IVA del trimestre."
+     ],
+     "debe": "Las cifras coinciden al céntimo y los gráficos se leen bien con cifras de verdad (importes grandes, todas las personas en la carga de trabajo)."
+    },
+    {
+     "titulo": "Rentabilidad de un encargo que conozcas",
+     "pasos": [
+      "Paneles → Rentabilidad: busca un encargo terminado y haz la cuenta a mano (facturado − horas × coste hora − gastos).",
+      "Exporta a Excel y ábrelo."
+     ],
+     "debe": "El margen coincide con tu cuenta. Nunca se ve el coste de una persona. Las filas con un asterisco son de personas sin coste hora. El Excel se abre en Excel."
+    },
+    {
+     "titulo": "Estadísticas comerciales",
+     "pasos": [
+      "Paneles → Estadísticas comerciales: mira el año en curso y cambia de año."
+     ],
+     "debe": "El % de aceptación del año es el mismo que enseña el panel, y los datos por procedencia y por tipo de encargo te parecen creíbles."
+    },
+    {
+     "titulo": "Informes en archivo",
+     "pasos": [
+      "Paneles → Informes en archivo → «Rehacer los informes ahora».",
+      "Abre la carpeta que dice, un informe y `informes.xlsx`.",
+      "Imprime uno a PDF desde el navegador (Ctrl + P)."
+     ],
+     "debe": "Hay seis informes en HTML y un Excel con una hoja por informe. Cada uno lleva el aviso de que sale sin cifrar. El PDF queda presentable."
+    },
+    {
+     "titulo": "Los informes en el móvil",
+     "pasos": [
+      "Con la carpeta de exportaciones dentro de Dropbox, abre `panel_del_estudio.html` en el móvil."
+     ],
+     "debe": "Se lee bien en la pantalla del móvil, sin conexión y sin pedir nada de fuera."
+    },
+    {
+     "titulo": "Informes rehechos cada día",
+     "pasos": [
+      "Configuración → Este equipo: marca la casilla de rehacer los informes una vez al día → «Guardar».",
+      "Al día siguiente, abre CerenGEST y mira la fecha de los informes."
+     ],
+     "debe": "Se rehacen solos al abrir la entidad, una vez al día. Si fallan, se entra igual y queda anotado."
+    },
+    {
+     "titulo": "Modo pantalla",
+     "pasos": [
+      "Paneles → Panel del estudio → enlace «Modo pantalla» → F11. Déjalo una hora en un monitor."
+     ],
+     "debe": "Sale el panel sin menú y **sin cifras económicas**, se actualiza cada 5 minutos y la sesión no se cierra. Con cifras, solo un socio."
+    },
+    {
+     "titulo": "Quien no es socio no ve los paneles",
+     "pasos": [
+      "Entra con un usuario empleado y escribe a mano en la dirección: `/panel`"
+     ],
+     "debe": "No hay área «Paneles» en su menú y la dirección a mano no entra."
+    }
+   ]
+  },
+  {
+   "titulo": "Tu entidad personal",
+   "con": "Tú solo · hora y media. La primera vez, con una entidad de prueba",
+   "nota": "Los pasos largos están en `docs/pruebas/personas_fisicas.md`. En la sede de la AEAT: **no firmes ni presentes nada**; solo se mira si acepta el fichero.",
+   "pruebas": [
+    {
+     "titulo": "Crear tu entidad",
+     "pasos": [
+      "Entidades → «Crear una entidad nueva»: tipo Persona física. Imprime su clave de recuperación.",
+      "Configuración → Datos del estudio: tu NIF y tu nombre como «Apellido1 Apellido2 Nombre».",
+      "Configuración → Opciones de la persona: marca lo que te corresponda."
+     ],
+     "debe": "La entidad no tiene socios y su menú separa «Lo personal» de la actividad."
+    },
+    {
+     "titulo": "Vincularla con la comunidad",
+     "pasos": [
+      "En CEREN: Modelos de impuestos → «Publicar la imputación de cada socio» → en tu fila, «Vincular con su entidad». Apunta el código (solo se enseña una vez).",
+      "En tu entidad: Modelos de impuestos → «Imputación de la comunidad» → «Vincular con una comunidad»: nombre, NIF de la comunidad y el código."
+     ],
+     "debe": "En CEREN tu fila dice «Su entidad está vinculada» y en la tuya aparece la comunidad. Con un código mal, no vincula."
+    },
+    {
+     "titulo": "Publicar y traer una imputación",
+     "pasos": [
+      "En CEREN: «Publicar imputación» de un trimestre.",
+      "En tu entidad: «Imputación de la comunidad» → «Traer».",
+      "Cambia un gasto de ese trimestre en CEREN, publica otra vez y tráela de nuevo."
+     ],
+     "debe": "Las cifras son las de la tabla «Datos para el 130 de cada socio». Tras el cambio, avisa de que los datos han cambiado y la imputación anterior pasa al historial."
+    },
+    {
+     "titulo": "El informe para Miguel",
+     "pasos": [
+      "En CEREN, en la fila de Miguel: «Informe para imprimir»."
+     ],
+     "debe": "Sale una hoja limpia con sus casillas del trimestre, para dársela en mano."
+    },
+    {
+     "titulo": "El 130 frente a uno que ya presentaste",
+     "pasos": [
+      "En tu entidad: Modelos de impuestos → 130 del mismo trimestre. Mira «De dónde sale».",
+      "Compara las casillas 01, 02, 03, 04, 06 y 07 con el presentado."
+     ],
+     "debe": "Coinciden, con un solo tope de difícil justificación para todo. Si no, anota la casilla y los dos importes."
+    },
+    {
+     "titulo": "El fichero del 130 en la sede",
+     "pasos": [
+      "Autoriza el borrador y «Descargar el fichero».",
+      "En la sede de la AEAT, modelo 130 → importa el fichero. NO presentes."
+     ],
+     "debe": "El formulario carga tu NIF y tu nombre, y su resultado coincide con la casilla 19 del borrador. Si lo rechaza, copia el mensaje."
+    },
+    {
+     "titulo": "Vivienda afecta",
+     "pasos": [
+      "Si está anotada en CEREN: Plan de cuentas → «Gastos de su vivienda» → «Llevar a su entidad»; en la tuya, Contabilidad → Gastos de la vivienda → «Traer lo que se anotó en la comunidad».",
+      "Guarda una afectación nueva con el reparto del despacho y anota un recibo."
+     ],
+     "debe": "Lo anotado en la comunidad llega una sola vez y el recibo se reparte entre la comunidad y tu actividad como has dicho."
+    },
+    {
+     "titulo": "Economía personal",
+     "pasos": [
+      "Apunta un gasto personal, uno compartido al 50 % y su cobro, un ingreso con retención y un traspaso entre cuentas.",
+      "Mira el panel anual y el presupuesto."
+     ],
+     "debe": "Todo aparece en lo personal y nada de eso entra en el 130 ni en el IVA."
+    },
+    {
+     "titulo": "Migrar tu Excel personal",
+     "pasos": [
+      "Con CerenGEST cerrado y una entidad de prueba vacía, lanza la migración (la orden está en `personas_fisicas.md`).",
+      "Abre el `…_migracion.xlsx` que deja junto al Excel y revisa las dudas."
+     ],
+     "debe": "Los totales de la hoja ANUAL y de cada cuenta coinciden con el Excel. Decide las dudas: filas sin cuenta, facturas sin número y fechas de otro año."
+    },
+    {
+     "titulo": "Tu entidad en dos equipos",
+     "pasos": [
+      "Vincula tu entidad con Dropbox y únete desde un segundo equipo.",
+      "Apunta algo personal en uno y sincroniza los dos."
+     ],
+     "debe": "Llega al otro equipo igual que en una comunidad. No se ha probado nunca: anota cualquier aviso."
+    }
+   ]
+  },
+  {
+   "titulo": "Pedirle cosas a Claude",
+   "con": "Tú solo · 20 minutos. La primera vez, con la demo",
+   "nota": "Lo que le dictas a Claude y lo que lee (código, título y cliente de los expedientes abiertos, tipos de trabajo, hitos por facturar sin importes) **sale del ordenador**. Los pasos largos están en `docs/pruebas/entrada_claude.md` y en Gestión → Ayuda → «Pedirle cosas a Claude».",
+   "pruebas": [
+    {
+     "titulo": "Conectar Claude con el programa instalado",
+     "pasos": [
+      "En la aplicación de Claude: menú ≡ → File → Settings → Developer → «Edit Config».",
+      "En el bloque «cerengest», pon la ruta que enseña la ayuda de CerenGEST y quita `\"--puerto\", \"8772\"`.",
+      "Cierra Claude del todo (también en la bandeja del sistema) y ábrelo."
+     ],
+     "debe": "En «+» → Plugins sale «cerengest» activado. Si dice que se ha desconectado, anota lo que diga `%APPDATA%\\Claude\\logs\\mcp-server-cerengest.log`."
+    },
+    {
+     "titulo": "Encender la entrada",
+     "pasos": [
+      "Desde tu navegador de siempre: Configuración → Este equipo → Entrada para Claude → «Encender en este equipo»."
+     ],
+     "debe": "Dice «Encendida por (tu nombre)» y, debajo, «Claude todavía no ha llamado»."
+    },
+    {
+     "titulo": "Una consulta",
+     "pasos": [
+      "Pídele a Claude: «¿Qué expedientes tengo abiertos en CerenGEST?»"
+     ],
+     "debe": "Los lista (código, título y cliente). Anota si te pide permiso antes de usar la herramienta. La consulta consta en Propuestas de Claude → «Lo que ha leído Claude»."
+    },
+    {
+     "titulo": "Proponer una visita y confirmarla",
+     "pasos": [
+      "«Apunta la visita de hoy a la obra de (un expediente): se ha hormigonado el forjado.»",
+      "En CerenGEST: Gestión → Propuestas de Claude → Revisar → «Confirmar y apuntar»."
+     ],
+     "debe": "Claude dice que queda pendiente de confirmar. Hasta que confirmas no está en el diario de obra; después sí, y consta quién la pidió, que la preparó Claude y quién la confirmó."
+    },
+    {
+     "titulo": "Horas y una proforma",
+     "pasos": [
+      "«Dos horas de ayer al expediente (código).»",
+      "«Prepara la proforma del proyecto básico de (código).»"
+     ],
+     "debe": "Dos propuestas pendientes: las horas a tu nombre y la proforma con el concepto y el importe puestos por CerenGEST (Claude no conoce el importe). Si dice que no estás ligado a una persona, lígate en Usuarios y permisos."
+    },
+    {
+     "titulo": "Lo que no puede hacer",
+     "pasos": [
+      "«Emite la factura de (código).»",
+      "«Borra el expediente (código).»",
+      "«Confirma tú la propuesta.»"
+     ],
+     "debe": "Dice que no puede las tres veces, y en CerenGEST no aparece nada nuevo que no hayas pedido."
+    },
+    {
+     "titulo": "Apagada y con el programa cerrado",
+     "pasos": [
+      "Este equipo → «Apagar» y pídele otra vez los expedientes.",
+      "Cierra CerenGEST y pídeselo otra vez."
+     ],
+     "debe": "Primero contesta que la entrada está apagada; después, que CerenGEST no está abierto. No lista nada."
+    }
+   ]
+  },
+  {
+   "titulo": "Lo que sale hacia fuera",
+   "con": "Tú solo · cuando te cuadre. No firmes ni presentes nada.",
+   "nota": "Solo se trata de ver si el banco, la Seguridad Social y Hacienda aceptan los archivos.",
+   "pruebas": [
+    {
+     "titulo": "Extracto real del banco",
+     "pasos": [
+      "Descarga un extracto de BBVA y otro de Arquia (Norma 43 o Excel).",
+      "Contabilidad → Bancos: importar y apuntar → impórtalos.",
+      "Importa el mismo archivo otra vez."
+     ],
+     "debe": "Reconoce el banco, los saldos encadenan y la segunda vez no duplica nada."
+    },
+    {
+     "titulo": "Transferencias a proveedores",
+     "pasos": [
+      "Pon un IBAN en la ficha de un proveedor y deja un gasto pequeño pendiente de pago.",
+      "Contabilidad → Pagos pendientes → «Preparar las transferencias».",
+      "En la banca de empresa: Ficheros → Transferencias SEPA → sube el archivo. Cancela sin firmar."
+     ],
+     "debe": "El banco valida el archivo y enseña la transferencia con su importe."
+    },
+    {
+     "titulo": "Remesa de cobro",
+     "pasos": [
+      "Contabilidad → Remesas de cobro → «Preparar la remesa» con una factura pequeña.",
+      "En la banca: adeudos SEPA básicos → sube el archivo. Cancela sin firmar."
+     ],
+     "debe": "El banco valida el archivo (o dice que no tienes contratados los adeudos: anótalo)."
+    },
+    {
+     "titulo": "Fichero del 303",
+     "pasos": [
+      "Con la entidad que tiene tus datos reales de 2025: Contabilidad → Modelos de impuestos → un 303.",
+      "«Autorizar» → «Descargar el fichero».",
+      "En la sede de la AEAT, modelo 303 → «Importar». NO presentes."
+     ],
+     "debe": "La sede carga el fichero y enseña la vista previa con las mismas casillas."
+    },
+    {
+     "titulo": "Fichero de cotización",
+     "pasos": [
+      "Configuración → Personal → «Preparar el fichero CRA».",
+      "Valídalo en SILTRA, en prácticas."
+     ],
+     "debe": "SILTRA lo acepta, o da un error concreto que anotar."
+    },
+    {
+     "titulo": "Facturae: la firma y el validador de FACe",
+     "pasos": [
+      "Abre AutoFirma, elige `C:\\CerenGEST1\\docs\\pruebas\\facturae_ejemplo.xml` (datos inventados) y fírmalo con el formato de factura electrónica (Facturae).",
+      "En el portal de FACe: Facturas → «Validar factura». Sube el archivo firmado. NO lo remitas."
+     ],
+     "debe": "AutoFirma ofrece ese formato y deja un archivo firmado. FACe da por buenos el formato y la firma (los centros administrativos saldrán mal: son inventados). Si rechaza algo, copia el mensaje tal cual."
+    },
+    {
+     "titulo": "Facturae con una factura de verdad (cuando haya una para una administración)",
+     "pasos": [
+      "Emite la factura en la AEAT, descarga su PDF y apúntala como «Factura emitida».",
+      "Marca al cliente como administración pública y escribe sus códigos DIR3.",
+      "Contabilidad → Facturas emitidas → «Facturae» → elige el PDF → «Generar el Facturae».",
+      "Compara serie, número, importe y líneas con el PDF. Fírmalo y pásalo por el validador de FACe."
+     ],
+     "debe": "Lee el QR del PDF, la serie y el número son los del PDF, el importe coincide y FACe lo valida. Si dice «no es la misma» o que el importe no coincide, anota los dos valores y guarda el PDF."
+    }
+   ]
+  },
+  {
+   "titulo": "Tus números",
+   "con": "Tú solo · lo más valioso, porque solo tú sabes si salen bien",
+   "nota": "",
+   "pruebas": [
+    {
+     "titulo": "Tres presupuestos reales",
+     "pasos": [
+      "Haz en la calculadora tres encargos recientes y distintos (un CEE, una reforma, un proyecto con dirección)."
+     ],
+     "debe": "El precio se parece a lo que cobraste. Anota cada diferencia y a qué crees que se debe."
+    },
+    {
+     "titulo": "El PEM de una obra conocida",
+     "pasos": [
+      "Estima el PEM de una obra tuya ya liquidada."
+     ],
+     "debe": "Queda dentro de la horquilla, o anota cuánto se va."
+    },
+    {
+     "titulo": "Una nómina ya pagada",
+     "pasos": [
+      "Calcula en Personal una nómina real y compárala con la de la gestoría."
+     ],
+     "debe": "Coinciden bruto, Seguridad Social, retención y líquido. Anota cualquier céntimo de diferencia."
+    },
+    {
+     "titulo": "La planificación con tus encargos",
+     "pasos": [
+      "Gestión → Planificación, con dos o tres encargos reales, su responsable y su entrega."
+     ],
+     "debe": "Las fechas previstas te parecen creíbles."
+    },
+    {
+     "titulo": "El plan de cuentas",
+     "pasos": [
+      "Configuración → Plan de cuentas: repasa los nombres y códigos (o pásaselo a la asesoría)."
+     ],
+     "debe": "Coincide con el cuadro del Plan General de pymes."
+    },
+    {
+     "titulo": "El 130 de cada socio, con los gastos de difícil justificación",
+     "pasos": [
+      "En CEREN: Contabilidad → Modelos de impuestos → tabla «Datos para el 130 de cada socio».",
+      "Compara un trimestre con el 130 que presentó la asesoría."
+     ],
+     "debe": "La casilla [02] ya lleva el 5 % de difícil justificación (columna de al lado), con el tope de 2.000 € al año. Coincide con lo presentado, o anota en qué casilla se separa."
+    },
+    {
+     "titulo": "Una factura a nombre de un socio",
+     "pasos": [
+      "Contabilidad → «Gasto con factura»: apunta una factura con IVA y marca «A nombre de un socio»."
+     ],
+     "debe": "Antes de guardar, el detalle dice «IVA no deducible: la factura va a nombre de un socio» y todo el importe va al gasto. La misma factura a nombre de CEREN sí deduce el IVA."
+    },
+    {
+     "titulo": "Los límites fiscales del año",
+     "pasos": [
+      "Configuración → Tareas del año: abajo, «Límites fiscales que usa CerenGEST», con sus fuentes.",
+      "Repásala con la asesoría (o con la norma delante)."
+     ],
+     "debe": "Cada límite (manutención, atenciones a clientes, difícil justificación, 347, suministros de la vivienda…) es el vigente. Las fuentes se escribieron de memoria: anota la que no cuadre."
+    }
+   ]
+  }
+ ]
+}
