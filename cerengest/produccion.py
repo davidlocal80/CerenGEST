@@ -137,6 +137,12 @@ def anotar(con, id_hito: str, mes: str, pct, nota: str | None = None) -> None:
     previo = avance(con, id_hito, mes_anterior(mes))
     if valor < previo:
         raise DatoInvalido(f"El avance es acumulado: no puede bajar del {previo} % del mes anterior.", campo="pct")
+    # Tampoco puede pasar del que ya tenga anotado un mes posterior: ese mes quedaría con producción negativa.
+    siguiente = con.execute("SELECT mes, pct_avance FROM produccion WHERE hito_id = ? AND mes > ? ORDER BY mes LIMIT 1",
+                            (id_hito, mes)).fetchone()
+    if siguiente is not None and valor > Decimal(siguiente["pct_avance"]):
+        raise DatoInvalido(f"El avance es acumulado: no puede pasar del {siguiente['pct_avance']} % que ya tiene "
+                           f"anotado {siguiente['mes']}.", campo="pct")
     id_p = id_fijo("produccion", id_hito, mes)
     with transaccion(con):
         con.execute("""INSERT INTO produccion (id, expediente_id, hito_id, mes, pct_avance, nota, usuario_id, creado)

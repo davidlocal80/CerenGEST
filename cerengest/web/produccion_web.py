@@ -44,17 +44,24 @@ def registrar(app, con, ejecutar, volver):
         f = request.form
         mes = _mes_pedido("")
         sql, params = alcance()
-        visibles = {h["id"] for h in produccion.hitos(con, sql, params)}
+        hitos = produccion.hitos(con, sql, params)
+        visibles = {h["id"] for h in hitos}
+        nombres = {h["id"]: f"{h['codigo']} · {h['nombre']}" for h in hitos}
 
         def guardar():
+            """Toda la pantalla de una vez: si un hito tiene un error, no se guarda ninguno (y se dice cuál)."""
             n = 0
-            for h in visibles:
-                valor = (f.get(f"pct_{h}") or "").strip()
-                if valor:
-                    produccion.anotar(con, h, mes, valor, f.get(f"nota_{h}"))
-                    n += 1
-                elif f.get(f"quitar_{h}"):
-                    produccion.quitar(con, h, mes)
+            with bd.transaccion(con):
+                for h in visibles:
+                    valor = (f.get(f"pct_{h}") or "").strip()
+                    if valor:
+                        try:
+                            produccion.anotar(con, h, mes, valor, f.get(f"nota_{h}"))
+                        except DatoInvalido as ex:
+                            raise DatoInvalido(f"{nombres[h]}: {ex} No se ha guardado nada.", campo=f"pct_{h}") from ex
+                        n += 1
+                    elif f.get(f"quitar_{h}"):
+                        produccion.quitar(con, h, mes)
             return n
 
         n, ok = ejecutar(guardar)

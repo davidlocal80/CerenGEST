@@ -166,3 +166,28 @@ def test_produccion_de_un_trimestre_de_la_demo_a_mano(web):
     assert f["obra_en_curso"] == f["producido_acumulado"] - f["facturado_acumulado"] == 1322430
     html = c.get(f"/contabilidad/produccion/informe?desde={hace_dos}&hasta={este}").get_data(as_text=True)
     assert "13.224,30 €" in html
+
+
+def test_el_avance_no_puede_pasar_del_de_un_mes_posterior(estudio):
+    """Repaso de noviembre (M1): con marzo al 50 %, febrero no puede quedar al 80 % (marzo saldría negativo)."""
+    con = estudio["con"]
+    produccion.anotar(con, "h1", "2026-03", "50")
+    with pytest.raises(DatoInvalido, match="ya tiene anotado 2026-03") as ex:
+        produccion.anotar(con, "h1", "2026-02", "80")
+    assert ex.value.campo == "pct"
+    produccion.anotar(con, "h1", "2026-02", "50")                     # igual sí: marzo queda en 0
+    assert produccion.producido(con, estudio["e1"], "2026-03", "2026-03") == 0
+
+
+def test_guardar_la_pantalla_es_todo_o_nada(web):
+    """Repaso de noviembre (M3): si un hito da error, no se guarda ninguno de la pantalla."""
+    from test_permisos import _token
+
+    app, con, c = web
+    h1, h2 = produccion.hitos(con)[:2]
+    t = _token(c, "/contabilidad/produccion?mes=2026-11")
+    c.post("/contabilidad/produccion", data={"_token": t, "mes": "2026-11", f"pct_{h1['id']}": "40",
+                                             f"pct_{h2['id']}": "mucho"})
+    assert produccion.anotado(con, h1["id"], "2026-11") is None
+    html = c.get("/contabilidad/produccion?mes=2026-11").get_data(as_text=True)
+    assert "No se ha guardado nada" in html and h2["codigo"] in html
