@@ -149,7 +149,7 @@ def test_aceptar_crea_la_carpeta(tmp_path, copia_demo, entrar):
     html = c.get(f"/expedientes/{p['expediente_id']}", headers=H).get_data(as_text=True)
     assert "(provisional)" not in html and "Abrir la carpeta" in html
     # La configuración se ve y se guarda.
-    html = c.get("/estudio", headers=H).get_data(as_text=True)
+    html = c.get("/estudio?seccion=encargos", headers=H).get_data(as_text=True)
     assert "Carpetas de los encargos" in html and "102_EDIFICACIÓN" in html
     r = c.post("/estudio/carpetas", data={"_token": _token(html), "categoria": "OTROS", "raiz": "108_OTROS",
                                           "subcarpetas": "Encargo\nFotos", "carpeta_fotos": "Fotos"}, headers=H)

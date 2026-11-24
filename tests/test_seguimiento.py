@@ -112,7 +112,7 @@ def test_pantallas_de_pasos(web):
     assert seg.pasos(con, e["id"])[0]["hecho"] == 1
     html = c.get("/encargos", headers=H).get_data(as_text=True)
     assert "Control de encargos" in html and e["codigo"] in html
-    html = c.get("/estudio", headers=H).get_data(as_text=True)
+    html = c.get("/estudio?seccion=encargos", headers=H).get_data(as_text=True)
     assert "Pasos de cada tipo de encargo" in html
     c.post("/estudio/pasos", data={"_token": _token(html), "categoria": "CEE", "pasos": "Uno\nDos"}, headers=H)
     assert seg.plantilla(con, "CEE") == ["Uno", "Dos"]

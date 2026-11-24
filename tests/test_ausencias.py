@@ -165,7 +165,7 @@ def test_pantallas_e_interruptor(web, entrar):
     app, con, ana = web
     c = como(app, entrar, "david")
     t = _token(c, "/estudio")
-    assert "Las ausencias necesitan el visto bueno de un socio" in c.get("/estudio").get_data(as_text=True)
+    assert "Las ausencias necesitan el visto bueno de un socio" in c.get("/estudio?seccion=listas").get_data(as_text=True)
     assert c.post("/estudio/ausencias", data={"_token": t, "visto_bueno": "1"}).status_code == 302
     assert ausencias.visto_bueno_activo(con)
     # Ana pide vacaciones desde la agenda

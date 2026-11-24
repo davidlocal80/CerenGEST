@@ -252,7 +252,7 @@ def test_web_motivos_en_datos_del_estudio(web):
     r = c.post("/estudio/motivos-perdida", data={"_token": _token(c), "motivo_nuevo": "Licencia denegada"})
     assert r.status_code == 302
     assert "Licencia denegada" in [m["nombre"] for m in op.motivos(con)]
-    assert "Motivos de pérdida" in c.get("/estudio").get_data(as_text=True)
+    assert "Motivos de pérdida" in c.get("/estudio?seccion=listas").get_data(as_text=True)
 
 
 def test_sin_honorarios_no_ve_oportunidades(web, entrar):

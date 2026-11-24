@@ -2,6 +2,15 @@
 {% block titulo %}Datos del estudio{% endblock %}
 {% block contenido %}
 <h1>Datos del estudio</h1>
+{# Repaso de noviembre: la página larga, en cuatro apartados (cada formulario vuelve al suyo) #}
+{% set seccion = request.args.get('seccion') if request.args.get('seccion') in ('datos', 'encargos', 'listas', 'plantillas') else 'datos' %}
+<nav class="pestanas" aria-label="Apartados de los datos del estudio">
+  {% for clave, etiqueta in (('datos', 'Datos y actividades'), ('encargos', 'Tipos de encargo, carpetas y pasos'),
+                             ('listas', 'Listas y textos'), ('plantillas', 'Plantillas e impresos')) %}
+  <a href="{{ url_for('estudio', seccion=clave) }}" class="{{ 'activa' if seccion == clave }}" {{ 'aria-current=page' if seccion == clave }}>{{ etiqueta }}</a>
+  {% endfor %}
+</nav>
+{% if seccion == 'datos' %}
 <p class="sub">Aparecen en los presupuestos, hojas de encargo y demás documentos generados desde plantillas.</p>
 <form class="panel" method="post">
   <input type="hidden" name="_token" value="{{ token }}">
@@ -57,7 +66,9 @@
   <label class="check"><input type="checkbox" name="principal" value="1"> principal</label>
   <button>Añadir</button>
 </form>
+{% endif %}
 
+{% if seccion == 'encargos' %}
 <h2 id="categorias">Tipos de encargo</h2>
 <p class="sub">Es el desplegable que sale al crear un expediente. Una categoría desmarcada deja de ofrecerse,
   pero los expedientes que ya la tienen la conservan. Las otras casillas deciden qué enseña el expediente de cada
@@ -105,17 +116,6 @@
 </details>
 {% endfor %}
 
-<h2 id="ausencias">Ausencias</h2>
-<form method="post" action="{{ url_for('estudio_ausencias') }}" class="panel">
-  <input type="hidden" name="_token" value="{{ token }}">
-  <label class="check"><input type="checkbox" name="visto_bueno" value="1" {{ 'checked' if VISTO_BUENO_AUSENCIAS() }}>
-    Las ausencias necesitan el visto bueno de un socio</label>
-  <p class="sub">Encendido, las vacaciones o ausencias que apunte quien no es socio quedan «solicitadas» y no cuentan en
-    la planificación hasta que un socio las aprueba en Gestión → Ausencias y vacaciones. Apagado, valen desde que se
-    apuntan. Lo pueden cambiar los socios.</p>
-  <p><button>Guardar</button></p>
-</form>
-
 <h2 id="pasos">Pasos de cada tipo de encargo</h2>
 <p class="sub">La lista que se copia a un expediente cuando pasa a encargo (un paso por línea). Los encargos que ya tienen
   sus pasos no cambian. Las categorías sin lista usan la de «Otros».</p>
@@ -129,6 +129,19 @@
 </form>
 </details>
 {% endfor %}
+{% endif %}
+
+{% if seccion == 'listas' %}
+<h2 id="ausencias">Ausencias</h2>
+<form method="post" action="{{ url_for('estudio_ausencias') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label class="check"><input type="checkbox" name="visto_bueno" value="1" {{ 'checked' if VISTO_BUENO_AUSENCIAS() }}>
+    Las ausencias necesitan el visto bueno de un socio</label>
+  <p class="sub">Encendido, las vacaciones o ausencias que apunte quien no es socio quedan «solicitadas» y no cuentan en
+    la planificación hasta que un socio las aprueba en Gestión → Ausencias y vacaciones. Apagado, valen desde que se
+    apuntan. Lo pueden cambiar los socios.</p>
+  <p><button>Guardar</button></p>
+</form>
 
 <h2 id="seguimiento">Correo de seguimiento de presupuestos</h2>
 {% set ps = PLANTILLA_SEGUIMIENTO() %}
@@ -181,7 +194,10 @@
   <label>Motivo nuevo<input name="motivo_nuevo" placeholder="Financiación, licencia…"></label>
   <button>Añadir</button>
 </form>
+{% endif %}
 
+{% if seccion == 'plantillas' %}
+{% if not carpeta_plantillas %}<p class="sub">Este equipo no tiene carpeta de plantillas: se pone en Este equipo.</p>{% endif %}
 {% if carpeta_plantillas %}
 <h2>Plantillas Word</h2>
 <p class="sub">Están en <code>{{ carpeta_plantillas }}</code>. Ábrelas con Word y cámbialas a tu gusto (logo, textos, formato),
@@ -212,5 +228,6 @@
   <code>presupuesto.fases</code> (f.nombre, f.pct, f.importe, f.iva, f.total) · <code>presupuesto.notas</code> · <code>expediente.categoria</code>.<br>
   Si dejas un <code>logo.jpeg</code> o <code>logo.png</code> en la carpeta, las plantillas nuevas lo ponen en la cabecera.</p>
 </details>
+{% endif %}
 {% endif %}
 {% endblock %}

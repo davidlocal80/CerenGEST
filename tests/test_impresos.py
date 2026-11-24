@@ -165,6 +165,6 @@ def test_pantalla(tmp_path, copia_demo, entrar):
     token = re.search(r'name="_token" value="([^"]+)"', html).group(1)
     r = c.post(f"/expedientes/{id_e}/impreso", data={"_token": token, "impreso": "01_CFO.pdf"}, headers=H)
     assert r.status_code == 302 and list(carpeta.rglob("*_01_CFO_*.pdf"))
-    html = c.get("/estudio", headers=H).get_data(as_text=True)
+    html = c.get("/estudio?seccion=plantillas", headers=H).get_data(as_text=True)
     assert "Se rellena desde la ficha" in html
 

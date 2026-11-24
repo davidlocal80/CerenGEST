@@ -5,7 +5,7 @@
 {% block contenido %}
 <h1>Expedientes</h1>
 <p class="sub">Entra en uno para ver y editar su ficha de datos generales.
-  La lista de tipos de encargo se cambia en <a href="{{ url_for('estudio') }}#categorias">Estudio</a>.</p>
+  La lista de tipos de encargo se cambia en <a href="{{ url_for('estudio', seccion='encargos') }}#categorias">Estudio</a>.</p>
 
 {% set cliente_nuevo = previo.cliente_nuevo == '1' %}
 <details class="panel" {{ 'open' if previo }}>

@@ -67,6 +67,6 @@ def test_alta_cabecera_y_datos_del_estudio(tmp_path, copia_demo, entrar):
     assert 'action="/expedientes/' + e["id"] + '/procedencia"' in c.get(f"/expedientes/{e['id']}", headers=H).get_data(as_text=True)
     c.post(f"/expedientes/{e['id']}/procedencia", headers=H, data={"_token": token, "procedencia": "Concurso"})
     assert con.execute("SELECT procedencia FROM expedientes WHERE id = ?", (e["id"],)).fetchone()[0] == "Concurso"
-    assert "Procedencia de los encargos" in c.get("/estudio", headers=H).get_data(as_text=True)
+    assert "Procedencia de los encargos" in c.get("/estudio?seccion=listas", headers=H).get_data(as_text=True)
     c.post("/procedencias", headers=H, data={"_token": token, "nueva": "Redes sociales"})
     assert proc.buscar(con, "redes sociales")

@@ -5,7 +5,7 @@
 <form method="get" class="fila no-imprimir"><label>Año <input name="anio" value="{{ anio }}" size="5" data-enviar-al-cambiar></label></form>
 <p class="sub">{% if visto_bueno %}Las ausencias de quien no es socio necesitan el visto bueno de un socio: mientras están
   solicitadas no cuentan en la planificación.{% else %}Las ausencias valen desde que se apuntan (sin visto bueno; se
-  cambia en <a href="{{ url_for('estudio') }}#ausencias">Datos del estudio</a>).{% endif %}
+  cambia en <a href="{{ url_for('estudio', seccion='listas') }}#ausencias">Datos del estudio</a>).{% endif %}
   El teletrabajo sale en la agenda y no quita horas. Se apuntan en la <a href="{{ url_for('agenda_pantalla', vista='dia') }}">agenda</a> (vista de día).</p>
 
 <h2>Pendientes de visto bueno</h2>
