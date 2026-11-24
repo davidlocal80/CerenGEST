@@ -518,7 +518,7 @@ def test_un_texto_con_instrucciones_escondidas_no_produce_nada_por_si_solo(encen
 
 HERRAMIENTAS_ESPERADAS = {"expedientes_abiertos", "tipos_de_trabajo", "hitos_por_facturar",
                           "proponer_entrada_diario_obra", "proponer_parte_horas", "proponer_nota_expediente",
-                          "proponer_proforma_de_hito", "proponer_anotacion_agenda"}
+                          "proponer_proforma_de_hito", "proponer_anotacion_agenda", "proponer_tarea"}
 
 
 def test_la_lista_de_herramientas_es_cerrada_y_no_tiene_nada_prohibido(encendida):
@@ -530,8 +530,9 @@ def test_la_lista_de_herramientas_es_cerrada_y_no_tiene_nada_prohibido(encendida
     from cerengest import claude_herramientas as ch
 
     app, con = encendida
-    assert set(ch.NOMBRES) == set(ce._HERRAMIENTAS) == HERRAMIENTAS_ESPERADAS and len(ch.NOMBRES) == 8
-    assert set(ce.ACCIONES) == {"diario_obra", "parte_horas", "nota_expediente", "proforma_hito", "anotacion_agenda"}
+    assert set(ch.NOMBRES) == set(ce._HERRAMIENTAS) == HERRAMIENTAS_ESPERADAS and len(ch.NOMBRES) == 9
+    assert set(ce.ACCIONES) == {"diario_obra", "parte_horas", "nota_expediente", "proforma_hito", "anotacion_agenda",
+                                "tarea"}
     assert {a.herramienta for a in ce.ACCIONES.values()} == {n for n in ch.NOMBRES if n.startswith("proponer_")}
     # Ninguna acción es de facturación, contabilidad, impuestos, personal, clientes, paneles, configuración ni Claude.
     assert {a.modulo for a in ce.ACCIONES.values()} == {"obra", "horas", "expedientes", "honorarios", "agenda"}

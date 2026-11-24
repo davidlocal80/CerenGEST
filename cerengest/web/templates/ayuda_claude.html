@@ -19,6 +19,8 @@
     <td>Facturas emitidas → proformas pendientes de factura</td></tr>
   <tr><td><strong>Una anotación o un recordatorio</strong></td><td>«Recuérdame el día 1 llamar al aparejador, a las diez.»</td>
     <td>Agenda</td></tr>
+  <tr><td><strong>Una tarea del tablero</strong></td><td>«Ponme una tarea para el jueves: medir la planta baja de Ogíjares, unas tres horas.»</td>
+    <td>Encargos → Tareas (tuyas)</td></tr>
 </table></div>
 <p>Después de pedírselo, entra en <a href="{{ url_for('claude_propuestas') if puede('claude', 1) else '#' }}">Gestión →
   Propuestas de Claude</a>: ahí está lo que ha preparado, campo a campo. Lo corriges si hace falta y pulsas

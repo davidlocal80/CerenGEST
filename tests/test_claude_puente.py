@@ -63,7 +63,7 @@ def test_saludo_y_versiones():
 def test_lista_de_herramientas():
     r = cp.Puente(enviar=_nadie, clave=_nadie).atender(json.dumps(_pedir(2, "tools/list")))
     herramientas = r["result"]["tools"]
-    assert [h["name"] for h in herramientas] == list(ch.NOMBRES) and len(herramientas) == 8
+    assert [h["name"] for h in herramientas] == list(ch.NOMBRES) and len(herramientas) == 9      # P18: + tarea
     for h in herramientas:
         assert h["description"] and h["inputSchema"]["type"] == "object"
         assert h["inputSchema"]["additionalProperties"] is False

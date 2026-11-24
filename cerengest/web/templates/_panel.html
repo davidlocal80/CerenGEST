@@ -128,6 +128,38 @@
 </section>
 {% endmacro %}
 
+{% macro tareas(t, enlaces) %}
+<section class="panel bloque">
+  <h2>Tareas {{ abrir(enlaces, 'encargos_tareas_tablero', 'Abrir el tablero') }}</h2>
+  <div class="rejilla">
+    <div class="cifra"><div class="et">Abiertas</div><div class="val">{{ t.abiertas }}</div></div>
+    <div class="cifra"><div class="et">Vencidas</div><div class="val {{ 'negativo' if t.vencidas }}">{{ t.vencidas }}</div></div>
+  </div>
+  {% if t.personas %}<div class="tabla"><table class="compacta">
+    <tr><th>Persona</th><th class="num">Abiertas</th><th class="num">Vencidas</th></tr>
+    {% for x in t.personas %}<tr><td>{{ x.nombre }}</td><td class="num">{{ x.abiertas }}</td>
+      <td class="num {{ 'negativo' if x.vencidas }}">{{ x.vencidas }}</td></tr>{% endfor %}
+  </table></div>{% else %}<p class="sub">Ninguna tarea abierta.</p>{% endif %}
+</section>
+{% endmacro %}
+
+{% macro produccion(d, enlaces) %}
+<section class="panel bloque">
+  <h2>Producción frente a facturado {{ abrir(enlaces, 'contabilidad_produccion_informe', 'Abrir el informe de producción') }}</h2>
+  {% if d.hay %}
+  <div class="rejilla">
+    <div class="cifra"><div class="et">Obra en curso (producido sin facturar)</div><div class="val">{{ d.obra_en_curso | euros }}</div></div>
+    <div class="cifra"><div class="et">Facturado por adelantado</div><div class="val">{{ d.por_adelantado | euros }}</div></div>
+  </div>
+  {{ columnas(d.grafico, 'Producido y facturado de cada uno de los seis últimos meses') }}
+  <div class="tabla"><table class="compacta">
+    <tr><th>Mes</th><th class="num">Producido</th><th class="num">Facturado</th></tr>
+    {% for m in d.meses %}<tr><td>{{ m.mes }}</td><td class="num">{{ m.producido | euros }}</td><td class="num">{{ m.facturado | euros }}</td></tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="sub">Aún no se ha anotado el avance de ningún hito.</p>{% endif %}
+</section>
+{% endmacro %}
+
 {% macro bloques(p, enlaces=true) %}
 <div class="panel-bloques">
   {% if p.tesoreria %}{{ tesoreria(p.tesoreria, enlaces) }}{% endif %}
@@ -138,5 +170,7 @@
   {% if p.socios is not none %}{{ socios(p.socios, enlaces) }}{% endif %}
   {% if p.presupuestos %}{{ presupuestos(p.presupuestos, enlaces) }}{% endif %}
   {% if p.obras %}{{ obras(p.obras, enlaces, p.hoy.isoformat()) }}{% endif %}
+  {% if p.produccion %}{{ produccion(p.produccion, enlaces) }}{% endif %}
+  {% if p.tareas %}{{ tareas(p.tareas, enlaces) }}{% endif %}
 </div>
 {% endmacro %}

@@ -6,7 +6,8 @@ sus datos** (`niveles`: módulo → nivel). Sin `cifras`, además, no se calcula
 el modo pantalla de partida.
 
 Bloques y módulo: tesorería, cobros, IVA, resultado y socios → `contabilidad`; presupuestos → `honorarios`; carga de
-trabajo → `horas`; obras y plazos → `obra`.
+trabajo → `horas`; obras y plazos → `obra`. P18: producción frente a lo facturado → `honorarios` y `contabilidad`;
+tareas abiertas y vencidas por persona → `obra`.
 """
 
 from __future__ import annotations
@@ -20,7 +21,8 @@ MESES_TESORERIA = 3
 DIAS_PLAZOS = 30
 DIAS_SIN_RESPUESTA = 15
 MESES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
-BLOQUES_ECONOMICOS = ("tesoreria", "cobros", "iva", "resultado", "socios")
+BLOQUES_ECONOMICOS = ("tesoreria", "cobros", "iva", "resultado", "socios", "produccion")
+MESES_PRODUCCION = 6
 
 
 def _eur(cent: int) -> str:
@@ -140,6 +142,41 @@ def obras(con, hoy: date, filtro: str = "", params=()) -> dict:
             "vencidos": sum(1 for p in plazos if p["fecha"] < hoy.isoformat())}
 
 
+def produccion(con, hoy: date, filtro: str = "", params=()) -> dict:
+    """P18: lo producido frente a lo facturado en los seis últimos meses y la obra en curso a final de este mes. Sale
+    del mismo informe que «Producción del mes»."""
+    from . import produccion as prod
+
+    hasta = f"{hoy.year:04d}-{hoy.month:02d}"
+    desde = hasta
+    for _ in range(MESES_PRODUCCION - 1):
+        desde = prod.mes_anterior(desde)
+    d = prod.informe(con, desde, hasta, filtro, params)
+    grupos = [(f"{MESES[int(m['mes'][5:]) - 1]} {m['mes'][2:4]}", [m["producido"], m["facturado"]],
+               [_eur(m["producido"]), _eur(m["facturado"])]) for m in d["por_mes"]]
+    return {"desde": desde, "hasta": hasta, "meses": d["por_mes"], "obra_en_curso": d["total"]["obra_en_curso"],
+            "por_adelantado": d["total"]["por_adelantado"], "hay": bool(d["filas"]),
+            "grafico": graficos.columnas(grupos, [("Producido", ""), ("Facturado", "b")]) if d["filas"] else None}
+
+
+def tareas(con, hoy: date, filtro: str = "", params=()) -> dict:
+    """P18: por persona, tareas abiertas y vencidas (las del tablero, con el alcance de quien mira)."""
+    from . import tareas as tar
+
+    sql = filtro.replace("e.id", "t.expediente_id")
+    if sql:                    # quien solo ve lo asignado no ve las tareas sin expediente
+        sql += " AND t.expediente_id IS NOT NULL"
+    por_persona: dict[str, dict] = {}
+    for t in tar.lista(con, sql, params, estados=tar.ABIERTAS):
+        p = por_persona.setdefault(t["persona"] or "Sin asignar", {"nombre": t["persona"] or "Sin asignar",
+                                                                   "abiertas": 0, "vencidas": 0})
+        p["abiertas"] += 1
+        p["vencidas"] += int(tar.vencida(t, hoy))
+    personas = sorted(por_persona.values(), key=lambda p: (-p["vencidas"], p["nombre"]))
+    return {"personas": personas, "vencidas": sum(p["vencidas"] for p in personas),
+            "abiertas": sum(p["abiertas"] for p in personas)}
+
+
 # --- El panel entero -------------------------------------------------------------------------------------------------------
 
 def datos(con, niveles: dict[str, int], *, filtro: str = "", params=(), hoy: date | None = None,
@@ -163,4 +200,7 @@ def datos(con, niveles: dict[str, int], *, filtro: str = "", params=(), hoy: dat
         "presupuestos": presupuestos(con, hoy, filtro, params, cifras=cifras) if ve("honorarios") else None,
         "carga": carga(con, hoy, filtro, params) if ve("horas") else None,
         "obras": obras(con, hoy, filtro, params) if ve("obra") else None,
+        "tareas": tareas(con, hoy, filtro, params) if ve("obra") else None,
+        # lleva lo facturado y lo cobrado: como todo el dinero del panel, exige además la contabilidad
+        "produccion": produccion(con, hoy, filtro, params) if dinero and ve("honorarios") else None,
     }

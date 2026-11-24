@@ -398,3 +398,79 @@ def test_pantalla_del_plan_y_mover_de_dia(web):
     assert r.status_code == 302
     fila = tareas.obtener(con, id_t)
     assert (fila["dia_previsto"], fila["persona_id"], fila["titulo"]) == (martes, None, "Tarea del plan")
+
+
+# --- Tarea 7: panel y hoja del día ----------------------------------------------------------------------------------
+
+def test_panel_tareas_vencidas_por_persona_y_produccion(web):
+    from cerengest import panel, produccion
+    from cerengest import usuarios as us_
+
+    app, con, c = web
+    persona = con.execute("SELECT id, nombre FROM personas_equipo WHERE activo = 1 ORDER BY nombre LIMIT 1").fetchone()
+    tareas.crear(con, "Vencida", persona_id=persona["id"], vence="2020-01-01")
+    tareas.crear(con, "Sin vencer", persona_id=persona["id"], vence="2099-01-01")
+    tareas.crear(con, "De nadie")
+    d = panel.tareas(con, date.today())
+    fila = next(p for p in d["personas"] if p["nombre"] == persona["nombre"])
+    assert (fila["abiertas"], fila["vencidas"]) >= (2, 1) and d["vencidas"] >= 1
+    assert any(p["nombre"] == "Sin asignar" for p in d["personas"])
+    # producción: el bloque sale del mismo informe que su pantalla
+    h = produccion.hitos(con)[0]
+    mes = f"{date.today():%Y-%m}"
+    produccion.anotar(con, h["id"], mes, "50")
+    bloque = panel.produccion(con, date.today())
+    informe = produccion.informe(con, bloque["desde"], bloque["hasta"])
+    assert bloque["meses"] == informe["por_mes"] and bloque["obra_en_curso"] == informe["total"]["obra_en_curso"]
+    html = c.get("/panel").get_data(as_text=True)
+    assert "Producción frente a facturado" in html and "Tareas" in html
+    # sin cifras (modo pantalla), la producción no se calcula; las tareas sí
+    datos = panel.datos(con, us_.permisos(con, "david"), cifras=False)
+    assert datos["produccion"] is None and datos["tareas"] is not None
+    assert "produccion" in panel.BLOQUES_ECONOMICOS
+
+
+def test_hoja_del_dia_con_mis_tareas(web):
+    from cerengest import hoja_dia
+
+    app, con, c = web
+    us.crear(con, "ana", "Ana", "empleado")
+    from cerengest import personas
+
+    ana = personas.crear(con, "Ana de la hoja", horas_semana="40", usuario_id="ana")
+    tareas.crear(con, "Tarea sin fecha de Ana", persona_id=ana)
+    tareas.crear(con, "Tarea vencida de Ana", persona_id=ana, vence="2020-01-01")
+    tareas.crear(con, "Tarea de otro")
+    d = hoja_dia.datos(con, "ana")
+    assert [t["titulo"] for t in d["mis_tareas"]] == ["Tarea sin fecha de Ana", "Tarea vencida de Ana"]
+    assert d["mis_tareas"][1]["vencida"]
+    assert "Mis tareas del tablero" in hoja_dia.html(d) and "Tarea sin fecha de Ana" in hoja_dia.html(d)
+
+
+def test_migracion_m72_conserva_las_propuestas_de_claude(tmp_path, monkeypatch):
+    from cerengest import entidad, esquema
+
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", 71)
+    con, _ = entidad.crear_entidad(tmp_path, "m72", "M72", "comunidad_bienes")
+    with transaccion(con):
+        con.execute("INSERT INTO claude_propuestas (id, accion, modulo, datos, pedido_por, equipo, creado, estado)"
+                    " VALUES ('p1', 'nota_expediente', 'expedientes', '{}', 'david', 'eq', ?, 'pendiente')", (ahora(),))
+    with pytest.raises(Exception):
+        with transaccion(con):
+            con.execute("INSERT INTO claude_propuestas (id, accion, modulo, datos, pedido_por, equipo, creado)"
+                        " VALUES ('p2', 'tarea', 'obra', '{}', 'david', 'eq', ?)", (ahora(),))
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", len(esquema.MIGRACIONES))
+    assert esquema.migrar(con) >= 72
+    assert con.execute("SELECT accion, estado FROM claude_propuestas WHERE id = 'p1'").fetchone()[:] == (
+        "nota_expediente", "pendiente")
+    with transaccion(con):
+        con.execute("INSERT INTO claude_propuestas (id, accion, modulo, datos, pedido_por, equipo, creado)"
+                    " VALUES ('p2', 'tarea', 'obra', '{}', 'david', 'eq', ?)", (ahora(),))
+    for prohibido in ("DELETE FROM claude_propuestas WHERE id = 'p1'",
+                      "UPDATE claude_propuestas SET datos = '{\"x\": 1}' WHERE id = 'p1'"):
+        with pytest.raises(Exception):
+            with transaccion(con):
+                con.execute(prohibido)
+    assert con.execute("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'sync_claude_propuestas_alta'"
+                       ).fetchone()
+    con.close()

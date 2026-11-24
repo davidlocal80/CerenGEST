@@ -133,6 +133,17 @@ PROPUESTAS = [
          "lugar": _TEXTO, "nota": _TEXTO, "expediente": _EXPEDIENTE,
          "aviso_dias": {"type": "integer", "description": "Días de antelación con los que avisar (0 a 365)."}},
         ("titulo", "fecha")),
+    _propuesta(
+        "proponer_tarea",
+        "Propone una tarea del tablero del estudio para la persona que te lo pide, con o sin expediente: qué hay que "
+        "hacer y, si lo dice, para qué día, cuándo vence, cuántas horas y la prioridad.",
+        {"titulo": {"type": "string", "description": "Qué hay que hacer, en pocas palabras."},
+         "detalle": _TEXTO, "expediente": _EXPEDIENTE,
+         "dia_previsto": {**_FECHA, "description": "Día en que piensa hacerla (AAAA-MM-DD), si lo dice."},
+         "vence": {**_FECHA, "description": "Fecha límite (AAAA-MM-DD), si la hay."},
+         "horas_previstas": {"type": ["number", "string"], "description": "Horas que calcula, si lo dice (2,5)."},
+         "prioridad": {"type": "string", "enum": ["alta", "normal", "baja"], "description": "Por defecto, normal."}},
+        ("titulo",)),
 ]
 
 HERRAMIENTAS = LECTURAS + PROPUESTAS

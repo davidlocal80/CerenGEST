@@ -501,4 +501,29 @@ def test_la_entrada_no_usa_la_bandeja():
     assert set(bandeja._APUNTAR) == set(ce.ACCIONES)
     # Y la bandeja tampoco toca facturas, contabilidad, impuestos, usuarios (más que para leer permisos), claves…
     assert importa(bandeja) <= {"usuarios", "bd", "claude_entrada", "terceros", "obra", "visitas_movil", "horas",
-                                "notas", "proformas", "expedientes", "agenda", "agenda_anotaciones"}
+                                "notas", "proformas", "expedientes", "agenda", "agenda_anotaciones",
+                                "tareas"}          # P18: la tarea propuesta, con la función de la pantalla de tareas
+
+
+def test_p18_propuesta_de_tarea_y_confirmarla(bandeja, entrar):
+    """P18: Claude propone una tarea (la confirma una persona) y queda como el alta de la pantalla de tareas."""
+    from cerengest import tareas
+
+    app, con = bandeja
+    c = como(app, entrar, "david")
+    persona = us.persona_de(con, "david")["id"]
+    id_p = _proponer(app, "proponer_tarea", {"titulo": "Medir la planta baja", "expediente": "E26_004",
+                                             "dia_previsto": "2026-12-03", "horas_previstas": "2,5",
+                                             "prioridad": "alta", "peticion": "Ponme una tarea para el jueves"})
+    assert not con.execute("SELECT 1 FROM tareas WHERE titulo = 'Medir la planta baja'").fetchone()   # aún nada
+    r = c.post(f"/claude/{id_p}/confirmar", data={"_token": _token(c, f"/claude/{id_p}"), "prioridad": "normal"})
+    assert r.status_code == 302, r.get_data(as_text=True)[:400]
+    p = next(x for x in _propuestas(con) if x["id"] == id_p)
+    assert (p["estado"], p["tabla_creada"]) == ("confirmada", "tareas")
+    t = tareas.obtener(con, p["id_creado"])
+    assert (t["titulo"], t["expediente_id"], t["persona_id"], t["dia_previsto"], t["horas_previstas"], t["prioridad"]) \
+        == ("Medir la planta baja", _id(con, "E26_004"), persona, "2026-12-03", 2.5, "normal")
+    # sin expediente también, y lo que no es de su lista no entra
+    assert _llamar(app, "proponer_tarea", {"titulo": "Renovar el certificado"}).status_code == 200
+    r = _llamar(app, "proponer_tarea", {"titulo": "x", "estado": "hecha"})
+    assert r.status_code != 200 or "error" in r.get_data(as_text=True).lower()

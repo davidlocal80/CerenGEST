@@ -42,6 +42,8 @@ def _titulo(accion: Accion, d: dict) -> str:
         return f"{d['horas']} h" + (f" · {corto(d['nota'])}" if d.get("nota") else "")
     if accion.codigo == "proforma_hito":
         return f"{d['base']} € + IVA · {corto(d['concepto'])}"
+    if accion.codigo == "tarea":           # P18
+        return "Tarea: " + corto(d["titulo"]) + (f" · para el {d['dia_previsto']}" if d.get("dia_previsto") else "")
     return f"{etiquetas['clase'].get(d['clase'], d['clase'])}: {corto(d['titulo'])}"
 
 
@@ -241,8 +243,20 @@ def _apuntar_agenda(con, usuario, d, id_expediente, entorno):
     return "agenda_eventos", id_evento, agenda_anotaciones.avisos_al_guardar(con, id_evento)
 
 
+def _apuntar_tarea(con, usuario, d, id_expediente, entorno):
+    """P18: como el alta de la pantalla de tareas."""
+    from . import tareas
+
+    if not id_expediente and us.expedientes_visibles(con, usuario) is not None:
+        raise DatoInvalido("Elige uno de tus expedientes.", campo="destino")
+    return "tareas", tareas.crear(con, d["titulo"], detalle=d["detalle"] or None, expediente_id=id_expediente,
+                                  persona_id=d.get("persona_id") or None, vence=d["vence"] or None,
+                                  dia_previsto=d["dia_previsto"] or None, horas_previstas=d["horas_previstas"] or None,
+                                  prioridad=d["prioridad"]), []
+
+
 _APUNTAR = {"diario_obra": _apuntar_diario, "parte_horas": _apuntar_horas, "nota_expediente": _apuntar_nota,
-            "proforma_hito": _apuntar_proforma, "anotacion_agenda": _apuntar_agenda}
+            "proforma_hito": _apuntar_proforma, "anotacion_agenda": _apuntar_agenda, "tarea": _apuntar_tarea}
 
 
 def confirmar(con, id_propuesta: str, usuario: str | None, cambios: dict | None = None, **entorno) -> dict:

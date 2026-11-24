@@ -452,6 +452,19 @@ def _preparar_agenda(con, usuario: str, a: dict):
         (_expediente(con, usuario, codigo)["id"] if codigo else None)
 
 
+def _preparar_tarea(con, usuario: str, a: dict):
+    """P18: una tarea del tablero para quien encendió la entrada (su persona del estudio, si la tiene)."""
+    _sin_sobras(a, "titulo", "detalle", "expediente", "dia_previsto", "vence", "horas_previstas", "prioridad")
+    codigo = _texto(a, "expediente", maximo=40)
+    horas_p = a.get("horas_previstas")
+    persona = us.persona_de(con, usuario)
+    return {"titulo": _texto(a, "titulo", obligatorio=True, maximo=200), "detalle": _texto(a, "detalle"),
+            "dia_previsto": _fecha(a, "dia_previsto"), "vence": _fecha(a, "vence"),
+            "horas_previstas": _horas(horas_p) if horas_p not in (None, "") else "",
+            "prioridad": _opcion(a, "prioridad", ("alta", "normal", "baja"), "normal"),
+            "persona_id": persona["id"] if persona else ""},         (_expediente(con, usuario, codigo)["id"] if codigo else None)
+
+
 def _acciones() -> dict:
     from . import agenda_anotaciones, horas, notas, obra
 
@@ -481,6 +494,12 @@ def _acciones() -> dict:
             Campo("aviso_dias", "Avisar antes (días)", "numero"),
             Campo("visibilidad", "Quién la ve", "opcion", tuple(agenda_anotaciones.VISIBILIDADES.items()),
                   obligatorio=True)), _preparar_agenda),
+        Accion("tarea", "Tarea del tablero", "obra", "proponer_tarea", "opcional", (
+            Campo("titulo", "Qué hay que hacer", obligatorio=True), Campo("detalle", "Detalle", "area"),
+            Campo("dia_previsto", "Día previsto", "fecha"), Campo("vence", "Vence", "fecha"),
+            Campo("horas_previstas", "Horas previstas", "numero"),
+            Campo("prioridad", "Prioridad", "opcion", (("alta", "Alta"), ("normal", "Normal"), ("baja", "Baja")),
+                  obligatorio=True)), _preparar_tarea),
     )}
 
 

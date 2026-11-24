@@ -92,6 +92,16 @@ def datos(con, usuario: str, *, con_cifras: bool = False, hoy: date | None = Non
             "SELECT e.codigo, e.titulo, e.fecha_entrega, p.nombre AS responsable FROM expedientes e"
             " LEFT JOIN personas_equipo p ON p.id = e.responsable_id WHERE e.estado = 'encargo'" + sql
             + " ORDER BY e.fecha_entrega IS NULL, e.fecha_entrega, e.codigo", params).fetchall()
+    mis_tareas = []
+    if ctx.puede("obra") and ctx.persona:
+        # P18: las tareas abiertas del tablero que tiene asignadas, también las que no tienen día
+        from . import tareas as tar
+
+        sql_t, params_t = us.filtro_expedientes(con, usuario, "t.expediente_id")
+        mis_tareas = [{"titulo": t["titulo"], "codigo": t["codigo"] or "", "estado": tar.ESTADOS[t["estado"]],
+                       "dia": _fecha(t["dia_previsto"]) if t["dia_previsto"] else "",
+                       "vence": _fecha(t["vence"]) if t["vence"] else "", "vencida": tar.vencida(t, hoy)}
+                      for t in tar.lista(con, sql_t, params_t, persona=ctx.persona, estados=tar.ABIERTAS)]
     cifras = None
     if con_cifras:
         from . import cobros
@@ -107,7 +117,7 @@ def datos(con, usuario: str, *, con_cifras: bool = False, hoy: date | None = Non
                                                key=lambda p: p["vencimiento"])]}
     return {"entidad": entidad.info(con).nombre, "usuario": fila["nombre"], "hoy": _dia_largo(hoy),
             "de_hoy": de_hoy, "semana": semana, "atrasado": atrasado, "tareas": tareas, "plazos": plazos,
-            "encargos": encargos, "cifras": cifras, "ve_agenda": ctx.puede("agenda")}
+            "encargos": encargos, "cifras": cifras, "ve_agenda": ctx.puede("agenda"), "mis_tareas": mis_tareas}
 
 
 _PLANTILLA = """<!doctype html>
@@ -162,6 +172,8 @@ footer { margin-top: 26px; color: var(--suave); font-size: 12px; }
 
 <h2>Tareas</h2>
 {% if d.tareas %}<ul>{% for ev in d.tareas %}{{ linea(ev, true) }}{% endfor %}</ul>{% else %}<p class="vacio">Sin tareas pendientes en la agenda.</p>{% endif %}
+{% if d.mis_tareas %}<h3>Mis tareas del tablero</h3>
+<ul>{% for t in d.mis_tareas %}<li{% if t.vencida %} class="rojo"{% endif %}>{% if t.codigo %}<strong>{{ t.codigo }}</strong> {% endif %}{{ t.titulo }} · {{ t.estado | lower }}{% if t.dia %} · para el {{ t.dia }}{% endif %}{% if t.vence %} · vence el {{ t.vence }}{% endif %}</li>{% endfor %}</ul>{% endif %}
 
 <h2>Plazos y trámites (más adelante)</h2>
 {% if d.plazos %}<ul>{% for ev in d.plazos %}{{ linea(ev, true) }}{% endfor %}</ul>{% else %}<p class="vacio">Ninguno en los próximos dos meses.</p>{% endif %}

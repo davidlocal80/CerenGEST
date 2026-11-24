@@ -2424,6 +2424,46 @@ CREATE TABLE subcontrato_gastos (
 """
 
 
+# P18: Claude puede proponer una tarea (decisión de David, 24/11/2026). La lista cerrada de acciones va en un CHECK, así
+# que se rehace `claude_propuestas` con sus disparadores (los mismos de M66) y la acción nueva «tarea». DROP TABLE no
+# dispara los disparadores de borrado.
+_M72 = """
+CREATE TABLE claude_propuestas_nueva (
+    id             TEXT PRIMARY KEY,
+    accion         TEXT NOT NULL CHECK (accion IN ('diario_obra', 'parte_horas', 'nota_expediente', 'proforma_hito',
+                                                   'anotacion_agenda', 'tarea')),
+    modulo         TEXT NOT NULL,
+    expediente_id  TEXT REFERENCES expedientes(id),
+    datos          TEXT NOT NULL,
+    peticion       TEXT,
+    de_documento   INTEGER NOT NULL DEFAULT 0,
+    estado         TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'confirmada', 'descartada')),
+    pedido_por     TEXT NOT NULL,
+    preparado_por  TEXT NOT NULL DEFAULT 'Claude',
+    equipo         TEXT NOT NULL,
+    creado         TEXT NOT NULL,
+    resuelto_por   TEXT,
+    resuelto       TEXT,
+    apuntado       TEXT,
+    tabla_creada   TEXT,
+    id_creado      TEXT
+);
+INSERT INTO claude_propuestas_nueva SELECT id, accion, modulo, expediente_id, datos, peticion, de_documento, estado,
+    pedido_por, preparado_por, equipo, creado, resuelto_por, resuelto, apuntado, tabla_creada, id_creado
+    FROM claude_propuestas;
+DROP TABLE claude_propuestas;
+ALTER TABLE claude_propuestas_nueva RENAME TO claude_propuestas;
+CREATE INDEX claude_propuestas_estado ON claude_propuestas(estado, creado);
+CREATE TRIGGER claude_propuestas_no_borrar BEFORE DELETE ON claude_propuestas
+BEGIN SELECT RAISE(ABORT, 'Las propuestas de Claude no se borran: se descartan y queda el rastro.'); END;
+CREATE TRIGGER claude_propuestas_lo_propuesto
+BEFORE UPDATE OF accion, datos, peticion, de_documento, pedido_por, preparado_por, equipo, creado ON claude_propuestas
+BEGIN SELECT RAISE(ABORT, 'Lo que propuso Claude no se cambia: se corrige al confirmar.'); END;
+CREATE TRIGGER claude_propuestas_resuelta BEFORE UPDATE ON claude_propuestas WHEN OLD.estado <> 'pendiente'
+BEGIN SELECT RAISE(ABORT, 'Esa propuesta ya está confirmada o descartada.'); END;
+"""
+
+
 def _semillas_m57(con) -> None:
     from .seguimiento import sembrar
 
@@ -2503,6 +2543,7 @@ MIGRACIONES = [
     (_M69, None),
     (_M70, None),
     (_M71, None),
+    (_M72, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
