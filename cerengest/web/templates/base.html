@@ -73,6 +73,9 @@
     </div>
     {% endif %}
     {% if campo_error %}<span hidden data-campo-error="{{ campo_error }}"></span>{% endif %}
+    {% if pestanas %}<nav class="pestanas pestanas-menu" aria-label="{{ opcion_activa }}">
+      {% for etiqueta, endpoint, activa in pestanas %}<a href="{{ url_for(endpoint) }}" class="{{ 'activa' if activa }}" {{ 'aria-current=page' if activa }}>{{ etiqueta }}</a>{% endfor %}
+    </nav>{% endif %}
     {% block contenido %}{% endblock %}
   </main>
 </div>

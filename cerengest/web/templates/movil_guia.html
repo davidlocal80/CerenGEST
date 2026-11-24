@@ -51,7 +51,7 @@
   <ol>
     <li>Haz las fotos y graba las notas de voz con la grabadora del móvil.</li>
     <li>Súbelo todo a la subcarpeta <code>Visitas</code> de la entrada{% if rutas.visitas %} (<code>{{ rutas.visitas }}</code>){% endif %}.</li>
-    <li>En el PC: <a href="{{ url_for('encargos_visitas_movil') }}">Encargos → Visitas desde el móvil</a>: eliges los archivos,
+    <li>En el PC: <a href="{{ url_for('encargos_visitas_movil') }}">Gestión → Desde el móvil → Visitas de obra</a>: eliges los archivos,
       el expediente y el día, escribes lo visto y queda como una visita del diario de obra con sus adjuntos.</li>
   </ol>
   <p class="sub">El audio se guarda tal cual: no se transcribe. Las entradas del diario no se cambian ni se borran.</p>
@@ -62,7 +62,7 @@
 <div class="panel">
   <h2>Partes de horas</h2>
   <ol>
-    <li>En el PC, una vez al mes: <a href="{{ url_for('horas_movil') }}">Gestión → Horas desde el móvil</a> → «Crear el archivo de este mes».
+    <li>En el PC, una vez al mes: <a href="{{ url_for('horas_movil') }}">Gestión → Desde el móvil → Horas</a> → «Crear el archivo de este mes».
       Lleva arriba tus expedientes abiertos.</li>
     <li>En el móvil, abre en Dropbox <code>Horas/{{ archivo_horas }}</code> y pulsa «Editar». Añade una línea por parte:<br>
       <code>fecha; expediente o actividad; horas; nota</code> · por ejemplo <code>3; GESTION; 1,5; Correo y llamadas</code></li>

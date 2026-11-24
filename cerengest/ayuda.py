@@ -96,7 +96,9 @@ PANTALLAS = {
     "oportunidades_pantalla": "Los expedientes en presupuesto como posibles encargos, por etapas (contacto, visita, "
                               "presupuesto enviado, en negociación): importe, probabilidad, importe ponderado y "
                               "próxima acción de la agenda. Avisa de las que no tienen próxima acción o llevan más de "
-                              "30 días sin contacto. Desde aquí, el informe de pérdidas por motivo.",
+                              "30 días sin contacto.",
+    "oportunidades_perdidas": "Los presupuestos que no salieron (expedientes rechazados), por motivo, por procedencia "
+                              "y por tipo de encargo, con su importe. El motivo se anota al rechazar el presupuesto.",
     "curriculum_pantalla": "Los proyectos marcados «para el currículum» en su expediente: se filtran (uso, años, "
                            "superficie, PEM, provincia, tipo de cliente), se ordenan y se eligen, y sale un Word (y "
                            "PDF) con una ficha por proyecto y sus fotos o un listado en tabla. El nombre de un cliente "

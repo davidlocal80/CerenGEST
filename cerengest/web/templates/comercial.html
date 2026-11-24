@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "_graficos.html" import barras, columnas %}
-{% block titulo %}Estadísticas comerciales{% endblock %}
+{% block titulo %}Aceptación de presupuestos{% endblock %}
 {% block cabecera %}<link rel="stylesheet" href="{{ url_for('static', filename='panel.css') }}">{% endblock %}
 {% block contenido %}
-<h1>Estadísticas comerciales</h1>
+<h1>Aceptación de presupuestos</h1>
 <p class="sub">Cuenta el último presupuesto aceptado o rechazado de cada expediente, en el año de su fecha. Los que siguen
   esperando respuesta están en <a href="{{ url_for('presupuestos', estado='enviado') }}">Presupuestos</a>. Solo informa.</p>
 

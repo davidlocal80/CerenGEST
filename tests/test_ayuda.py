@@ -4,13 +4,16 @@ import pytest
 
 from cerengest import ayuda
 from cerengest import usuarios as us
-from cerengest.web import AREAS, crear_app, menu_para
+from cerengest.web import AREAS, PESTANAS, crear_app, menu_para, opciones_para_ayuda
 from test_permisos import como
 
 
 def test_cada_opcion_del_menu_tiene_su_ayuda():
-    """Quien añada una pantalla al menú tiene que decir en `ayuda.PANTALLAS` para qué sirve."""
-    del_menu = {o[1] for _, opciones in AREAS for o in opciones if o[1] and not o[1].startswith("ayuda_")}
+    """Quien añada una pantalla al menú (o una pestaña de una entrada del menú) tiene que decir en `ayuda.PANTALLAS`
+    para qué sirve."""
+    del_menu = {o[1] for _, opciones in opciones_para_ayuda() for o in opciones
+                if o[1] and not o[1].startswith("ayuda_")}
+    assert {ep for pestanas in PESTANAS.values() for _, ep, _ in pestanas} <= del_menu
     assert del_menu - set(ayuda.PANTALLAS) == set()
     assert set(ayuda.PANTALLAS) - del_menu == set()                # y no queda ayuda de pantallas que ya no están
     assert [a for a, _ in AREAS] == list(ayuda.AREAS)              # una página por área, en su orden

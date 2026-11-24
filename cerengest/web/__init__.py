@@ -94,40 +94,74 @@ def opcion(texto) -> str:
 
 # --- Aplicación -------------------------------------------------------------------
 
+# Pantallas que van juntas, como pestañas de una sola entrada del menú (repaso de noviembre, decidido por David el
+# 24/11/2026). Cada pestaña conserva su dirección, su módulo, sus permisos y su ayuda: solo cambia cómo se llega a ella.
+# grupo → [(etiqueta de la pestaña, endpoint, prefijos que la marcan)]. La entrada del menú lleva a la primera
+# pestaña que puede ver quien mira y la barra de pestañas solo enseña las que puede abrir.
+PESTANAS = {
+    "agenda": [("Calendario", "agenda_pantalla", ("agenda_pantalla", "agenda_anotacion", "agenda_dia")),
+               ("Hoja del día", "agenda_hoja", ("agenda_hoja",))],
+    "comercial": [("Oportunidades", "oportunidades_pantalla", ("oportunidades_pantalla", "oportunidad_")),
+                  ("Aceptación de presupuestos", "panel_comercial", ("panel_comercial",)),
+                  ("Pérdidas", "oportunidades_perdidas", ("oportunidades_perdidas",))],
+    "movil": [("Cómo se hace", "movil_guia", ("movil_guia",)),
+              ("Horas", "horas_movil", ("horas_movil",)),
+              ("Visitas de obra", "encargos_visitas_movil", ("encargos_visitas_movil",))],
+    "control": [("Encargos en curso", "encargos_pantalla", ("encargos_pantalla",)),
+                ("Plazos y trámites", "encargos_plazos", ("encargos_plazos",))],
+    "tareas": [("Tablero", "encargos_tareas_tablero", ("encargos_tarea",)),
+               ("Plan de la semana", "encargos_semana", ("encargos_semana",))],
+    "tesoreria": [("Cobros pendientes", "contabilidad_cobros", ("contabilidad_cobros",)),
+                  ("Remesas de cobro", "contabilidad_remesas", ("contabilidad_remesas",)),
+                  ("Pagos pendientes", "contabilidad_pagos", ("contabilidad_pagos",)),
+                  ("Previsión de tesorería", "contabilidad_prevision", ("contabilidad_prevision",))],
+    "asesor": [("Libro diario", "contabilidad_diario", ("contabilidad_diario", "asiento")),
+               ("Mayor, sumas y saldos", "contabilidad_libros", ("contabilidad_libros",))],
+    "equipo": [("Este equipo", "este_equipo", ("este_equipo",)),
+               ("Copias y claves", "copias_pantalla", ("copia", "exportar", "clave_de")),
+               ("Sincronización", "sincronizacion_pantalla", ("sincronizacion",))],
+    "usuarios": [("Usuarios y permisos", "usuarios_pantalla", ("usuario",)),
+                 ("Actividad (historial)", "actividad", ("actividad",))],
+    "personal": [("Personal", "personal_pantalla", ("personal_pantalla", "personal_ficha", "personal_nomina")),
+                 ("Tablas de nóminas", "personal_tablas", ("personal_tablas",))],
+}
+
+
+def _prefijos(grupo: str) -> tuple:
+    return tuple(p for _, _, prefijos in PESTANAS[grupo] for p in prefijos)
+
+
 # Menú lateral por áreas: (área, [(etiqueta, endpoint o None si aún no existe, prefijos que la marcan, nota)]).
-# El área activa se deduce de la pantalla en la que se está; solo se ven sus opciones.
+# El área activa se deduce de la pantalla en la que se está; solo se ven sus opciones. Una opción con pestañas
+# (`PESTANAS`) lleva como endpoint el de su primera pestaña y como prefijos los de todas.
 AREAS = [
     ("Gestión", [
         ("Inicio", "inicio", ("inicio",), ""),
-        ("Agenda", "agenda_pantalla", ("agenda",), ""),
-        ("Hoja del día", "agenda_hoja", ("agenda_hoja",), ""),
+        ("Agenda", "agenda_pantalla", ("agenda",) + _prefijos("agenda"), ""),
         ("Ausencias y vacaciones", "agenda_ausencias", ("agenda_ausencia",), ""),
         ("Expedientes", "expedientes", ("expediente", "pem_", "proforma", "documento", "entregas"), ""),
         ("Correos", "correos_pantalla", ("correo",), ""),
         ("Chats de WhatsApp", "whatsapp_pantalla", ("whatsapp",), ""),
         ("Presupuestos", "presupuestos", ("presupuesto",), ""),
-        ("Oportunidades", "oportunidades_pantalla", ("oportunidad",), ""),
+        ("Comercial", "oportunidades_pantalla", ("oportunidad",) + _prefijos("comercial"), ""),
         ("Currículum de proyectos", "curriculum_pantalla", ("curriculum",), ""),
         ("Clientes y proveedores", "terceros", ("tercero",), ""),
         ("Horas", "horas_pantalla", ("horas",), ""),
         ("Registro de jornada", "horas_jornada", ("horas_jornada", "horas_fichar"), ""),
-        ("Horas desde el móvil", "horas_movil", ("horas_movil",), ""),
         ("Calibración", "calibracion_pantalla", ("calibracion",), ""),
-        ("Planificación", "planificacion_pantalla", ("planificacion",), ""),
-        ("Desde el móvil", "movil_guia", ("movil_guia",), ""),
+        ("Desde el móvil", "movil_guia", _prefijos("movil"), ""),
         ("Propuestas de Claude", "claude_propuestas", ("claude_propuesta",), ""),
         ("Ayuda", "ayuda_gestion", ("ayuda_gestion",), ""),
     ]),
     # P9 (David): el seguimiento es de todos los encargos, no solo de las obras: bloque propio.
     ("Encargos", [
-        ("Control de encargos", "encargos_pantalla", ("encargos",), ""),
-        ("Tareas", "encargos_tareas_tablero", ("encargos_tarea",), ""),
-        ("Plan de la semana", "encargos_semana", ("encargos_semana",), ""),
-        ("Plazos y trámites", "encargos_plazos", ("encargos_plazos",), ""),
+        ("Control de encargos", "encargos_pantalla", ("encargos",) + _prefijos("control"), ""),
+        ("Tareas", "encargos_tareas_tablero", _prefijos("tareas"), ""),
+        # Repaso de noviembre: junto a las tareas (cuándo acabaría cada encargo con la gente que hay)
+        ("Planificación", "planificacion_pantalla", ("planificacion",), ""),
         ("Diario de obra", "encargos_obras", ("encargos_obras", "encargos_diario", "encargos_libro"), ""),
         ("Obras para el seguro de RC", "encargos_rc", ("encargos_rc",), ""),
         ("Fotos de obra", "fotos_pantalla", ("fotos",), ""),
-        ("Visitas desde el móvil", "encargos_visitas_movil", ("encargos_visitas_movil",), ""),
         ("Ayuda", "ayuda_encargos", ("ayuda_encargos",), ""),
     ]),
     ("Contabilidad", [
@@ -136,16 +170,12 @@ AREAS = [
         ("IVA por tipos y libros", "contabilidad_iva", ("contabilidad_iva",), ""),
         ("Bienes y amortizaciones", "contabilidad_bienes", ("contabilidad_bienes",), ""),
         ("Cierre del ejercicio", "contabilidad_cierre", ("contabilidad_cierre",), ""),
-        ("Libro diario (asesor)", "contabilidad_diario", ("contabilidad_diario", "asiento"), ""),
-        ("Mayor, sumas y saldos (asesor)", "contabilidad_libros", ("contabilidad_libros",), ""),
+        ("Libros para el asesor", "contabilidad_diario", _prefijos("asesor"), ""),
         ("Facturas emitidas", "contabilidad_facturas", ("contabilidad_facturas",), ""),
-        ("Cobros pendientes", "contabilidad_cobros", ("contabilidad_cobros",), ""),
+        ("Cobros, pagos y tesorería", "contabilidad_cobros", _prefijos("tesoreria"), ""),
         ("Facturas y tickets recibidos", "recibidos", ("recibido",), ""),
         ("Operaciones internacionales", "internacional", ("internacional",), ""),
         ("Bancos: importar y apuntar", "bancos_pantalla", ("bancos",), ""),
-        ("Remesas de cobro", "contabilidad_remesas", ("contabilidad_remesas",), ""),
-        ("Pagos pendientes", "contabilidad_pagos", ("contabilidad_pagos",), ""),
-        ("Previsión de tesorería", "contabilidad_prevision", ("contabilidad_prevision",), ""),
         ("Presupuesto anual", "contabilidad_presupuesto", ("contabilidad_presupuesto",), ""),
         # P18: información de gestión (módulo honorarios); no genera asientos
         ("Producción del mes", "contabilidad_produccion", ("contabilidad_produccion",), ""),
@@ -158,7 +188,6 @@ AREAS = [
     ("Paneles", [
         ("Panel del estudio", "panel_estudio", ("panel_estudio",), ""),
         ("Rentabilidad", "panel_rentabilidad", ("panel_rentabilidad",), ""),
-        ("Estadísticas comerciales", "panel_comercial", ("panel_comercial",), ""),
         ("Preguntar a los datos", "panel_preguntar", ("panel_preguntar",), ""),
         ("Informes en archivo", "panel_informes", ("panel_informes",), ""),
         ("Ayuda", "ayuda_paneles", ("ayuda_paneles",), ""),
@@ -180,18 +209,54 @@ AREAS = [
         ("Opciones de la persona", "titular_opciones", ("titular",), ""),
         ("Personas del estudio", "personas_estudio", ("personas", "tecnico", "equipo"), ""),
         ("Costes de obras", "costes_obras", ("costes_obras",), ""),
-        ("Este equipo (carpetas)", "este_equipo", ("este_equipo",), ""),
-        ("Copias y claves", "copias_pantalla", ("copia", "exportar", "clave_de"), ""),
-        ("Sincronización", "sincronizacion_pantalla", ("sincronizacion",), ""),
+        ("Este equipo, copias y sincronización", "este_equipo", _prefijos("equipo"), ""),
         ("Tareas del año", "tareas_anio_pantalla", ("tareas_anio",), ""),
-        ("Usuarios y permisos", "usuarios_pantalla", ("usuario",), ""),
-        ("Actividad (historial)", "actividad", ("actividad",), ""),
-        ("Personal", "personal_pantalla", ("personal",), ""),
-        ("Tablas de nóminas", "personal_tablas", ("personal_tablas",), ""),
+        ("Usuarios y permisos", "usuarios_pantalla", _prefijos("usuarios"), ""),
+        ("Personal y nóminas", "personal_pantalla", ("personal",) + _prefijos("personal"), ""),
         ("Protección de datos", "proteccion_datos", ("proteccion_datos",), ""),
         ("Ayuda", "ayuda_configuracion", ("ayuda_configuracion",), ""),
     ]),
 ]
+
+# endpoint de la primera pestaña de un grupo → grupo (para el menú)
+_GRUPO_DE_ENTRADA = {pestanas[0][1]: grupo for grupo, pestanas in PESTANAS.items()}
+
+
+def grupo_de(endpoint: str | None) -> str | None:
+    """El grupo de pestañas de la pantalla en la que se está (por el prefijo más largo), o None."""
+    endpoint = endpoint or ""
+    mejor, largo = None, 0
+    for grupo, pestanas in PESTANAS.items():
+        for _, _, prefijos in pestanas:
+            for p in prefijos:
+                if endpoint.startswith(p) and len(p) > largo:
+                    mejor, largo = grupo, len(p)
+    return mejor
+
+
+def pestana_activa(grupo: str, endpoint: str | None) -> str | None:
+    endpoint = endpoint or ""
+    activa, largo = None, 0
+    for _, ep, prefijos in PESTANAS[grupo]:
+        for p in prefijos:
+            if endpoint.startswith(p) and len(p) > largo:
+                activa, largo = ep, len(p)
+    return activa
+
+
+def opciones_para_ayuda() -> list:
+    """AREAS con cada grupo de pestañas abierto: una línea de ayuda por pestaña («Comercial › Pérdidas»)."""
+    salida = []
+    for area, opciones in AREAS:
+        lista = []
+        for etiqueta, ep, prefijos, nota in opciones:
+            grupo = _GRUPO_DE_ENTRADA.get(ep)
+            if grupo:
+                lista += [(f"{etiqueta} › {e}", ep_p, pre, nota) for e, ep_p, pre in PESTANAS[grupo]]
+            else:
+                lista.append((etiqueta, ep, prefijos, nota))
+        salida.append((area, lista))
+    return salida
 
 
 def area_de(endpoint: str | None) -> str:
@@ -222,11 +287,21 @@ def menu_para(niveles: dict[str, int], con=None) -> list:
     from .. import persona
     from .permisos import libre, modulo_de
 
+    def puede_ver(ep):
+        return (ep is None or libre(ep) or niveles.get(modulo_de(ep) or "", 0) >= 1) and (
+            con is None or persona.endpoint_permitido(con, ep))
+
     menu = []
     for area, opciones in AREAS:
-        visibles = [o for o in opciones
-                    if (o[1] is None or libre(o[1]) or niveles.get(modulo_de(o[1]) or "", 0) >= 1)
-                    and (con is None or persona.endpoint_permitido(con, o[1]))]
+        visibles = []
+        for o in opciones:
+            grupo = _GRUPO_DE_ENTRADA.get(o[1])
+            if grupo:                       # con pestañas: lleva a la primera que puede ver; sin ninguna, no sale
+                primera = next((x[1] for x in PESTANAS[grupo] if puede_ver(x[1])), None)
+                if primera:
+                    visibles.append((o[0], primera, o[2], o[3]))
+            elif puede_ver(o[1]):
+                visibles.append(o)
         # La ayuda de un área (P16) no cuenta: sin ninguna otra pantalla suya, el área no sale.
         if any(o[1] and not o[1].startswith("ayuda_") for o in visibles):
             menu.append((area, visibles))
@@ -339,7 +414,18 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                 # Lo escrito en un formulario que ha fallado (para no perderlo) y la casilla que hay que corregir
                 "previo": g.get("previo") or {}, "campo_error": g.get("campo_error"),
                 # Punto de la cabecera (P6): cómo va la sincronización de este equipo (None: sin vincular)
-                "sync_estado": sync.estado(con) if usuario else None}
+                "sync_estado": sync.estado(con) if usuario else None,
+                # Repaso de noviembre: las pestañas de la entrada del menú en la que se está (si tiene más de una)
+                "pestanas": pestanas_actuales(usuario)}
+
+    def pestanas_actuales(usuario) -> list:
+        grupo = grupo_de(request.endpoint)
+        if not grupo or not usuario:
+            return []
+        activa = pestana_activa(grupo, request.endpoint)
+        lista = [(etiqueta, ep, ep == activa) for etiqueta, ep, _ in PESTANAS[grupo]
+                 if permisos.permitido(con, usuario, ep, "GET") and persona.endpoint_permitido(con, ep)]
+        return lista if len(lista) > 1 else []
 
     @app.after_request
     def formularios_solo_consulta(respuesta):
@@ -1269,7 +1355,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     tareas_web.registrar(app, con, ejecutar, volver)
     from . import ayuda_web
 
-    ayuda_web.registrar(app, AREAS, lambda ruta: persona.endpoint_permitido(con, ruta))
+    ayuda_web.registrar(app, opciones_para_ayuda(), lambda ruta: persona.endpoint_permitido(con, ruta))
     from . import recibidos_web
 
     recibidos_web.registrar(app, con, ejecutar, volver, carpeta_recibidos)
