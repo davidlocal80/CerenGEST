@@ -87,6 +87,7 @@ def crear_demo(carpeta: Path | str, carpeta_expedientes: Path | str | None = Non
     op.apuntar(con, "cobro", {"fecha": "2026-02-20", "factura": id_f, "banco": "banco"})
     op.apuntar(con, "gasto_factura", {"fecha": "2026-03-01", "concepto": "Papelería", "total": "48,40",
                                       "iva_pct": "21", "tipo_gasto": "600", "grupo": "comunes", "banco": "banco"})
+    completar_demo_p18(con)                     # P18: tareas, ausencias, producción y un subcontrato
     return con, recuperacion
 
 
@@ -393,3 +394,72 @@ def completar_demo_seguimiento(con, carpeta_expedientes: Path | str | None = Non
     if hito and pendiente:
         seg.ligar_hito(con, hito[0], pendiente["id"])
     seg.guardar_rc(con, e, seg.propuesta_rc(con, e, hoy.year))
+
+
+def completar_demo_p18(con) -> None:
+    """P18: tareas en varios estados (una sale de un paso), un plan de la semana, una ausencia solicitada y un día de
+    teletrabajo, el avance de dos meses de E26_004 y un subcontrato con una factura del colaborador.
+
+    Producción de E26_004 calculada a mano: hace dos meses, firma 100 % (5.186,00) y básico 40 % (2.593,00) = 7.779,00 €;
+    el mes pasado, básico hasta el 100 % (3.889,50) y ejecución 20 % (1.555,80) = 5.445,30 €."""
+    from datetime import date, timedelta
+
+    from . import personas, produccion, seguimiento, subcontratos, tareas
+    from . import operaciones as op
+
+    hoy = date.today()
+    lunes = hoy - timedelta(days=hoy.weekday())
+    dia = lambda n: (lunes + timedelta(days=n)).isoformat()      # noqa: E731
+
+    def uno(sql, *args):
+        fila = con.execute(sql, args).fetchone()
+        return fila[0] if fila else None
+
+    yo = uno("SELECT id FROM personas_equipo WHERE nombre = 'Arquitecto del estudio'")
+    delineante = uno("SELECT id FROM personas_equipo WHERE nombre LIKE 'Delineante%'")
+    e1, e4 = uno("SELECT id FROM expedientes WHERE codigo = 'E26_001'"), uno("SELECT id FROM expedientes WHERE codigo = 'E26_004'")
+    if not (yo and delineante and e1 and e4):
+        return
+    # Tareas
+    paso = seguimiento.proximo_paso(con, e1)
+    if paso:
+        t = tareas.desde_paso(con, paso["id"], yo)
+        tareas.guardar(con, t, {"dia_previsto": dia(2), "horas_previstas": "2"})
+    memoria = tareas.crear(con, "Redactar la memoria de calidades", expediente_id=e4, persona_id=delineante,
+                           dia_previsto=dia(1), vence=dia(4), horas_previstas="6", prioridad="alta")
+    tareas.mover(con, memoria, "en_curso")
+    tareas.comentar(con, memoria, "Usar la del último proyecto de vivienda como base.")
+    calculo = tareas.crear(con, "Pedir presupuesto al calculista", expediente_id=e4, persona_id=yo,
+                           detalle="Esperando a que conteste.")
+    tareas.mover(con, calculo, "en_espera")
+    tareas.crear(con, "Renovar el certificado digital del estudio", persona_id=yo,
+                 vence=(hoy - timedelta(days=3)).isoformat())
+    tareas.crear(con, "Revisar las mediciones del básico", expediente_id=e4, persona_id=delineante,
+                 dia_previsto=dia(3), horas_previstas="4")
+    hecha = tareas.crear(con, "Preparar la documentación para el Ayuntamiento", expediente_id=e4, persona_id=yo)
+    tareas.mover(con, hecha, "hecha")
+    # Ausencias: la delineante pide vacaciones (pendientes del visto bueno) y teletrabaja el viernes
+    personas.anadir_ausencia(con, delineante, dia(21), dia(25), "vacaciones", "Puente", estado="solicitada")
+    personas.anadir_ausencia(con, delineante, dia(4), dia(4), "teletrabajo")
+    # Producción de dos meses en E26_004
+    hitos = {h["nombre"]: h["id"] for h in produccion.hitos(con, expediente=e4)}
+    este = f"{hoy.year:04d}-{hoy.month:02d}"
+    anterior = produccion.mes_anterior(este)
+    hace_dos = produccion.mes_anterior(anterior)
+    if {"Firma del encargo", "Proyecto básico", "Proyecto de ejecución"} <= set(hitos):
+        produccion.anotar(con, hitos["Firma del encargo"], hace_dos, "100")
+        produccion.anotar(con, hitos["Proyecto básico"], hace_dos, "40")
+        produccion.anotar(con, hitos["Proyecto básico"], anterior, "100")
+        produccion.anotar(con, hitos["Proyecto de ejecución"], anterior, "20", "Plantas generales dibujadas")
+    # Subcontrato con una factura del colaborador (pagada, para no dejar nada pendiente de pago en la demo)
+    from . import terceros as ter
+
+    calculista = ter.crear_tercero(con, nombre="Estudio de cálculo (ejemplo)", es_proveedor=1)
+    id_s = subcontratos.crear(con, e4, calculista, "Cálculo de la estructura y planos de estructura", "1.800",
+                              fecha=f"{anterior}-05", estado="contratado", forma_pago="50 % al encargo y 50 % a la entrega",
+                              nota="Incluye una visita a obra para resolver dudas.")
+    id_f = op.apuntar(con, "gasto_factura", {"fecha": f"{anterior}-20", "tercero": calculista, "numero": "EC-2026-14",
+                                             "total": "1089", "iva_pct": "21", "tipo_gasto": "623",
+                                             "banco": "banco", "concepto": "50 % del cálculo de estructura",
+                                             "expediente": e4})
+    subcontratos.ligar(con, id_s, id_f)

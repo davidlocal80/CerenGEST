@@ -147,3 +147,22 @@ def test_dato_para_la_asesoria_en_el_cierre(web):
     produccion.anotar(con, h["id"], "2026-06", "100")
     html = c.get("/contabilidad/cierre?anio=2026").get_data(as_text=True)
     assert "Obra en curso al 31/12/2026" in html
+
+
+def test_produccion_de_un_trimestre_de_la_demo_a_mano(web):
+    """Criterio de aceptación, con la demo (E26_004): hace dos meses, firma 100 % (5.186,00) y básico 40 % (40 % de
+    6.482,50 = 2.593,00) = 7.779,00 €; el mes pasado, básico del 40 al 100 % (60 % = 3.889,50) y ejecución 20 % (20 % de
+    7.779,00 = 1.555,80) = 5.445,30 €; este mes, nada. Trimestre: 13.224,30 €. Sin nada facturado en E26_004, toda es
+    obra en curso: producido − facturado."""
+    app, con, c = web
+    hoy = date.today()
+    este = f"{hoy:%Y-%m}"
+    anterior = produccion.mes_anterior(este)
+    hace_dos = produccion.mes_anterior(anterior)
+    d = produccion.informe(con, hace_dos, este)
+    assert [(m["mes"], m["producido"]) for m in d["por_mes"]] == [(hace_dos, 777900), (anterior, 544530), (este, 0)]
+    f = next(x for x in d["filas"] if x["codigo"] == "E26_004")
+    assert (f["producido"], f["facturado"]) == (1322430, 0)
+    assert f["obra_en_curso"] == f["producido_acumulado"] - f["facturado_acumulado"] == 1322430
+    html = c.get(f"/contabilidad/produccion/informe?desde={hace_dos}&hasta={este}").get_data(as_text=True)
+    assert "13.224,30 €" in html

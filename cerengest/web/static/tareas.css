@@ -1,5 +1,5 @@
 /* P18: tablero de tareas y plan de la semana. Usa las variables de color de estilo.css. */
-.tablero { display: grid; grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: 12px; align-items: start; }
+.tablero { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: start; }
 .columna-tareas { background: var(--lateral); border: 1px solid var(--borde); border-radius: var(--radio); padding: 8px;
   min-height: 120px; }
 .columna-tareas h2 { font-size: 15px; margin: 2px 4px 8px; display: flex; justify-content: space-between; }
@@ -22,7 +22,6 @@
 .semana-tareas .sobrecargado .carga { color: var(--error); font-weight: 600; }
 .semana-tareas .libre-dia { background: var(--lateral); }
 .semana-tareas .tarjeta { cursor: default; }
-@media (max-width: 900px) { .tablero { grid-template-columns: 1fr 1fr; } }
 @media print {
   .tablero { display: block; }
   .tarjeta form { display: none; }

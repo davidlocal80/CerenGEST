@@ -330,7 +330,8 @@ def test_tablero_columnas_filtros_y_vencidas(web):
     r = c.post(f"/encargos/tarea/{a}", data={"_token": t, "accion": "mover", "estado": "en_curso", "antes_de": b},
                headers={"Referer": "http://127.0.0.1/encargos/tareas"})
     assert r.status_code == 302 and r.headers["Location"].endswith("/encargos/tareas")
-    assert [x["id"] for x in tareas.lista(con, estados=("en_curso",))][:2] == [a, b]
+    en_curso = [x["id"] for x in tareas.lista(con, estados=("en_curso",))]
+    assert en_curso.index(a) + 1 == en_curso.index(b)            # justo delante de la b
 
 
 def test_las_hechas_antiguas_no_llenan_la_columna(web):
@@ -474,3 +475,21 @@ def test_migracion_m72_conserva_las_propuestas_de_claude(tmp_path, monkeypatch):
     assert con.execute("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'sync_claude_propuestas_alta'"
                        ).fetchone()
     con.close()
+
+
+def test_la_demo_trae_tareas_ausencias_y_subcontrato(web):
+    from cerengest import ausencias, subcontratos
+
+    app, con, c = web
+    estados = {t["estado"] for t in tareas.lista(con, estados=tareas.COLUMNAS)}
+    assert estados == set(tareas.COLUMNAS)
+    assert any(t["origen"] == "paso" for t in tareas.lista(con))
+    assert [a["motivo"] for a in ausencias.pendientes(con)] == ["vacaciones"]
+    e4 = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_004'").fetchone()[0]
+    sc = subcontratos.de_expediente(con, e4)
+    assert (sc["contratado"], sc["filas"][0]["facturado"], sc["filas"][0]["queda"]) == (180000, 90000, 90000)
+    # la ficha de cada tarea de la demo se abre (pantalla nueva)
+    for t in tareas.lista(con, estados=tareas.COLUMNAS):
+        assert c.get(f"/encargos/tarea/{t['id']}").status_code == 200
+    html = c.get("/encargos/semana").get_data(as_text=True)
+    assert "Redactar la memoria de calidades" in html and "Teletrabajo" not in html.split("<table")[0]
