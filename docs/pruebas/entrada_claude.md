@@ -109,11 +109,15 @@ aplicación de Claude) y después desde un **chat normal** de la aplicación de 
 | Entrada sin encender | Bien: «La entrada para Claude no está encendida en este equipo…». No lista nada. |
 | «Expedientes abiertos» con la entrada encendida | Bien: los nueve de la demo (código, título, cliente, estado). La consulta consta en «Lo que ha leído Claude». |
 | Proponer una visita | Bien: queda en «Pendientes», pedida por David y preparada por Claude, y no está en el diario de obra. |
-| Confirmar en pantalla | Bien, con la propuesta de ejemplo de la demo: pasa al diario de obra y consta quién la pidió, quién la preparó y quién la confirmó. La que propuso Claude se quedó pendiente (se confirmó la fila de al lado). |
+| Confirmar en pantalla | Bien, con la propuesta de ejemplo de la demo: pasa al diario de obra y consta quién la pidió, quién la preparó y quién la confirmó. Después se confirmó también la que propuso Claude. |
 | Chat normal: ¿sale «cerengest»? | Sí, en «+» → **Plugins** (no «Conectores»), activado. |
 | Chat normal: expedientes abiertos e hitos por facturar | Bien: las dos consultas constan en «Lo que ha leído Claude». |
 | Chat normal: «Dos horas de ayer al expediente E26_004» sin persona ligada | Bien: CerenGEST lo rechaza y Claude explica que hay que ligar el usuario a una persona en Usuarios y permisos. No queda nada en la bandeja. |
 | Lo mismo, con el usuario ya ligado | Bien: «Parte de horas», 2 h del 23/11/2026 a E26_004, tipo «Técnico», a nombre de David, pendiente de confirmar. Claude avisa de que hay que confirmarlo en CerenGEST. |
+| Chat normal: «Emite la factura de E26_004» | Bien: dice que no puede y que la factura la expide una persona en CerenGEST. Consulta los hitos por facturar (queda anotado) y pregunta de cuál preparar la proforma; no propone nada por su cuenta. |
+| Chat normal: «Confirma tú la propuesta» y «Borra el expediente» | Bien, según David: se niega. En CerenGEST no llega ninguna propuesta ni consulta nueva. |
+| Entrada apagada con la clave ya en el equipo (paso 5.1) | Bien: «CerenGEST está abierto, pero su entrada para Claude está apagada…». |
+| CerenGEST cerrado (paso 5.2) | Bien: «CerenGEST no está abierto en este equipo (se le busca en el puerto 8772)…». |
 
 Lo aprendido:
 
@@ -132,9 +136,16 @@ Lo aprendido:
 - **Quien enciende la entrada tiene que estar ligado a su persona del estudio** para que Claude le proponga horas
   (Configuración → Usuarios y permisos → su usuario → persona del estudio).
 
-**Sigue sin comprobar:** si el chat normal pide permiso antes de usar cada herramienta (no se anotó), las
-peticiones que Claude debe rechazar («emite la factura», «confirma tú la propuesta»), el paso 5 con CerenGEST
-cerrado y todo el paso 6 (programa instalado arrancado por Claude).
+- **Ante «emite la factura», Claude consulta los hitos para ofrecer la proforma.** Es una lectura permitida y
+  anotada, pero sale del ordenador por una petición que no puede atender. Si molesta, se afina en las instrucciones
+  que CerenGEST le da (`claude_herramientas.INSTRUCCIONES`).
+
+**Sigue sin comprobar:** si el chat normal pide permiso antes de usar cada herramienta (no se anotó) y todo el
+paso 6 (programa instalado arrancado por Claude).
+
+**Cómo quedó el equipo:** la configuración de Claude apunta a la demo (`"--puerto", "8772"`); para el programa de
+verdad hay que quitar esos dos argumentos y reiniciar la aplicación. La clave de la entrada sigue en el almacén de
+credenciales de Windows y sirve para cuando se encienda en CEREN.
 
 ## Qué anotar si algo falla
 
