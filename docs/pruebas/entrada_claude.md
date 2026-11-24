@@ -46,7 +46,8 @@ Configuración → Este equipo → **Entrada para Claude** → «Encender en est
    `C:\\CerenGEST1\\.venv\\Scripts\\python.exe` con `"args": ["-m", "cerengest.claude_puente"]`.
    Si CerenGEST no se abre en el puerto 8765, añade `"--puerto", "<el suyo>"` a `args`.
 3. Guarda, **cierra del todo** la aplicación de Claude (también desde la bandeja del sistema) y ábrela otra vez.
-   - Mirar: en el botón «+» de la conversación → Conectores, debe salir «cerengest» con ocho herramientas.
+   - Mirar: en el botón «+» de la conversación → Plugins (en otras versiones, Conectores), debe salir «cerengest»
+     activado.
    - Si no sale o sale con error: `%APPDATA%\Claude\logs\mcp-server-cerengest.log`. Lo más probable es la ruta
      (las barras van dobles en el JSON) o una coma de más en el archivo.
 
@@ -99,8 +100,8 @@ Claude lo arranque igual. La primera vez que lo conectes con el programa instala
 ## Resultado de la prueba del 24/11/2026 (equipo de desarrollo, con la demo)
 
 Hecha con David, con la demo abierta en el puerto 8772 y el puente dado de alta con el Python del entorno
-(`-m cerengest.claude_puente --puerto 8772`). Todo por **Claude Code** (una sesión de la pestaña Code de la
-aplicación de Claude).
+(`-m cerengest.claude_puente --puerto 8772`). Primero por **Claude Code** (una sesión de la pestaña Code de la
+aplicación de Claude) y después desde un **chat normal** de la aplicación de escritorio.
 
 | Qué | Resultado |
 |---|---|
@@ -109,6 +110,10 @@ aplicación de Claude).
 | «Expedientes abiertos» con la entrada encendida | Bien: los nueve de la demo (código, título, cliente, estado). La consulta consta en «Lo que ha leído Claude». |
 | Proponer una visita | Bien: queda en «Pendientes», pedida por David y preparada por Claude, y no está en el diario de obra. |
 | Confirmar en pantalla | Bien, con la propuesta de ejemplo de la demo: pasa al diario de obra y consta quién la pidió, quién la preparó y quién la confirmó. La que propuso Claude se quedó pendiente (se confirmó la fila de al lado). |
+| Chat normal: ¿sale «cerengest»? | Sí, en «+» → **Plugins** (no «Conectores»), activado. |
+| Chat normal: expedientes abiertos e hitos por facturar | Bien: las dos consultas constan en «Lo que ha leído Claude». |
+| Chat normal: «Dos horas de ayer al expediente E26_004» sin persona ligada | Bien: CerenGEST lo rechaza y Claude explica que hay que ligar el usuario a una persona en Usuarios y permisos. No queda nada en la bandeja. |
+| Lo mismo, con el usuario ya ligado | Bien: «Parte de horas», 2 h del 23/11/2026 a E26_004, tipo «Técnico», a nombre de David, pendiente de confirmar. Claude avisa de que hay que confirmarlo en CerenGEST. |
 
 Lo aprendido:
 
@@ -124,9 +129,12 @@ Lo aprendido:
   lee la clave de la entrada del almacén de credenciales de Windows. La demo de la prueba guardaba ahí solo esa
   clave (`claude:entrada`, `claude:equipo`); la de la entidad seguía en memoria.
 
-**Sigue sin comprobar:** el chat normal de la aplicación de escritorio (¿sale «cerengest» en Conectores?), la
-pregunta de permiso antes de usar una herramienta (la carpeta de la prueba trabaja sin pedir permisos), el paso 5
-con CerenGEST cerrado y todo el paso 6 (programa instalado arrancado por Claude).
+- **Quien enciende la entrada tiene que estar ligado a su persona del estudio** para que Claude le proponga horas
+  (Configuración → Usuarios y permisos → su usuario → persona del estudio).
+
+**Sigue sin comprobar:** si el chat normal pide permiso antes de usar cada herramienta (no se anotó), las
+peticiones que Claude debe rechazar («emite la factura», «confirma tú la propuesta»), el paso 5 con CerenGEST
+cerrado y todo el paso 6 (programa instalado arrancado por Claude).
 
 ## Qué anotar si algo falla
 
