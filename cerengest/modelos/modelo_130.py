@@ -27,7 +27,7 @@ from __future__ import annotations
 import json
 import re
 
-from .. import limites
+from .. import fechas, limites
 from .. import operaciones as op
 from ..bd import ahora, id_fijo, transaccion
 from ..terceros import DatoInvalido
@@ -119,7 +119,7 @@ def actividad(con, ejercicio: int, hasta: str, periodo: str | None = None,
 
 
 def _periodo_de(hasta: str) -> str:
-    return {"03": "1T", "06": "2T", "09": "3T", "12": "4T"}[hasta[5:7]]
+    return fechas.trimestre_de(hasta)[1]
 
 
 def _minoracion(lim, rendimiento_anterior: int | None) -> int:

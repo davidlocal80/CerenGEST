@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import archivo, rutas
 from . import formato
+from . import fechas
 from .bd import ahora, nuevo_id, transaccion, usuario_actual
 from .terceros import DatoInvalido
 
@@ -30,15 +31,7 @@ MAX_BYTES = 40 * 1024 * 1024
 
 
 def _fecha(texto: str | None, campo: str, obligatoria: bool = False) -> str | None:
-    texto = (texto or "").strip()
-    if not texto:
-        if obligatoria:
-            raise DatoInvalido("Falta la fecha.", campo=campo)
-        return None
-    try:
-        return date.fromisoformat(texto).isoformat()
-    except ValueError as ex:
-        raise DatoInvalido("Fecha no válida.", campo=campo) from ex
+    return fechas.leer(texto, campo, obligatoria=obligatoria)
 
 
 def carpeta_obra(con, id_expediente: str) -> str:

@@ -23,3 +23,24 @@ def test_porcentajes():
     for malo in ("mucho", "", "NaN"):
         with pytest.raises(DatoInvalido, match="de 0 a 100"):
             numeros.leer_pct(malo)
+
+
+def test_fechas_meses_y_trimestres():
+    """Repaso de noviembre (F3): fechas, meses y trimestres en un solo sitio."""
+    from datetime import date
+
+    from cerengest import fechas
+
+    assert fechas.leer(" 2026-02-28 ") == "2026-02-28" and fechas.leer("") is None
+    assert fechas.leer("", hoy_si_falta=True) == date.today().isoformat()
+    with pytest.raises(DatoInvalido, match="Falta la fecha") as ex:
+        fechas.leer("", "vence", obligatoria=True)
+    assert ex.value.campo == "vence"
+    with pytest.raises(DatoInvalido, match="Fecha no válida"):
+        fechas.leer("2026-02-30")
+    assert fechas.leer_mes("2026-3") == "2026-03" and fechas.fin_de_mes("2028-02") == "2028-02-29"
+    assert fechas.mes_anterior("2026-01") == "2025-12" and fechas.meses("2025-11", "2026-02") == [
+        "2025-11", "2025-12", "2026-01", "2026-02"]
+    assert fechas.trimestre_fechas("2026-1T") == ("2026-01-01", "2026-03-31")
+    assert fechas.trimestre_fechas("2026-4T") == ("2026-10-01", "2026-12-31")
+    assert fechas.trimestre_de("2026-08-15") == (2026, "3T")

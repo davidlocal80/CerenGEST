@@ -20,6 +20,7 @@ from decimal import Decimal
 
 from .bd import ahora, nuevo_id, transaccion, usuario_actual
 from .terceros import DatoInvalido
+from . import fechas
 
 ESTADOS = {"pendiente": "Pendiente", "en_curso": "En curso", "en_espera": "En espera", "hecha": "Hecha",
            "anulada": "Anulada"}
@@ -40,13 +41,7 @@ def _texto(valor) -> str | None:
 
 
 def _fecha(valor, campo: str) -> str | None:
-    valor = _texto(valor)
-    if not valor:
-        return None
-    try:
-        return date.fromisoformat(valor).isoformat()
-    except ValueError as ex:
-        raise DatoInvalido("Fecha no válida (AAAA-MM-DD).", campo=campo) from ex
+    return fechas.leer(valor, campo)
 
 
 def _horas(valor) -> float | None:

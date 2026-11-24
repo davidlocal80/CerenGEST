@@ -13,6 +13,7 @@ from datetime import date, timedelta
 from . import agenda
 from .bd import ahora, nuevo_id, transaccion
 from .terceros import DatoInvalido
+from . import fechas
 
 VISIBILIDADES = {"estudio": "Todo el estudio", "participantes": "Quien la crea y los participantes",
                  "privado": "Solo yo"}
@@ -24,15 +25,7 @@ _CLASE_NOTA = {"reunion": "reunion", "llamada": "llamada", "visita": "visita"}
 
 
 def _fecha(valor, campo: str, obligatoria: bool = True) -> str | None:
-    valor = (valor or "").strip()
-    if not valor:
-        if obligatoria:
-            raise DatoInvalido("Escribe la fecha.", campo=campo)
-        return None
-    try:
-        return date.fromisoformat(valor).isoformat()
-    except ValueError as exc:
-        raise DatoInvalido("Escribe una fecha válida.", campo=campo) from exc
+    return fechas.leer(valor, campo, obligatoria=obligatoria)
 
 
 def _hora(valor, campo: str) -> str | None:

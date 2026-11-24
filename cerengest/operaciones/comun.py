@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass, field
 from datetime import date
 from ..contabilidad import Linea
@@ -46,14 +45,7 @@ def _dia_antes(fecha: str) -> str:
     return (date.fromisoformat(fecha) - timedelta(days=1)).isoformat()
 
 
-def trimestre_fechas(trimestre: str) -> tuple[str, str]:
-    """«2026-3T» → ('2026-07-01', '2026-09-30')."""
-    m = re.fullmatch(r"(\d{4})-([1-4])T", (trimestre or "").strip())
-    if not m:
-        raise DatoInvalido("El trimestre debe ser AAAA-nT (p. ej. 2026-3T).")
-    anio, t = int(m.group(1)), int(m.group(2))
-    fin = {1: "03-31", 2: "06-30", 3: "09-30", 4: "12-31"}[t]
-    return f"{anio}-{3 * t - 2:02d}-01", f"{anio}-{fin}"
+from ..fechas import trimestre_fechas  # noqa: E402 (se usa desde aquí en todo el programa)
 
 
 def trimestres_recientes(hoy: date | None = None, n: int = 6) -> list[str]:

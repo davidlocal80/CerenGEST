@@ -33,6 +33,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from . import irpf_retencion as irpf
 from . import formato
+from . import fechas
 from . import nominas_tablas as nt
 from .personal import obtener
 from .terceros import DatoInvalido
@@ -67,8 +68,7 @@ def _r(x: Decimal) -> Decimal:
 def _mes(mes: str) -> tuple[date, date]:
     if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", mes or ""):
         raise DatoInvalido("Mes no válido (AAAA-MM).", campo="mes")
-    a, m = int(mes[:4]), int(mes[5:])
-    return date(a, m, 1), date(a, m, calendar.monthrange(a, m)[1])
+    return fechas.dias_del_mes(mes)
 
 
 def _solape(a: date, b: date, desde: date, hasta: date | None) -> int:

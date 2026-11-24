@@ -18,6 +18,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from .bd import ahora, id_fijo, nuevo_id, transaccion, usuario_actual
 from . import numeros
+from . import fechas
 from .terceros import DatoInvalido
 
 ESTADOS = {"propuesto": "Propuesto", "contratado": "Contratado", "terminado": "Terminado", "anulado": "Anulado"}
@@ -47,11 +48,7 @@ def _importe(texto) -> int:
 
 
 def _fecha(texto) -> str:
-    texto = str(texto or "").strip() or date.today().isoformat()
-    try:
-        return date.fromisoformat(texto).isoformat()
-    except ValueError as ex:
-        raise DatoInvalido("Fecha no válida (AAAA-MM-DD).", campo="fecha") from ex
+    return fechas.leer(texto, "fecha", hoy_si_falta=True)
 
 
 def obtener(con, id_sub: str):

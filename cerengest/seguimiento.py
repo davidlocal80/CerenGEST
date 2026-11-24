@@ -16,6 +16,7 @@ from datetime import date, timedelta
 
 from .bd import ahora, id_fijo, nuevo_id, transaccion, usuario_actual
 from .terceros import DatoInvalido
+from . import fechas
 
 # Listas de partida (propuesta aprobada por David el 19/11/2026; se cambian en Datos del estudio).
 PASOS_INICIALES = {
@@ -172,15 +173,7 @@ ESTADOS_PLAZO = {"pendiente": "Pendiente", "cumplido": "Cumplido", "anulado": "A
 
 
 def _fecha(texto: str | None, campo: str, obligatoria: bool = True) -> str | None:
-    texto = (texto or "").strip()
-    if not texto:
-        if obligatoria:
-            raise DatoInvalido("Falta la fecha.", campo=campo)
-        return None
-    try:
-        return date.fromisoformat(texto).isoformat()
-    except ValueError as ex:
-        raise DatoInvalido("Fecha no válida.", campo=campo) from ex
+    return fechas.leer(texto, campo, obligatoria=obligatoria)
 
 
 def _expediente(con, id_expediente: str) -> None:

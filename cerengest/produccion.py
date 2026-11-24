@@ -16,12 +16,12 @@ cierre del ejercicio se enseña como dato para la asesoría. Importes en céntim
 
 from __future__ import annotations
 
-import calendar
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from .bd import ahora, id_fijo, transaccion, usuario_actual
 from . import numeros
+from . import fechas
 from .terceros import DatoInvalido
 
 CERO = Decimal(0)
@@ -39,33 +39,16 @@ def _limpio(x: Decimal) -> Decimal:
 _cent = numeros.centimos
 
 
-def _mes(texto: str) -> str:
-    try:
-        anio, mes = (int(x) for x in (texto or "").split("-"))
-        date(anio, mes, 1)
-    except ValueError as ex:
-        raise DatoInvalido("Mes no válido (AAAA-MM).", campo="mes") from ex
-    return f"{anio:04d}-{mes:02d}"
+_mes = fechas.leer_mes
 
 
-def fin_de_mes(mes: str) -> str:
-    anio, m = (int(x) for x in mes.split("-"))
-    return date(anio, m, calendar.monthrange(anio, m)[1]).isoformat()
+fin_de_mes = fechas.fin_de_mes
 
 
-def mes_anterior(mes: str) -> str:
-    anio, m = (int(x) for x in mes.split("-"))
-    return f"{anio - 1:04d}-12" if m == 1 else f"{anio:04d}-{m - 1:02d}"
+mes_anterior = fechas.mes_anterior
 
 
-def meses(desde: str, hasta: str) -> list[str]:
-    lista, m = [], _mes(desde)
-    hasta = _mes(hasta)
-    while m <= hasta:
-        lista.append(m)
-        anio, n = (int(x) for x in m.split("-"))
-        m = f"{anio + 1:04d}-01" if n == 12 else f"{anio:04d}-{n + 1:02d}"
-    return lista
+meses = fechas.meses
 
 
 def leer_pct(texto) -> Decimal:

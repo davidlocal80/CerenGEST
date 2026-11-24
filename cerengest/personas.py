@@ -20,6 +20,7 @@ from . import planificacion
 from .bd import ahora, nuevo_id, transaccion
 from .expedientes import leer_numero
 from .terceros import DatoInvalido
+from . import fechas
 
 MOTIVOS_AUSENCIA = {"vacaciones": "Vacaciones", "baja": "Baja", "formacion": "Formación", "teletrabajo": "Teletrabajo",
                     "otro": "Otro"}
@@ -35,10 +36,7 @@ def normalizar_nombre(nombre: str | None) -> str:
 
 
 def _fecha(texto: str | None, campo: str) -> str:
-    try:
-        return date.fromisoformat((texto or "").strip()).isoformat()
-    except ValueError as exc:
-        raise DatoInvalido("Escribe una fecha válida.", campo=campo) from exc
+    return fechas.leer(texto, campo, obligatoria=True)
 
 
 def _decimal(texto, campo: str, nombre: str) -> Decimal:

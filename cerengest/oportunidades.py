@@ -23,6 +23,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from .bd import ahora, id_fijo, transaccion
 from . import numeros
+from . import fechas
 from .terceros import DatoInvalido
 
 ETAPAS = {"contacto": "Contacto", "visita": "Visita", "enviado": "Presupuesto enviado",
@@ -109,13 +110,7 @@ def leer_pct(texto) -> Decimal | None:
 
 
 def _fecha(texto, campo: str) -> str | None:
-    texto = (texto or "").strip()
-    if not texto:
-        return None
-    try:
-        return date.fromisoformat(texto).isoformat()
-    except ValueError as exc:
-        raise DatoInvalido("Escribe la fecha como día/mes/año.", campo=campo) from exc
+    return fechas.leer(texto, campo)
 
 
 def de_expediente(con, id_expediente: str):

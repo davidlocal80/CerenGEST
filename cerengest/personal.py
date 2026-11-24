@@ -16,6 +16,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from .bd import ahora, nuevo_id, transaccion
+from . import fechas
 from .terceros import DatoInvalido
 
 D = Decimal
@@ -31,15 +32,7 @@ FACTURABLE_PARTIDA = "85"          # % facturable de partida si la persona aún 
 # --- Fichas -----------------------------------------------------------------------------------------------------------
 
 def _fecha(texto, campo: str, obligatoria: bool = True) -> str | None:
-    t = (texto or "").strip()
-    if not t:
-        if obligatoria:
-            raise DatoInvalido("Escribe la fecha.", campo=campo)
-        return None
-    try:
-        return date.fromisoformat(t).isoformat()
-    except ValueError as exc:
-        raise DatoInvalido("Fecha no válida.", campo=campo) from exc
+    return fechas.leer(texto, campo, obligatoria=obligatoria)
 
 
 def empleados(con, *, todos: bool = True) -> list:

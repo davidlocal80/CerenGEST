@@ -16,6 +16,7 @@ from pathlib import Path
 from . import rutas
 from .bd import ahora, nuevo_id, transaccion, usuario_actual
 from .terceros import DatoInvalido
+from . import fechas
 
 CLASES = {"reunion": "Reunión", "llamada": "Llamada", "visita": "Visita", "correo": "Correo", "nota": "Nota"}
 EXTENSIONES = {".jpg": "imagen", ".jpeg": "imagen", ".png": "imagen", ".webp": "imagen", ".heic": "imagen",
@@ -27,10 +28,7 @@ SE_VEN_EN_LINEA = {".jpg", ".jpeg", ".png", ".webp", ".pdf", ".mp3", ".m4a", ".w
 
 
 def _fecha(texto: str | None) -> str:
-    try:
-        return date.fromisoformat((texto or "").strip() or date.today().isoformat()).isoformat()
-    except ValueError as exc:
-        raise DatoInvalido("Escribe una fecha válida.", campo="fecha") from exc
+    return fechas.leer(texto, "fecha", hoy_si_falta=True)
 
 
 def lista(con, id_expediente: str, con_anuladas: bool = True):

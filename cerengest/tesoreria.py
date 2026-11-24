@@ -12,7 +12,6 @@ La provisión del 20 % de cada socio (acuerdo entre socios) es solo información
 
 from __future__ import annotations
 
-import calendar
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -20,6 +19,7 @@ from . import operaciones as op
 from .bd import ahora, transaccion
 from .contabilidad import a_centimos
 from .terceros import DatoInvalido
+from . import fechas
 
 D = Decimal
 COLCHON_CENT = 300000            # 3.000 € (a confirmar con David)
@@ -78,14 +78,12 @@ def _sumar_meses(d: date, n: int) -> date:
     return date(d.year + m // 12, m % 12 + 1, 1)
 
 
-def _fin_de_mes(d: date) -> date:
-    return date(d.year, d.month, calendar.monthrange(d.year, d.month)[1])
+_fin_de_mes = fechas.ultimo_dia
 
 
 # --- Impuestos --------------------------------------------------------------------------------------------------------
 
-def _trimestre(d: date) -> tuple[int, str]:
-    return d.year, f"{(d.month - 1) // 3 + 1}T"
+_trimestre = fechas.trimestre_de
 
 
 def _anterior(anio: int, per: str) -> tuple[int, str]:
