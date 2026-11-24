@@ -165,6 +165,13 @@ def test_desde_correo_y_nota(con):
     t = tareas.obtener(con, tareas.desde_nota(con, id_n))
     assert (t["titulo"], t["detalle"], t["origen"]) == ("Llamar al aparejador",
                                                         "Llamar al aparejador\nPor la grieta", "nota")
+    # pulsar dos veces no hace dos tareas (repaso de noviembre, m2); terminada la primera, sí se puede otra
+    with pytest.raises(DatoInvalido, match="ya tiene una tarea abierta"):
+        tareas.desde_correo(con, id_c)
+    with pytest.raises(DatoInvalido, match="ya tiene una tarea abierta"):
+        tareas.desde_nota(con, id_n)
+    tareas.mover(con, t["id"], "hecha")
+    assert tareas.desde_nota(con, id_n)
 
 
 def test_pasar_a_tarea_una_anotacion_de_la_agenda(con):
@@ -304,6 +311,14 @@ def test_un_colaborador_solo_llega_a_las_tareas_de_su_expediente(web, entrar):
     assert r.status_code == 302 and not con.execute("SELECT 1 FROM tareas WHERE titulo = 'Sin expediente'").fetchone()
     r = c.post("/encargos/tareas", data={"_token": t, "titulo": "En otro", "expediente_id": e2})
     assert r.status_code == 404
+    # del correo de su expediente a una tarea: hace falta ver los correos (repaso de noviembre, m3)
+    id_c = nuevo_id()
+    with transaccion(con):
+        con.execute("INSERT INTO correos (id, expediente_id, fecha, de, asunto, carpeta, id_outlook, creado)"
+                    " VALUES (?, ?, '2026-11-20T10:00:00', 'x@ejemplo.es', 'Asunto privado', 'x', 'y', ?)",
+                    (id_c, e1, ahora()))
+    assert c.post(f"/encargos/correo/{id_c}/tarea", data={"_token": t}).status_code == 403
+    assert not con.execute("SELECT 1 FROM tareas WHERE origen = 'correo'").fetchone()
 
 
 # --- Tarea 2: tablero -----------------------------------------------------------------------------------------------

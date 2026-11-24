@@ -139,6 +139,9 @@ def registrar(app, con, ejecutar, volver):
 
     @app.post("/encargos/correo/<id_correo>/tarea")
     def encargos_correo_tarea(id_correo):
+        # La tarea copia el asunto y el remitente: hace falta también poder ver los correos (módulo documentos).
+        if us.permiso(con, usuario(), "documentos") < 1:
+            abort(403)
         ejecutar(tareas.desde_correo, con, id_correo, persona_propia(), ok="Tarea creada desde el correo.")
         return volver()
 

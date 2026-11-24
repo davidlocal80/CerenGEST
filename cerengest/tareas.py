@@ -238,6 +238,8 @@ def desde_correo(con, id_correo: str, persona_id: str | None = None) -> str:
     c = con.execute("SELECT * FROM correos WHERE id = ?", (id_correo or "",)).fetchone()
     if c is None:
         raise DatoInvalido("Ese correo no existe.")
+    if _abierta_de(con, "correo", id_correo):
+        raise DatoInvalido("Ese correo ya tiene una tarea abierta.")
     asunto = (c["asunto"] or "(sin asunto)").strip()
     quien = c["de"] if c["sentido"] == "recibido" else f"para {c['para'] or ''}"
     return crear(con, f"Correo: {asunto}"[:LARGO_TITULO], expediente_id=c["expediente_id"], persona_id=persona_id,
@@ -248,6 +250,8 @@ def desde_nota(con, id_nota: str, persona_id: str | None = None) -> str:
     n = con.execute("SELECT * FROM notas_expediente WHERE id = ?", (id_nota or "",)).fetchone()
     if n is None or n["anulada"]:
         raise DatoInvalido("Esa nota no existe.")
+    if _abierta_de(con, "nota", id_nota):
+        raise DatoInvalido("Esa nota ya tiene una tarea abierta.")
     texto = (n["texto"] or n["resumen"] or "").strip()
     primera = texto.splitlines()[0] if texto else f"Nota del {n['fecha']}"
     return crear(con, primera[:LARGO_TITULO], expediente_id=n["expediente_id"], persona_id=persona_id,
