@@ -108,7 +108,7 @@ def test_confirmar_horas_nota_proforma_y_agenda(bandeja, entrar):
     p = confirmar(_proponer(app, "proponer_parte_horas", {"horas": 1, "actividad": "GESTION", "fecha": "2026-11-19"}))
     assert _fila(con, "partes_horas", p["id_creado"]) == {
         "fecha": "2026-11-19", "persona_id": arquitecto, "expediente_id": None, "actividad": "GESTION",
-        "tipo": "GESTION", "horas": 1.0, "nota": None}
+        "tipo": "GESTION", "horas": 1.0, "nota": None, "tarea_id": None}
 
     # Nota del bloc.
     p = confirmar(_proponer(app, "proponer_nota_expediente", {"expediente": "E26_010", "clase": "llamada",

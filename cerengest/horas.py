@@ -81,7 +81,8 @@ def equipo(con, solo_activos: bool = True):
 # --- Partes ---------------------------------------------------------------------------
 
 def registrar(con, fecha: str, persona_id: str, horas, *, expediente_id: str | None = None,
-              actividad: str | None = None, tipo: str = "TECNICO", nota: str | None = None) -> str:
+              actividad: str | None = None, tipo: str = "TECNICO", nota: str | None = None,
+              tarea_id: str | None = None) -> str:
     try:
         dia = date.fromisoformat(fecha)
     except (TypeError, ValueError) as exc:
@@ -104,16 +105,24 @@ def registrar(con, fecha: str, persona_id: str, horas, *, expediente_id: str | N
             raise DatoInvalido("Actividad desconocida.")
     if not con.execute("SELECT 1 FROM personas_equipo WHERE id = ?", (persona_id,)).fetchone():
         raise DatoInvalido("Persona desconocida.")
-    ya = con.execute("SELECT COALESCE(SUM(horas), 0) FROM partes_horas WHERE persona_id = ? AND fecha = ?",
+    if tarea_id:        # P18: la tarea a la que fueron estas horas, del mismo expediente
+        t = con.execute("SELECT expediente_id, estado FROM tareas WHERE id = ?", (tarea_id,)).fetchone()
+        if t is None or t["estado"] == "anulada":
+            raise DatoInvalido("Esa tarea no existe.", campo="tarea_id")
+        if not expediente_id or t["expediente_id"] != expediente_id:
+            raise DatoInvalido("La tarea elegida es de otro expediente.", campo="tarea_id")
+    ya =con.execute("SELECT COALESCE(SUM(horas), 0) FROM partes_horas WHERE persona_id = ? AND fecha = ?",
                      (persona_id, fecha)).fetchone()[0]
     if ya + h > 24:
         raise DatoInvalido(f"Ese día ya tiene {ya:g} h apuntadas: no puede pasar de 24.")
     id_parte = nuevo_id()
+    fila = {"id": id_parte, "fecha": fecha, "persona_id": persona_id, "expediente_id": expediente_id or None,
+            "actividad": actividad or None, "tipo": tipo, "horas": h, "nota": nota or None, "creado": ahora()}
+    if tarea_id:        # (la columna es de M68: sin tarea no se nombra, como en una base anterior)
+        fila["tarea_id"] = tarea_id
     with transaccion(con):
-        con.execute(
-            "INSERT INTO partes_horas (id, fecha, persona_id, expediente_id, actividad, tipo, horas, nota, creado)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (id_parte, fecha, persona_id, expediente_id or None, actividad or None, tipo, h, nota or None, ahora()))
+        con.execute(f"INSERT INTO partes_horas ({', '.join(fila)}) VALUES ({', '.join('?' for _ in fila)})",
+                    list(fila.values()))
     return id_parte
 
 

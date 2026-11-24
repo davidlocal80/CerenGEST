@@ -1,5 +1,32 @@
 {# P9: pestaña «Seguimiento» del expediente: pasos, plazos, trámites y obra. #}
 {% set editar = puede('obra') %}
+{% set lista_tareas = TAREAS_EXPEDIENTE(e.id) %}
+{% set tareas_de_pasos = TAREAS_DE_PASOS(e.id) %}
+<details class="panel" open>
+<summary>Tareas ({{ lista_tareas | length }} abiertas)</summary>
+{% if lista_tareas %}
+<div class="tabla"><table>
+  <tr><th>Tarea</th><th>Persona</th><th>Estado</th><th>Día previsto</th><th>Vence</th><th class="num">Horas</th></tr>
+  {% for t in lista_tareas %}
+  <tr><td><a href="{{ url_for('encargos_tarea', id_tarea=t.id) }}">{{ t.titulo }}</a>{% if t.prioridad == 'alta' %} <strong>· alta</strong>{% endif %}</td>
+    <td>{{ t.persona or '—' }}</td><td>{{ ESTADOS_TAREA[t.estado] }}</td><td>{{ t.dia_previsto | fecha if t.dia_previsto }}</td>
+    <td>{{ t.vence | fecha if t.vence }}{% if tarea_vencida(t) %} <strong class="error">vencida</strong>{% endif %}</td>
+    <td class="num">{{ t.horas_apuntadas | horas }}{% if t.horas_previstas %} / {{ t.horas_previstas | horas }}{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}<p class="sub">Sin tareas abiertas.</p>{% endif %}
+{% if editar %}
+<form method="post" action="{{ url_for('encargos_tareas_nueva') }}" class="fila" style="margin-top:8px">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="expediente_id" value="{{ e.id }}">
+  <label>Tarea nueva<input name="titulo" size="40" maxlength="200" placeholder="Medir la planta baja…"></label>
+  <label>Persona<select name="persona_id"><option value="">— sin asignar —</option>
+    {% for g in GENTE_TAREAS() %}<option value="{{ g.id }}" {{ 'selected' if g.id == e.responsable_id }}>{{ g.nombre }}</option>{% endfor %}</select></label>
+  <label>Vence<input type="date" name="vence"></label>
+  <button>Añadir</button>
+</form>
+{% endif %}
+</details>
+
 <details class="panel" open>
 {% set lista_pasos = PASOS_EXPEDIENTE(e.id) %}
 <summary>Pasos ({{ lista_pasos | selectattr('hecho') | list | length }} de {{ lista_pasos | length }} hechos)</summary>
@@ -17,7 +44,11 @@
           <input name="nota" placeholder="Nota (opcional)" aria-label="Nota del paso">
           <button name="accion" value="hecho" class="primario">Hecho</button>
           <button name="accion" value="quitar" data-confirmar="¿Quitar este paso de este encargo?">No aplica</button>{% endif %}
-      </form>{% endif %}</td></tr>
+      </form>
+      {% if not p.hecho %}{% if p.id in tareas_de_pasos %}<a href="{{ url_for('encargos_tarea', id_tarea=tareas_de_pasos[p.id]) }}" class="sub">Ver su tarea</a>
+      {% else %}<form method="post" action="{{ url_for('encargos_paso_tarea', id_paso=p.id) }}" style="margin:2px 0">
+        <input type="hidden" name="_token" value="{{ token }}"><button class="enlace" title="Al terminar la tarea, el paso queda hecho">Convertir en tarea</button></form>{% endif %}{% endif %}
+      {% endif %}</td></tr>
   {% endfor %}
 </table></div>
 {% else %}

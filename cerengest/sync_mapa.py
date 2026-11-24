@@ -121,6 +121,10 @@ MAPA: dict[str, Sitio] = {
     "vinculos_entidad": Sitio("impuestos"), "imputaciones": Sitio("impuestos"), "modelo_datos": Sitio("impuestos"),
     "persona_ajustes": Sitio("configuracion"),
     "categorias_personales": Sitio("economia"), "presupuesto_personal": Sitio("economia"),
+    # P18: tareas, como los partes de horas: con expediente, en el de su expediente; sin él, en el del módulo, que
+    # no llega a los equipos con acceso limitado (`sync_accesos.SOLO_POR_EXPEDIENTE`). Los comentarios, con su tarea.
+    "tareas": Sitio("obra", _EXP, opcional=True),
+    "tarea_comentarios": Sitio("obra", "tarea_id→tareas"),
 }
 
 # Columnas que solo tienen sentido juntas: si cambia una, el evento lleva todas y ganan o pierden a la vez.

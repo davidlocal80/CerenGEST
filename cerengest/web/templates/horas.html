@@ -32,9 +32,13 @@
       {% for t in ('TECNICO', 'IMPREVISTO', 'VIAJE') %}<option value="{{ t }}">{{ ETIQUETAS_TIPO_HORA[t] }}</option>{% endfor %}
     </select></label>
     <label>Horas<input name="horas" placeholder="1,5" required></label>
+    {% if tareas_abiertas %}<label class="ancho">Tarea (opcional)<select name="tarea_id">
+      <option value="">— ninguna —</option>
+      {% for t in tareas_abiertas %}<option value="{{ t.id }}">{{ t.codigo }} · {{ t.titulo }}</option>{% endfor %}
+    </select></label>{% endif %}
     <label class="ancho">Nota<input name="nota" placeholder="qué se ha hecho"></label>
   </div>
-  <p class="sub">En una actividad el tipo es siempre «gestión».</p>
+  <p class="sub">En una actividad el tipo es siempre «gestión».{% if tareas_abiertas %} La tarea tiene que ser del mismo expediente.{% endif %}</p>
   <p><button class="primario">Apuntar</button></p>
 </form>
 {% endif %}

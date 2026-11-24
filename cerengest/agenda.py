@@ -425,6 +425,38 @@ def _tareas_del_anio(con, desde: date, hasta: date, ctx: Contexto) -> list[Event
     return eventos_
 
 
+def _tareas(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    """P18: cada tarea con día previsto (o, si no lo tiene, con vencimiento), el día que toca. Las que no son de ningún
+    expediente no las ve quien solo ve lo asignado."""
+    from .tareas import ABIERTAS, PRIORIDADES
+
+    sql, params = _alcance(ctx, "t.expediente_id")
+    if ctx.visibles is not None:
+        sql += " AND t.expediente_id IS NOT NULL"
+    filas = con.execute(
+        f"""SELECT t.*, e.codigo FROM tareas t LEFT JOIN expedientes e ON e.id = t.expediente_id
+            WHERE t.estado <> 'anulada' AND COALESCE(t.dia_previsto, t.vence) BETWEEN ? AND ?{sql}""",
+        [_iso(desde), _iso(hasta), *params])
+    eventos_ = []
+    for f in filas:
+        detalle = []
+        if f["dia_previsto"] and f["vence"]:
+            detalle.append(f"Vence el {date.fromisoformat(f['vence']).strftime('%d/%m/%Y')}")
+        if f["prioridad"] != "normal":
+            detalle.append(f"Prioridad {PRIORIDADES[f['prioridad']].lower()}")
+        if f["horas_previstas"]:
+            detalle.append(f"{f['horas_previstas']:g} h previstas".replace(".", ","))
+        abierta = f["estado"] in ABIERTAS
+        eventos_.append(Evento(
+            f["dia_previsto"] or f["vence"], (f"{f['codigo']} · " if f["codigo"] else "") + f["titulo"], "tarea",
+            "tarea", f["id"], "obra", expediente_id=f["expediente_id"], codigo=f["codigo"] or "",
+            personas=(f["persona_id"],) if f["persona_id"] else (), editable=ctx.puede("obra", 2),
+            estado="pendiente" if abierta else "hecha", destino=("encargos_tarea", {"id_tarea": f["id"]}),
+            detalle=" · ".join(detalle), creador=f["creada_por"],
+            atrasado=abierta and bool(f["vence"]) and f["vence"] < _iso(ctx.hoy)))
+    return eventos_
+
+
 # (módulo del origen, función). Las fases P8–P16 añaden aquí las suyas (entregas, plazos, trámites, visitas de
 # obra, cobros, pagos, tareas de enero).
 FUENTES = [
@@ -443,6 +475,7 @@ FUENTES = [
     ("contabilidad", _cobros),
     ("contabilidad", _pagos),
     ("configuracion", _tareas_del_anio),
+    ("obra", _tareas),
 ]
 
 
@@ -694,6 +727,19 @@ def dietario(con, fecha: date, usuario: str | None, *, hoy: date | None = None) 
                                  WHERE p.fecha_envio = ?{sql}""", [dia, *params]):
             d.hecho.append(Hecho("", f"{f['codigo']} · presupuesto enviado (versión {f['version']})", "presupuesto",
                                  ("presupuesto", {"id_presupuesto": f["id"]}), f["expediente_id"]))
+    if ctx.puede("obra"):
+        # P18: las tareas terminadas ese día (quien solo ve lo asignado, solo las de sus expedientes)
+        sql_t, params_t = _alcance(ctx, "t.expediente_id")
+        if ctx.visibles is not None:
+            sql_t += " AND t.expediente_id IS NOT NULL"
+        for f in con.execute(f"""SELECT t.*, e.codigo, p.nombre FROM tareas t
+                                 LEFT JOIN expedientes e ON e.id = t.expediente_id
+                                 LEFT JOIN personas_equipo p ON p.id = t.persona_id
+                                 WHERE t.estado = 'hecha' AND substr(t.terminada, 1, 10) = ?{sql_t}
+                                 ORDER BY t.terminada""", [dia, *params_t]):
+            d.hecho.append(Hecho(_hora(f["terminada"]), (f"{f['codigo']} · " if f["codigo"] else "")
+                                 + f"tarea hecha: {f['titulo']}" + (f" ({f['nombre']})" if f["nombre"] else ""),
+                                 "tarea", ("encargos_tarea", {"id_tarea": f["id"]}), f["expediente_id"]))
     d.hecho.sort(key=lambda h: (h.hora == "", h.hora))
     if usuario:
         fila = con.execute("SELECT texto, compartida FROM agenda_notas_dia WHERE usuario_id = ? AND fecha = ?",

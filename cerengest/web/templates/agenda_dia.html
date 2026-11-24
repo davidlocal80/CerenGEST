@@ -17,6 +17,12 @@
         {% if ev.editable and ev.origen in ('entrega', 'visita_encargo', 'hito', 'ausencia') %}
         {% include "_agenda_cambiar_fecha.html" %}
         {% endif %}
+        {% if ev.editable and ev.origen == 'tarea' and ev.estado == 'pendiente' %}
+        <form class="fila" method="post" action="{{ url_for('encargos_tarea_guardar', id_tarea=ev.origen_id) }}">
+          <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="mover">
+          <button name="estado" value="hecha">Marcar hecha</button>
+        </form>
+        {% endif %}
       </li>
       {% endfor %}
     </ul>

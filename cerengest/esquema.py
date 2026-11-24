@@ -2299,6 +2299,49 @@ CREATE TABLE presupuesto_personal (
 """
 
 
+# P18: tareas del estudio, con o sin expediente (módulo «obra»). Las tareas se anulan, no se borran. `orden` es el
+# puesto dentro de su columna del tablero. `origen` dice de dónde salió (un paso del encargo, un correo archivado, una
+# nota del bloc o una anotación de la agenda) y `origen_id` cuál: al terminar una tarea que salió de un paso, el paso
+# se marca hecho. Cada parte de horas de un expediente puede decir a qué tarea fue (`partes_horas.tarea_id`).
+_M68 = """
+CREATE TABLE tareas (
+    id               TEXT PRIMARY KEY,
+    titulo           TEXT NOT NULL,
+    detalle          TEXT,
+    expediente_id    TEXT REFERENCES expedientes(id),
+    persona_id       TEXT REFERENCES personas_equipo(id),
+    creada_por       TEXT,
+    vence            TEXT,
+    dia_previsto     TEXT,
+    horas_previstas  REAL CHECK (horas_previstas IS NULL OR horas_previstas > 0),
+    prioridad        TEXT NOT NULL DEFAULT 'normal' CHECK (prioridad IN ('alta', 'normal', 'baja')),
+    estado           TEXT NOT NULL DEFAULT 'pendiente'
+                     CHECK (estado IN ('pendiente', 'en_curso', 'en_espera', 'hecha', 'anulada')),
+    orden            INTEGER NOT NULL DEFAULT 0,
+    origen           TEXT CHECK (origen IS NULL OR origen IN ('paso', 'correo', 'nota', 'agenda')),
+    origen_id        TEXT,
+    creada           TEXT NOT NULL,
+    modificada       TEXT NOT NULL,
+    terminada        TEXT
+);
+CREATE INDEX tareas_estado ON tareas(estado, orden);
+CREATE INDEX tareas_expediente ON tareas(expediente_id);
+CREATE INDEX tareas_persona_dia ON tareas(persona_id, dia_previsto);
+CREATE TRIGGER tareas_no_borrar BEFORE DELETE ON tareas
+BEGIN SELECT RAISE(ABORT, 'Las tareas no se borran: se anulan.'); END;
+CREATE TABLE tarea_comentarios (
+    id          TEXT PRIMARY KEY,
+    tarea_id    TEXT NOT NULL REFERENCES tareas(id),
+    texto       TEXT NOT NULL,
+    usuario_id  TEXT,
+    creado      TEXT NOT NULL
+);
+CREATE INDEX tarea_comentarios_tarea ON tarea_comentarios(tarea_id, creado);
+ALTER TABLE partes_horas ADD COLUMN tarea_id TEXT REFERENCES tareas(id);
+CREATE INDEX partes_tarea ON partes_horas(tarea_id);
+"""
+
+
 def _semillas_m57(con) -> None:
     from .seguimiento import sembrar
 
@@ -2374,6 +2417,7 @@ MIGRACIONES = [
     (_M65, None),
     (_M66, None),
     (_M67, None),
+    (_M68, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

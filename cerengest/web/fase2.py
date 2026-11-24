@@ -526,6 +526,16 @@ def registrar_horas(app, con, ejecutar, volver):
         return con.execute("SELECT e.id, e.codigo, e.titulo FROM expedientes e WHERE e.estado IN ('presupuesto',"
                            " 'encargo')" + sql_alcance + " ORDER BY e.codigo DESC", params).fetchall()
 
+    def _tareas_para_horas():
+        """P18: las tareas abiertas de los expedientes visibles (solo si el usuario tiene el seguimiento)."""
+        from .. import tareas
+
+        usuario = bd.usuario_actual.get()
+        if not us.puede(con, usuario, "obra"):
+            return []
+        sql_alcance, params = us.filtro_expedientes(con, usuario, "t.expediente_id")
+        return tareas.para_horas(con, sql_alcance, params)
+
     @app.get("/horas")
     def horas_pantalla():
         from . import permisos
@@ -542,6 +552,7 @@ def registrar_horas(app, con, ejecutar, volver):
         return render_template(
             "horas.html", hoy=hoy.isoformat(), mes=mes, persona=persona, equipo=equipo,
             expedientes=_expedientes_abiertos(),
+            tareas_abiertas=_tareas_para_horas(),
             actividades=con.execute("SELECT * FROM actividades WHERE activo = 1 ORDER BY codigo").fetchall(),
             partes=horas.partes(con, persona_id=persona or None, mes=mes),
             resumen=None if solo_suyo else horas.resumen_mensual(con, int(mes[:4])),
@@ -554,7 +565,7 @@ def registrar_horas(app, con, ejecutar, volver):
         expediente_id, actividad = (destino[2:], None) if destino.startswith("e:") else (None, destino[2:] or None)
         ejecutar(horas.registrar, con, f.get("fecha", ""), f.get("persona_id", ""), f.get("horas", ""),
                  expediente_id=expediente_id, actividad=actividad, tipo=f.get("tipo", "TECNICO"),
-                 nota=f.get("nota") or None, ok="Horas apuntadas.")
+                 nota=f.get("nota") or None, tarea_id=f.get("tarea_id") or None, ok="Horas apuntadas.")
         return volver()
 
     @app.post("/horas/<id_parte>/borrar")

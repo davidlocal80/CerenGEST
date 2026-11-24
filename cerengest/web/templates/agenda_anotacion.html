@@ -60,6 +60,12 @@
     <input type="hidden" name="_token" value="{{ token }}">
     <button type="submit" name="accion" value="anular" class="enlace">Anular{% if a.repeticion %} todas las veces{% endif %}</button>
   </form>
+  {% if a.clase == 'tarea' and not a.repeticion and puede('obra') %}
+  <form class="fila" method="post" action="{{ url_for('agenda_anotacion_tarea', id_evento=a.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <button type="submit" title="Crea una tarea del tablero con estos datos y anula esta anotación">Pasar a tarea</button>
+  </form>
+  {% endif %}
   {% else %}
   <form class="fila" method="post" action="{{ url_for('agenda_anotacion_guardar', id_evento=a.id) }}">
     <input type="hidden" name="_token" value="{{ token }}">

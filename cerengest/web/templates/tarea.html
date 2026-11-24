@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block titulo %}Tarea · {{ t.titulo }}{% endblock %}
+{% block contenido %}
+<p class="sub">{% if t.expediente_id %}<a href="{{ url_for('expediente', id_expediente=t.expediente_id, bloque='seguimiento') }}">← {{ t.codigo }} {{ t.expediente_titulo }}</a>{% endif %}</p>
+<h1>{{ t.titulo }}</h1>
+<p class="sub">{{ ESTADOS_TAREA[t.estado] }} · prioridad {{ PRIORIDADES_TAREA[t.prioridad] | lower }}
+  {% if t.persona %} · {{ t.persona }}{% else %} · sin asignar{% endif %}
+  {% if t.vence %} · vence el {{ t.vence | fecha }}{% if tarea_vencida(t) %} <strong class="error">vencida</strong>{% endif %}{% endif %}
+  {% if t.origen %} · sale de: {{ ORIGENES_TAREA[t.origen] | lower }}{% endif %}
+  {% if t.terminada %} · hecha el {{ t.terminada | momento }}{% endif %}</p>
+{% if paso %}<p class="aviso">Sale del paso «{{ paso.texto }}»{% if paso.hecho %}, que ya está hecho{% else %}: al terminar la tarea, el paso quedará hecho{% endif %}.</p>{% endif %}
+
+{% if t.estado != 'anulada' %}
+<form class="panel fila" method="post" action="{{ url_for('encargos_tarea_guardar', id_tarea=t.id) }}">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="mover">
+  <span>Pasar a</span>
+  {% for c in COLUMNAS_TAREA if c != t.estado %}<button name="estado" value="{{ c }}" class="{{ 'primario' if c == 'hecha' }}">{{ ESTADOS_TAREA[c] }}</button>{% endfor %}
+</form>
+{% endif %}
+
+<form class="panel" method="post" action="{{ url_for('encargos_tarea_guardar', id_tarea=t.id) }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <h2 style="margin-top:0">Datos</h2>
+  <div class="campos">
+    <label class="ancho">Qué hay que hacer<input name="titulo" value="{{ previo.titulo or t.titulo }}" required maxlength="200"></label>
+    <label>Expediente<select name="expediente_id" {{ 'disabled' if t.origen == 'paso' }}>
+      <option value="">— del estudio —</option>
+      {% for e in expedientes %}<option value="{{ e.id }}" {{ 'selected' if e.id == t.expediente_id }}>{{ e.codigo }} {{ e.titulo }}</option>{% endfor %}
+      {% if t.expediente_id and not (expedientes | selectattr('id', 'equalto', t.expediente_id) | list) %}<option value="{{ t.expediente_id }}" selected>{{ t.codigo }} {{ t.expediente_titulo }}</option>{% endif %}
+    </select>{% if t.origen == 'paso' %}<input type="hidden" name="expediente_id" value="{{ t.expediente_id }}">{% endif %}</label>
+    <label>Persona<select name="persona_id"><option value="">— sin asignar —</option>
+      {% for g in GENTE_TAREAS() %}<option value="{{ g.id }}" {{ 'selected' if g.id == t.persona_id }}>{{ g.nombre }}</option>{% endfor %}</select></label>
+    <label>Prioridad<select name="prioridad">{% for k, v in PRIORIDADES_TAREA.items() %}<option value="{{ k }}" {{ 'selected' if k == t.prioridad }}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Día previsto<input type="date" name="dia_previsto" value="{{ t.dia_previsto or '' }}"></label>
+    <label>Vence<input type="date" name="vence" value="{{ t.vence or '' }}"></label>
+    <label>Horas previstas<input name="horas_previstas" value="{{ (t.horas_previstas | horas) if t.horas_previstas else '' }}" size="5" inputmode="decimal" placeholder="2,5"></label>
+    <label class="ancho">Detalle<textarea name="detalle" rows="3">{{ t.detalle or '' }}</textarea></label>
+  </div>
+  {% if t.estado != 'anulada' %}<p><button class="primario" name="accion" value="guardar">Guardar</button>
+    <button class="enlace" name="accion" value="anular" data-confirmar="¿Anular esta tarea? No se borra: queda en el historial.">Anular la tarea</button></p>
+  {% else %}<p><input type="hidden" name="estado" value="pendiente"><button name="accion" value="mover">Recuperar como pendiente</button></p>{% endif %}
+</form>
+
+<section class="panel">
+  <h2 style="margin-top:0">Horas</h2>
+  <p>{{ t.horas_apuntadas | horas }} h apuntadas{% if t.horas_previstas %} de {{ t.horas_previstas | horas }} previstas
+    {% if t.horas_apuntadas > t.horas_previstas %}<strong class="error">· se ha pasado</strong>{% endif %}{% endif %}.</p>
+  {% if partes %}<div class="tabla"><table>
+    <tr><th>Día</th><th>Persona</th><th class="num">Horas</th><th>Nota</th></tr>
+    {% for p in partes %}<tr><td>{{ p.fecha | fecha }}</td><td>{{ p.nombre }}</td><td class="num">{{ p.horas | horas }}</td><td>{{ p.nota or '' }}</td></tr>{% endfor %}
+  </table></div>{% endif %}
+  {% if t.expediente_id and puede('horas') %}<p class="sub">Se apuntan en <a href="{{ url_for('horas_pantalla') }}">Horas</a>, eligiendo esta tarea.</p>{% endif %}
+</section>
+
+<section class="panel">
+  <h2 style="margin-top:0">Comentarios</h2>
+  {% for c in comentarios %}<p><strong>{{ c.quien or '' }}</strong> <span class="sub">{{ c.creado | momento }}</span><br><span style="white-space:pre-wrap">{{ c.texto }}</span></p>
+  {% else %}<p class="sub">Sin comentarios.</p>{% endfor %}
+  <form method="post" action="{{ url_for('encargos_tarea_guardar', id_tarea=t.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label class="ancho">Comentario<textarea name="texto" rows="2"></textarea></label>
+    <p><button name="accion" value="comentar">Añadir</button></p>
+  </form>
+</section>
+{% endblock %}

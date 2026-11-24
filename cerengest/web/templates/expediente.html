@@ -123,7 +123,9 @@
         <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="adjunto" value="{{ a }}">
         <label class="sub"><input type="checkbox" name="confirmado" value="1"> Lo he comprobado</label>
         <button>Llevar a recibidos</button></form>
-      {% endif %}<br>{% endfor %}</td></tr>
+      {% endif %}<br>{% endfor %}
+      {% if puede('obra') %}<form method="post" action="{{ url_for('encargos_correo_tarea', id_correo=c.id) }}" style="margin:2px 0">
+        <input type="hidden" name="_token" value="{{ token }}"><button class="enlace">Crear una tarea</button></form>{% endif %}</td></tr>
   {% endfor %}
 </table></div>
 {% else %}<p class="sub">Se archivan desde <a href="{{ url_for('correos_pantalla') }}">Gestión → Correos</a>.</p>{% endif %}
@@ -265,6 +267,8 @@
   <p style="margin-top:0"><strong>{{ n.fecha | fecha }} · {{ CLASES_NOTA[n.clase] }}</strong>
     {% if n.usuario_id %}<span class="sub">· {{ n.usuario_id }}</span>{% endif %}
     {% if n.anulada %}<span class="etiqueta rechazado">anulada</span>{% endif %}</p>
+  {% if puede('obra') and not n.anulada %}<form method="post" action="{{ url_for('encargos_nota_tarea', id_nota=n.id) }}" style="float:right;margin:0">
+    <input type="hidden" name="_token" value="{{ token }}"><button class="enlace">Crear una tarea</button></form>{% endif %}
   {% if n.texto %}<p style="white-space:pre-wrap">{{ n.texto }}</p>{% endif %}
   {% if n.resumen %}<p class="sub" style="white-space:pre-wrap">Resumen de lo hablado: {{ n.resumen }}</p>{% endif %}
   {% if n.adjuntos %}<div class="fila" style="flex-wrap:wrap;gap:10px">

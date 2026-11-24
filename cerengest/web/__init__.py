@@ -1216,6 +1216,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import seguimiento_web
 
     seguimiento_web.registrar(app, con, ejecutar, volver)
+    from . import tareas_equipo_web      # P18: tareas del estudio, tablero y plan de la semana
+
+    tareas_equipo_web.registrar(app, con, ejecutar, volver)
     seguimiento_web.registrar_hitos_y_rc(app, con, ejecutar, volver)
     from . import obra_web
 

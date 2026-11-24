@@ -196,6 +196,8 @@ _EXPEDIENTE_DE = {
     "id_evento": "SELECT expediente_id FROM agenda_eventos WHERE id = ?",
     "id_adjunto": "SELECT n.expediente_id FROM notas_adjuntos a JOIN notas_expediente n ON n.id = a.nota_id"
                   " WHERE a.id = ?",
+    # P18: una tarea sin expediente no existe para quien solo ve lo asignado (no está en la lista de excepciones)
+    "id_tarea": "SELECT expediente_id FROM tareas WHERE id = ?",
 }
 _CAMPOS_EXPEDIENTE = ("expediente", "expediente_id")
 
