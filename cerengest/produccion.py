@@ -18,17 +18,17 @@ from __future__ import annotations
 
 import calendar
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal
 
 from .bd import ahora, id_fijo, transaccion, usuario_actual
+from . import numeros
 from .terceros import DatoInvalido
 
 CERO = Decimal(0)
 CIEN = Decimal(100)
 
 
-def _d(x) -> Decimal:
-    return Decimal(str(x or 0))
+_d = numeros.decimal
 
 
 def _limpio(x: Decimal) -> Decimal:
@@ -36,8 +36,7 @@ def _limpio(x: Decimal) -> Decimal:
     return Decimal(format(x.normalize(), "f"))
 
 
-def _cent(x: Decimal) -> int:
-    return int(x.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+_cent = numeros.centimos
 
 
 def _mes(texto: str) -> str:
@@ -70,13 +69,8 @@ def meses(desde: str, hasta: str) -> list[str]:
 
 
 def leer_pct(texto) -> Decimal:
-    """«35», «35,5» o «35.5» → Decimal entre 0 y 100."""
-    try:
-        valor = Decimal(str(texto).strip().replace("%", "").replace(",", "."))
-    except (InvalidOperation, ValueError) as ex:
-        raise DatoInvalido("Escribe el avance como un número entre 0 y 100.", campo="pct") from ex
-    if not CERO <= valor <= CIEN:
-        raise DatoInvalido("El avance va de 0 a 100.", campo="pct")
+    """«35», «35,5» o «35.5» → Decimal entre 0 y 100, con dos decimales como mucho."""
+    valor = numeros.leer_pct(texto, que="El avance")
     return _limpio(valor.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 

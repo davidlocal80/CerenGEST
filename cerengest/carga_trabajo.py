@@ -13,12 +13,12 @@ from decimal import Decimal
 from . import personas, planificacion
 from .bd import ahora, transaccion
 from .terceros import DatoInvalido
+from . import numeros
 
 CERO = Decimal(0)
 
 
-def _d(x) -> Decimal:
-    return Decimal(str(x or 0))
+_d = numeros.decimal
 
 
 def _fecha(x) -> date | None:

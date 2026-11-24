@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import json
 from decimal import ROUND_HALF_UP, Decimal
+from . import numeros
 
 CERO = Decimal(0)
 MARGEN = Decimal("0.10")
 
 
-def _d(x) -> Decimal:
-    return Decimal(str(x or 0))
+_d = numeros.decimal
 
 
 def _pct(x: Decimal) -> int:

@@ -17,6 +17,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from .bd import ahora, id_fijo, nuevo_id, transaccion, usuario_actual
+from . import numeros
 from .terceros import DatoInvalido
 
 ESTADOS = {"propuesto": "Propuesto", "contratado": "Contratado", "terminado": "Terminado", "anulado": "Anulado"}
@@ -27,8 +28,7 @@ FORMAS_PAGO = ("A la entrega del trabajo", "50 % al encargo y 50 % a la entrega"
 TIPOS_GASTO = ("gasto_factura",)
 
 
-def _cent(x: Decimal) -> int:
-    return int(x.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+_cent = numeros.centimos
 
 
 def _importe(texto) -> int:

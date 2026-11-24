@@ -232,10 +232,14 @@ FILTROS = ("categoria", "uso", "desde", "hasta", "sup_min", "sup_max", "pem_min"
 
 def _numero(texto) -> Decimal | None:
     """Un número escrito por una persona: «1.000.000» y «1.000» son miles; «12,5» o «12.5», decimales."""
-    texto = str(texto or "").strip().replace(" ", "")
-    if re.fullmatch(r"\d{1,3}(\.\d{3})+", texto):
-        texto = texto.replace(".", "")
-    return _decimal(texto)
+    from . import numeros
+
+    if not str(texto or "").strip():
+        return None
+    try:
+        return numeros.leer(texto)
+    except (InvalidOperation, ValueError):
+        return None
 
 
 def proyectos(con, filtros: dict | None = None, filtro: str = "", params=(), *, orden: str = "anio") -> list[dict]:

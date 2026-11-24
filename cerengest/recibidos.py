@@ -30,6 +30,7 @@ from . import limites
 from . import operaciones as op
 from .bd import ahora, nuevo_id, transaccion
 from .terceros import DatoInvalido
+from . import numeros
 
 EXTENSIONES = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", ".xml"}
 TIPOS = {"factura": "Factura", "ticket": "Ticket", "vivienda": "Recibo de la vivienda de un socio"}
@@ -415,8 +416,7 @@ def al_deshacer(con, id_op: str) -> None:
 
 # --- Vivienda en la que trabaja un socio ---------------------------------------------------------
 
-def _cent(x: Decimal) -> int:
-    return int(x.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+_cent = numeros.centimos
 
 
 def _de_quien_es_la_vivienda(con, socio: str) -> None:

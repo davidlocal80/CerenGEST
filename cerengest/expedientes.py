@@ -9,7 +9,6 @@ toma del valor general.
 from __future__ import annotations
 
 import json
-import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -194,16 +193,10 @@ def asignar_tecnico(con, id_expediente: str, id_tecnico: str, papel: str) -> Non
 
 
 def leer_numero(texto: str) -> Decimal:
-    """Lee un número escrito a la española o con punto decimal.
+    """Lee un número escrito a la española o con punto decimal (ver `numeros.leer`)."""
+    from . import numeros
 
-    «245.000» → 245000 · «245.000,50» → 245000.50 · «186,40» → 186.40 · «186.4» → 186.4
-    """
-    texto = texto.strip().replace(" ", "").replace("€", "")
-    if "," in texto:
-        texto = texto.replace(".", "").replace(",", ".")
-    elif re.fullmatch(r"-?\d{1,3}(\.\d{3})+", texto):
-        texto = texto.replace(".", "")
-    return Decimal(texto)
+    return numeros.leer(texto)
 
 
 def quitar_persona(con, id_expediente: str, id_tercero: str, papel: str) -> None:

@@ -22,6 +22,7 @@ import json
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
+from . import numeros
 
 CERO = Decimal(0)
 ESTADOS = {"en_curso": ("encargo",), "terminados": ("terminado", "archivado")}
@@ -29,12 +30,10 @@ ETIQUETAS_ESTADO = {"en_curso": "En curso", "terminados": "Terminados"}
 AGRUPACIONES = {"categoria": "Por tipo de encargo", "cliente": "Por cliente", "procedencia": "Por procedencia"}
 
 
-def _d(x) -> Decimal:
-    return Decimal(str(x or 0))
+_d = numeros.decimal
 
 
-def _cent(x: Decimal) -> int:
-    return int(x.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+_cent = numeros.centimos
 
 
 def _pct(parte: int, total: int) -> Decimal | None:

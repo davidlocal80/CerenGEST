@@ -19,9 +19,10 @@ from __future__ import annotations
 
 import json
 from datetime import date, timedelta
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal
 
 from .bd import ahora, id_fijo, transaccion
+from . import numeros
 from .terceros import DatoInvalido
 
 ETAPAS = {"contacto": "Contacto", "visita": "Visita", "enviado": "Presupuesto enviado",
@@ -42,8 +43,7 @@ def _id(id_expediente: str) -> str:
     return id_fijo("oportunidad", id_expediente)
 
 
-def _redondear(valor: Decimal) -> int:
-    return int(valor.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+_redondear = numeros.centimos
 
 
 # --- Motivos de pérdida (lista editable) ---------------------------------------------------------------------------
@@ -105,16 +105,7 @@ def _motivo_valido(con, codigo: str | None) -> str | None:
 
 def leer_pct(texto) -> Decimal | None:
     """«35», «35,5» o «35 %» → Decimal entre 0 y 100. Vacío → None."""
-    texto = str(texto or "").replace("%", "").strip().replace(",", ".")
-    if not texto:
-        return None
-    try:
-        valor = Decimal(texto)
-    except InvalidOperation as exc:
-        raise DatoInvalido("La probabilidad es un número de 0 a 100.", campo="probabilidad") from exc
-    if not CERO <= valor <= CIEN:
-        raise DatoInvalido("La probabilidad va de 0 a 100.", campo="probabilidad")
-    return valor
+    return numeros.leer_pct(texto, que="La probabilidad", campo="probabilidad", obligatorio=False)
 
 
 def _fecha(texto, campo: str) -> str | None:
