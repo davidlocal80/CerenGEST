@@ -84,6 +84,8 @@
 </table></div>
 {% elif not plantillas_docx %}<p class="sub">Sin documentos.</p>
 {% endif %}
+<p><a href="{{ url_for('documento_informe_cliente', id_expediente=e.id) }}">Informe de estado para el cliente…</a>
+  <span class="sub">(fase, pasos, plazos, próximas fechas y entregas; se revisa antes de generarlo)</span></p>
 </details>
 {% endif %}
 

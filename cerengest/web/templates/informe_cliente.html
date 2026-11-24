@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block titulo %}Informe para el cliente · {{ e.codigo }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('expediente', id_expediente=e.id) }}">← {{ e.codigo }} · {{ e.titulo }}</a></p>
+<h1>Informe de estado para el cliente</h1>
+<p class="sub">Esto es lo que saldría. Quita lo que no deba ver el cliente. Nunca lleva horas, costes, márgenes ni notas
+  internas (ni las del bloc, ni las de los pasos, ni las del diario de obra). Se guarda en la subcarpeta «Para el
+  cliente» del expediente, que podéis compartir por Dropbox.</p>
+
+<form method="post">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="panel">
+    <p><strong>Fase actual:</strong> {{ d.fase }}{% if d.total_pasos and d.ve.pasos_hechos %} ({{ d.hechos }} de {{ d.total_pasos }} pasos hechos){% endif %}.</p>
+    {% set hay = namespace(algo=false) %}
+    {% for s, titulo in SECCIONES.items() if s != 'facturas' %}{% if d.secciones[s] %}{% set hay.algo = true %}
+    <h3>{{ titulo }}</h3>
+    {% for x in d.secciones[s] %}<label class="check" style="display:block"><input type="checkbox" name="linea" value="{{ x.clave }}" checked> {{ x.texto }}</label>{% endfor %}
+    {% endif %}{% endfor %}
+    {% if not hay.algo %}<p class="sub">No hay pasos, plazos, trámites, próximas fechas ni entregas que contar todavía:
+      saldría solo la fase.</p>{% endif %}
+    {% if d.ve.facturas %}
+    <h3>{{ SECCIONES.facturas }}</h3>
+    {% if d.secciones.facturas %}
+    <p><label class="check"><input type="checkbox" name="facturas" value="1"> Incluir las facturas emitidas y lo pendiente de pago</label></p>
+    {% for x in d.secciones.facturas %}<label class="check" style="display:block"><input type="checkbox" name="linea" value="{{ x.clave }}" checked> {{ x.texto }}</label>{% endfor %}
+    {% else %}<p class="sub">Sin facturas emitidas en este expediente.</p>{% endif %}
+    {% endif %}
+  </div>
+  <p class="fila"><label class="check"><input type="checkbox" name="pdf" value="1" checked> También en PDF (con Word)</label>
+    {% if puede('documentos', 2) %}<label class="check" title="{{ 'Deja un borrador en Outlook con el informe adjunto; no se envía solo' if e.email else 'El cliente no tiene correo anotado' }}"><input type="checkbox" name="correo" value="1"> Preparar un correo para {{ e.cliente or 'el cliente' }} con el informe</label>{% endif %}
+    <button class="primario">Generar el informe</button></p>
+</form>
+
+{% if generados %}
+<h2>Informes ya hechos</h2>
+<ul>{% for a in generados %}<li><a href="{{ url_for('documento_informe_cliente_archivo', id_expediente=e.id, nombre=a.name) }}">{{ a.name }}</a></li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

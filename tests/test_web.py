@@ -75,6 +75,7 @@ def test_todas_las_pantallas(cliente):
         _get(c, f"/entregas/{id_e}")
         _get(c, f"/encargos/{id_e}/diario")
         _get(c, f"/encargos/{id_e}/libro")
+        _get(c, f"/expedientes/{id_e}/informe-cliente")
     for (id_p,) in con.execute("SELECT id FROM presupuestos"):
         _get(c, f"/presupuestos/{id_p}")
     for (id_f,) in con.execute("SELECT id FROM operaciones WHERE tipo = 'factura_emitida' AND estado = 'activa'"):

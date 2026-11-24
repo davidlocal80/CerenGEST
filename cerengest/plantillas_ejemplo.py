@@ -471,10 +471,38 @@ def crear_curriculum(destino: Path, logo: Path | None = None) -> None:
     doc.save(destino)
 
 
+def crear_estado_encargo(destino: Path, logo: Path | None = None) -> None:
+    """P19: informe de estado del encargo para el cliente («informe.*»): la fase y, por apartados, las líneas que se
+    dejaron al revisarlo. Nunca lleva horas, costes ni notas internas: no se le pasan."""
+    doc = _documento(logo)
+    _p(doc, "ESTADO DEL ENCARGO\t\t\t\t{{ informe.fecha }}", negrita=True, justificado=False, antes=8)
+    _apartado(doc, "ENCARGO:")
+    _p(doc, "{{ expediente.codigo }} · {{ expediente.titulo }}{% if emplazamiento.municipio %}, "
+            "{{ emplazamiento.municipio }}{% endif %}")
+    _p(doc, "{%p if promotor.nombre %}")
+    _p(doc, "Cliente: {{ promotor.nombre }}")
+    _p(doc, "{%p endif %}")
+    _apartado(doc, "FASE ACTUAL:")
+    _p(doc, "{{ informe.fase }}{% if informe.avance %} ({{ informe.avance }}){% endif %}.")
+    _p(doc, "{%p for s in informe.secciones %}")
+    _apartado(doc, "{{ s.titulo | upper }}:")
+    _p(doc, "{%p for l in s.lineas %}")
+    doc.add_paragraph("{{ l }}", style="List Bullet")
+    _p(doc, "{%p endfor %}")
+    _p(doc, "{%p endfor %}")
+    _p(doc, "{%p if informe.pendiente %}")
+    _p(doc, "Pendiente de pago: {{ informe.pendiente }}.", negrita=True, antes=6)
+    _p(doc, "{%p endif %}")
+    lugar = _p(doc, "En {{ estudio.municipio }}, a {{ informe.fecha }}", justificado=False, antes=18)
+    lugar.paragraph_format.keep_with_next = True
+    _p(doc, "\n{{ estudio.nombre }}", justificado=False)
+    doc.save(destino)
+
+
 PLANTILLAS = (("presupuesto.docx", crear_presupuesto), ("hoja_encargo.docx", crear_hoja_encargo),
               ("proforma.docx", crear_proforma), ("autopromocion.docx", crear_autopromocion),
               ("acta_visita.docx", crear_acta_visita), ("pedido.docx", crear_pedido),
-              ("curriculum.docx", crear_curriculum))
+              ("curriculum.docx", crear_curriculum), ("estado_encargo.docx", crear_estado_encargo))
 
 
 def crear_si_faltan(carpeta: Path | str) -> list[Path]:

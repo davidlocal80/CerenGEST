@@ -1265,6 +1265,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import comunicaciones_web     # P19: lista para boletines y petición de consentimiento
 
     comunicaciones_web.registrar(app, con, ejecutar, volver)
+    from . import informe_cliente_web    # P19: informe de estado para el cliente
+
+    informe_cliente_web.registrar(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
     seguimiento_web.registrar_hitos_y_rc(app, con, ejecutar, volver)
     from . import obra_web
 
