@@ -7,8 +7,9 @@ Actualizado: 24/11/2026.
 
 ## 1. Para que el trabajo siga (lo primero)
 
-- [ ] **P19 (comercial, currículum y cliente):** contestar sus preguntas y dejarle un ejemplo real del currículum de
-  proyectos que usáis hoy. «Empieza», cuando P18 haya cerrado.
+- [ ] **Currículum de proyectos (P19):** dejar un ejemplo real del currículum que usáis hoy en
+  `C:\CerenGEST1\datos_prueba\curriculum\`, para ajustar a él la plantilla `curriculum.docx` (hoy tiene un formato
+  de partida: ficha por proyecto con fotos o listado en tabla).
 - [ ] **Instalador nuevo:** se rehace cuando acaben P18 y P19 (decisión del 24/11/2026). Pedirlo entonces en la
   conversación de coordinación.
 
@@ -30,7 +31,13 @@ Actualizado: 24/11/2026.
   - instalador (P16): la lista de tareas de 2026 sale ya sin marcar; el 5 % de difícil justificación de 2026;
   - tareas y equipo (P18): 22 días laborables de vacaciones de partida para cada persona; que el teletrabajo también
     pase por el visto bueno cuando está encendido; que el «cobrado» del informe de producción vaya con IVA; que la
-    tarea que propone Claude sea siempre de quien encendió la entrada.
+    tarea que propone Claude sea siempre de quien encendió la entrada;
+  - comercial (P19): con menos de cinco presupuestos decididos de esa procedencia y ese tipo, la probabilidad de
+    partida es la general del estudio (sin ninguno, 50 %); 30 días sin contacto para el aviso; sacar la lista para
+    boletines solo lo puede hacer un socio; el recordatorio de las peticiones de consentimiento, a los 15 días;
+    «Preguntar a los datos» enseña como mucho 500 filas. Y una cosa que falta: un consentimiento de comunicaciones
+    no se puede retirar (hoy solo anonimizando a la persona), así que quien lo retire seguiría en la lista para
+    boletines; dime si quieres que se haga.
 - [ ] **Visto bueno de las ausencias (P18):** decidir si lo enciendes (Datos del estudio → «Ausencias»). Está
   apagado: las ausencias valen desde que se apuntan, como hasta ahora.
 
@@ -76,8 +83,8 @@ Actualizado: 24/11/2026.
 
 ## 6. Pruebas
 
-Empiezan cuando esté el instalador nuevo. La hoja es `docs/pruebas/hoja_de_pruebas.html` (99 pruebas en 12 bloques,
-para imprimir y marcar); P19 añadirá su bloque al cerrar.
+Empiezan cuando esté el instalador nuevo. La hoja es `docs/pruebas/hoja_de_pruebas.html` (108 pruebas en 13 bloques,
+para imprimir y marcar).
 
 - [ ] 1. Instalar y actualizar (7)
 - [ ] 2. Que no se pueda perder nada (9)
@@ -91,11 +98,16 @@ para imprimir y marcar); P19 añadirá su bloque al cerrar.
 - [ ] 10. Lo que sale hacia fuera (7)
 - [ ] 11. Tus números (8)
 - [ ] 12. Tareas, equipo y producción (8)
+- [ ] 13. Comercial, currículum y cliente (9)
 
 Se puede adelantar sin esperar al instalador: la firma y el validador de FACe con el archivo de ejemplo (prueba
 10.6) y el repaso del plan de cuentas con la asesoría (11.5).
 
 ## Hecho
+
+- 24/11/2026 · P19 (comercial, currículum y cliente): preguntas contestadas («sí a todo») y fase hecha en la rama
+  `p19-comercial`. Falta probarla a mano (bloque 13 de la hoja; pasos en `docs/pruebas/comercial_cliente.md`) y el
+  ejemplo real del currículum.
 
 - 24/11/2026 · P18 (tareas, equipo y producción): preguntas contestadas («sí a todo») y fase hecha en la rama
   `p18-tareas`. Falta probarla a mano (bloque 12 de la hoja; pasos en `docs/pruebas/tareas_equipo.md`).

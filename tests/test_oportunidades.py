@@ -311,3 +311,26 @@ def test_web_prevision_y_panel(web):
     html = c.get("/contabilidad/prevision").get_data(as_text=True)
     assert "Probable (oportunidades), aparte" in html
     assert "Oportunidades" in c.get("/panel").get_data(as_text=True)
+
+
+def test_demo_ponderado_calculado_a_mano(tmp_path, copia_demo):
+    """Criterio de aceptación: las oportunidades de la demo, a mano. Probabilidad de partida: la general del estudio
+    (4 aceptados de 5 decididos = 80 %), salvo E26_007 (60 %, anotada) y E26_012 (35 %).
+    540,00 × 80 % = 432,00 · 4.190,00 × 80 % = 3.352,00 · 14.380,00 × 80 % = 11.504,00 · 4.110,00 × 60 % = 2.466,00
+    · 3.010,00 × 80 % = 2.408,00 · 1.090,00 × 35 % = 381,50 → 20.543,50 €. Nada de eso entra en la tesorería."""
+    from cerengest import tesoreria
+
+    con, _ = copia_demo(tmp_path)
+    lista = op.lista(con)
+    assert {o["codigo"]: (o["importe"], o["probabilidad"], o["ponderado"]) for o in lista} == {
+        "E26_003": (54000, D("80.0"), 43200), "E26_005": (419000, D("80.0"), 335200),
+        "E26_006": (1438000, D("80.0"), 1150400), "E26_007": (411000, D("60"), 246600),
+        "E26_011": (301000, D("80.0"), 240800), "E26_012": (109000, D("35"), 38150)}
+    r = op.resumen(lista)
+    assert r["ponderado"] == 2054350
+    assert [(e["etapa"], e["n"]) for e in r["por_etapa"]] == [("contacto", 1), ("visita", 1), ("enviado", 3),
+                                                              ("negociacion", 1)]
+    p = tesoreria.prevision(con)
+    assert all("oportunidad" not in x["grupo"].lower() and "probable" not in x["grupo"].lower() for x in p["lineas"])
+    assert op.probable_por_meses(con)["total"] > 0
+    con.close()

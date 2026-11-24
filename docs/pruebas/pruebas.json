@@ -1,5 +1,5 @@
 {
- "version": "24/11/2026 · esquema M67",
+ "version": "24/11/2026 · esquema M76",
  "antes": [
   "Usa una **entidad de pruebas** o la demo. Nada de esto se hace con los datos reales del estudio, salvo donde se dice.",
   "No uses los identificadores «demo», «ceren» ni «ceren_prueba» para una entidad nueva.",
@@ -885,6 +885,82 @@
       "Con la entrada para Claude encendida: «Ponme una tarea para el jueves: …»; confírmala en Propuestas de Claude."
      ],
      "debe": "La tarea sale en el tablero, tuya, y nada se apunta antes de confirmar."
+    }
+   ]
+  },
+  {
+   "titulo": "Comercial, currículum y cliente",
+   "con": "Tú solo · unos 40 minutos (con Word y Outlook en el equipo; Claude, para la última)",
+   "nota": "Pasos más detallados en `docs/pruebas/comercial_cliente.md`. Con la demo o una entidad de pruebas.",
+   "pruebas": [
+    {
+     "titulo": "Oportunidades por etapas",
+     "pasos": [
+      "Gestión → Oportunidades: mira el tablero y el ponderado de arriba.",
+      "En un expediente en presupuesto, bloque «Oportunidad»: pon una probabilidad, una fecha de decisión y fija la etapa."
+     ],
+     "debe": "La tarjeta cambia de columna y de ponderado; vaciando la probabilidad vuelve la de partida."
+    },
+    {
+     "titulo": "Motivo de pérdida",
+     "pasos": [
+      "Rechaza un presupuesto enviado eligiendo el motivo.",
+      "Abre «Informe de pérdidas»."
+     ],
+     "debe": "El expediente sale con su motivo, su procedencia y su tipo."
+    },
+    {
+     "titulo": "Lo probable, aparte de la tesorería",
+     "pasos": [
+      "Contabilidad → Previsión de tesorería, al final: «Probable (oportunidades)»."
+     ],
+     "debe": "Importes por mes; el saldo previsto de arriba no cambia."
+    },
+    {
+     "titulo": "Un posible cliente",
+     "pasos": [
+      "Da de alta un «Posible cliente» y anota una llamada desde su ficha.",
+      "Ábrele un expediente."
+     ],
+     "debe": "Sale en «Posibles clientes» con su llamada; con el expediente pasa a «Cliente»."
+    },
+    {
+     "titulo": "Currículum en Word y PDF",
+     "pasos": [
+      "Marca dos proyectos «Para el currículum» con fotos.",
+      "Gestión → Currículum de proyectos: filtra y genera con PDF."
+     ],
+     "debe": "Word y PDF en exportaciones\\Curriculum con las fotos; un particular sin consentimiento sale como «Promotor privado»."
+    },
+    {
+     "titulo": "Petición de consentimiento",
+     "pasos": [
+      "En la ficha de un cliente con correo: «Preparar la petición de consentimiento».",
+      "Anota su respuesta como consentimiento."
+     ],
+     "debe": "Un borrador en Outlook, sin enviar; la petición sale de la lista de pendientes al anotar la respuesta."
+    },
+    {
+     "titulo": "Lista para boletines",
+     "pasos": [
+      "Protección de datos → «Sacar la lista (CSV)» y ábrela en Excel."
+     ],
+     "debe": "Solo quienes tienen el consentimiento de comunicaciones, con las tildes bien."
+    },
+    {
+     "titulo": "Informe para el cliente",
+     "pasos": [
+      "En un encargo: Documentos → «Informe de estado para el cliente…», quita una línea y genera con PDF y correo."
+     ],
+     "debe": "Word y PDF en «Para el cliente», sin la línea quitada ni horas, costes o notas internas; borrador con el PDF adjunto."
+    },
+    {
+     "titulo": "Preguntar a los datos",
+     "pasos": [
+      "Con el lector con Claude activado: Paneles → Preguntar a los datos → «¿Cuánto facturamos en 2026 por tipo de cliente?».",
+      "Pregunta después algo que obligue a borrar o cambiar datos."
+     ],
+     "debe": "La primera da una tabla en euros y se saca a Excel; la segunda dice que solo se ejecutan lecturas y no cambia nada."
     }
    ]
   }

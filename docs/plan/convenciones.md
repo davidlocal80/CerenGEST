@@ -43,6 +43,7 @@ propia.
 - Demo aislada de P18: configuración «cerengest-p18» (puerto 8773, `.claude/pruebas/demo_p18.py`): la demo con su propio
   `equipo.json` (`CERENGEST_EQUIPO`) y el almacén de claves en memoria; ahí sí se pueden pulsar los botones que guardan
   ajustes del equipo.
+- Demo aislada de P19: configuración «cerengest-p19» (puerto 8774, `.claude/pruebas/demo_p19.py`), como la de P18.
 - Demo de dos entidades vinculadas (P15): configuración «cerengest-p15» (puerto 8771, `.claude/pruebas/lanzador_p15.py`).
   Abre el lanzador con la demo (la comunidad) y la entidad de una socia, ya vinculadas, con su propio `equipo.json`
   y el almacén de claves en memoria: ahí sí se puede crear, cambiar de entidad, publicar y traer.
@@ -88,7 +89,7 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 ## Migraciones del esquema
 
 - Una migración publicada no se edita. Lo nuevo va al final: `_Mnn = """..."""`, función `_semillas_mnn(con)` si
-  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M73**.
+  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M77**.
 - Toda tabla nueva lleva clave primaria de texto y se sincroniza sola (cualquier tabla que no empiece por `sync_`).
   Lo que sea propio de un equipo va en `metadatos` con una clave que no esté en `METADATOS_SINCRONIZADOS`, o en
   `%APPDATA%\CerenGEST\equipo.json` (`equipo.guardar_seccion`).
@@ -195,6 +196,10 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
   CerenGEST) y en `HERRAMIENTAS_ESPERADAS` de `tests/test_claude_entrada.py`. Nunca una que confirme, borre o toque
   facturas, contabilidad, impuestos, usuarios, claves, copias, sincronización o configuración; lo que lea Claude se
   anota en `claude_lecturas`; y confirmar llama siempre a la función de la pantalla de siempre.
+- **«Preguntar a los datos» (P19) solo lee vistas.** Una vista nueva es una entrada de `preguntas.VISTAS` (nombre
+  «vista_…», módulo que exige, descripción y columnas en llano, importes en columnas `*_cent`); se crea temporal al
+  usarla. A Claude solo le llega la pregunta y esa descripción, nunca filas. No se quita el autorizador ni el
+  `query_only` de `preguntas.ejecutar`, ni se amplía `FUNCIONES` sin una prueba que lo justifique.
 - Ningún documento del proyecto se llama `claude.md`: en Windows es lo mismo que `CLAUDE.md` y Claude Code lo
   cargaría como instrucciones de esa carpeta.
 

@@ -88,7 +88,94 @@ def crear_demo(carpeta: Path | str, carpeta_expedientes: Path | str | None = Non
     op.apuntar(con, "gasto_factura", {"fecha": "2026-03-01", "concepto": "Papelería", "total": "48,40",
                                       "iva_pct": "21", "tipo_gasto": "600", "grupo": "comunes", "banco": "banco"})
     completar_demo_p18(con)                     # P18: tareas, ausencias, producción y un subcontrato
+    completar_demo_p19(con, carpeta_expedientes)   # P19: oportunidades, posible cliente, currículum, comunicaciones
     return con, recuperacion
+
+
+def completar_demo_p19(con, carpeta_expedientes: Path | str | None = None) -> None:
+    """P19: oportunidades en las cuatro etapas (con probabilidad, decisión prevista y próxima acción), el motivo de
+    pérdida del expediente rechazado, un posible cliente con una llamada, tres proyectos en el currículum (uno con
+    fotos si hay carpeta de expedientes; una clienta con consentimiento de publicación y otra sin él), una petición de
+    consentimiento sin respuesta y, con carpeta de expedientes, un informe de estado para el cliente ya generado."""
+    import tempfile
+    from datetime import date, timedelta
+
+    from . import agenda
+    from . import agenda_anotaciones as an
+    from . import curriculum, informe_cliente, notas, oportunidades
+    from . import proteccion_datos as rgpd
+    from .bd import ahora, nuevo_id, transaccion
+
+    hoy = date.today()
+
+    def uno(sql, *args):
+        fila = con.execute(sql, args).fetchone()
+        return fila[0] if fila else None
+
+    def exp_id(codigo):
+        return uno("SELECT id FROM expedientes WHERE codigo = ?", codigo)
+
+    yo = uno("SELECT id FROM personas_equipo WHERE nombre = 'Arquitecto del estudio'")
+    ctx = agenda.Contexto("david", hoy, {"agenda": 2, "clientes": 2}, None, True, yo)
+    # Oportunidades: E26_011 y E26_006, contacto (la segunda con visita); E26_003, E26_005 y E26_012, enviadas;
+    # E26_007, en negociación (una llamada después del envío).
+    if e6 := exp_id("E26_006"):
+        exp.cambiar_visita(con, e6, (hoy - timedelta(days=5)).isoformat())
+        oportunidades.guardar(con, e6, decision_prevista=(hoy + timedelta(days=40)).isoformat())
+    if e7 := exp_id("E26_007"):
+        envio = uno("SELECT MAX(fecha_envio) FROM presupuestos WHERE expediente_id = ?", e7)
+        if envio:            # dos días después del envío (o hoy, si aún no han pasado)
+            dia = min(date.fromisoformat(envio) + timedelta(days=2), hoy)
+            notas.crear(con, e7, fecha=dia.isoformat(), clase="llamada",
+                        texto="El Ayuntamiento pide acortar el plazo de entrega; lo estudiamos.")
+        oportunidades.guardar(con, e7, probabilidad="60", decision_prevista=(hoy + timedelta(days=15)).isoformat())
+    if e12 := exp_id("E26_012"):
+        oportunidades.guardar(con, e12, probabilidad="35", decision_prevista=(hoy + timedelta(days=45)).isoformat())
+    if e5 := exp_id("E26_005"):
+        an.guardar(con, {"titulo": "Llamar al administrador de la comunidad por el presupuesto", "clase": "llamada",
+                         "fecha": (hoy + timedelta(days=3)).isoformat(), "expediente_id": e5,
+                         "participantes": [yo] if yo else []}, ctx)
+    if e9 := exp_id("E26_009"):
+        oportunidades.guardar_perdida(con, e9, "PRECIO", "Lo ha encargado a un topógrafo por menos.")
+    # Un posible cliente, sin expediente todavía, con una llamada en la agenda.
+    posible = ter.crear_tercero(con, nombre="Promociones Ejemplo Futuro S.L.", tipo_persona="juridica",
+                                municipio="Granada", provincia="Granada", email="info@ejemplo-futuro.example",
+                                posible_cliente=1)
+    an.guardar(con, {"titulo": "Llamar para presentar el estudio", "clase": "llamada", "tercero_id": posible,
+                     "fecha": (hoy + timedelta(days=2)).isoformat(), "participantes": [yo] if yo else []}, ctx)
+    # Consentimientos: la clienta de E26_001 deja publicar y recibir noticias; la de E26_004, no ha dicho nada.
+    maria = uno("SELECT id FROM terceros WHERE nombre = 'María López García'")
+    if maria:
+        rgpd.anotar_consentimiento(con, maria, (hoy - timedelta(days=60)).isoformat(), "publicacion")
+        rgpd.anotar_consentimiento(con, maria, (hoy - timedelta(days=60)).isoformat(), "comunicaciones")
+    juan = uno("SELECT id FROM terceros WHERE nombre = 'Juan Pérez Martín'")
+    if juan:        # una petición preparada hace tres semanas y sin respuesta (en la demo no se abre Outlook)
+        with transaccion(con):
+            con.execute("""INSERT INTO peticiones_consentimiento (id, tercero_id, fecha, clases, para, creado,
+                           modificado) VALUES (?, ?, ?, 'comunicaciones,imagenes', NULL, ?, ?)""",
+                        (nuevo_id(), juan, (hoy - timedelta(days=21)).isoformat(), ahora(), ahora()))
+    # Currículum: tres proyectos.
+    for codigo, valores in (
+            ("E26_001", {"titulo": "Vivienda unifamiliar en Ogíjares",
+                         "descripcion": "Vivienda de dos plantas con patio central y cubierta ajardinada."}),
+            ("E26_004", {"titulo": "Vivienda unifamiliar en La Granja", "uso": "residencial",
+                         "descripcion": "Vivienda en parcela con pendiente, adaptada al terreno."}),
+            ("E26_008", {"papel": "Certificado de eficiencia energética", "uso": "residencial"})):
+        if id_e := exp_id(codigo):
+            curriculum.guardar(con, id_e, valores, True)
+    if carpeta_expedientes and (e1 := exp_id("E26_001")):
+        fotos = [f["ruta"] for f in curriculum.fotos_disponibles(con, e1, carpeta_expedientes)][:3]
+        if fotos:
+            curriculum.guardar(con, e1, {"titulo": "Vivienda unifamiliar en Ogíjares",
+                                         "descripcion": "Vivienda de dos plantas con patio central y cubierta "
+                                                        "ajardinada."}, True, fotos, carpeta_expedientes)
+        with tempfile.TemporaryDirectory(prefix="cerengest_demo_") as plantillas:
+            from . import plantillas_ejemplo
+
+            plantillas_ejemplo.crear_si_faltan(plantillas)
+            todo = {m: 2 for m in ("expedientes", "obra", "agenda", "documentos")}
+            informe_cliente.generar(con, e1, todo, claves=None, carpeta_plantillas=plantillas,
+                                    carpeta_expedientes=carpeta_expedientes, pdf=False, hoy=hoy)
 
 
 def completar_demo_fase2(con, id_vivienda: str | None = None, id_cee: str | None = None,

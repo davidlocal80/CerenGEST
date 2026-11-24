@@ -161,6 +161,15 @@ fijada), `motivos_perdida`, `terceros.estado_comercial`, `curriculum_proyectos` 
 
 Campañas de correo. Encuestas de satisfacción. Publicar en redes sociales.
 
+## Hecha (24/11/2026, rama `p19-comercial`, esquema M73–M76)
+
+Ver «P19» en `docs/decisiones.md`. Ronda de definición: «sí a todo» (las siete propuestas). **No hechos, a
+propósito (decisión de David):** «Explicar el resultado» de la tarea 7 (enviaría filas a Claude) y la exportación del
+currículum para la web (tarea 3, opcional). «Preguntar a los datos» es solo una pantalla propia: la entrada para Claude
+de P22 no gana herramientas. El currículum tiene un formato de partida a la espera del modelo que usa el estudio.
+
 ## Ideas para después
 
-(vacío)
+- Exportación del currículum para la web del estudio (archivo de datos y fotos reducidas), si David la pide.
+- Una petición de consentimiento sin Outlook (archivo .eml), para los equipos con el Outlook nuevo.
+- Revocación de un consentimiento (hoy se anota en «otro»): que la lista para boletines la tenga en cuenta.

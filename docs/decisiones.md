@@ -2417,3 +2417,123 @@ Claude (`3207e57`), demo (`ba2609c`) y el cierre.
   Comprobado en el navegador con una demo aislada (`.claude/pruebas/demo_p18.py`, puerto 8773, `equipo.json` propio):
   tablero (botones y arrastre), ficha de la tarea, pestaña Seguimiento, plan de la semana (mover de día y de
   persona), interruptor y «Ausencias y vacaciones», producción del mes, bloque de subcontratos, panel y agenda.
+
+## P19: comercial, currículum de proyectos y relación con el cliente (24/11/2026, rama `p19-comercial`, esquema M73–M76)
+
+Rama desde `p18-tareas` (`5af7186`), sin subir ni fusionar. Siguiente migración libre: **M77**. Un commit por tarea
+(oportunidades; tesorería y panel; posibles clientes; currículum; comunicaciones; informe para el cliente; facturas
+por correo; preguntar a los datos; demo y cierre).
+
+- **Ronda de definición (David, 24/11/2026: «sí a todo»):** (1) etapas contacto, visita, presupuesto enviado y en
+  negociación, calculadas y fijables a mano; (2) posibles clientes sin expediente, en Clientes; (3) currículum: sin
+  ejemplo real todavía → formato de partida (ficha por proyecto con fotos o listado en tabla), a ajustar cuando David
+  deje el suyo en `datos_prueba\curriculum\`; (4) el informe para el cliente lleva lo económico solo si se marca
+  (apagado de partida) y nunca horas, costes ni márgenes; (5) a Claude solo le llega la pregunta, **sin «Explicar el
+  resultado»**; (6) «Preguntar a los datos» es **solo una pantalla propia**: la entrada para Claude de P22 no gana
+  herramientas; (7) la exportación del currículum para la web, para después.
+- **Lo que había cambiado desde el plan (19/11, M61):** el esquema iba por M72 (P18); P12 tenía ya «Estadísticas
+  comerciales» y esperaba el bloque de oportunidades; P22 había abierto una entrada para Claude que se cruzaba con la
+  tarea 7; P14 había traído la marca «es administración» del cliente, que usa el currículum.
+- **Tarea 1 · Oportunidades (M73, `oportunidades.py`, `web/oportunidades_web.py`).** Lo comercial de un expediente
+  en presupuesto va en una **tabla aparte** (`oportunidades`, una fila por expediente con id fijo, módulo
+  `honorarios`), **no en columnas de `expedientes`** como decía el plan: así no llega a quien solo tiene el módulo de
+  expedientes (un colaborador). Probabilidad (vacía = la de partida), decisión prevista, etapa fijada y motivo de
+  pérdida (`motivos_perdida`: precio, plazo, otro estudio, no se hace la obra, sin respuesta, otro; editable en Datos
+  del estudio). **Etapa calculada:** enviado si hay un presupuesto vivo enviado; en negociación si después del envío
+  hay una nota del bloc o una reunión, llamada o visita de la agenda ya pasada; si no, visita si tiene fecha de
+  visita; si no, contacto. **Probabilidad de partida:** la aceptación del último presupuesto decidido de cada
+  expediente (la de «Estadísticas comerciales») de esa procedencia y ese tipo con cinco casos o más; si no, la general
+  del estudio; sin ninguno, 50 %. **Importe:** la base sin IVA del último presupuesto vivo; ponderado redondeado al
+  céntimo en cada oportunidad. **Próxima acción:** la siguiente anotación pendiente de la agenda del expediente (con lo
+  que ve quien mira); avisos sin próxima acción y con más de 30 días sin contacto (el último de: alta, visita, envío,
+  notas y reuniones, llamadas o visitas pasadas). Pantalla Gestión → **«Oportunidades»** (tablero por etapas con total,
+  ponderado y ponderado por mes de decisión; una fecha pasada cuenta en el mes actual), bloque «Oportunidad» en la
+  pestaña de presupuestos del expediente (o «Motivo de pérdida» si está rechazado); el motivo se pide al rechazar el
+  presupuesto (si con eso el expediente queda rechazado); **«Informe de pérdidas»** por motivo, procedencia y tipo.
+- **Tesorería y panel (lo que esperaban P11 y P12).** En la previsión de tesorería, apartado aparte **«Probable
+  (oportunidades)»**: el ponderado con IVA repartido por las fases del presupuesto en la fecha que tendría cada hito si
+  se aceptara el día de la decisión prevista (o hoy); los de obra, sin fecha. **Nunca entra en el saldo previsto**
+  (prueba). Solo con el módulo de honorarios. Panel del estudio: bloque **«Oportunidades»** (por etapa, ponderado y mes
+  de decisión; sin cifras en el modo pantalla), que cuenta lo mismo que la pantalla (prueba). `panel.datos` recibe el
+  usuario para leer su agenda.
+- **Tarea 2 · Posibles clientes y acciones comerciales (`clientes_comercial.py`).** `terceros.posible_cliente`
+  (M73): se marca al dar de alta un contacto sin expediente; sale en «Posibles clientes» y en el buscador de clientes;
+  con su primer expediente pasa a cliente por la regla de siempre. Estado comercial calculado: posible, cliente (con un
+  encargo en curso ese año, la regla de «activos» de P7) o antiguo. **Acción comercial** = llamada, reunión o visita de
+  la agenda ligada al cliente: en su ficha, las hechas y la próxima, con «Anotar una acción» (la anotación nueva trae
+  el cliente; el buscador de la anotación enseña ya su nombre, también al abrir una existente).
+- **Tarea 3 · Currículum de proyectos (M74, `curriculum.py`, `web/curriculum_web.py`).** `curriculum_proyectos` (una
+  fila por expediente, id fijo, módulo `expedientes`): incluir, título público, descripción, año, municipio, provincia,
+  uso, superficie, PEM, trabajo del estudio y premios; **un dato vacío es el de la ficha** (año del final, del encargo
+  o del alta; emplazamiento; uso; superficie construida; PEM; el tipo de encargo sin su nota entre paréntesis), así que
+  corregir la ficha cambia el currículum. Nunca la dirección. `curriculum_fotos`: hasta seis, de la carpeta de fotos o
+  del diario de obra, con su orden (ruta relativa a la carpeta del expediente; un equipo sin esas fotos conserva las
+  elegidas). **Nombre del cliente:** el suyo si es persona jurídica o administración, o si tiene el consentimiento de
+  imágenes o de publicación (clase nueva **«publicación»**: M74 rehace `consentimientos`); si no, «Promotor privado».
+  Pantalla Gestión → **«Currículum de proyectos»**: filtros (categoría, uso, años, superficie, PEM, provincia, tipo de
+  cliente), orden, selección con su orden y **selecciones guardadas** (`curriculum_selecciones`, `mod:expedientes`:
+  solo las reciben los socios). Genera Word (y PDF con Word) con la plantilla nueva `curriculum.docx` en
+  `<exportaciones>\Curriculum\`, con las fotos reducidas a 1.600 px.
+- **Tarea 4 · Comunicaciones (M75, `comunicaciones.py`).** **Lista para boletines** (Protección de datos, **solo
+  socios**): CSV con nombre, correo y clase de contacto de quienes tienen el consentimiento de comunicaciones y correo y
+  no están de baja ni anonimizados, con aviso de que sale sin cifrar; una celda que empezaría por «=», «+», «-» o «@»
+  lleva un apóstrofo delante. **Petición de consentimiento:** al dar de alta un contacto o desde su ficha, borrador en
+  Outlook (nunca se envía) con una plantilla editable que lleva la cláusula informativa; `peticiones_consentimiento`
+  la anota solo si el borrador se ha creado. Queda pendiente hasta que se anota un consentimiento de lo pedido con
+  fecha igual o posterior, o hasta que se cierra a mano; recordatorio (otro borrador) a partir de los 15 días. El
+  registro de actividades de tratamiento dice que en «Preguntar a los datos» a Anthropic solo le llega la pregunta.
+- **Tarea 5 · Informe de estado para el cliente (`informe_cliente.py`).** Desde Documentos del expediente: la fase,
+  los pasos hechos y los tres siguientes, plazos y trámites (sin sus notas), próximas fechas de 60 días (entrega
+  prevista, reuniones y visitas de la agenda visibles para todo el estudio, próxima visita de obra), entregas y, solo
+  marcando la casilla, las facturas emitidas con lo pendiente. Cada apartado exige su módulo; antes de generarlo se ve
+  todo con su casilla. La plantilla nueva `estado_encargo.docx` **no recibe** presupuestos, horas ni notas (si alguien
+  añade un hueco de esos, sale en blanco). Va a la subcarpeta **«Para el cliente»** del expediente y, si se marca, a
+  un borrador de Outlook con el PDF (o el Word) adjunto. Una prueba busca en el Word las notas internas, las horas y
+  los importes de los presupuestos de E26_001.
+- **Tarea 6 · Facturas de proveedores por correo.** Ya lo hacía P8 (propone el expediente por el código del asunto
+  si el remitente es conocido; el PDF archivado pasa a la bandeja con «Llevar a recibidos»). Solo se añade, en la
+  bandeja de recibidos, el texto para pedírselo a los proveedores.
+- **Tarea 7 · Preguntar a los datos (M76, `preguntas.py`, Paneles → «Preguntar a los datos»).** A Claude (con la
+  configuración, el aviso y el tope de gasto del lector, `lector_claude.redactar`) solo le llega la pregunta y la
+  descripción de las vistas que puede usar quien pregunta: nombres y columnas, **sin filas** (prueba). Siete vistas
+  temporales (se crean en la conexión al usarlas, no en una migración): expedientes (`expedientes`), presupuestos
+  (`honorarios`), facturas emitidas, cobros y gastos (`contabilidad`), horas (`horas`) y tareas (`obra`); importes en
+  céntimos (`*_cent`), que la pantalla y el Excel enseñan en euros con `Decimal`. **La consulta se comprueba** (una sola
+  sentencia SELECT o WITH, sin comentarios, sin RECURSIVE, sin llamar «vista_…» a una subconsulta) **y se ejecuta con
+  `PRAGMA query_only` y un autorizador de SQLite** que solo deja leer las vistas permitidas (y, dentro de cada vista,
+  solo las columnas que esa vista lee), solo funciones de una lista cerrada, con un tope de trabajo y 500 filas; si no
+  pasa, se dice y no se ejecuta. La conexión la usa un solo hilo (waitress, `threads=1`), así que el autorizador y la
+  solo lectura duran solo esa consulta. Cada pregunta queda en `preguntas_datos` (pregunta, consulta, explicación, si
+  se ejecutó o por qué no y cuántas filas; nunca las filas). Ver un resultado o sacarlo a Excel vuelve a ejecutar aquí
+  la consulta guardada, sin Claude. Quien solo ve lo asignado no entra (403).
+- **Tarea 8 · Demo:** oportunidades en las cuatro etapas (E26_011 contacto, E26_006 con visita, E26_003, E26_005 y
+  E26_012 enviadas, E26_007 en negociación; E26_007 al 60 % y E26_012 al 35 %; una llamada pendiente en E26_005),
+  motivo de pérdida de E26_009, un posible cliente con una llamada, tres proyectos en el currículum (E26_001 con el
+  nombre de su clienta, que consiente, y tres fotos si hay carpeta de expedientes; E26_004 y E26_008 como «Promotor
+  privado»), consentimientos de María López, una petición sin respuesta de hace tres semanas y, con carpeta de
+  expedientes, un informe de estado ya generado.
+- **Comprobado a mano (criterio de aceptación):** ponderado de la demo = 540,00 × 80 % + 4.190,00 × 80 % + 14.380,00 ×
+  80 % + 4.110,00 × 60 % + 3.010,00 × 80 % + 1.090,00 × 35 % = 432,00 + 3.352,00 + 11.504,00 + 2.466,00 + 2.408,00 +
+  381,50 = **20.543,50 €** (80 % = 4 aceptados de 5 decididos en la demo), y no entra en la previsión de tesorería.
+- **Decidido al hacerlo (se cambia fácil):**
+  - Lo comercial en tabla aparte y no en columnas de expedientes (ver tarea 1).
+  - Sacar la lista para boletines, solo socios.
+  - El motivo de pérdida se pide al rechazar, pero no es obligatorio (sale «Sin indicar» en el informe).
+  - La próxima acción es solo una anotación de la agenda (no una tarea del tablero ni la fecha de visita).
+  - Las selecciones guardadas del currículum no llegan a los equipos de quien no es socio.
+  - El informe para el cliente no se anota en «Documentos» (esa lista es de la raíz de la carpeta del expediente):
+    se ve en su propia pantalla, en «Informes ya hechos».
+  - «Preguntar a los datos» enseña como mucho 500 filas.
+- **Pendiente de confirmar (valores puestos):** cinco casos para usar la tasa propia de la procedencia y el tipo; 50 %
+  sin historia; 30 días sin contacto; 15 días para el recordatorio de la petición; lista para boletines solo de socios.
+  Además, **un consentimiento de comunicaciones no se puede retirar** (hoy solo anonimizando a la persona): quien lo
+  retire seguiría en la lista para boletines (en «Ideas para después» de la fase).
+- **No verificado:** el PDF del currículum y del informe para el cliente (necesitan Word; los .docx están probados y
+  se vieron generados en la demo); los borradores de Outlook de la petición de consentimiento, su recordatorio y el
+  correo del informe (probados con un Outlook simulado); **«Preguntar a los datos» con Claude de verdad** (probado con
+  Claude simulado: falta ver qué consultas escribe de verdad y cuánto cuesta cada pregunta); el CSV de boletines
+  abierto en Excel y cargado en un programa de envío; el currículum con el modelo real del estudio. Pasos:
+  `docs/pruebas/comercial_cliente.md` y bloque 13 de la hoja de pruebas.
+- **Fuera de alcance (como decía la fase):** emitir facturas, FACe por servicio web, gestor de correo, portales en
+  línea, conexión con el banco, con servicios de boletines o con la web, clasificar con IA, varios idiomas, campañas,
+  encuestas y redes sociales. No se ha rehecho el instalador ni subido la versión.

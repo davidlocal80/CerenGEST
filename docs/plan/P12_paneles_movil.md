@@ -76,6 +76,9 @@ una añade su bloque al panel (`panel.py` y `_panel.html`).
 **24/11/2026 (P18):** hechos los bloques «Producción frente a facturado» y «Tareas» (abiertas y vencidas por persona).
 Queda el importe ponderado de las oportunidades, para P19.
 
+**24/11/2026 (P19):** hecho el bloque «Oportunidades» (por etapa, con el ponderado y su mes de decisión prevista;
+exige `honorarios`, y sin cifras en el modo pantalla). La tarea 7 queda completa.
+
 ## Ideas para después
 
 - PDF directo de los informes en archivo (hoy se imprime desde el navegador): pide Word en cada arranque o una
