@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titulo %}Economía personal · {{ anio }}{% endblock %}
+{% block contenido %}
+<h1>Economía personal · {{ anio }}</h1>
+<p class="sub">En qué se va el dinero de casa y cuánto queda. Lo de aquí es personal: no toca los gastos ni los
+  ingresos de tu actividad y no va a ningún modelo de impuestos. La media es la de los meses transcurridos
+  ({{ p.meses_transcurridos }}) y la estimación del año, esa media por doce.</p>
+<div class="fila">
+  <form method="get" class="fila" style="margin:0"><strong>Año</strong>
+    <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>
+  {% if puede('contabilidad') %}
+  <a href="{{ url_for('contabilidad_operacion', tipo='gasto_personal', _volver=url_for('economia_panel', anio=anio)) }}"><button class="primario">Apuntar un gasto personal</button></a>
+  <a href="{{ url_for('contabilidad_operacion', tipo='gasto_compartido_cobro', _volver=url_for('economia_panel', anio=anio)) }}"><button>Me pagan un gasto compartido</button></a>
+  <a href="{{ url_for('contabilidad_operacion', tipo='traspaso') }}"><button>Traspaso entre cuentas propias</button></a>
+  {% endif %}
+</div>
+
+<div class="cifras" style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+  <div class="panel" style="flex:1 1 160px;margin:0"><div class="sub">Gastos personales</div><strong>{{ p.gastos.total | euros }}</strong>
+    <div class="sub">media {{ p.gastos.media | euros }} al mes</div></div>
+  <div class="panel" style="flex:1 1 160px;margin:0"><div class="sub">Ingresos personales</div><strong>{{ p.ingresos.total | euros }}</strong></div>
+  <div class="panel" style="flex:1 1 160px;margin:0"><div class="sub">Resultado de tu actividad</div><strong>{{ p.actividad | euros }}</strong>
+    <div class="sub">antes de impuestos</div></div>
+  <div class="panel" style="flex:1 1 160px;margin:0"><div class="sub">Ahorro del año</div><strong>{{ p.ahorro | euros }}</strong>
+    <div class="sub">lo que entra menos lo que se gasta en casa</div></div>
+  {% if p.me_deben %}<div class="panel" style="flex:1 1 160px;margin:0"><div class="sub">Me deben de gastos compartidos</div><strong>{{ p.me_deben | euros }}</strong></div>{% endif %}
+</div>
+
+<div class="tabla"><table>
+  <tr><th>Categoría</th>{% for m in MESES %}<th class="num">{{ m }}</th>{% endfor %}
+    <th class="num">Total</th><th class="num">Media</th><th class="num">Estimación</th><th class="num">Presupuesto</th></tr>
+  {% for b in p.bloques %}
+  <tr><th colspan="17">{{ b.nombre }}</th></tr>
+  {% for f in b.filas %}
+  <tr><td><a href="{{ url_for('economia_movimientos', anio=anio, categoria=f.id) }}">{{ f.nombre }}</a></td>
+    {% for v in f.meses %}<td class="num">{{ v | euros if v }}</td>{% endfor %}
+    <td class="num"><strong>{{ f.total | euros }}</strong></td><td class="num">{{ f.media | euros }}</td>
+    <td class="num">{{ f.estimacion | euros }}</td>
+    <td class="num {{ 'negativo' if b.clase != 'ingreso' and f.presupuesto and f.estimacion > f.presupuesto }}">{{ f.presupuesto | euros if f.presupuesto }}</td></tr>
+  {% else %}<tr><td colspan="17" class="sub">Sin categorías.</td></tr>{% endfor %}
+  {% if b.filas | length > 1 %}
+  <tr class="sub"><td>{{ b.total.nombre }}</td>{% for v in b.total.meses %}<td class="num">{{ v | euros if v }}</td>{% endfor %}
+    <td class="num"><strong>{{ b.total.total | euros }}</strong></td><td class="num">{{ b.total.media | euros }}</td>
+    <td class="num">{{ b.total.estimacion | euros }}</td><td class="num">{{ b.total.presupuesto | euros if b.total.presupuesto }}</td></tr>
+  {% endif %}
+  {% endfor %}
+  <tr><th>{{ p.gastos.nombre }}</th>{% for v in p.gastos.meses %}<th class="num">{{ v | euros if v }}</th>{% endfor %}
+    <th class="num">{{ p.gastos.total | euros }}</th><th class="num">{{ p.gastos.media | euros }}</th>
+    <th class="num">{{ p.gastos.estimacion | euros }}</th><th class="num">{{ p.gastos.presupuesto | euros if p.gastos.presupuesto }}</th></tr>
+  <tr><th>Ingresos personales menos gastos</th>{% for v in p.ahorro_meses %}<th class="num">{{ v | euros if v }}</th>{% endfor %}
+    <th class="num">{{ (p.ingresos.total - p.gastos.total) | euros }}</th><th colspan="3"></th></tr>
+</table></div>
+<p class="sub">El ahorro del año suma además el resultado de tu actividad, que no se reparte por meses aquí. Los
+  traspasos entre tus cuentas no son ingreso ni gasto y no salen en esta tabla.</p>
+{% endblock %}

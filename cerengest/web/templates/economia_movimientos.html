@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}Movimientos personales · {{ anio }}{% endblock %}
+{% block contenido %}
+<h1>Movimientos personales · {{ anio }}</h1>
+<p class="sub">Los gastos e ingresos personales apuntados. En un gasto compartido, «importe» es tu parte. Lo apuntado
+  mal se deshace (queda el asiento contrario) y se apunta de nuevo.</p>
+<form method="get" class="fila">
+  <label>Año<select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></label>
+  <label>Mes<select name="mes" data-enviar-al-cambiar><option value="">todos</option>
+    {% for m in MESES %}<option value="{{ loop.index }}" {{ 'selected' if mes == loop.index }}>{{ m }}</option>{% endfor %}</select></label>
+  <label>Categoría<select name="categoria" data-enviar-al-cambiar><option value="">todas</option>
+    {% for c in categorias %}<option value="{{ c.id }}" {{ 'selected' if categoria == c.id }}>{{ c.nombre }}</option>{% endfor %}</select></label>
+</form>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Qué</th><th>Categoría</th><th>Concepto</th><th class="num">Importe</th><th class="num">Me lo deben</th><th></th></tr>
+  {% for m in movimientos %}
+  <tr><td>{{ m.fecha | fecha }}</td>
+    <td>{{ TIPOS_OPERACION[m.tipo].nombre if m.tipo in TIPOS_OPERACION else m.tipo }}</td>
+    <td>{{ m.categoria }}{% if m.tratamiento and m.tratamiento != 'ninguno' %}<br><small class="sub">{{ TRATAMIENTOS[m.tratamiento][0] }}</small>{% endif %}</td>
+    <td>{{ m.concepto }}</td>
+    <td class="num">{{ ('−' if m.tipo == 'gasto_personal' else '') ~ (m.importe | euros) }}</td>
+    <td class="num">{{ m.resto | euros if m.resto }}</td>
+    <td>{% if puede('contabilidad') %}<form method="post" action="{{ url_for('contabilidad_deshacer', id_op=m.id) }}" style="margin:0"
+          data-confirmar="¿Deshacer este apunte? Queda anotado el asiento contrario.">
+      <input type="hidden" name="_token" value="{{ token }}"><button class="enlace">Deshacer</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="sub">Nada apuntado con ese filtro.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

@@ -57,6 +57,12 @@ AREAS = {
         "pantallas reunidas. Cada bloque exige, además, tener acceso al módulo del que salen sus datos.",
         ("No cambia nada: los paneles solo leen. Cada cifra se corrige en la pantalla de la que sale.",
          "No se configuran por usuario: todos ven los mismos bloques, cada uno los de sus módulos.")),
+    "Economía personal": Area(
+        "economia",
+        "Solo en la entidad de una persona física: el dinero de casa, aparte de su actividad. En qué se gasta, lo "
+        "que entra fuera de la actividad, el presupuesto y el ahorro del año.",
+        ("No va a ningún modelo de impuestos: lo personal no toca los gastos ni los ingresos de la actividad.",
+         "No decide el tratamiento en la renta de un ingreso personal: lo propone y lo eliges tú.")),
     "Configuración": Area(
         "configuracion",
         "Los datos del estudio, las tarifas del año, quién entra y a qué, y lo propio de este ordenador: carpetas, "
@@ -164,6 +170,15 @@ PANTALLAS = {
                        "importe medio y el tiempo que tarda el cliente en contestar. Pide además acceso a honorarios.",
     "panel_informes": "El panel y cinco informes (cobros, tesorería, IVA, carga de trabajo y obras para el seguro) en "
                       "archivos para consultar desde el móvil. Los rehace un socio; salen sin el cifrado de CerenGEST.",
+    # Economía personal (P15)
+    "economia_panel": "El año de un vistazo: lo gastado en casa por categoría y por mes, con su media mensual y la "
+                      "estimación del año frente al presupuesto, lo que entra fuera de la actividad y el ahorro.",
+    "economia_movimientos": "Los gastos e ingresos personales apuntados, por mes y por categoría. Se deshacen como "
+                            "cualquier operación; los traspasos entre cuentas propias no salen aquí.",
+    "economia_presupuesto": "Lo que prevés gastar al mes en cada categoría. El panel lo compara con la estimación "
+                            "del año.",
+    "economia_categorias": "Las categorías de gastos (fijos, variables, compartidos y ocasionales) y de ingresos "
+                           "personales, con el tratamiento en la renta que propone cada una.",
     # Configuración
     "estudio": "El nombre, el NIF, la dirección y demás datos del estudio que aparecen en los documentos, las "
                "categorías y tipos de encargo y las plantillas.",

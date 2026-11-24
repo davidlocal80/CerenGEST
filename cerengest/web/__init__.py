@@ -195,6 +195,14 @@ AREAS = [
         ("Informes en archivo", "panel_informes", ("panel_informes",), ""),
         ("Ayuda", "ayuda_paneles", ("ayuda_paneles",), ""),
     ]),
+    # P15: solo en la entidad de una persona física que lleve su economía personal
+    ("Economía personal", [
+        ("Panel anual", "economia_panel", ("economia_panel",), ""),
+        ("Movimientos personales", "economia_movimientos", ("economia_movimientos",), ""),
+        ("Presupuesto", "economia_presupuesto", ("economia_presupuesto",), ""),
+        ("Categorías", "economia_categorias", ("economia_categorias",), ""),
+        ("Ayuda", "ayuda_economia", ("ayuda_economia",), ""),
+    ]),
     ("Configuración", [
         ("Datos del estudio", "estudio", ("estudio", "categorias", "procedencias"), ""),
         ("Calculadora y tarifas anuales", "calculadora_config", ("calculadora",), ""),
@@ -1232,6 +1240,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import persona_web
 
     persona_web.registrar(app, con, ejecutar, volver)
+    from . import economia_web
+
+    economia_web.registrar(app, con, ejecutar, volver)
     contabilidad_web.registrar(app, con, ejecutar, volver)
     from . import paneles_web
 

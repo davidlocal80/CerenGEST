@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Categorías personales{% endblock %}
+{% block contenido %}
+<h1>Categorías personales</h1>
+<p class="sub">En qué clasificas el dinero de casa. Los gastos son fijos, variables, compartidos u ocasionales. Cada
+  categoría de ingresos propone un tratamiento en la renta, que puedes cambiar en cada apunte. Una categoría que ya no
+  usas se desmarca: lo apuntado con ella se conserva.</p>
+<form method="post" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="tabla"><table>
+    <tr><th>Nombre</th><th>Clase</th><th>En la renta (ingresos)</th><th>En uso</th></tr>
+    {% for c in categorias %}
+    <tr><td><input name="nombre:{{ c.id }}" value="{{ c.nombre }}" size="34"></td>
+      <td>{% if c.sentido == 'gasto' %}<select name="clase:{{ c.id }}">{% for k in CLASES_GASTO %}<option value="{{ k }}" {{ 'selected' if c.clase == k }}>{{ CLASES[k] }}</option>{% endfor %}</select>
+        {% else %}{{ CLASES[c.clase] }}{% endif %}</td>
+      <td>{% if c.sentido == 'ingreso' %}<select name="tratamiento:{{ c.id }}">{% for k, t in TRATAMIENTOS.items() %}<option value="{{ k }}" {{ 'selected' if c.tratamiento == k }}>{{ t[0] }}</option>{% endfor %}</select>{% endif %}</td>
+      <td><input type="checkbox" name="activa:{{ c.id }}" value="1" {{ 'checked' if c.activa }}></td></tr>
+    {% endfor %}
+  </table></div>
+  <p><button class="primario">Guardar</button></p>
+</form>
+<form method="post" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="nueva">
+  <h2 style="margin-top:0">Nueva categoría</h2>
+  <div class="campos">
+    <label>Nombre<input name="nombre" value="{{ previo.get('nombre', '') }}" required></label>
+    <label>Clase<select name="clase">{% for k, n in CLASES.items() %}<option value="{{ k }}" {{ 'selected' if previo.get('clase') == k }}>{{ n }}</option>{% endfor %}</select></label>
+    <label>En la renta (solo un ingreso)<select name="tratamiento">{% for k, t in TRATAMIENTOS.items() %}<option value="{{ k }}">{{ t[0] }}</option>{% endfor %}</select></label>
+  </div>
+  <p><button>Añadir</button></p>
+</form>
+{% endblock %}

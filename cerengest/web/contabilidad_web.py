@@ -92,7 +92,15 @@ def registrar(app, con, ejecutar, volver):
                                      " ON p.id = e.persona_id ORDER BY p.nombre").fetchall() if tipo == "nomina" else [],
             "nominas_pendientes": op.pendientes(con, "nomina") if tipo == "pago_nomina" else [],
             "bienes_activos": [b for b in op.bienes(con) if b["estado"] == "activo"] if tipo == "venta_bien" else [],
+            # P15: categorías de la economía personal
+            "categorias_gasto": _categorias("gasto") if tipo == "gasto_personal" else [],
+            "categorias_ingreso": _categorias("ingreso") if tipo == "ingreso_personal" else [],
         }
+
+    def _categorias(sentido):
+        from .. import economia
+
+        return economia.categorias(con, sentido)
 
     def _operaciones_de(tipos):
         return con.execute(

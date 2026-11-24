@@ -110,6 +110,9 @@ def preparar(con) -> None:
             (BOLSA_COMPARTIDOS, "Gastos compartidos", "compartidos", CUENTA_COMPARTIDOS, 56)])
         con.execute("UPDATE bolsas SET nombre = 'Patrimonio y resultados' WHERE codigo = 'fondo' AND nombre = ?",
                     (_FONDO_DE_PARTIDA,))
+    from . import economia
+
+    economia.sembrar(con)       # las categorías de la economía personal, por si la lleva
 
 
 # --- Tipos de operación y menú según la entidad -----------------------------------------------------------------

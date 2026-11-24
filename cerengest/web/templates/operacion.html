@@ -17,6 +17,8 @@
   <input type="hidden" name="_token" value="{{ token }}">
   {% if movimiento %}<input type="hidden" name="_movimiento" value="{{ movimiento.id }}">{% endif %}
   {% if documento %}<input type="hidden" name="_documento" value="{{ documento }}">{% endif %}
+  {% set volver_a = request.form.get('_volver') or request.args.get('_volver') %}
+  {% if volver_a %}<input type="hidden" name="_volver" value="{{ volver_a }}">{% endif %}
   {% include "_campos_operacion.html" %}
   <p class="fila"><button name="accion" value="previa">Ver cómo queda</button>
     <button name="accion" value="apuntar" class="primario">Apuntar</button></p>

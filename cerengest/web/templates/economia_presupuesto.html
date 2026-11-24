@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Presupuesto personal · {{ anio }}{% endblock %}
+{% block contenido %}
+<h1>Presupuesto personal · {{ anio }}</h1>
+<p class="sub">Lo que prevés al mes en cada categoría. Al lado, la media real de los meses transcurridos, para
+  ajustarlo con lo que de verdad pasa. Vacío: sin presupuesto.</p>
+<form method="get" class="fila"><strong>Año</strong>
+  <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>
+<form method="post" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="anio" value="{{ anio }}">
+  <div class="tabla"><table>
+    <tr><th>Categoría</th><th class="num">Previsto al mes (€)</th><th class="num">Media real al mes</th><th class="num">Previsto al año</th><th class="num">Estimación del año</th></tr>
+    {% for b in panel.bloques %}
+    <tr><th colspan="5">{{ b.nombre }}</th></tr>
+    {% for f in b.filas %}
+    <tr><td>{{ f.nombre }}</td>
+      <td class="num"><input name="mes:{{ f.id }}" value="{{ previsto.get(f.id, '') }}" inputmode="decimal" placeholder="0,00" size="10"></td>
+      <td class="num">{{ f.media | euros }}</td><td class="num">{{ f.presupuesto | euros if f.presupuesto }}</td>
+      <td class="num">{{ f.estimacion | euros }}</td></tr>
+    {% endfor %}
+    {% endfor %}
+    <tr><th>Gastos personales</th><th class="num">{{ panel.gastos.presupuesto_mes | euros }}</th><th class="num">{{ panel.gastos.media | euros }}</th>
+      <th class="num">{{ panel.gastos.presupuesto | euros }}</th><th class="num">{{ panel.gastos.estimacion | euros }}</th></tr>
+  </table></div>
+  <p><button class="primario">Guardar el presupuesto</button></p>
+</form>
+{% endblock %}

@@ -40,6 +40,9 @@ def test_paginas_de_ayuda(web):
     c = como(app, entrar, "david")
     antes = con.total_changes
     for area in ayuda.AREAS:
+        if area == "Economía personal":      # P15: solo existe en la entidad de una persona (la demo es la comunidad)
+            assert c.get(f"/ayuda/{ayuda.slug_de(area)}").status_code == 404
+            continue
         html = c.get(f"/ayuda/{ayuda.slug_de(area)}").get_data(as_text=True)
         assert f"Ayuda · {area}" in html and "Qué hace cada pantalla" in html and "Lo que CerenGEST no hace" in html
         assert "No emite facturas" in html and "No presenta impuestos" in html and "No paga ni cobra" in html

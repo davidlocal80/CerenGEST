@@ -63,6 +63,8 @@
     {% elif c.clase == 'devolucion' %}<select name="{{ c.nombre }}">
         <option value="pendiente" {{ 'selected' if v in ('', 'pendiente') }}>Aún no: se descuenta de lo pendiente o queda a deber</option>
         <optgroup label="Ya devuelto por el banco">{% for b in bancos %}<option value="{{ b.codigo }}" {{ 'selected' if v == b.codigo }}>{{ b.nombre }}</option>{% endfor %}</optgroup></select>
+    {% elif c.clase in ('categoria_gasto', 'categoria_ingreso') %}<select name="{{ c.nombre }}"><option value="">— elige —</option>
+        {% for k in (categorias_gasto if c.clase == 'categoria_gasto' else categorias_ingreso) %}<option value="{{ k.id }}" {{ 'selected' if v == k.id }}>{{ k.nombre }}</option>{% endfor %}</select>
     {% elif c.clase == 'trimestre' %}<select name="{{ c.nombre }}">
         {% for q in trimestres %}<option {{ 'selected' if v == q }}>{{ q }}</option>{% endfor %}</select>
     {% endif %}
