@@ -57,6 +57,31 @@
       "valor": "30",
       "que": "Vivienda parcialmente afecta: porcentaje deducible de los suministros sobre la parte de la vivienda destinada a la actividad",
       "fuente": "Ley 35/2006 del IRPF, art. 30.2.5.ª b)"
+    },
+    "pago_fraccionado_pct": {
+      "valor": "20",
+      "que": "Modelo 130: porcentaje del rendimiento neto acumulado que se ingresa como pago fraccionado (casilla 04)",
+      "fuente": "Reglamento del IRPF, art. 110; instrucciones del modelo 130 en la sede de la AEAT (página del 11/09/2026)"
+    },
+    "pago_fraccionado_minoracion": {
+      "valor": [[900000, 10000], [1000000, 7500], [1100000, 5000], [1200000, 2500]],
+      "que": "Modelo 130, casilla 13: minoración de cada trimestre según el rendimiento neto de actividades del año anterior (hasta 9.000 €, 100 €; hasta 10.000 €, 75 €; hasta 11.000 €, 50 €; hasta 12.000 €, 25 €)",
+      "fuente": "Reglamento del IRPF, art. 110; instrucciones del modelo 130 en la sede de la AEAT (página del 11/09/2026)"
+    },
+    "pago_fraccionado_vivienda_pct": {
+      "valor": "2",
+      "que": "Modelo 130, casilla 16: deducción por el préstamo de la vivienda habitual comprada antes de 2013, como porcentaje del rendimiento neto (casilla 03)",
+      "fuente": "Reglamento del IRPF, art. 110; instrucciones del modelo 130 en la sede de la AEAT (página del 11/09/2026)"
+    },
+    "pago_fraccionado_vivienda_maximo_cent": {
+      "valor": 66014,
+      "que": "Modelo 130, casilla 16: máximo de la deducción por vivienda en cada trimestre (660,14 €)",
+      "fuente": "Reglamento del IRPF, art. 110; instrucciones del modelo 130 en la sede de la AEAT (página del 11/09/2026)"
+    },
+    "pago_fraccionado_sin_obligacion_pct": {
+      "valor": "70",
+      "que": "Modelo 130: un profesional no está obligado a presentarlo si el año anterior al menos este porcentaje de sus ingresos de la actividad llevó retención",
+      "fuente": "Reglamento del IRPF, art. 109; instrucciones del modelo 130 en la sede de la AEAT (página del 11/09/2026)"
     }
   }
 }

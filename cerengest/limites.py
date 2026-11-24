@@ -26,10 +26,14 @@ _NOMBRE = re.compile(r"^limites_(\d{4})\.json$")
 
 IMPORTES = ("manutencion_dia_cent", "manutencion_dia_pernoctando_cent", "escaso_valor_cent",
             "escaso_valor_total_anual_cent", "umbral_347_cent", "umbral_347_metalico_cent",
-            "dificil_justificacion_maximo_cent")
-PORCENTAJES = ("representacion_pct", "dificil_justificacion_pct", "suministros_vivienda_pct")
+            "dificil_justificacion_maximo_cent",
+            # P15: pago fraccionado del IRPF (modelo 130) de una persona física
+            "pago_fraccionado_vivienda_maximo_cent")
+PORCENTAJES = ("representacion_pct", "dificil_justificacion_pct", "suministros_vivienda_pct",
+               "pago_fraccionado_pct", "pago_fraccionado_vivienda_pct", "pago_fraccionado_sin_obligacion_pct")
 TABLAS = ("amortizacion_pct_maximo",)
-CLAVES = IMPORTES + PORCENTAJES + TABLAS
+TRAMOS = ("pago_fraccionado_minoracion",)      # [[hasta (céntimos), importe (céntimos)], …], de menor a mayor
+CLAVES = IMPORTES + PORCENTAJES + TABLAS + TRAMOS
 
 
 class ErrorLimites(RuntimeError):
@@ -51,6 +55,11 @@ class Limites:
     dificil_justificacion_pct: Decimal
     dificil_justificacion_maximo_cent: int
     suministros_vivienda_pct: Decimal
+    pago_fraccionado_pct: Decimal                 # modelo 130: porcentaje sobre el rendimiento acumulado
+    pago_fraccionado_minoracion: tuple            # ((rendimiento del año anterior hasta, minoración), …)
+    pago_fraccionado_vivienda_pct: Decimal        # modelo 130, casilla 16
+    pago_fraccionado_vivienda_maximo_cent: int
+    pago_fraccionado_sin_obligacion_pct: Decimal  # ingresos con retención del año anterior que eximen del 130
     detalle: MappingProxyType                     # clave → {"que", "fuente"}
 
     def manutencion(self, pernoctando: bool) -> int:
@@ -87,10 +96,15 @@ def _leer(anio: int, carpeta: Path) -> Limites:
         valores: dict = {c: int(datos[c]["valor"]) for c in IMPORTES}
         valores.update({c: Decimal(str(datos[c]["valor"])) for c in PORCENTAJES})
         tabla = {str(k): str(Decimal(str(v))) for k, v in datos["amortizacion_pct_maximo"]["valor"].items()}
+        tramos = {c: tuple((int(hasta), int(importe)) for hasta, importe in datos[c]["valor"]) for c in TRAMOS}
     except (ArithmeticError, TypeError, ValueError, AttributeError) as exc:
         raise ErrorLimites(f"El archivo de límites {ruta.name} tiene un valor que no es un número.") from exc
     if any(v < 0 for v in valores.values()) or any(not 0 < Decimal(v) <= 100 for v in tabla.values()):
         raise ErrorLimites(f"El archivo de límites {ruta.name} tiene un valor fuera de rango.")
+    for filas in tramos.values():
+        if not filas or any(h < 0 or i < 0 for h, i in filas) or list(filas) != sorted(filas):
+            raise ErrorLimites(f"El archivo de límites {ruta.name} tiene un valor fuera de rango.")
+    valores.update(tramos)
     detalle = {c: {"que": datos[c].get("que", ""), "fuente": datos[c].get("fuente", "")} for c in CLAVES}
     return Limites(anio=anio, anio_archivo=del_archivo, amortizacion_pct_maximo=MappingProxyType(tabla),
                    detalle=MappingProxyType(detalle), **valores)
@@ -143,6 +157,8 @@ def tabla(lim: Limites) -> list[dict]:
             valor = f"{euros(getattr(lim, clave))} €"
         elif clave in PORCENTAJES:
             valor = f"{pct(getattr(lim, clave))} %"
+        elif clave in TRAMOS:
+            valor = "; ".join(f"hasta {euros(hasta)} €: {euros(importe)} €" for hasta, importe in getattr(lim, clave))
         else:
             valor = ", ".join(f"{cuenta}: {pct(p)} %" for cuenta, p in sorted(lim.amortizacion_pct_maximo.items()))
         filas.append({"clave": clave, "valor": valor, **lim.detalle[clave]})

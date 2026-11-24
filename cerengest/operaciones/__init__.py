@@ -45,7 +45,7 @@ from .tipos import (  # noqa: F401
     JUSTIFICANTES, MANUTENCION, OTROS_184,
     OTROS_TIPOS, REPRESENTACION, SIN_REGULARIZACION, TIPOS, TIPOS_A_PAGAR, TIPOS_CIERRE, TIPOS_CON_OPCIONES, TIPOS_GASTO,
     TIPOS_INTERNACIONALES, TIPOS_OTROS, TIPOS_PERSONAL, TRATAMIENTOS, Tratamiento, VEHICULO, _AFECTACION, _CLASIFICAR, _INVERSION, _MONEDA,
-    _MONEDAS, apartado_184, tratamiento,
+    _MONEDAS, TIPOS_GASTO_PERSONA, apartado_184, tipos_gasto, tratamiento,
 )
 from .comun import (  # noqa: F401
     Plan, _banco, _dia_antes, _expediente, _fecha, _movimiento, _tercero, pendiente_compensar, pendiente_de,
@@ -65,6 +65,9 @@ from .preparar_otras import (  # noqa: F401
 )
 from .preparar_personal import (  # noqa: F401
     _PrepararPersonal,
+)
+from .preparar_persona import (  # noqa: F401
+    CUENTA_PAGO_130, _PrepararPersona,
 )
 from .preparar import (  # noqa: F401
     _Preparar, preparar,

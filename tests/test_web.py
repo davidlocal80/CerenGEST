@@ -382,9 +382,10 @@ def test_proforma_desde_hito(cliente):
 def test_contabilidad_para_no_contables(cliente):
     c, con = cliente
     from cerengest import operaciones as op
+    from cerengest import persona
 
     for url in ["/contabilidad", "/contabilidad/movimientos", "/contabilidad/movimientos?bolsa=banco",
-                "/contabilidad/diario", "/contabilidad/libros", "/contabilidad/libros?cuenta=572", "/contabilidad/bolsas"] + [f"/contabilidad/operacion/{t}" for t in op.TIPOS]:
+                "/contabilidad/diario", "/contabilidad/libros", "/contabilidad/libros?cuenta=572", "/contabilidad/bolsas"] + [f"/contabilidad/operacion/{t}" for t in persona.tipos_operacion(con)]:   # (P15) los de esta entidad
         _get(c, url)
     html = _get(c, "/contabilidad")
     assert "¿Qué ha pasado?" in html and "Banco principal" in html and "Socia A" not in html.split("Bolsas")[0]

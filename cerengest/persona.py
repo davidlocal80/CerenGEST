@@ -37,9 +37,17 @@ AJUSTES = {
 
 # Tipos de operación que solo tienen sentido con socios (comunidad) o solo en la entidad de una persona.
 TIPOS_SOLO_COMUNIDAD = ("socio_retira", "socio_aporta")
-TIPOS_SOLO_PERSONA = ("gasto_personal", "ingreso_personal", "gasto_compartido_cobro")
-# Casillas de un formulario que hablan de socios: en la entidad de una persona no salen.
+TIPOS_SOLO_PERSONA = ("impuesto_130",)
+# Los de la economía personal: solo si la persona la lleva en esta entidad.
+TIPOS_ECONOMIA = ("gasto_personal", "ingreso_personal", "gasto_compartido_cobro")
+# Casillas de un formulario que hablan de socios (en la entidad de una persona no salen) y al revés.
 CAMPOS_SOLO_COMUNIDAD = ("asume_socio", "socio_imputado")
+CAMPOS_SOLO_PERSONA = ("ligado_comunidad",)
+# Cuentas que solo usa una persona: el pago fraccionado del 130 y sus gastos propios (operaciones.TIPOS_GASTO_PERSONA)
+CUENTAS_DE_PERSONA = [
+    (op.CUENTA_PAGO_130, "Pagos fraccionados del IRPF (modelo 130)", "activo"),
+    *((cuenta, nombre, "gasto") for cuenta, nombre in op.TIPOS_GASTO_PERSONA.items()),
+]
 
 # Pantallas (por el principio de su endpoint) que solo existen en la entidad de una persona. Ojo: «persona…» son
 # las personas del estudio y el personal, que no tienen que ver con esto.
@@ -96,7 +104,7 @@ def preparar(con) -> None:
     with transaccion(con):
         con.executemany("INSERT OR IGNORE INTO cuentas (codigo, nombre, tipo) VALUES (?, ?, ?)", [
             (CUENTA_PERSONAL, "Titular: lo personal", "patrimonio"),
-            (CUENTA_COMPARTIDOS, "Gastos compartidos: lo que me deben", "activo")])
+            (CUENTA_COMPARTIDOS, "Gastos compartidos: lo que me deben", "activo"), *CUENTAS_DE_PERSONA])
         con.executemany("INSERT OR IGNORE INTO bolsas (codigo, nombre, clase, cuentas, orden) VALUES (?, ?, ?, ?, ?)", [
             (BOLSA_PERSONAL, "Lo personal", "titular", CUENTA_PERSONAL, 55),
             (BOLSA_COMPARTIDOS, "Gastos compartidos", "compartidos", CUENTA_COMPARTIDOS, 56)])
@@ -110,11 +118,12 @@ def tipos_operacion(con) -> dict:
     """`operaciones.TIPOS` tal como se ofrece en esta entidad: una persona no tiene operaciones de socios ni las
     casillas que hablan de ellos; la comunidad no tiene las personales."""
     if not es_persona(con):
-        return {k: t for k, t in op.TIPOS.items() if k not in TIPOS_SOLO_PERSONA}
+        return {k: {**t, "campos": [c for c in t["campos"] if c.nombre not in CAMPOS_SOLO_PERSONA]}
+                for k, t in op.TIPOS.items() if k not in TIPOS_SOLO_PERSONA + TIPOS_ECONOMIA}
     personal = con_economia(con)
     tipos = {}
     for codigo, t in op.TIPOS.items():
-        if codigo in TIPOS_SOLO_COMUNIDAD or (codigo in TIPOS_SOLO_PERSONA and not personal):
+        if codigo in TIPOS_SOLO_COMUNIDAD or (codigo in TIPOS_ECONOMIA and not personal):
             continue
         tipos[codigo] = {**t, "campos": [c for c in t["campos"] if c.nombre not in CAMPOS_SOLO_COMUNIDAD],
                          "grupo": "Bancos" if t["grupo"] == "Bancos y socios" else t["grupo"]}

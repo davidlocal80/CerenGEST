@@ -46,6 +46,13 @@ REPRESENTACION = "6291"
 VEHICULO = "6295"
 # Los límites que cambian con los años (manutención diaria, atenciones a clientes, bienes de escaso valor) no
 # están aquí: se leen del archivo de límites del año de cada operación (`limites.de_fecha`, P16).
+# P15: gastos que solo tiene una persona física en su propia actividad (la renta los pide aparte). En la comunidad
+# no se ofrecen: allí lo que se paga de un socio es una retirada suya.
+TIPOS_GASTO_PERSONA = {
+    "6421": "Mutualidad o cuota de autónomos (la mía)",
+    "6294": "Colegio profesional",
+    "6251": "Seguro de responsabilidad civil",
+}
 JUSTIFICANTES = {"factura", "ticket_nif", "ticket", "recibo"}
 GRUPOS_GASTO = {"comunes": "Gastos comunes", "arquitectura": "Gastos de arquitectura",
                 "exenta": "Actividad exenta (docencia): el IVA no se deduce"}
@@ -113,7 +120,16 @@ TRATAMIENTOS = {
     "640": Tratamiento(apartado_184="Gastos de personal"),
     "642": Tratamiento(apartado_184="Gastos de personal"),
     "217": _INVERSION, "206": _INVERSION, "216": _INVERSION, "215": _INVERSION, "214": _INVERSION,
+    # P15: los de una persona física
+    "6421": Tratamiento(apartado_184="Gastos de personal"), "6294": Tratamiento(), "6251": Tratamiento(),
 }
+
+
+def tipos_gasto(con) -> dict:
+    """Los tipos de gasto que se ofrecen en esta entidad: una persona física tiene además los suyos."""
+    from .bolsas import es_persona
+
+    return {**TIPOS_GASTO, **TIPOS_GASTO_PERSONA} if es_persona(con) else TIPOS_GASTO
 
 
 def tratamiento(tipo_gasto: str) -> Tratamiento:
@@ -153,6 +169,10 @@ FECHA = Campo("fecha", "Fecha", "fecha")
 _AFECTACION = Campo("afectacion_exclusiva", "Vehículo de uso exclusivo en la actividad (deduce todo el IVA y el IRPF)",
                     "casilla", True, mas=True)
 CONCEPTO = Campo("concepto", "Concepto", "texto", True)
+# P15, solo en la entidad de una persona: un gasto suyo que sirve a la renta que le atribuye la comunidad
+_TEXTO_LIGADO = "Ligado a la comunidad (colegio, responsabilidad civil…): resta de lo que me atribuye"
+_LIGADO = Campo("ligado_comunidad", _TEXTO_LIGADO, "casilla", True, mas=True)
+_LIGADO_A_LA_VISTA = Campo("ligado_comunidad", _TEXTO_LIGADO, "casilla", True)
 
 TIPOS = {
     "factura_emitida": dict(
@@ -219,6 +239,7 @@ TIPOS = {
                       "socio_opcional", True, mas=True),
                 Campo("no_deducible", "No deducible en el IRPF (sin justificante, donación…)", "casilla", True,
                       mas=True),
+                _LIGADO,
                 _AFECTACION,
                 Campo("pago_electronico", "Comida en viaje: pagada con tarjeta, Bizum o transferencia", "casilla", True,
                       ayuda="en efectivo no es deducible", mas=True),
@@ -234,6 +255,7 @@ TIPOS = {
                 Campo("socio_imputado", "A nombre de un socio (lo paga CEREN; su IVA no se deduce)",
                       "socio_opcional", True),
                 Campo("no_deducible", "No deducible en el IRPF (sin justificante, donación…)", "casilla", True),
+                _LIGADO_A_LA_VISTA,
                 _AFECTACION]),
     "pago_proveedor": dict(
         nombre="Pago de un gasto pendiente", grupo="Gastos",

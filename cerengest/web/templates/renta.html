@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block titulo %}Resumen para la renta · {{ r.ejercicio }}{% endblock %}
+{% block contenido %}
+<p class="sub no-imprimir"><a href="{{ url_for('modelos_pantalla', anio=r.ejercicio) }}">← Modelos de impuestos</a></p>
+<h1>Resumen para la renta · {{ r.ejercicio }}</h1>
+<p class="sub">Los datos de este año que hacen falta para la declaración de la renta. CerenGEST no la presenta ni la
+  calcula: esta página es para ti y para la asesoría. Se puede imprimir desde el navegador (Ctrl+P).</p>
+<form class="fila no-imprimir" method="get" action="{{ url_for('modelo_renta') }}"><h2 style="margin:0">Año</h2>
+  <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == r.ejercicio }}>{{ a }}</option>{% endfor %}</select></form>
+{% for a in r.avisos %}<p class="aviso">{{ a }}</p>{% endfor %}
+
+<h2>Tu actividad</h2>
+<div class="tabla"><table>
+  <tr><th>Rendimientos de actividades económicas (estimación directa)</th><th class="num">Importe</th></tr>
+  <tr><td>Ingresos íntegros</td><td class="num">{{ r.propia.ingresos | euros }}</td></tr>
+  {% for nombre, v in r.propia.apartados %}<tr><td class="sub">Gastos · {{ nombre }}</td><td class="num">{{ v | euros }}</td></tr>{% endfor %}
+  {% if r.atribuido.ligados_apuntados %}<tr><td class="sub">De esos gastos, ligados a la comunidad (restan abajo, de lo atribuido)</td>
+    <td class="num">−{{ r.atribuido.ligados_apuntados | euros }}</td></tr>{% endif %}
+  {% if r.propia.vivienda %}<tr><td class="sub">Gastos · Vivienda afecta, parte de tu actividad</td><td class="num">{{ r.propia.vivienda | euros }}</td></tr>{% endif %}
+  <tr><td>Gastos fiscalmente deducibles</td><td class="num">{{ r.propia.gastos | euros }}</td></tr>
+  <tr><td><strong>Rendimiento neto previo</strong></td><td class="num"><strong>{{ r.propia.previo | euros }}</strong></td></tr>
+  <tr><td>Retenciones soportadas en tus facturas</td><td class="num">{{ r.propia.retenciones | euros }}</td></tr>
+</table></div>
+{% if r.propia.del_titular %}
+<div class="tabla"><table>
+  <tr><th>Dentro de los gastos, lo que la renta pide aparte</th><th class="num">Importe</th></tr>
+  {% for g in r.propia.del_titular %}<tr><td>{{ g.nombre }}</td><td class="num">{{ g.importe | euros }}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% if r.propia.otros_ingresos %}<p class="sub">Hay {{ r.propia.otros_ingresos | euros }} de otros ingresos apuntados en la
+  actividad (intereses del banco…): no son de la actividad; van como capital mobiliario.</p>{% endif %}
+
+<h2>Lo que te atribuye la comunidad</h2>
+{% if r.atribuido.filas %}
+<div class="tabla"><table>
+  <tr><th>Régimen de atribución de rentas{% if r.periodo_imputacion != '0A' %} <span class="sub">({{ PERIODOS[r.periodo_imputacion] | lower }})</span>{% endif %}</th><th class="num">Importe</th></tr>
+  {% for f in r.atribuido.filas %}
+  <tr><td>{{ f.comunidad }} ({{ f.datos.comunidad.nif }}) · participación {{ f.datos.participacion }} % · rendimiento previo</td>
+    <td class="num">{{ (f.datos.ingresos - f.datos.gastos) | euros }}</td></tr>{% endfor %}
+  {% if r.atribuido.ligados_apuntados %}<tr><td class="sub">Menos: gastos tuyos ligados a la comunidad (colegio, responsabilidad civil…)</td>
+    <td class="num">−{{ r.atribuido.ligados_apuntados | euros }}</td></tr>{% endif %}
+  {% if r.atribuido.vivienda %}<tr><td class="sub">Menos: vivienda afecta, parte de la comunidad</td>
+    <td class="num">−{{ r.atribuido.vivienda | euros }}</td></tr>{% endif %}
+  <tr><td><strong>Rendimiento atribuido, restados tus gastos</strong></td><td class="num"><strong>{{ r.atribuido.previo_neto | euros }}</strong></td></tr>
+  <tr><td>Retenciones atribuidas</td><td class="num">{{ r.atribuido.retenciones | euros }}</td></tr>
+  <tr><td class="sub">Cobrado de la comunidad a cuenta del beneficio (no es renta)</td><td class="num">{{ r.atribuido.pagos_a_cuenta | euros }}</td></tr>
+</table></div>
+{% if r.atribuido.minoran %}<p class="sub">Que tus gastos propios resten del rendimiento atribuido está pendiente de confirmar
+  con la asesoría.</p>{% endif %}
+{% else %}<p class="sub">Sin imputación de ninguna comunidad en {{ r.ejercicio }}.</p>{% endif %}
+
+<h2>Gastos de difícil justificación</h2>
+<div class="tabla"><table>
+  <tr><td>De tu actividad</td><td class="num">{{ r.propia.dificil_justificacion | euros }}</td></tr>
+  <tr><td>De la comunidad</td><td class="num">{{ r.atribuido.dificil_justificacion | euros }}</td></tr>
+  <tr><td><strong>Aplicados</strong> <span class="sub">(máximo {{ r.dificil_justificacion.tope | euros }} al año, uno solo para todo)</span></td>
+    <td class="num"><strong>{{ r.dificil_justificacion.aplicada | euros }}</strong></td></tr>
+</table></div>
+
+<h2>Total y pagos a cuenta</h2>
+<div class="tabla"><table>
+  <tr><td><strong>Rendimiento neto de actividades</strong> <span class="sub">(tu actividad y lo atribuido, con los gastos de difícil justificación)</span></td>
+    <td class="num"><strong>{{ r.rendimiento | euros }}</strong></td></tr>
+  <tr><td>Retenciones (tuyas y atribuidas)</td><td class="num">{{ r.retenciones | euros }}</td></tr>
+  <tr><td>Pagos fraccionados ingresados (modelo 130)</td><td class="num">{{ r.total_fraccionado | euros }}</td></tr>
+  {% for p in r.pagos_fraccionados %}<tr class="sub"><td>· {{ p.periodo }} · presentado el {{ p.presentado_en | fecha }} · {{ p.justificante }}</td>
+    <td class="num">{{ p.ingresado | euros }}</td></tr>{% endfor %}
+</table></div>
+
+{% if r.personales %}
+<h2>Ingresos personales que pueden ir a la renta</h2>
+<div class="tabla"><table>
+  <tr><th>Qué</th><th class="num">Apuntes</th><th class="num">Íntegro</th><th class="num">Retención</th><th class="num">Coste</th><th class="num">Ganancia</th></tr>
+  {% for p in r.personales %}<tr><td>{{ p.nombre }}<br><span class="sub">{{ p.propuesta }}</span></td><td class="num">{{ p.n }}</td>
+    <td class="num">{{ p.integro | euros }}</td><td class="num">{{ p.retencion | euros if p.retencion }}</td>
+    <td class="num">{{ p.coste | euros if p.coste }}</td><td class="num">{{ p.ganancia | euros if p.ganancia is not none }}</td></tr>{% endfor %}
+</table></div>
+<p class="sub">Es una propuesta según cómo marcaste cada ingreso: el tratamiento final lo decides tú.</p>
+{% endif %}
+{% endblock %}

@@ -208,7 +208,7 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
 
     def _opciones():
         return {"bancos": op.bolsas(con, "banco"), "socios": op.bolsas(con, "socio"),
-                "tipos_gasto": op.TIPOS_GASTO, "grupos_gasto": op.GRUPOS_GASTO,
+                "tipos_gasto": op.tipos_gasto(con), "grupos_gasto": op.GRUPOS_GASTO,
                 "expedientes": con.execute("SELECT id, codigo, titulo FROM expedientes WHERE estado <> 'archivado'"
                                            " ORDER BY codigo DESC").fetchall(),
                 "hoy": date.today().isoformat()}

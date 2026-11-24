@@ -11,7 +11,7 @@ from .calculo import _eur, _importe, _linea_iva, _p, _pct, _r, desglose_desde_to
 from .comun import Plan, _banco, _expediente, _movimiento, _tercero, pendiente_de
 from .. import limites
 from .tipos import (CLASES_BIEN, GRUPOS_GASTO, JUSTIFICANTES, MANUTENCION, REPRESENTACION, TIPOS_A_PAGAR,
-                    TIPOS_GASTO, TRATAMIENTOS, VEHICULO)
+                    TIPOS_GASTO, TRATAMIENTOS, VEHICULO, tipos_gasto)
 
 D = Decimal
 
@@ -93,7 +93,7 @@ class _PrepararGastos:
             base, cuota_iva, cuota_ret = desglose_desde_total(total, iva, ret)
             tramos = [(base, iva, cuota_iva)] if con_factura else []
         tipo_gasto = d.get("tipo_gasto") or ""
-        if tipo_gasto not in TIPOS_GASTO:
+        if tipo_gasto not in tipos_gasto(con):
             raise DatoInvalido("Elige el tipo de gasto.")
         grupo = d.get("grupo") or "comunes"
         if grupo not in GRUPOS_GASTO:
@@ -153,7 +153,7 @@ class _PrepararGastos:
             else:
                 lineas.append(Linea(_cuenta_de(b), haber_cent=total, expediente_id=id_e))
         numero = (d.get("numero") or "").strip() or None
-        nombre = concepto or TIPOS_GASTO[tipo_gasto]
+        nombre = concepto or tipos_gasto(con)[tipo_gasto]
         detalle = [("Base" + (" (suma de las bases)" if len(tramos) > 1 else ""), base)]
         if con_factura:
             nota = ("" if pct_deducible == 100 else

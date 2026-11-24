@@ -59,5 +59,6 @@ from .modelo_184 import (  # noqa: F401
 )
 from .flujo import (  # noqa: F401
     MODELOS, _como_rectificativa, _modelo, _periodo, _primer_banco, abrir_rectificacion, autorizar, borrador,
-    cancelar_rectificacion, fichero, ha_cambiado, obtener, registrar_anterior, registrar_presentacion, resumen,
+    cancelar_rectificacion, fichero, ha_cambiado, modelos_de, obtener, registrar_anterior, registrar_presentacion,
+    resumen,
 )

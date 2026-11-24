@@ -24,7 +24,7 @@ def _gasto(**extra):
 
 
 def test_todos_los_tipos_de_gasto_tienen_tratamiento():
-    assert set(op.TIPOS_GASTO) == set(op.TRATAMIENTOS)
+    assert set(op.TIPOS_GASTO) | set(op.TIPOS_GASTO_PERSONA) == set(op.TRATAMIENTOS)   # P15: los de una persona
     for codigo, t in op.TRATAMIENTOS.items():
         assert 0 <= t.iva_deducible <= 100
         assert t.apartado_184 is None or t.apartado_184 in op.APARTADOS_184

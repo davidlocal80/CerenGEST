@@ -11,6 +11,7 @@ from ..bd import ahora, nuevo_id, transaccion, usuario_actual
 from ..terceros import DatoInvalido
 from .comun import Borrador, PERIODOS, vigente
 from .modelo_111 import _borrador_111, _fichero_111
+from .modelo_130 import _borrador_130
 from .modelo_184 import _borrador_184, _fichero_184
 from .modelo_190 import _borrador_190, _fichero_190, _numero_declaracion
 from .modelo_303 import _borrador_303, _fichero_303
@@ -31,7 +32,10 @@ MODELOS = {
     "190": {"nombre": "Retenciones: resumen anual", "borrador": _borrador_190, "fichero": _fichero_190, "pago": None,
             "periodos": ("0A",)},
     "184": {"nombre": "Atribución de rentas (comunidad de bienes)", "borrador": _borrador_184, "fichero": _fichero_184,
-            "pago": None, "periodos": ("0A",)},
+            "pago": None, "periodos": ("0A",), "solo": "comunidad"},
+    # P15: el 130 es de cada persona, en su entidad. No tiene fichero: sus casillas se copian en la sede.
+    "130": {"nombre": "Pago fraccionado del IRPF", "borrador": _borrador_130, "fichero": None, "pago": "impuesto_130",
+            "periodos": PERIODOS, "solo": "persona"},
     "347": {"nombre": "Operaciones con terceros", "borrador": _borrador_347,
             "fichero": _fichero_347, "pago": None, "periodos": ("0A",)},
 }
@@ -43,6 +47,20 @@ def _modelo(modelo: str):
     if modelo not in MODELOS:
         raise DatoInvalido("Modelo desconocido.")
     return MODELOS[modelo]
+
+
+def modelos_de(con) -> dict:
+    """Los modelos de esta entidad (P15): el 184 es de la comunidad y el 130, de cada persona."""
+    clase = "persona" if op.es_persona(con) else "comunidad"
+    return {k: m for k, m in MODELOS.items() if m.get("solo", clase) == clase}
+
+
+def _de_esta_entidad(con, modelo: str) -> None:
+    solo = _modelo(modelo).get("solo")
+    if solo and modelo not in modelos_de(con):
+        raise DatoInvalido("El modelo 130 lo presenta cada socio: se prepara en la entidad de cada persona, no en "
+                           "la comunidad." if solo == "persona" else
+                           f"El modelo {modelo} es de la comunidad de bienes: se prepara en su entidad.")
 
 
 def _periodo(modelo: str, ejercicio, periodo) -> tuple[int, str]:
@@ -57,6 +75,7 @@ def _periodo(modelo: str, ejercicio, periodo) -> tuple[int, str]:
 
 def borrador(con, modelo: str, ejercicio, periodo: str) -> Borrador:
     ejercicio, periodo = _periodo(modelo, ejercicio, periodo)
+    _de_esta_entidad(con, modelo)
     b = _modelo(modelo)["borrador"](con, ejercicio, periodo)
     abierta = con.execute("SELECT * FROM presentaciones WHERE modelo = ? AND ejercicio = ? AND periodo = ?"
                           " AND estado = 'presentado' AND abierta = 1", (modelo, ejercicio, periodo)).fetchone()
@@ -97,7 +116,18 @@ def _como_rectificativa(b: Borrador, anterior) -> None:
         b.secciones[-1]["filas"] = [("28", "Suma de retenciones e ingresos a cuenta", c["28"]),
                                     ("29", "Resultado de anteriores declaraciones", c["29"]),
                                     ("30", "Resultado a ingresar", c["30"])]
-    nombre = {"303": "rectificativa", "111": "complementaria"}.get(b.modelo, "sustitutiva")
+    elif b.modelo == "130":
+        # complementaria: solo cuando sale a ingresar más que la presentada
+        c["18"] = max(previo["19"], 0)
+        c["19"] = c["17"] - c["18"]
+        b.tipos_declaracion = [("U", "Domiciliar el pago de la diferencia"), ("I", "Ingreso de la diferencia")] \
+            if c["19"] > 0 else []
+        if c["19"] <= 0:
+            b._c("error", "La complementaria no sale a ingresar: si lo presentado era de más, se pide la rectificación "
+                          "en la sede de la AEAT (consúltalo con la asesoría).")
+        for seccion in b.secciones:
+            seccion["filas"] = [(k, t, c[k]) if k in ("18", "19") else (k, t, v) for k, t, v in seccion["filas"]]
+    nombre = {"303": "rectificativa", "111": "complementaria", "130": "complementaria"}.get(b.modelo, "sustitutiva")
     b.titulo = f"{b.titulo} · {nombre} de la {anterior['justificante']}"
     b._c("aviso", f"Es una declaración {nombre}: corrige la presentada el {anterior['presentado_en']} "
                   f"(justificante {anterior['justificante']}). Motivo: {b.rectificativa['motivo'] or '—'}.")
@@ -126,6 +156,9 @@ def cancelar_rectificacion(con, id_p: str) -> None:
     if not p["abierta"]:
         raise DatoInvalido("No está abierta para rectificar.")
     actual = _modelo(p["modelo"])["borrador"](con, p["ejercicio"], p["periodo"])
+    if p["modelo"] == "130":       # la presentada no llevaba la casilla 18 de la complementaria: se compara igual
+        actual.casillas = {**actual.casillas, "18": json.loads(p["datos"])["casillas"].get("18", 0)}
+        actual.casillas["19"] = actual.casillas["17"] - actual.casillas["18"]
     if actual.casillas != json.loads(p["datos"])["casillas"] or actual.registros != json.loads(p["datos"])["registros"]:
         raise DatoInvalido("Los datos ya no son los presentados: presenta la rectificativa o deshaz los cambios.")
     with transaccion(con):
@@ -189,6 +222,9 @@ def fichero(con, id_p: str) -> tuple[str, bytes]:
         raise DatoInvalido("Esa autorización se ha sustituido por otra más reciente.")
     if p["estado"] == "autorizado" and ha_cambiado(con, p):
         raise DatoInvalido("Los datos han cambiado desde que se autorizó: revisa el borrador y vuelve a autorizarlo.")
+    if _modelo(p["modelo"])["fichero"] is None:
+        raise DatoInvalido(f"El modelo {p['modelo']} no tiene fichero: sus casillas se copian en el formulario de la "
+                           "sede de la AEAT.")
     texto = _modelo(p["modelo"])["fichero"](json.loads(p["datos"]))
     return f"{p['modelo']}_{p['ejercicio']}_{p['periodo']}.txt", texto.encode("latin-1")
 
@@ -219,8 +255,11 @@ def registrar_presentacion(con, id_p: str, justificante: str, fecha: str, banco:
             # Rectificativa o complementaria: se paga la diferencia; la anterior queda sustituida y el periodo
             # se vuelve a cerrar con esta.
             if pago:
-                id_op = op.apuntar(con, pago, {"fecha": fecha, "trimestre": f"{p['ejercicio']}-{p['periodo']}",
-                                               "banco": banco or _primer_banco(con), "rectificativa": "1"}, usuario)
+                datos_pago = {"fecha": fecha, "trimestre": f"{p['ejercicio']}-{p['periodo']}",
+                              "banco": banco or _primer_banco(con), "rectificativa": "1"}
+                if pago == "impuesto_130":
+                    datos_pago["importe"] = op._eur(d["casillas"]["19"])
+                id_op = op.apuntar(con, pago, datos_pago, usuario)
             con.execute("UPDATE presentaciones SET estado = 'sustituido', abierta = 0 WHERE id = ?", (rect["id"],))
             con.execute("UPDATE presentaciones SET estado = 'presentado', justificante = ?, presentado_en = ?,"
                         " operacion_id = ? WHERE id = ?", (justificante, fecha, id_op, id_p))
@@ -237,6 +276,10 @@ def registrar_presentacion(con, id_p: str, justificante: str, fecha: str, banco:
         elif pago == "impuesto_111" and d["casillas"]["28"]:
             id_op = op.apuntar(con, "impuesto_111", {"fecha": fecha, "trimestre": f"{p['ejercicio']}-{p['periodo']}",
                                                      "banco": banco or _primer_banco(con)}, usuario)
+        elif pago == "impuesto_130" and d["casillas"]["19"] > 0:
+            id_op = op.apuntar(con, "impuesto_130", {"fecha": fecha, "trimestre": f"{p['ejercicio']}-{p['periodo']}",
+                                                     "banco": banco or _primer_banco(con),
+                                                     "importe": op._eur(d["casillas"]["19"])}, usuario)
         con.execute("UPDATE presentaciones SET estado = 'presentado', justificante = ?, presentado_en = ?,"
                     " operacion_id = ? WHERE id = ?", (justificante, fecha, id_op, id_p))
     return id_op
@@ -250,6 +293,7 @@ def registrar_anterior(con, modelo: str, ejercicio, periodo: str, justificante: 
     el 303 siguiente y el 390. No genera fichero ni asiento de pago (ya están en la contabilidad migrada).
     """
     ejercicio, periodo = _periodo(modelo, ejercicio, periodo)
+    _de_esta_entidad(con, modelo)
     previa = vigente(con, modelo, ejercicio, periodo)
     if previa is not None and previa["estado"] == "presentado":
         raise DatoInvalido("Ese modelo ya está registrado como presentado.")
@@ -299,7 +343,7 @@ def _primer_banco(con) -> str:
 def resumen(con, ejercicio: int) -> list[dict]:
     """Estado de cada modelo y trimestre del año, para la pantalla de modelos."""
     filas = []
-    for modelo, m in MODELOS.items():
+    for modelo, m in modelos_de(con).items():
         for periodo in m["periodos"]:
             p = vigente(con, modelo, ejercicio, periodo)
             estado = "sin preparar"

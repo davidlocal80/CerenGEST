@@ -79,7 +79,7 @@ def registrar(app, con, ejecutar, volver):
             "expedientes": con.execute("SELECT id, codigo, titulo, cliente_id FROM expedientes"
                                        " WHERE estado <> 'archivado' ORDER BY codigo DESC").fetchall(),
             "facturas": op.pendientes(con, "factura_emitida"), "gastos": op.pendientes(con, "gasto_factura"),
-            "trimestres": op.trimestres_recientes(date.today(), 6), "tipos_gasto": op.TIPOS_GASTO,
+            "trimestres": op.trimestres_recientes(date.today(), 6), "tipos_gasto": op.tipos_gasto(con),
             "grupos_gasto": op.GRUPOS_GASTO, "proformas": pf.pendientes(con),
             "importaciones": intl.importaciones_sin_despacho(con) if tipo == "despacho_aduana" else [],
             # P7: facturas y gastos que se pueden rectificar, préstamos vivos y bienes en uso

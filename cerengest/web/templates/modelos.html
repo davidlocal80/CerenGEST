@@ -22,9 +22,12 @@
   {% endfor %}
 </table></div>
 {% if es_persona %}
-<h2>Tu parte de la comunidad</h2>
+<h2>Tu parte de la comunidad y tu renta</h2>
 <p><a href="{{ url_for('modelo_imputaciones', anio=anio) }}">Imputación de la comunidad</a>
   <span class="sub">· lo que te atribuye la comunidad de bienes: se trae de ella y alimenta tu 130 y tu renta.</span></p>
+<p><a href="{{ url_for('modelo_renta', anio=anio) }}">Resumen para la renta</a>
+  <span class="sub">· los datos del año para la declaración: tu actividad, lo atribuido, retenciones y pagos a cuenta.
+  CerenGEST no presenta la renta.</span></p>
 {% else %}
 <h2>Datos para el 130 de cada socio</h2>
 <p><a href="{{ url_for('modelo_imputaciones', anio=anio) }}">Publicar la imputación de cada socio</a>

@@ -106,7 +106,7 @@ def _identificacion(con, b: Borrador) -> None:
                         "telefono": re.sub(r"\D", "", m.get("telefono") or "")[-9:],
                         "contacto": texto_aeat(m.get("contacto_fiscal") or "")}
     if not b.identificacion["nif"]:
-        b._c("error", "Falta el NIF de CEREN: ponlo en Configuración → Datos del estudio.")
+        b._c("error", "Falta el NIF de quien declara: ponlo en Configuración → Datos del estudio.")
 
 
 def _avisos_trimestre(con, b: Borrador) -> None:

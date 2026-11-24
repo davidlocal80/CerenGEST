@@ -96,7 +96,8 @@ def test_ningun_limite_fiscal_escrito_en_el_codigo():
     prohibido = re.compile(
         r"26,67|53,34|3\.005,06|\b2667\b|\b5334\b|\b300506\b|\b2500000\b"
         r"|LIMITE_MANUTENCION|LIMITE_REPRESENTACION|ESCASO_VALOR_CENT|UMBRAL_347|UMBRAL_METALICO_347"
-        r"|LIMITE_DIFICIL_JUSTIFICACION|hasta 300 €|25\.000 €|2\.000 €|el 30 % de la parte|\b5 % de gastos")
+        r"|LIMITE_DIFICIL_JUSTIFICACION|hasta 300 €|25\.000 €|2\.000 €|el 30 % de la parte|\b5 % de gastos"
+        r"|660,14|\b66014\b|\b20 % de la casilla|12\.000 €")       # P15: pago fraccionado (modelo 130)
     encontrados = []
     for ruta in sorted(raiz.rglob("*")):
         if ruta.suffix not in (".py", ".html", ".js") or ruta.name == "limites.py":

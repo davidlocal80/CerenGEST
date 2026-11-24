@@ -26,9 +26,9 @@
 <p class="aviso error">Los datos han cambiado desde que se autorizó el {{ p.autorizado_en[:10] | fecha }}: abajo está
   el borrador nuevo. Revísalo y vuelve a autorizarlo; el fichero anterior ya no vale.</p>
 {% elif p %}
-<p class="aviso ok">Autorizado el {{ p.autorizado_en[:10] | fecha }}. El fichero sale de esta copia autorizada.</p>
+<p class="aviso ok">Autorizado el {{ p.autorizado_en[:10] | fecha }}.{{ ' El fichero sale de esta copia autorizada.' if m.fichero else ' Copia sus casillas en el formulario de la sede.' }}</p>
 {% else %}
-<p class="aviso">Borrador: revísalo como si fuera el impreso. Si está bien, autorízalo para generar el fichero.</p>
+<p class="aviso">Borrador: revísalo como si fuera el impreso. Si está bien, autorízalo{{ ' para generar el fichero' if m.fichero }}.</p>
 {% endif %}
 
 <div class="dos" style="align-items:start">
@@ -125,6 +125,22 @@
       </form>
     </details>
     {% endif %}
+    {% if a_mano is not none and (not p or cambiado or abierta) %}
+    <form method="post" action="{{ url_for('modelo_130_datos', anio=anio, periodo=periodo) }}" class="panel" style="margin-bottom:12px">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <h2 style="margin-top:0">Lo que escribes tú</h2>
+      <div class="campos">
+        <label>Rendimiento neto de tus actividades en {{ anio - 1 }} (€)
+          <input name="rendimiento_anterior" value="{{ previo.get('rendimiento_anterior', a_mano.rendimiento_anterior) }}" inputmode="decimal" placeholder="vacío si no lo sabes">
+          <small class="sub">casilla 13: si fue bajo, minora el pago de cada trimestre de {{ anio }}</small></label>
+        <label>Deducción por el préstamo de la vivienda habitual (€)
+          <input name="vivienda" value="{{ previo.get('vivienda', a_mano.vivienda) }}" inputmode="decimal" placeholder="0,00">
+          <small class="sub">casilla 16: solo si la compraste antes de 2013 y te la deduces</small></label>
+      </div>
+      <p><button>Guardar</button></p>
+      <p class="sub">{{ b.presentacion }}</p>
+    </form>
+    {% endif %}
     {% if not p or cambiado or abierta %}
     <form method="post" class="panel">
       <input type="hidden" name="_token" value="{{ token }}">
@@ -145,7 +161,7 @@
     {% else %}
     <div class="panel">
       <h2 style="margin-top:0">Presentar</h2>
-      <p><a href="{{ url_for('modelo_fichero', id_p=p.id) }}"><button class="primario">Descargar el fichero</button></a></p>
+      {% if m.fichero %}<p><a href="{{ url_for('modelo_fichero', id_p=p.id) }}"><button class="primario">Descargar el fichero</button></a></p>{% endif %}
       <p class="sub">{{ b.presentacion }}</p>
       <form method="post">
         <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="presentacion" value="{{ p.id }}">
