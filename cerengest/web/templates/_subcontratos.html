@@ -1,0 +1,79 @@
+{# P18: subcontratos y pedidos a colaboradores del expediente (pestaña «Presupuestos y facturación»). #}
+{% from "_buscador.html" import buscador_tercero %}
+{% set sc = SUBCONTRATOS_EXPEDIENTE(e.id) %}
+<h2 id="subcontratos">Subcontratos y pedidos</h2>
+<p class="sub">Lo que se encarga a un colaborador o proveedor en este expediente: contratado, facturado por él (base de sus
+  facturas ligadas, sin IVA) y lo que queda.
+  {% if sc.externalizado is not none %}Externalizado en el presupuesto aceptado: <strong>{{ sc.externalizado | euros }}</strong>.{% endif %}
+  Contratado: <strong>{{ sc.contratado | euros }}</strong>{% if sc.pct_honorarios is not none %} ({{ sc.pct_honorarios | numero }} % de los honorarios){% endif %}.
+  {% if sc.externalizado is not none and sc.contratado > sc.externalizado %}<strong class="error">Se contrata más de lo externalizado en el presupuesto.</strong>{% endif %}</p>
+{% for f in sc.filas %}{% set s = f.s %}
+<details class="panel" {{ 'open' if f.candidatas or f.pasado }}>
+  <summary>{{ s.proveedor }} · {{ s.concepto }} · {{ s.importe_cent | euros }} · {{ ESTADOS_SUBCONTRATO[s.estado] }}
+    {% if f.queda is not none %}· facturado {{ f.facturado | euros }}, queda {{ f.queda | euros }}{% endif %}
+    {% if f.pasado %}<strong class="error">· se ha pasado de lo contratado</strong>{% endif %}</summary>
+  {% if f.facturas %}
+  <div class="tabla"><table>
+    <tr><th>Fecha</th><th>Factura</th><th>Concepto</th><th class="num">Base</th><th class="num">Total</th><th></th></tr>
+    {% for x in f.facturas %}<tr><td>{{ x.fecha | fecha }}</td><td>{{ x.referencia or '' }}</td><td>{{ x.concepto }}</td>
+      <td class="num">{{ x.base | euros }}</td><td class="num">{{ x.importe_cent | euros }}</td>
+      <td>{% if puede('honorarios') %}<form method="post" action="{{ url_for('subcontrato_guardar', id_subcontrato=s.id) }}" style="margin:0">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="ligado" value="{{ x.ligado }}">
+        <button class="enlace" name="accion" value="desligar">Desligar</button></form>{% endif %}</td></tr>{% endfor %}
+  </table></div>
+  {% endif %}
+  {% if f.candidatas and puede('honorarios') %}
+  <form method="post" action="{{ url_for('subcontrato_guardar', id_subcontrato=s.id) }}" class="fila">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>Factura de {{ s.proveedor }} sin ligar<select name="operacion">
+      {% for o in f.candidatas %}<option value="{{ o.id }}">{{ o.fecha | fecha }} · {{ o.referencia or '' }} · {{ o.importe_cent | euros }}</option>{% endfor %}</select></label>
+    <button name="accion" value="ligar">Ligar a este subcontrato</button>
+  </form>
+  {% endif %}
+  {% if puede('honorarios') and s.estado != 'anulado' %}
+  <form method="post" action="{{ url_for('subcontrato_guardar', id_subcontrato=s.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label>Colaborador o proveedor{{ buscador_tercero('tercero_id', s.tercero_id, s.proveedor, 'proveedores') }}</label>
+      <label class="ancho">Qué se le encarga<input name="concepto" value="{{ s.concepto }}"></label>
+      <label>Importe (sin IVA)<input name="importe" value="{{ s.importe_cent | euros | replace(' €', '') }}" size="10"></label>
+      <label>Fecha<input type="date" name="fecha" value="{{ s.fecha }}"></label>
+      <label>Forma de pago<input name="forma_pago" value="{{ s.forma_pago or '' }}" list="formas-pago"></label>
+      <label class="ancho">Nota (alcance, plazos…)<textarea name="nota" rows="2">{{ s.nota or '' }}</textarea></label>
+    </div>
+    <p class="fila"><button name="accion" value="guardar">Guardar</button>
+      {% for k, v in ESTADOS_SUBCONTRATO.items() if k != s.estado %}<button name="accion" value="estado_{{ k }}"
+        {% if k == 'anulado' %}data-confirmar="¿Anular este subcontrato? No se borra."{% endif %}>Pasar a «{{ v }}»</button>{% endfor %}</p>
+  </form>
+  {% if puede('documentos') %}
+  <form method="post" action="{{ url_for('subcontrato_guardar', id_subcontrato=s.id) }}" class="fila">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label class="check"><input type="checkbox" name="pdf" value="1"> también en PDF (con Word)</label>
+    <button name="accion" value="pedido">Hoja de pedido (Word)</button>
+  </form>
+  {% endif %}
+  {% elif s.estado == 'anulado' and puede('honorarios') %}
+  <form method="post" action="{{ url_for('subcontrato_guardar', id_subcontrato=s.id) }}"><input type="hidden" name="_token" value="{{ token }}">
+    <button name="accion" value="estado_propuesto">Recuperar como propuesto</button></form>
+  {% endif %}
+</details>
+{% else %}<p class="sub">Ningún subcontrato.</p>{% endfor %}
+{% if puede('honorarios') %}
+<details class="panel">
+  <summary>Subcontrato nuevo</summary>
+  <form method="post" action="{{ url_for('subcontrato_nuevo', id_expediente=e.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label>Colaborador o proveedor{{ buscador_tercero('tercero_id', previo.tercero_id or '', '', 'proveedores', alta=True) }}</label>
+      <label class="ancho">Qué se le encarga<input name="concepto" value="{{ previo.concepto or '' }}" placeholder="Cálculo de estructura, levantamiento topográfico…"></label>
+      <label>Importe (sin IVA)<input name="importe" value="{{ previo.importe or '' }}" size="10" placeholder="1.200,00"></label>
+      <label>Fecha<input type="date" name="fecha" value="{{ previo.fecha or hoy }}"></label>
+      <label>Estado<select name="estado"><option value="propuesto">Propuesto</option><option value="contratado">Contratado</option></select></label>
+      <label>Forma de pago<input name="forma_pago" value="{{ previo.forma_pago or '' }}" list="formas-pago"></label>
+      <label class="ancho">Nota (alcance, plazos…)<textarea name="nota" rows="2">{{ previo.nota or '' }}</textarea></label>
+    </div>
+    <p><button class="primario">Añadir</button></p>
+  </form>
+</details>
+<datalist id="formas-pago">{% for x in FORMAS_PAGO_SUBCONTRATO %}<option value="{{ x }}">{% endfor %}</datalist>
+{% endif %}

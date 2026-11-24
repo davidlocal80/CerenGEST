@@ -242,7 +242,7 @@ def a_pdf(docx: Path | str, pdf: Path | str | None = None) -> Path:
 def generar(con, plantilla: Path | str, id_expediente: str, carpeta_salida: Path | str, *,
             id_presupuesto: str | None = None, id_proforma: str | None = None, pdf: bool = True,
             hoy: date | None = None, version_ficha: str | None = None,
-            id_autopromocion: str | None = None) -> list[Path]:
+            id_autopromocion: str | None = None, id_subcontrato: str | None = None) -> list[Path]:
     """Rellena la plantilla, guarda el .docx (y el PDF) y lo anota en el expediente."""
     plantilla = Path(plantilla)
     e = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (id_expediente,)).fetchone()
@@ -268,6 +268,14 @@ def generar(con, plantilla: Path | str, id_expediente: str, carpeta_salida: Path
             raise DatoInvalido("Ese cuadro no es de este expediente.")
         contexto["autopromocion"] = autopromocion.datos_plantilla(fila)
         base = f"{e['codigo']}_autopromocion_v{fila['version']}_{hoy:%Y-%m-%d}"
+    if id_subcontrato:          # P18: hoja de pedido a un colaborador
+        from . import subcontratos
+
+        s = subcontratos.obtener(con, id_subcontrato)
+        if s["expediente_id"] != id_expediente:
+            raise DatoInvalido("Ese subcontrato no es de este expediente.")
+        contexto["pedido"] = subcontratos.datos_plantilla(s)
+        base = f"{e['codigo']}_pedido_{_nombre_seguro(s['proveedor'])[:40]}_{hoy:%Y-%m-%d}"
     docx = rellenar(plantilla, contexto, Path(carpeta_salida) / f"{base}.docx")
     archivos = [docx]
     if pdf:
@@ -284,6 +292,7 @@ def generar(con, plantilla: Path | str, id_expediente: str, carpeta_salida: Path
 PLANTILLA_PROFORMA = "proforma.docx"
 PLANTILLA_AUTOPROMOCION = "autopromocion.docx"
 PLANTILLA_ACTA = "acta_visita.docx"            # P9: se usa desde el diario de obra
+PLANTILLA_PEDIDO = "pedido.docx"               # P18: se usa desde cada subcontrato del expediente
 
 
 def plantillas_disponibles(carpeta: Path | str) -> list[Path]:
@@ -292,7 +301,7 @@ def plantillas_disponibles(carpeta: Path | str) -> list[Path]:
     if not carpeta.exists():
         return []
     return sorted(p for p in carpeta.glob("*.docx") if not p.name.startswith("~$")
-                  and p.name not in (PLANTILLA_PROFORMA, PLANTILLA_AUTOPROMOCION, PLANTILLA_ACTA))
+                  and p.name not in (PLANTILLA_PROFORMA, PLANTILLA_AUTOPROMOCION, PLANTILLA_ACTA, PLANTILLA_PEDIDO))
 
 
 EXTENSIONES_ADJUNTO = {".pdf", ".docx", ".doc", ".odt"}

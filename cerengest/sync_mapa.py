@@ -125,6 +125,11 @@ MAPA: dict[str, Sitio] = {
     # no llega a los equipos con acceso limitado (`sync_accesos.SOLO_POR_EXPEDIENTE`). Los comentarios, con su tarea.
     "tareas": Sitio("obra", _EXP, opcional=True),
     "tarea_comentarios": Sitio("obra", "tarea_id→tareas"),
+    # P18: avance de cada hito por mes (producción), con los honorarios de su expediente
+    "produccion": Sitio("honorarios", _EXP),
+    # P18: subcontratos y las facturas del proveedor ligadas a cada uno
+    "subcontratos": Sitio("honorarios", _EXP),
+    "subcontrato_gastos": Sitio("honorarios", "subcontrato_id→subcontratos"),
 }
 
 # Columnas que solo tienen sentido juntas: si cambia una, el evento lleva todas y ganan o pierden a la vez.

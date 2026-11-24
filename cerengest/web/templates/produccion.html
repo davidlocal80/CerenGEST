@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}Producción del mes{% endblock %}
+{% block contenido %}
+<h1>Producción de {{ mes }}</h1>
+<p class="sub">Cuánto se ha hecho de verdad de cada hito del estudio de los encargos en curso, acumulado hasta el final del
+  mes. Lo producido en el mes son los honorarios del hito por lo que ha avanzado desde el mes anterior. Es información
+  de gestión: no apunta nada en la contabilidad. <a href="{{ url_for('contabilidad_produccion_informe') }}">Informe de producción</a>.</p>
+
+<form method="get" class="fila no-imprimir">
+  <label>Mes <input type="month" name="mes" value="{{ mes }}" data-enviar-al-cambiar></label>
+  <a href="{{ url_for('contabilidad_produccion', mes=anterior) }}">← {{ anterior }}</a>
+  {% if not con_propuesta and filas %}<a href="{{ url_for('contabilidad_produccion', mes=mes, propuesta=1) }}">Rellenar las casillas vacías con la propuesta</a>{% endif %}
+</form>
+
+{% if filas %}
+<form method="post" action="{{ url_for('contabilidad_produccion_guardar') }}">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="mes" value="{{ mes }}">
+  <div class="tabla"><table>
+    <tr><th>Expediente</th><th>Hito</th><th class="num">Honorarios</th><th class="num">Avance anterior</th>
+      <th class="num">Propuesta</th><th class="num">Avance a final de mes</th><th>Nota</th><th class="num">Producido en el mes</th></tr>
+    {% for f in filas %}{% set h = f.hito %}
+    <tr><td><a href="{{ url_for('expediente', id_expediente=h.expediente_id, bloque='presupuestos') }}">{{ h.codigo }}</a></td>
+      <td>{{ h.nombre }}</td><td class="num">{{ h.importe_cent | euros }}</td><td class="num">{{ f.anterior }} %</td>
+      <td class="num">{% if f.propuesta is not none %}{{ f.propuesta }} %{% else %}<span class="sub" title="El hito no tiene horas previstas">—</span>{% endif %}</td>
+      <td class="num"><input name="pct_{{ h.id }}" size="5" inputmode="decimal" aria-label="Avance de {{ h.codigo }} {{ h.nombre }}"
+        value="{% if f.actual is not none %}{{ f.actual }}{% elif con_propuesta and f.propuesta is not none %}{{ f.propuesta }}{% endif %}"
+        placeholder="{{ f.anterior }}"> %
+        {% if f.actual is not none %}<label class="check sub"><input type="checkbox" name="quitar_{{ h.id }}" value="1"> quitar</label>{% endif %}</td>
+      <td><input name="nota_{{ h.id }}" value="{{ f.nota or '' }}" size="18" aria-label="Nota"></td>
+      <td class="num">{{ f.producido | euros }}</td></tr>
+    {% endfor %}
+    <tr><th colspan="7">Producido en {{ mes }} (con lo ya guardado)</th><th class="num">{{ total | euros }}</th></tr>
+  </table></div>
+  <p class="sub">La propuesta es horas apuntadas hasta el final del mes ÷ horas previstas del hito (tope 100 %). Nunca se
+    guarda sola: el avance lo escribe una persona. Para quitar lo anotado este mes, vacía la casilla y marca «quitar».</p>
+  <p><button class="primario">Guardar el avance de {{ mes }}</button></p>
+</form>
+{% else %}
+<p class="sub">No hay hitos del estudio en los encargos en curso (salen los hitos del presupuesto aceptado que dependen
+  del estudio).</p>
+{% endif %}
+{% endblock %}

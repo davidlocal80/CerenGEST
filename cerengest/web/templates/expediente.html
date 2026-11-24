@@ -507,6 +507,8 @@
 </table></div>
 {% endif %}
 
+{% if puede('honorarios', 1) %}{% include '_subcontratos.html' %}{% endif %}
+
 {% else %}
 <h2>Horas</h2>
 <div class="dos">

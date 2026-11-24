@@ -88,6 +88,15 @@
 {% endif %}
 </div>
 
+{% if puede('honorarios', 1) %}{% set oc = OBRA_EN_CURSO(anio) %}{% if oc.expedientes %}
+<div class="panel">
+  <h2 style="margin-top:0">Obra en curso al 31/12/{{ anio }} (dato para la asesoría)</h2>
+  <p class="sub">De la <a href="{{ url_for('contabilidad_produccion_informe', desde=anio ~ '-01', hasta=anio ~ '-12') }}">producción</a>:
+    lo producido y aún no facturado, y lo facturado y aún no producido. No se apunta nada: es un dato de gestión.</p>
+  <p>Obra en curso: <strong>{{ oc.obra_en_curso | euros }}</strong> · Facturado por adelantado: <strong>{{ oc.por_adelantado | euros }}</strong></p>
+</div>
+{% endif %}{% endif %}
+
 {% if historial %}
 <h2>Historial</h2>
 <div class="tabla"><table>

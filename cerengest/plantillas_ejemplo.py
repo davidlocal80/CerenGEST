@@ -383,9 +383,42 @@ def crear_acta_visita(destino: Path, logo: Path | None = None) -> None:
     doc.save(destino)
 
 
+def crear_pedido(destino: Path, logo: Path | None = None) -> None:
+    """P18: hoja de pedido o encargo a un colaborador: el expediente, quién lo hace, el alcance, el importe y la forma
+    de pago. Se rellena desde cada subcontrato del expediente («pedido.*»)."""
+    doc = _documento(logo)
+    _p(doc, "ENCARGO A COLABORADOR\t\t\t\t{{ pedido.fecha }}", negrita=True, justificado=False, antes=8)
+    _apartado(doc, "EXPEDIENTE:")
+    _p(doc, "{{ expediente.codigo }} · {{ expediente.titulo }}{% if emplazamiento.municipio %}, "
+            "{{ emplazamiento.municipio }}{% endif %}")
+    _apartado(doc, "ENCARGA:")
+    _p(doc, "{{ estudio.nombre }}{% if estudio.nif %} (NIF {{ estudio.nif }}){% endif %}")
+    _apartado(doc, "COLABORADOR:")
+    _p(doc, "{{ pedido.colaborador.nombre }}{% if pedido.colaborador.nif %} (NIF {{ pedido.colaborador.nif }})"
+            "{% endif %}", negrita=True)
+    _apartado(doc, "TRABAJO QUE SE ENCARGA:")
+    _p(doc, "{{ pedido.concepto }}")
+    _p(doc, "{%p if pedido.nota %}")
+    _p(doc, "{{ pedido.nota }}", antes=6)
+    _p(doc, "{%p endif %}")
+    _apartado(doc, "IMPORTE:")
+    _p(doc, "{{ pedido.importe }} más el IVA que corresponda.", negrita=True)
+    _p(doc, "{%p if pedido.forma_pago %}")
+    _apartado(doc, "FORMA DE PAGO:")
+    _p(doc, "{{ pedido.forma_pago }}. Contra factura a nombre de {{ estudio.nombre }}, indicando el expediente "
+            "{{ expediente.codigo }}.")
+    _p(doc, "{%p endif %}")
+    lugar = _p(doc, "En {{ estudio.municipio }}, a {{ fecha }}", justificado=False, antes=18)
+    lugar.paragraph_format.keep_with_next = True
+    t = doc.add_table(rows=1, cols=2)
+    t.rows[0].cells[0].text = "Por el estudio\n\n\n{{ estudio.nombre }}"
+    t.rows[0].cells[1].text = "Conforme, el colaborador\n\n\n{{ pedido.colaborador.nombre }}"
+    doc.save(destino)
+
+
 PLANTILLAS = (("presupuesto.docx", crear_presupuesto), ("hoja_encargo.docx", crear_hoja_encargo),
               ("proforma.docx", crear_proforma), ("autopromocion.docx", crear_autopromocion),
-              ("acta_visita.docx", crear_acta_visita))
+              ("acta_visita.docx", crear_acta_visita), ("pedido.docx", crear_pedido))
 
 
 def crear_si_faltan(carpeta: Path | str) -> list[Path]:

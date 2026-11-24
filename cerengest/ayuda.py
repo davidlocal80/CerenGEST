@@ -163,6 +163,10 @@ PANTALLAS = {
                             "mandato firmado, para subirlo tú a la banca electrónica.",
     "contabilidad_pagos": "Los gastos pendientes de pagar, con su vencimiento. Prepara el archivo de "
                           "transferencias (SEPA) para la banca electrónica; no paga nada.",
+    "contabilidad_produccion": "El avance real de cada hito del estudio al final de cada mes, con una propuesta "
+                               "sacada de las horas que nunca se guarda sola, y el informe de producido, facturado, "
+                               "cobrado y coste de las horas, con la obra en curso y lo facturado por adelantado. "
+                               "No apunta nada en la contabilidad.",
     "contabilidad_prevision": "El saldo previsto de los bancos en las próximas semanas y meses, con lo que se "
                               "espera cobrar y pagar y los impuestos que vienen. Solo informa.",
     "contabilidad_presupuesto": "Los ingresos y gastos previstos del año frente a lo real a hoy y la proyección "

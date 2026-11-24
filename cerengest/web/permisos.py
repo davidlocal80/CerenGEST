@@ -52,6 +52,7 @@ MODULO_DE_PREFIJO = {
     "costes_obras": "honorarios",
     "calibracion": "honorarios",
     "autopromocion": "honorarios",
+    "subcontrato": "honorarios",              # P18: subcontratos y pedidos
     "planificacion": "horas",
     "agenda": "agenda",
     # horas
@@ -77,6 +78,8 @@ MODULO_DE_PREFIJO = {
     "panel": "paneles",
     # configuración
     "contabilidad_bolsas": "configuracion",
+    # P18: la producción del mes es de los honorarios, aunque esté en el área de Contabilidad
+    "contabilidad_produccion": "honorarios",
     # personal y protección de datos (P13)
     "personal": "personal",
     "proteccion_datos": "configuracion",
@@ -200,6 +203,7 @@ _EXPEDIENTE_DE = {
                   " WHERE a.id = ?",
     # P18: una tarea sin expediente no existe para quien solo ve lo asignado (no está en la lista de excepciones)
     "id_tarea": "SELECT expediente_id FROM tareas WHERE id = ?",
+    "id_subcontrato": "SELECT expediente_id FROM subcontratos WHERE id = ?",
 }
 _CAMPOS_EXPEDIENTE = ("expediente", "expediente_id")
 

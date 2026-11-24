@@ -2371,6 +2371,59 @@ ALTER TABLE personas_equipo ADD COLUMN dias_vacaciones INTEGER CHECK (dias_vacac
 """
 
 
+# P18: producción del mes. Avance acumulado de cada hito del estudio al final de cada mes, en tanto por ciento (texto
+# con el número exacto, como los demás porcentajes de dinero: nunca coma flotante). Una fila por hito y mes con id fijo
+# (`bd.id_fijo("produccion", hito, mes)`), así dos equipos que anoten el mismo mes no la duplican. Módulo honorarios.
+_M70 = """
+CREATE TABLE produccion (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT NOT NULL REFERENCES expedientes(id),
+    hito_id        TEXT NOT NULL REFERENCES hitos_facturacion(id),
+    mes            TEXT NOT NULL,
+    pct_avance     TEXT NOT NULL,
+    nota           TEXT,
+    usuario_id     TEXT,
+    creado         TEXT NOT NULL,
+    UNIQUE (hito_id, mes)
+);
+CREATE INDEX produccion_expediente ON produccion(expediente_id, mes);
+"""
+
+
+# P18: subcontratos y pedidos a colaboradores o proveedores dentro de un expediente (módulo honorarios). Importe en
+# céntimos, sin IVA. `subcontrato_gastos` liga cada factura del proveedor (una operación de gasto con factura) a su
+# subcontrato; una factura, como mucho, a uno.
+_M71 = """
+CREATE TABLE subcontratos (
+    id             TEXT PRIMARY KEY,
+    expediente_id  TEXT NOT NULL REFERENCES expedientes(id),
+    tercero_id     TEXT NOT NULL REFERENCES terceros(id),
+    concepto       TEXT NOT NULL,
+    importe_cent   INTEGER NOT NULL CHECK (importe_cent > 0),
+    fecha          TEXT NOT NULL,
+    estado         TEXT NOT NULL DEFAULT 'propuesto'
+                   CHECK (estado IN ('propuesto', 'contratado', 'terminado', 'anulado')),
+    forma_pago     TEXT,
+    nota           TEXT,
+    documento_id   TEXT REFERENCES documentos(id),
+    usuario_id     TEXT,
+    creado         TEXT NOT NULL,
+    modificado     TEXT NOT NULL
+);
+CREATE INDEX subcontratos_expediente ON subcontratos(expediente_id);
+CREATE INDEX subcontratos_tercero ON subcontratos(tercero_id, expediente_id);
+CREATE TRIGGER subcontratos_no_borrar BEFORE DELETE ON subcontratos
+BEGIN SELECT RAISE(ABORT, 'Los subcontratos no se borran: se anulan.'); END;
+CREATE TABLE subcontrato_gastos (
+    id              TEXT PRIMARY KEY,
+    subcontrato_id  TEXT NOT NULL REFERENCES subcontratos(id),
+    operacion_id    TEXT NOT NULL UNIQUE REFERENCES operaciones(id),
+    usuario_id      TEXT,
+    creado          TEXT NOT NULL
+);
+"""
+
+
 def _semillas_m57(con) -> None:
     from .seguimiento import sembrar
 
@@ -2448,6 +2501,8 @@ MIGRACIONES = [
     (_M67, None),
     (_M68, None),
     (_M69, None),
+    (_M70, None),
+    (_M71, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}Informe de producción{% endblock %}
+{% block contenido %}
+<h1>Producción de {{ d.desde }} a {{ d.hasta }}</h1>
+<form method="get" class="fila no-imprimir">
+  <label>Desde <input type="month" name="desde" value="{{ d.desde }}"></label>
+  <label>Hasta <input type="month" name="hasta" value="{{ d.hasta }}"></label>
+  <button>Ver</button> <a href="{{ url_for('contabilidad_produccion') }}">Anotar el avance del mes</a>
+</form>
+<p class="sub">Producido: honorarios de cada hito por lo que avanzó. Facturado: base de las facturas emitidas al
+  expediente. Cobrado: lo cobrado de esas facturas (con IVA). Coste de las horas: horas apuntadas por el coste hora de
+  cada persona ese año. Al final del periodo, <strong>obra en curso</strong> es lo producido y aún no facturado (desde el
+  principio) y <strong>facturado por adelantado</strong>, lo facturado y aún no producido. No genera asientos: es un dato
+  de gestión, también para la asesoría al cierre del ejercicio.</p>
+
+<h2>Por mes</h2>
+<div class="tabla"><table>
+  <tr><th>Mes</th><th class="num">Producido</th><th class="num">Facturado</th><th class="num">Cobrado</th><th class="num">Coste de las horas</th></tr>
+  {% for m in d.por_mes %}
+  <tr><td>{{ m.mes }}</td><td class="num">{{ m.producido | euros }}</td><td class="num">{{ m.facturado | euros }}</td>
+    <td class="num">{{ m.cobrado | euros }}</td><td class="num">{{ m.coste_horas | euros }}</td></tr>
+  {% endfor %}
+</table></div>
+
+<h2>Por expediente</h2>
+{% if d.filas %}
+<div class="tabla"><table>
+  <tr><th>Expediente</th><th class="num">Producido</th><th class="num">Facturado</th><th class="num">Cobrado</th>
+    <th class="num">Coste de las horas</th><th class="num">Obra en curso</th><th class="num">Facturado por adelantado</th></tr>
+  {% for f in d.filas %}
+  <tr><td><a href="{{ url_for('expediente', id_expediente=f.id, bloque='presupuestos') }}">{{ f.codigo }}</a> {{ f.titulo }}</td>
+    <td class="num">{{ f.producido | euros }}</td><td class="num">{{ f.facturado | euros }}</td><td class="num">{{ f.cobrado | euros }}</td>
+    <td class="num">{{ f.coste_horas | euros }}{% if f.sin_coste %} *{% endif %}</td>
+    <td class="num">{{ f.obra_en_curso | euros }}</td><td class="num">{{ f.por_adelantado | euros }}</td></tr>
+  {% endfor %}
+  <tr><th>Total</th><th class="num">{{ d.total.producido | euros }}</th><th class="num">{{ d.total.facturado | euros }}</th>
+    <th class="num">{{ d.total.cobrado | euros }}</th><th class="num">{{ d.total.coste_horas | euros }}</th>
+    <th class="num">{{ d.total.obra_en_curso | euros }}</th><th class="num">{{ d.total.por_adelantado | euros }}</th></tr>
+</table></div>
+{% if d.sin_coste %}<p class="sub">* Alguna persona no tiene coste hora puesto: sus horas cuentan a 0.</p>{% endif %}
+{% else %}<p class="sub">Aún no se ha anotado el avance de ningún hito.</p>{% endif %}
+{% endblock %}

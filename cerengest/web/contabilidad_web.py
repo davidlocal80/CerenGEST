@@ -150,6 +150,14 @@ def registrar(app, con, ejecutar, volver):
                                      ok=f"Apuntado: {t['nombre'].lower()}. Documento validado.")
             else:
                 id_op, ok = ejecutar(op.apuntar, con, tipo, datos, ok=f"Apuntado: {t['nombre'].lower()}.")
+            if ok:                  # P18: factura de un proveedor con subcontrato en ese expediente
+                from .. import subcontratos
+
+                try:
+                    for aviso in subcontratos.al_apuntar(con, id_op):
+                        flash(aviso, "importante")
+                except DatoInvalido as exc:      # el gasto ya está apuntado: solo no se ha podido ligar
+                    flash(f"No se ha ligado a su subcontrato: {exc}", "importante")
             if ok and movimiento:   # viene de un movimiento del banco: se enlaza y se aprende la regla
                 ejecutar(bancos.apuntado_desde_formulario, con, movimiento, id_op, tipo, datos)
                 return redirect(url_for("bancos_pantalla"))

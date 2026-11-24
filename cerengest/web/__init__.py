@@ -185,6 +185,8 @@ AREAS = [
         ("Pagos pendientes", "contabilidad_pagos", ("contabilidad_pagos",), ""),
         ("Previsión de tesorería", "contabilidad_prevision", ("contabilidad_prevision",), ""),
         ("Presupuesto anual", "contabilidad_presupuesto", ("contabilidad_presupuesto",), ""),
+        # P18: información de gestión (módulo honorarios); no genera asientos
+        ("Producción del mes", "contabilidad_produccion", ("contabilidad_produccion",), ""),
         ("Modelos de impuestos", "modelos_pantalla", ("modelo",), ""),
         # P15: solo en la entidad de una persona física (en la comunidad cuelga de cada socio del plan de cuentas)
         ("Gastos de la vivienda", "titular_vivienda", ("titular_vivienda",), ""),
@@ -1225,6 +1227,12 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import ausencias_web          # P18: ausencias con visto bueno y saldo de vacaciones
 
     ausencias_web.registrar(app, con, ejecutar, volver)
+    from . import produccion_web         # P18: producción del mes
+
+    produccion_web.registrar(app, con, ejecutar, volver)
+    from . import subcontratos_web       # P18: subcontratos y pedidos
+
+    subcontratos_web.registrar(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
     seguimiento_web.registrar_hitos_y_rc(app, con, ejecutar, volver)
     from . import obra_web
 
