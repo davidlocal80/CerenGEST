@@ -214,11 +214,7 @@ def _anotar_lectura(con, usuario: str, consulta: str, detalle: str | None, filas
 
 def _abiertos(con, usuario: str) -> list:
     """Los expedientes abiertos que ve ese usuario (los mismos que le ofrecen las pantallas de horas y agenda)."""
-    sql, params = us.filtro_expedientes(con, usuario)
-    return con.execute(
-        "SELECT e.id, e.codigo, e.titulo, e.estado, t.nombre AS cliente FROM expedientes e"
-        " LEFT JOIN terceros t ON t.id = e.cliente_id WHERE e.estado IN ('presupuesto', 'encargo')" + sql
-        + " ORDER BY e.codigo DESC", params).fetchall()
+    return us.expedientes_abiertos(con, usuario)
 
 
 def _expediente(con, usuario: str, codigo: str):

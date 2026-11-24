@@ -525,9 +525,7 @@ def registrar_horas(app, con, ejecutar, volver):
     app.jinja_env.globals.update(ETIQUETAS_TIPO_HORA=horas.ETIQUETAS_TIPO)
 
     def _expedientes_abiertos():
-        sql_alcance, params = us.filtro_expedientes(con, bd.usuario_actual.get())
-        return con.execute("SELECT e.id, e.codigo, e.titulo FROM expedientes e WHERE e.estado IN ('presupuesto',"
-                           " 'encargo')" + sql_alcance + " ORDER BY e.codigo DESC", params).fetchall()
+        return us.expedientes_abiertos(con, bd.usuario_actual.get())
 
     def _tareas_para_horas():
         """P18: las tareas abiertas de los expedientes visibles (solo si el usuario tiene el seguimiento)."""

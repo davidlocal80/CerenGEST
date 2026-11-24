@@ -29,14 +29,10 @@ def registrar(app, con, ejecutar, volver):
                            ).fetchall()
 
     def expedientes_abiertos():
-        sql, params = us.filtro_expedientes(con, usuario())
-        return con.execute("SELECT e.id, e.codigo, e.titulo FROM expedientes e WHERE e.estado IN ('presupuesto',"
-                           " 'encargo')" + sql + " ORDER BY e.codigo DESC", params).fetchall()
+        return us.expedientes_abiertos(con, usuario())
 
     def persona_propia():
-        fila = con.execute("SELECT id FROM personas_equipo WHERE usuario_id = ? ORDER BY activo DESC LIMIT 1",
-                           (usuario() or "",)).fetchone()
-        return fila[0] if fila else None
+        return us.persona_id_de(con, usuario())
 
     def solo_asignados() -> bool:
         return us.expedientes_visibles(con, usuario()) is not None

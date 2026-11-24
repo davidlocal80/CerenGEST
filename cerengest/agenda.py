@@ -103,10 +103,8 @@ class Contexto:
 
 
 def contexto(con, usuario: str | None, hoy: date | None = None) -> Contexto:
-    fila = con.execute("SELECT id FROM personas_equipo WHERE usuario_id = ? ORDER BY activo DESC LIMIT 1",
-                       (usuario or "",)).fetchone()
     return Contexto(usuario, hoy or date.today(), us.permisos(con, usuario) if usuario else {},
-                    us.expedientes_visibles(con, usuario), us.es_socio(con, usuario), fila[0] if fila else None)
+                    us.expedientes_visibles(con, usuario), us.es_socio(con, usuario), us.persona_id_de(con, usuario))
 
 
 def _iso(d: date) -> str:

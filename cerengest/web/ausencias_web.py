@@ -19,9 +19,7 @@ from .. import usuarios as us
 def registrar(app, con, ejecutar, volver):
 
     def persona_propia(usuario):
-        fila = con.execute("SELECT id FROM personas_equipo WHERE usuario_id = ? ORDER BY activo DESC LIMIT 1",
-                           (usuario or "",)).fetchone()
-        return fila[0] if fila else None
+        return us.persona_id_de(con, usuario)
 
     def bloque_inicio():
         """Avisos de Inicio: al socio, lo pendiente de visto bueno; a cada uno, lo suyo resuelto hace poco."""

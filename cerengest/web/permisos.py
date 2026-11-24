@@ -236,9 +236,7 @@ def expedientes_citados(con, peticion) -> list[str | None]:
 
 def persona_propia(con, usuario: str | None) -> str | None:
     """La persona del estudio (`personas_equipo`) que es este usuario, si la hay."""
-    fila = con.execute("SELECT id FROM personas_equipo WHERE usuario_id = ? ORDER BY activo DESC LIMIT 1",
-                       (usuario or "",)).fetchone()
-    return fila[0] if fila else None
+    return us.persona_id_de(con, usuario)
 
 
 def horas_ajenas(con, usuario: str | None, peticion) -> bool:

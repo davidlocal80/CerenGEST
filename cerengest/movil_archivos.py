@@ -74,9 +74,7 @@ def persona_de(con, usuario: str):
 
 def expedientes_abiertos(con, usuario: str) -> list:
     """Los expedientes abiertos que ese usuario puede ver (los mismos que le ofrece la pantalla de horas)."""
-    sql, params = us.filtro_expedientes(con, usuario)
-    return con.execute("SELECT e.id, e.codigo, e.titulo FROM expedientes e WHERE e.estado IN ('presupuesto', 'encargo')"
-                       + sql + " ORDER BY e.codigo", params).fetchall()
+    return us.expedientes_abiertos(con, usuario, descendente=False)
 
 
 def _actividades(con) -> list:

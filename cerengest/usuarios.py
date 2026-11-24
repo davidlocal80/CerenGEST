@@ -468,9 +468,25 @@ def olvidar_sesiones(con, usuario: str | None = None) -> None:
 
 # --- Persona del estudio -------------------------------------------------------------------------------
 
-def persona_de(con, usuario: str):
+def persona_de(con, usuario: str | None):
+    """La persona del estudio (`personas_equipo`) que es este usuario, si la hay (la activa antes que una de baja)."""
     return con.execute("SELECT * FROM personas_equipo WHERE usuario_id = ? ORDER BY activo DESC LIMIT 1",
-                       (usuario,)).fetchone()
+                       (usuario or "",)).fetchone()
+
+
+def persona_id_de(con, usuario: str | None) -> str | None:
+    p = persona_de(con, usuario)
+    return p["id"] if p else None
+
+
+def expedientes_abiertos(con, usuario: str | None, *, descendente: bool = True) -> list:
+    """Los expedientes abiertos (presupuesto o encargo) que ve ese usuario, con el nombre del cliente: los que ofrecen
+    las pantallas de horas y tareas, los archivos del móvil y la entrada para Claude."""
+    sql, params = filtro_expedientes(con, usuario)
+    return con.execute(
+        "SELECT e.id, e.codigo, e.titulo, e.estado, t.nombre AS cliente FROM expedientes e"
+        " LEFT JOIN terceros t ON t.id = e.cliente_id WHERE e.estado IN ('presupuesto', 'encargo')" + sql
+        + " ORDER BY e.codigo" + (" DESC" if descendente else ""), params).fetchall()
 
 
 def ligar_persona(con, usuario: str, persona_id: str | None, *, quien: str | None = None) -> None:
