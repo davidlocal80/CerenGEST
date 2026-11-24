@@ -27,8 +27,8 @@ Configuración → Este equipo → **Entrada para Claude** → «Encender en est
 
 ## 2. Aplicación de escritorio de Claude
 
-1. Ajustes → **Desarrollador (Developer)** → «Editar configuración (Edit Config)». Abre
-   `%APPDATA%\Claude\claude_desktop_config.json`.
+1. Menú ≡ de la ventana → File → Settings → **Desarrollador (Developer)** → «Editar configuración (Edit Config)».
+   Abre `claude_desktop_config.json`. Ojo: no son los ajustes de la cuenta (los que salen al pulsar tu nombre).
 2. Añade dentro de `"mcpServers"` la entrada «cerengest». Con el programa **instalado**:
 
    ```json
@@ -52,7 +52,9 @@ Configuración → Este equipo → **Entrada para Claude** → «Encender en est
 
 ## 3. Claude Code (si lo usas)
 
-En una terminal (una sola vez; `--scope user` lo deja para todos tus proyectos):
+Si usas Claude Code desde la pestaña Code de la aplicación de escritorio, con el paso 2 basta: lee el mismo archivo
+(comprobado el 24/11/2026). Si lo usas desde una terminal (una sola vez; `--scope user` lo deja para todos tus
+proyectos):
 
 ```
 claude mcp add --transport stdio --scope user cerengest -- "C:\ruta\a\CerenGEST.exe" --claude
@@ -93,6 +95,38 @@ Claude lo arranque igual. La primera vez que lo conectes con el programa instala
 
 - Si la aplicación de Claude dice que el servidor «cerengest» se ha desconectado nada más arrancar: anota lo que
   diga `mcp-server-cerengest.log` y pruébalo con el equipo de desarrollo (python). Es el punto menos probado.
+
+## Resultado de la prueba del 24/11/2026 (equipo de desarrollo, con la demo)
+
+Hecha con David, con la demo abierta en el puerto 8772 y el puente dado de alta con el Python del entorno
+(`-m cerengest.claude_puente --puerto 8772`). Todo por **Claude Code** (una sesión de la pestaña Code de la
+aplicación de Claude).
+
+| Qué | Resultado |
+|---|---|
+| Alta en `claude_desktop_config.json` y reinicio | Bien. Claude arranca el puente y enseña las ocho herramientas. |
+| Entrada sin encender | Bien: «La entrada para Claude no está encendida en este equipo…». No lista nada. |
+| «Expedientes abiertos» con la entrada encendida | Bien: los nueve de la demo (código, título, cliente, estado). La consulta consta en «Lo que ha leído Claude». |
+| Proponer una visita | Bien: queda en «Pendientes», pedida por David y preparada por Claude, y no está en el diario de obra. |
+| Confirmar en pantalla | Bien, con la propuesta de ejemplo de la demo: pasa al diario de obra y consta quién la pidió, quién la preparó y quién la confirmó. La que propuso Claude se quedó pendiente (se confirmó la fila de al lado). |
+
+Lo aprendido:
+
+- **Dónde está el ajuste.** «Developer → Edit Config» sale en los ajustes de la aplicación (menú ≡ de la ventana →
+  File → Settings), no en los de la cuenta. El archivo ya trae otros apartados de la aplicación
+  (`coworkUserFilesPath`, `preferences`): `"mcpServers"` se añade como un apartado más, sin tocar el resto.
+- **Claude Code no necesita un alta aparte.** Las sesiones de la pestaña Code leen ese mismo archivo; no hizo falta
+  `claude mcp add` (la orden `claude` ni siquiera está en la ruta de este equipo).
+- **El panel del navegador de la aplicación de Claude no enseña las preguntas de confirmación** y las da por
+  contestadas con un no: ahí no funcionan «Encender en este equipo» ni ningún botón que pregunte antes. Con el
+  navegador de siempre, sí. CerenGEST se abre en el navegador de siempre, así que no afecta al uso normal.
+- **Una demo con las claves en memoria no sirve para esta prueba:** el puente lo arranca Claude en otro proceso y
+  lee la clave de la entrada del almacén de credenciales de Windows. La demo de la prueba guardaba ahí solo esa
+  clave (`claude:entrada`, `claude:equipo`); la de la entidad seguía en memoria.
+
+**Sigue sin comprobar:** el chat normal de la aplicación de escritorio (¿sale «cerengest» en Conectores?), la
+pregunta de permiso antes de usar una herramienta (la carpeta de la prueba trabaja sin pedir permisos), el paso 5
+con CerenGEST cerrado y todo el paso 6 (programa instalado arrancado por Claude).
 
 ## Qué anotar si algo falla
 
