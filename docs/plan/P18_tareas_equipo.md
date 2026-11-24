@@ -132,6 +132,16 @@ columnas de `ausencias`, motivo «teletrabajo», `produccion`, `subcontratos` y,
 Diagrama de Gantt por tareas (la planificación sigue siendo por encargo o por hito). Control de presencia con
 dispositivos. Evaluación del desempeño.
 
+## Estado (24/11/2026)
+
+**Hecha** (rama `p18-tareas`, esquema M68–M72): las tareas 1, 2, 3, 4, 6, 7 y 8, y la 5 (recursos) no, porque David
+no la pidió. Además, lo que P12 dejó esperando (producción y tareas en el panel), las tareas propias en la hoja del día
+y la propuesta de tarea de Claude, decididos en la ronda de definición. Detalle, decisiones tomadas, lo pendiente de
+confirmar y lo no verificado: «P18» en `docs/decisiones.md`. Pasos para probarla a mano: `docs/pruebas/tareas_equipo.md`.
+
 ## Ideas para después
 
-(vacío)
+- Que un colaborador pueda pedir vacaciones desde su propio equipo (hoy las ausencias no le llegan, porque llevan el
+  motivo): haría falta separar lo que viaja (fechas y estado) de lo que no (el motivo).
+- Una tarea que se repite (cada semana, cada mes), como las anotaciones de la agenda.
+- En la ficha de la tarea, el historial de sus cambios de columna (hoy está en el historial de la fila).

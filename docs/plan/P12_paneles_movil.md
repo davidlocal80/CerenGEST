@@ -73,6 +73,9 @@ tarea 7. Ver «P12» en `docs/decisiones.md`. **No hechas a propósito:** las ta
 la segunda mitad de la tarea 7 (producción y carga, oportunidades), que depende de P18 y P19: cuando se hagan, cada
 una añade su bloque al panel (`panel.py` y `_panel.html`).
 
+**24/11/2026 (P18):** hechos los bloques «Producción frente a facturado» y «Tareas» (abiertas y vencidas por persona).
+Queda el importe ponderado de las oportunidades, para P19.
+
 ## Ideas para después
 
 - PDF directo de los informes en archivo (hoy se imprime desde el navegador): pide Word en cada arranque o una

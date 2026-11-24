@@ -7,8 +7,6 @@ Actualizado: 24/11/2026.
 
 ## 1. Para que el trabajo siga (lo primero)
 
-- [ ] **P18 (tareas, equipo y producción):** contestar sus preguntas de definición y escribirle «empieza» en su
-  conversación.
 - [ ] **P19 (comercial, currículum y cliente):** contestar sus preguntas y dejarle un ejemplo real del currículum de
   proyectos que usáis hoy. «Empieza», cuando P18 haya cerrado.
 - [ ] **Instalador nuevo:** se rehace cuando acaben P18 y P19 (decisión del 24/11/2026). Pedirlo entonces en la
@@ -29,7 +27,12 @@ Actualizado: 24/11/2026.
     la hoja del día la puede hacer quien tiene la agenda solo en consulta;
   - paneles (P12): el bloque del IVA pide el módulo de contabilidad; en rentabilidad no entran los expedientes en
     presupuesto o rechazados; el modo pantalla se actualiza cada 5 minutos;
-  - instalador (P16): la lista de tareas de 2026 sale ya sin marcar; el 5 % de difícil justificación de 2026.
+  - instalador (P16): la lista de tareas de 2026 sale ya sin marcar; el 5 % de difícil justificación de 2026;
+  - tareas y equipo (P18): 22 días laborables de vacaciones de partida para cada persona; que el teletrabajo también
+    pase por el visto bueno cuando está encendido; que el «cobrado» del informe de producción vaya con IVA; que la
+    tarea que propone Claude sea siempre de quien encendió la entrada.
+- [ ] **Visto bueno de las ausencias (P18):** decidir si lo enciendes (Datos del estudio → «Ausencias»). Está
+  apagado: las ausencias valen desde que se apuntan, como hasta ahora.
 
 ## 3. Con la asesoría
 
@@ -73,8 +76,8 @@ Actualizado: 24/11/2026.
 
 ## 6. Pruebas
 
-Empiezan cuando esté el instalador nuevo. La hoja es `docs/pruebas/hoja_de_pruebas.html` (91 pruebas en 11 bloques,
-para imprimir y marcar); P18 y P19 añadirán su bloque al cerrar.
+Empiezan cuando esté el instalador nuevo. La hoja es `docs/pruebas/hoja_de_pruebas.html` (99 pruebas en 12 bloques,
+para imprimir y marcar); P19 añadirá su bloque al cerrar.
 
 - [ ] 1. Instalar y actualizar (7)
 - [ ] 2. Que no se pueda perder nada (9)
@@ -87,11 +90,15 @@ para imprimir y marcar); P18 y P19 añadirán su bloque al cerrar.
 - [ ] 9. Pedirle cosas a Claude (7)
 - [ ] 10. Lo que sale hacia fuera (7)
 - [ ] 11. Tus números (8)
+- [ ] 12. Tareas, equipo y producción (8)
 
 Se puede adelantar sin esperar al instalador: la firma y el validador de FACe con el archivo de ejemplo (prueba
 10.6) y el repaso del plan de cuentas con la asesoría (11.5).
 
 ## Hecho
+
+- 24/11/2026 · P18 (tareas, equipo y producción): preguntas contestadas («sí a todo») y fase hecha en la rama
+  `p18-tareas`. Falta probarla a mano (bloque 12 de la hoja; pasos en `docs/pruebas/tareas_equipo.md`).
 
 - 24/11/2026 · Prueba real de la entrada para Claude con la demo, en Claude Code y en un chat normal
   (`docs/pruebas/entrada_claude.md`).

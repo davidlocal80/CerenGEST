@@ -2311,3 +2311,109 @@ autónomo y su economía personal, y que su parte de la comunidad le llegue sola
   (`sincronizacion.CAMPOS_FUERA_DEL_HISTORIAL`). Comprobado en el navegador con una
   demo aislada (comunidad y persona vinculadas): crear la entidad, opciones, publicar y traer la imputación, 130,
   resumen de renta, llevar y traer la vivienda y la economía personal.
+
+## P18: tareas, equipo y producción (24/11/2026, rama `p18-tareas`, esquema M68–M72)
+
+Rama desde `p15-entidades` (`d702504`), sin subir ni fusionar. Siguiente migración libre: **M73**. Commits: tareas
+(`7fa1935`), tablero y plan de la semana (`22dc667`, juntas porque comparten el archivo de rutas), ausencias
+(`f1c4c15`), producción y subcontratos (`d621927`, juntas porque comparten migración y mapa), panel, hoja del día y
+Claude (`3207e57`), demo (`ba2609c`) y el cierre.
+
+- **Ronda de definición (David, 24/11/2026: «Sí a todo, empieza»):** (1) tareas del estudio y de expediente; (2)
+  columnas pendiente, en curso, en espera y hecha; (3) visto bueno de ausencias con interruptor apagado de partida,
+  motivo teletrabajo y saldo de vacaciones con 22 días laborables editables; (4) sin reserva de recursos; (5) avance
+  por hito del estudio; (6) Claude puede proponer una tarea (a la bandeja; no las lee ni las cierra); (7) las tareas
+  propias salen en la hoja del día y las que tienen fecha, en la agenda (y por ella en Google Calendar, con su
+  título); (8) en la entidad de una persona física, igual que en la comunidad.
+- **Lo que había cambiado desde que se escribió el plan (19/11, M61):** el esquema iba por M67; la producción usa el
+  coste de las horas y lo facturado que ya calcula la rentabilidad (P12); hay tres sitios nuevos donde salen las
+  tareas (panel, hoja del día y entrada para Claude).
+- **Tarea 1 · Tareas (M68, `tareas.py`, `web/tareas_equipo_web.py`).** `tareas` (con o sin expediente, persona,
+  vencimiento, día previsto, horas previstas, prioridad, estado, puesto en su columna, origen) y `tarea_comentarios`;
+  la base no deja borrar una tarea (se anula). `partes_horas.tarea_id`: al apuntar horas de un expediente se elige la
+  tarea (tiene que ser del mismo expediente); la tarea enseña apuntadas frente a previstas. Módulo `obra`; endpoints
+  «encargos_tarea…». **Sincronización:** con expediente, en `exp:<id>:obra`; sin él, en `mod:obra`, que **no llega a un
+  equipo con acceso limitado** (`sync_accesos.SOLO_POR_EXPEDIENTE` = agenda y obra); en la web, quien solo ve lo
+  asignado no ve las tareas sin expediente (`id_tarea` en `permisos._EXPEDIENTE_DE`: sin expediente, 404). **Altas:**
+  desde la pantalla, la pestaña Seguimiento, un paso («Convertir en tarea»: al terminarla, el paso queda hecho con la
+  fecha y una nota; al reabrirla no se toca), un correo archivado, una nota del bloc y una anotación de clase «tarea» de
+  la agenda («Pasar a tarea», que anula la anotación para que no salga dos veces). **Agenda:** fuente `_tareas`
+  (módulo `obra`, clase «tarea»): cada tarea en su día previsto o, sin él, en su vencimiento; atrasada si vence sin
+  hacer; «Marcar hecha» desde la vista de día; en el dietario, las terminadas ese día.
+- **Tarea 2 · Tablero** («Encargos → Tareas»): una columna por estado, tarjetas con expediente, persona, día,
+  vencimiento (vencidas en rojo), prioridad y horas; filtros por persona, expediente y «solo las mías»; botones en
+  cada tarjeta y arrastrar y soltar del navegador (`static/tablero.js`: rellena y envía el mismo formulario que los
+  botones, con el puesto); lista para imprimir. En «Hecha», las de los últimos 30 días (las demás se cuentan).
+- **Tarea 3 · Plan de la semana** («Encargos → Plan de la semana», `tareas_semana.py`): fila por persona, columna por
+  día, con las horas previstas frente a la capacidad del día = horas semanales × parte facturable ÷ 5, a cero en
+  festivo o ausencia aprobada, menos las anotaciones con hora en que participa (sin hora de fin, una hora). Columna
+  «sin día previsto», aviso de días sobrecargados y de quien no tiene nada; mover de día o de persona con un
+  formulario por tarjeta. Quien solo ve lo asignado ve su fila.
+- **Tarea 4 · Ausencias (M69, `ausencias.py`, `web/ausencias_web.py`).** `ausencias` rehecha con `estado` (aprobada,
+  solicitada, rechazada; las de antes, aprobadas), quién la pidió y quién y cuándo la resolvió, con nota; motivo
+  «teletrabajo»; `personas_equipo.dias_vacaciones`. Interruptor en Datos del estudio (metadato sincronizado
+  `ausencias_visto_bueno`, solo socios). Encendido, lo que apunta o cambia quien no es socio queda solicitado; solo
+  las aprobadas y que no son teletrabajo cuentan (`personas.QUE_RESTAN`, también en la planificación y en los avisos
+  de la agenda). En la agenda, la solicitada con trazo discontinuo (clase «Ausencia solicitada», Q) y el teletrabajo
+  aparte (W, sin contar como ausente). Gestión → **«Ausencias y vacaciones»**: pendientes (aprobar o rechazar, solo
+  socios), las del año y el saldo; aviso en Inicio al socio y, resuelta, al solicitante (14 días).
+- **Tarea 5 · Producción del mes (M70, `produccion.py`, `web/produccion_web.py`).** `produccion`: avance acumulado
+  de cada hito del estudio (presupuesto aceptado, `depende_estudio`) al final de cada mes, en texto con el número
+  exacto, una fila por hito y mes con id fijo (dos equipos no la duplican). Contabilidad → **«Producción del mes»**
+  (módulo `honorarios`): avance anterior, propuesta (horas apuntadas hasta fin de mes repartidas por orden entre los
+  hitos con horas ÷ horas del hito, tope 100 %; **nunca se guarda sola**: «Rellenar las casillas vacías con la
+  propuesta» solo rellena el formulario) y lo producido; el avance no puede bajar. Informe por mes y por expediente:
+  producido, facturado (705, como la rentabilidad), cobrado (con IVA), coste de las horas (coste hora de cada persona
+  ese año, como la rentabilidad) y, acumulado al final del periodo, **obra en curso** y **facturado por adelantado**.
+  No genera asientos; en el cierre del ejercicio sale la obra en curso al 31/12 como dato para la asesoría.
+- **Tarea 6 · Subcontratos (M71, `subcontratos.py`, `web/subcontratos_web.py`).** `subcontratos` (proveedor,
+  concepto, importe sin IVA, fecha, estado propuesto/contratado/terminado/anulado, forma de pago, nota, última hoja de
+  pedido; no se borran) y `subcontrato_gastos` (cada factura del proveedor, a un subcontrato como mucho). En la pestaña
+  «Presupuestos y facturación» del expediente: contratado, facturado (base de sus facturas, sin IVA), lo que queda,
+  comparación con el «externalizado» del presupuesto aceptado y % sobre los honorarios. **Al apuntar un gasto con
+  factura** (formulario o bandeja de recibidos) de un proveedor con un único subcontrato vivo en ese expediente, se
+  liga solo y se dice; con varios, se recuerda ligarlo desde el expediente; si se pasa de lo contratado, aviso (no se
+  impide). **Hoja de pedido**: plantilla nueva `pedido.docx` (`plantillas_ejemplo.crear_pedido`, huecos «pedido.*»;
+  no sale en «Generar documento»: se hace desde cada subcontrato y exige además el módulo de documentos).
+- **Tarea 7 · Lo que P12 dejó esperando, hoja del día y Claude.** Panel: bloque **«Producción frente a facturado»**
+  (seis meses y obra en curso; exige `honorarios` y, por llevar dinero, `contabilidad`; en `BLOQUES_ECONOMICOS`) y
+  bloque **«Tareas»** (abiertas y vencidas por persona; `obra`). Hoja del día: «Mis tareas del tablero» (las abiertas
+  asignadas a quien la hace, también sin día). Entrada para Claude: herramienta **`proponer_tarea`** (acción «tarea»,
+  módulo `obra`, para la persona de quien encendió la entrada; se confirma con `tareas.crear`). **M72** rehace
+  `claude_propuestas` con la acción nueva y los mismos disparadores de M66. Ayuda «Pedirle cosas a Claude» con su
+  fila.
+- **Tarea 8 · Demo:** tareas en los cuatro estados (una de un paso de E26_001), plan de la semana, una ausencia
+  solicitada y un teletrabajo, el avance de dos meses de E26_004 y un subcontrato de cálculo con una factura pagada
+  (para no dejar nada pendiente de pago).
+- **Comprobado a mano (criterio de aceptación):** producción de la demo, E26_004: hace dos meses, firma 100 %
+  (5.186,00 €) + básico 40 % (2.593,00 €) = **7.779,00 €**; el mes pasado, básico +60 % (3.889,50 €) + ejecución 20 %
+  (1.555,80 €) = **5.445,30 €**; trimestre **13.224,30 €**, todo obra en curso (nada facturado). Y con datos
+  inventados: 2.000 + 2.600 + 1.530 = 6.130 € producidos, 4.000 € facturados, **2.130 € de obra en curso**.
+- **Decidido al hacerlo (se cambia fácil):**
+  - Las tareas las cambia cualquiera con el seguimiento en edición (dentro de lo que ve), no solo su persona.
+  - Una tarea con horas apuntadas o que sale de un paso no se cambia de expediente.
+  - El teletrabajo también pasa por el visto bueno si está encendido.
+  - Al pasar una anotación a tarea, la anotación queda anulada.
+  - En el plan de la semana cuentan las horas previstas de todas las tareas con día (también las hechas).
+  - El cobrado del informe de producción va con IVA (es lo que entra en el banco); producido y facturado, sin IVA.
+  - La factura de un proveedor se liga sola a su subcontrato si hay uno solo vivo en ese expediente.
+  - El panel solo enseña la producción a quien tiene también contabilidad (como el resto del dinero del panel).
+- **Pendiente de confirmar (valores puestos):** 22 días laborables de vacaciones de partida (la ficha de personal no
+  tiene ese dato: va en Personas del estudio); que el teletrabajo necesite visto bueno; que el cobrado vaya con IVA;
+  que la tarea que propone Claude sea siempre de quien encendió la entrada.
+- **No verificado:** la hoja de pedido en PDF (necesita Word; el .docx está probado); arrastrar y soltar con un ratón
+  de verdad (el panel del navegador de la aplicación no lo simula: se comprobó disparando los mismos eventos desde la
+  consola, y los botones de la tarjeta sí se pulsaron); la tarea propuesta desde la aplicación de Claude de verdad
+  (probada con Claude simulado, como el resto de P22); las tareas y ausencias en la copia de un colaborador con dos PC
+  y Dropbox (cubierto por la prueba de compartimentos); la impresión de la lista de tareas.
+- **Fuera de alcance (como decía la fase):** recursos compartidos, chat interno, pantalla de televisión, Gantt por
+  tareas, control de presencia y evaluación del desempeño. Tampoco se tocó la parte 2 del móvil. Las ausencias siguen
+  sin viajar a los equipos con acceso limitado (llevan el motivo), así que un colaborador no puede pedirlas desde su
+  equipo.
+- Pruebas nuevas: `test_tareas.py` (22), `test_ausencias.py` (6), `test_produccion.py` (8), `test_subcontratos.py` (6)
+  y lo añadido a `test_claude_bandeja`, `test_web` (pantallas nuevas en `test_todas_las_pantallas`) y `test_permisos`.
+  Suite completa: **1328 en verde** (1285 al empezar). `test_periodos_de_acceso` falló una vez en una ejecución
+  completa a mitad de fase y pasó tres veces seguidas sola: es la inestable conocida desde P17 (mismo milisegundo).
+  Comprobado en el navegador con una demo aislada (`.claude/pruebas/demo_p18.py`, puerto 8773, `equipo.json` propio):
+  tablero (botones y arrastre), ficha de la tarea, pestaña Seguimiento, plan de la semana (mover de día y de
+  persona), interruptor y «Ausencias y vacaciones», producción del mes, bloque de subcontratos, panel y agenda.

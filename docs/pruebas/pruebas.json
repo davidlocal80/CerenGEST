@@ -818,6 +818,75 @@
      "debe": "Cada límite (manutención, atenciones a clientes, difícil justificación, 347, suministros de la vivienda…) es el vigente. Las fuentes se escribieron de memoria: anota la que no cuadre."
     }
    ]
+  },
+  {
+   "titulo": "Tareas, equipo y producción",
+   "con": "Tú y alguien que no sea socio (para el visto bueno) · unos 45 minutos",
+   "nota": "Pasos más detallados en `docs/pruebas/tareas_equipo.md`.",
+   "pruebas": [
+    {
+     "titulo": "Tablero de tareas",
+     "pasos": [
+      "Encargos → Tareas: crea una tarea de un expediente con día y horas, y otra «del estudio».",
+      "Muévela con los botones y **arrástrala con el ratón** a otra columna y a otro puesto."
+     ],
+     "debe": "Cambia de columna y queda donde la sueltas. La que tiene día sale en la agenda."
+    },
+    {
+     "titulo": "Un paso que se convierte en tarea",
+     "pasos": [
+      "Expediente → Seguimiento → «Convertir en tarea» en un paso pendiente; termina la tarea."
+     ],
+     "debe": "El paso queda hecho con la fecha de hoy."
+    },
+    {
+     "titulo": "Plan de la semana",
+     "pasos": [
+      "Encargos → Plan de la semana: dos tareas el mismo día a una persona, con más horas de las que tiene.",
+      "Muévela de día o de persona desde la tarjeta."
+     ],
+     "debe": "El día sale «sobrecargado»; festivos, ausencias y reuniones con hora restan capacidad."
+    },
+    {
+     "titulo": "Vacaciones con visto bueno",
+     "pasos": [
+      "Datos del estudio → marca «Las ausencias necesitan el visto bueno de un socio».",
+      "Como alguien que no es socio, pide unas vacaciones en la agenda; como socio, apruébalas en Gestión → Ausencias y vacaciones."
+     ],
+     "debe": "Mientras está solicitada no cambia la planificación; aprobada, sí. Al que la pidió le sale en Inicio."
+    },
+    {
+     "titulo": "Teletrabajo y saldo de vacaciones",
+     "pasos": [
+      "Apunta un día de teletrabajo y mira «Ausencias y vacaciones»."
+     ],
+     "debe": "El teletrabajo no quita horas. El saldo cuenta días laborables, sin festivos."
+    },
+    {
+     "titulo": "Producción de un trimestre",
+     "pasos": [
+      "Contabilidad → Producción del mes: anota el avance de tres meses de un encargo.",
+      "Informe de producción del trimestre."
+     ],
+     "debe": "Coincide con tu cuenta a mano; obra en curso = producido − facturado."
+    },
+    {
+     "titulo": "Subcontrato con dos facturas",
+     "pasos": [
+      "Expediente → Presupuestos y facturación → «Subcontrato nuevo», contratado.",
+      "Apunta dos facturas de ese colaborador con ese expediente, la segunda pasándose de lo contratado.",
+      "«Hoja de pedido (Word)», también en PDF."
+     ],
+     "debe": "Se ligan solas, sale lo que queda y el aviso al pasarse. El Word (y el PDF, con Word) con los datos del pedido."
+    },
+    {
+     "titulo": "Una tarea pedida a Claude",
+     "pasos": [
+      "Con la entrada para Claude encendida: «Ponme una tarea para el jueves: …»; confírmala en Propuestas de Claude."
+     ],
+     "debe": "La tarea sale en el tablero, tuya, y nada se apunta antes de confirmar."
+    }
+   ]
   }
  ]
 }

@@ -40,6 +40,9 @@ propia.
 - Demo para el navegador: configuración «cerengest-pruebas» de `.claude/launch.json` (puerto 8768). Usa un almacén
   de claves en memoria y rehace sus datos en cada arranque. **Nunca** crear entidades de prueba que guarden su clave
   en el almacén de Windows con un id que ya exista («demo», «ceren_prueba»): la clave va por id y se pisaría.
+- Demo aislada de P18: configuración «cerengest-p18» (puerto 8773, `.claude/pruebas/demo_p18.py`): la demo con su propio
+  `equipo.json` (`CERENGEST_EQUIPO`) y el almacén de claves en memoria; ahí sí se pueden pulsar los botones que guardan
+  ajustes del equipo.
 - Demo de dos entidades vinculadas (P15): configuración «cerengest-p15» (puerto 8771, `.claude/pruebas/lanzador_p15.py`).
   Abre el lanzador con la demo (la comunidad) y la entidad de una socia, ya vinculadas, con su propio `equipo.json`
   y el almacén de claves en memoria: ahí sí se puede crear, cambiar de entidad, publicar y traer.
@@ -85,7 +88,7 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 ## Migraciones del esquema
 
 - Una migración publicada no se edita. Lo nuevo va al final: `_Mnn = """..."""`, función `_semillas_mnn(con)` si
-  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M68**.
+  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M73**.
 - Toda tabla nueva lleva clave primaria de texto y se sincroniza sola (cualquier tabla que no empiece por `sync_`).
   Lo que sea propio de un equipo va en `metadatos` con una clave que no esté en `METADATOS_SINCRONIZADOS`, o en
   `%APPDATA%\CerenGEST\equipo.json` (`equipo.guardar_seccion`).
@@ -209,7 +212,9 @@ compartimento. Quien añada un módulo lo hace en la misma fase que lo crea, sin
    reservado a socios, en `SOLO_SOCIOS`.
 3. `cerengest/web/__init__.py`: su opción del menú en `AREAS`.
 4. Listas que enseñen expedientes: `usuarios.filtro_expedientes`.
-5. Desde P6: cada tabla nueva en `sync_mapa` (módulo y cómo se llega a su expediente).
+5. Desde P6: cada tabla nueva en `sync_mapa` (módulo y cómo se llega a su expediente). Si su expediente es opcional
+   y lo que no tiene expediente no debe llegar a un equipo con acceso limitado, el módulo va además en
+   `sync_accesos.SOLO_POR_EXPEDIENTE` (agenda desde P17; obra desde P18, por las tareas del estudio).
 6. Pruebas: el `POST` principal del módulo en `POST_POR_MODULO` de `tests/test_permisos.py`.
 
 No hace falta migración de permisos: los socios lo tienen al momento y los demás usuarios a 0 hasta que un socio
