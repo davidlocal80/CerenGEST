@@ -308,10 +308,54 @@ def costes(con, anio: int):
            WHERE c.anio = ? ORDER BY p.nombre COLLATE NOCASE""", (anio,)).fetchall()
 
 
-def coste_hora_persona(fila) -> Decimal:
-    """Coste hora de una persona = coste anual / (jornada × % facturable), en euros."""
+def coste_hora_cent(fila) -> Decimal:
+    """Coste hora de una fila de `personas_coste` = coste anual / (jornada × % facturable), en **céntimos**."""
     horas = Decimal(str(fila["jornada_h"])) * Decimal(str(fila["pct_facturable"]))
-    return Decimal(fila["coste_anual_cent"]) / 100 / horas if horas else Decimal(0)
+    return Decimal(fila["coste_anual_cent"]) / horas if horas else Decimal(0)
+
+
+def coste_hora_euros(fila) -> Decimal:
+    """Lo mismo que `coste_hora_cent`, en **euros** (para enseñarlo)."""
+    return coste_hora_cent(fila) / 100
+
+
+class CostesHora:
+    """Coste hora de cada persona y coste indirecto por hora del estudio, por año, en céntimos (leídos una vez).
+
+    Es el único sitio donde se calcula el coste de una hora apuntada: lo usan la rentabilidad y la producción. El de
+    cada persona es el de su último año con coste hasta ese (el suyo, no el de otra persona); sin ninguno, el coste
+    hora de su ficha; sin ninguno de los dos, None."""
+
+    def __init__(self, con):
+        self.con = con
+        self._persona: dict[tuple[str, int], Decimal | None] = {}
+        self._indirecto: dict[int, Decimal] = {}
+        self._ficha = {f["id"]: f["coste_hora_cent"] for f in con.execute("SELECT id, coste_hora_cent FROM personas_equipo")}
+
+    def persona(self, persona_id: str, anio: int) -> Decimal | None:
+        clave = (persona_id, int(anio))
+        if clave not in self._persona:
+            f = self.con.execute("SELECT * FROM personas_coste WHERE persona_id = ? AND anio <= ?"
+                                 " ORDER BY anio DESC LIMIT 1", (persona_id, int(anio))).fetchone()
+            if f is not None:
+                self._persona[clave] = coste_hora_cent(f)
+            else:
+                ficha = self._ficha.get(persona_id)
+                self._persona[clave] = Decimal(ficha) if ficha is not None else None
+        return self._persona[clave]
+
+    def indirecto(self, anio: int) -> Decimal:
+        """Céntimos de estructura por hora ese año (el coste indirecto por hora de la calculadora)."""
+        if anio not in self._indirecto:
+            from . import calculadora as calc
+
+            self._indirecto[anio] = calc.cargar_config(self.con, anio).coste_indirecto_hora * 100
+        return self._indirecto[anio]
+
+
+def coste_hora_persona_cent(con, persona_id: str, anio: int) -> Decimal | None:
+    """Coste de una hora de esa persona ese año, en céntimos (None si no tiene coste puesto)."""
+    return CostesHora(con).persona(persona_id, anio)
 
 
 def pct_facturable(con, persona_id: str, anio: int) -> Decimal:

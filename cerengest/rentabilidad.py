@@ -49,46 +49,6 @@ def _eur_h(cent: int, horas: Decimal) -> Decimal | None:
     return (Decimal(cent) / 100 / horas).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-# --- Coste hora ------------------------------------------------------------------------------------------------------------
-
-class _Costes:
-    """Coste hora de cada persona y coste indirecto por hora del estudio, por año (leídos una vez)."""
-
-    def __init__(self, con):
-        self.con = con
-        self._persona: dict[tuple[str, int], Decimal | None] = {}
-        self._indirecto: dict[int, Decimal] = {}
-        self._ficha = {f["id"]: f["coste_hora_cent"] for f in con.execute("SELECT id, coste_hora_cent FROM personas_equipo")}
-
-    def persona(self, persona_id: str, anio: int) -> Decimal | None:
-        """Céntimos por hora de esa persona ese año, o None si no se sabe."""
-        clave = (persona_id, anio)
-        if clave not in self._persona:
-            f = self.con.execute(
-                """SELECT c.coste_anual_cent, c.jornada_h, c.pct_facturable FROM personas_coste c
-                   WHERE c.persona_id = ? AND c.anio = (SELECT MAX(anio) FROM personas_coste WHERE anio <= ?)""",
-                (persona_id, anio)).fetchone()
-            if f is not None:
-                self._persona[clave] = Decimal(f["coste_anual_cent"]) / (_d(f["jornada_h"]) * _d(f["pct_facturable"]))
-            else:
-                ficha = self._ficha.get(persona_id)
-                self._persona[clave] = Decimal(ficha) if ficha is not None else None
-        return self._persona[clave]
-
-    def indirecto(self, anio: int) -> Decimal:
-        """Céntimos de estructura por hora ese año (el coste indirecto por hora de la calculadora)."""
-        if anio not in self._indirecto:
-            from . import calculadora as calc
-
-            self._indirecto[anio] = calc.cargar_config(self.con, anio).coste_indirecto_hora * 100
-        return self._indirecto[anio]
-
-
-def coste_hora_persona(con, persona_id: str, anio: int) -> Decimal | None:
-    """Coste de una hora de esa persona ese año, en céntimos (None si no tiene coste puesto)."""
-    return _Costes(con).persona(persona_id, anio)
-
-
 # --- Por expediente ------------------------------------------------------------------------------------------------------
 
 def _horas_rentables(con, hoy: date) -> dict[str, Decimal | None]:
@@ -114,7 +74,9 @@ def por_expediente(con, sql_alcance: str = "", params: list | None = None, *, es
     `estado`: «en_curso», «terminados» o vacío (todos). `sql_alcance`: el alcance del usuario."""
     hoy = hoy or date.today()
     estados = ESTADOS.get(estado) or tuple(e for grupo in ESTADOS.values() for e in grupo)
-    costes = _Costes(con)
+    from .personas import CostesHora
+
+    costes = CostesHora(con)
     dinero = {f["expediente_id"]: f for f in con.execute(
         """SELECT expediente_id,
                   SUM(CASE WHEN cuenta LIKE '705%' THEN haber_cent - debe_cent ELSE 0 END) AS facturado,

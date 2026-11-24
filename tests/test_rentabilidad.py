@@ -55,8 +55,8 @@ def test_margen_de_un_expediente_al_centimo(estudio):
     assert f["horas"] == D(14) and f["margen"] == 57000 and f["margen_pct"] == D("57.0")
     assert f["estructura"] == 1400 and f["margen_completo"] == 55600 and f["margen_completo_pct"] == D("55.6")
     assert f["eur_h"] == D("71.43") and not f["sin_coste"]
-    assert rent.coste_hora_persona(con, estudio["ana"], 2026) == D(2500)
-    assert rent.coste_hora_persona(con, estudio["luis"], 2026) == D(2000)
+    assert personas.coste_hora_persona_cent(con, estudio["ana"], 2026) == D(2500)
+    assert personas.coste_hora_persona_cent(con, estudio["luis"], 2026) == D(2000)
     # Lo facturado es lo mismo que enseña la ficha del expediente.
     en_ficha = con.execute("SELECT SUM(haber_cent - debe_cent) FROM apuntes WHERE expediente_id = ? AND cuenta LIKE '705%'",
                            (estudio["e1"],)).fetchone()[0]
@@ -75,7 +75,7 @@ def test_el_coste_hora_es_el_de_cada_anio_y_lo_deshecho_no_cuenta(estudio):
     # Las horas de 2024, anteriores a cualquier coste por persona, van con el coste de la ficha (Ana no tiene: a 0).
     horas.registrar(con, "2024-12-01", ana, 1, expediente_id=e1)
     f = next(x for x in rent.por_expediente(con, hoy=HOY) if x["codigo"] == "E26_001")
-    assert f["sin_coste"] and f["coste_horas"] == 37000 and rent.coste_hora_persona(con, ana, 2024) is None
+    assert f["sin_coste"] and f["coste_horas"] == 37000 and personas.coste_hora_persona_cent(con, ana, 2024) is None
     # Una factura deshecha deja de contar.
     factura = con.execute("SELECT id FROM operaciones WHERE tipo = 'factura_emitida'").fetchone()[0]
     op.deshacer(con, factura)
@@ -168,3 +168,19 @@ def test_aviso_en_el_expediente_cuando_las_horas_superan_las_rentables(web, entr
     # Quien no ve honorarios no ve el aviso (lleva a deducir el presupuesto).
     us.crear(con, "ana", "Ana", "empleado")
     assert "Las horas apuntadas (" not in como(app, entrar, "ana").get(f"/expedientes/{e2}").get_data(as_text=True)
+
+
+def test_el_coste_de_una_persona_no_depende_del_anio_de_otra(estudio):
+    """Repaso de noviembre (I1): Ana tiene coste de 2024 y Luis de 2025; para las horas de Ana de 2025 vale el suyo de
+    2024. Antes se buscaba «el último año con coste» de cualquier persona (2025) y a Ana no le encontraba ninguno.
+    Pasaba con un año a medias: el que deja «Usar el coste de sus nóminas» de Personal o el que llega de otro equipo
+    (la pantalla de costes copia el año entero)."""
+    con, ana, luis = estudio["con"], estudio["ana"], estudio["luis"]
+    personas.guardar_coste(con, ana, 2024, "24.000", "1.500", "80")       # 20 €/h
+    personas.guardar_coste(con, luis, 2025, "40.000", "1.600", "100")     # 25 €/h
+    assert personas.coste_hora_persona_cent(con, ana, 2025) == D(2000)
+    assert personas.coste_hora_persona_cent(con, luis, 2025) == D(2500)
+    horas.registrar(con, "2025-06-11", ana, 2, expediente_id=estudio["e1"])
+    f = next(x for x in rent.por_expediente(con, hoy=HOY) if x["codigo"] == "E26_001")
+    # 2 h de Ana a 20 € y, en 2026, las 4 h de Luis a su coste de 2025 (25 €) en vez del de su ficha (20 €)
+    assert f["coste_horas"] == 33000 + 2 * 2000 + 4 * 500 and not f["sin_coste"]

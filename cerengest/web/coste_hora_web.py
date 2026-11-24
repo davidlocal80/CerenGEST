@@ -18,9 +18,9 @@ def contexto(con, anio: int, con_propuesta: bool) -> dict:
     anio_ind = coste_hora.anio_indirectos(con, anio)
     return {
         "origen": origen,
-        "directos_propios": [{**dict(f), "coste_hora": personas.coste_hora_persona(f)} for f in propios],
+        "directos_propios": [{**dict(f), "coste_hora": personas.coste_hora_euros(f)} for f in propios],
         # Los de un año anterior se enseñan editables: al guardar, se copian a este año (P3B).
-        "heredados": ([{**dict(f), "coste_hora": personas.coste_hora_persona(f)}
+        "heredados": ([{**dict(f), "coste_hora": personas.coste_hora_euros(f)}
                        for f in personas.costes(con, origen[1])]
                       if origen and origen[0] == "personas" and origen[1] != anio else []),
         "sin_coste": [p for p in personas.del_estudio(con) if p["activo"] and p["id"] not in hay_persona],

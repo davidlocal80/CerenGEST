@@ -330,8 +330,10 @@ def coste_real(con, id_e: str, anio: int) -> dict | None:
 
 
 def aplicar_coste_real(con, id_e: str, anio: int) -> int:
-    """Pone en la calculadora (coste hora de P3) el coste anual de sus nóminas reales para ese año."""
-    from . import personas
+    """Pone en la calculadora (coste hora de P3) el coste anual de sus nóminas reales para ese año. Como la pantalla
+    de costes: si ese año aún hereda del anterior, antes se copia entero (si no, las demás personas se quedarían sin
+    coste ese año)."""
+    from . import coste_hora
 
     e = obtener(con, id_e)
     c = coste_real(con, id_e, anio)
@@ -345,5 +347,5 @@ def aplicar_coste_real(con, id_e: str, anio: int) -> int:
         horas = e["jornada_horas_semana"] or con.execute("SELECT horas_semana FROM personas_equipo WHERE id = ?",
                                                          (e["persona_id"],)).fetchone()[0]
         jornada, pct = str(D(str(horas)) * SEMANAS_LABORABLES), FACTURABLE_PARTIDA
-    personas.guardar_coste(con, e["persona_id"], anio, f"{D(c['anual']) / 100:.2f}".replace(".", ","), jornada, pct)
+    coste_hora.guardar_coste_persona(con, e["persona_id"], anio, f"{D(c['anual']) / 100:.2f}".replace(".", ","), jornada, pct)
     return c["anual"]

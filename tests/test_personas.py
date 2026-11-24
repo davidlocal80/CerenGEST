@@ -108,7 +108,7 @@ def test_coste_hora_de_una_persona(con):
     personas.guardar_coste(con, id_p, 2027, "33.000,00", "1760", "75 %")
     fila = personas.costes(con, 2027)[0]
     assert fila["coste_anual_cent"] == 3_300_000
-    assert personas.coste_hora_persona(fila) == Decimal(25)                # 33.000 / (1.760 × 0,75)
+    assert personas.coste_hora_euros(fila) == Decimal(25)                # 33.000 / (1.760 × 0,75)
     with pytest.raises(DatoInvalido) as e:
         personas.guardar_coste(con, id_p, 2027, "1000", "1760", "120")
     assert e.value.campo == "pct_facturable"

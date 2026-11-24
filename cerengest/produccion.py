@@ -216,12 +216,12 @@ def informe(con, desde: str, hasta: str, filtro: str = "", params=()) -> dict:
     """Por expediente con hitos del estudio: producido, facturado, cobrado y coste de las horas entre `desde` y
     `hasta` (meses), y al final de `hasta` la obra en curso o lo facturado por adelantado (acumulado desde el
     principio). Además, lo mismo mes a mes para todo el estudio."""
-    from .rentabilidad import _Costes
+    from .personas import CostesHora
 
     desde, hasta = _mes(desde), _mes(hasta)
     if hasta < desde:
         raise DatoInvalido("El mes final es anterior al inicial.", campo="hasta")
-    costes = _Costes(con)
+    costes = CostesHora(con)
     primer_dia, ultimo_dia = f"{desde}-01", fin_de_mes(hasta)
     expedientes = con.execute(
         f"""SELECT DISTINCT e.id, e.codigo, e.titulo, e.estado FROM expedientes e
