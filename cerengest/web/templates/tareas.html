@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block titulo %}Tareas{% endblock %}
+{% block cabecera %}<link rel="stylesheet" href="{{ url_for('static', filename='tareas.css') }}">{% endblock %}
+{% block contenido %}
+<h1>Tareas</h1>
+<p class="sub no-imprimir">Lo que hay que hacer en el estudio y en cada encargo. Se cambian de columna con los botones de cada
+  tarjeta o arrastrándolas. El reparto por días está en <a href="{{ url_for('encargos_semana') }}">Plan de la semana</a>.</p>
+
+<form class="fila no-imprimir" method="get" style="margin-bottom:12px">
+  <label>Persona<select name="persona" data-enviar-al-cambiar>
+    <option value="">Todas</option><option value="-" {{ 'selected' if filtros.persona == '-' }}>Sin asignar</option>
+    {% for g in GENTE_TAREAS() %}<option value="{{ g.id }}" {{ 'selected' if g.id == filtros.persona }}>{{ g.nombre }}</option>{% endfor %}</select></label>
+  <label>Expediente<select name="expediente" data-enviar-al-cambiar>
+    <option value="">Todos</option>{% if not solo_asignados %}<option value="-" {{ 'selected' if filtros.expediente == '-' }}>Del estudio (sin expediente)</option>{% endif %}
+    {% for e in expedientes %}<option value="{{ e.id }}" {{ 'selected' if e.id == filtros.expediente }}>{{ e.codigo }} {{ e.titulo }}</option>{% endfor %}</select></label>
+  {% if persona_propia %}<label class="check"><input type="checkbox" name="mias" value="1" {{ 'checked' if filtros.mias }} data-enviar-al-cambiar> Solo las mías</label>{% endif %}
+  <input type="hidden" name="vista" value="{{ vista }}">
+  <button>Ver</button>
+  {% if vista == 'tablero' %}<a href="{{ url_for('encargos_tareas_tablero', vista='lista', **filtros_url) }}">Lista para imprimir</a>
+  {% else %}<a href="{{ url_for('encargos_tareas_tablero', **filtros_url) }}">Tablero</a>{% endif %}
+</form>
+
+{% if puede('obra') %}
+<details class="panel no-imprimir">
+  <summary>Tarea nueva</summary>
+  <form method="post" action="{{ url_for('encargos_tareas_nueva') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <div class="campos">
+      <label class="ancho">Qué hay que hacer<input name="titulo" value="{{ previo.titulo or '' }}" required maxlength="200"></label>
+      <label>Expediente<select name="expediente_id">{% if not solo_asignados %}<option value="">— del estudio —</option>{% endif %}
+        {% for e in expedientes %}<option value="{{ e.id }}" {{ 'selected' if e.id == (previo.expediente_id or filtros.expediente) }}>{{ e.codigo }} {{ e.titulo }}</option>{% endfor %}</select></label>
+      <label>Persona<select name="persona_id"><option value="">— sin asignar —</option>
+        {% for g in GENTE_TAREAS() %}<option value="{{ g.id }}" {{ 'selected' if g.id == (previo.persona_id or persona_propia) }}>{{ g.nombre }}</option>{% endfor %}</select></label>
+      <label>Prioridad<select name="prioridad">{% for k, v in PRIORIDADES_TAREA.items() %}<option value="{{ k }}" {{ 'selected' if k == (previo.prioridad or 'normal') }}>{{ v }}</option>{% endfor %}</select></label>
+      <label>Día previsto<input type="date" name="dia_previsto" value="{{ previo.dia_previsto or '' }}"></label>
+      <label>Vence<input type="date" name="vence" value="{{ previo.vence or '' }}"></label>
+      <label>Horas previstas<input name="horas_previstas" value="{{ previo.horas_previstas or '' }}" size="5" inputmode="decimal" placeholder="2,5"></label>
+      <label class="ancho">Detalle<textarea name="detalle" rows="2">{{ previo.detalle or '' }}</textarea></label>
+    </div>
+    <p><button class="primario">Crear la tarea</button></p>
+  </form>
+</details>
+{% endif %}
+
+{% if vista == 'tablero' %}
+<div class="tablero">
+  {% for estado in COLUMNAS_TAREA %}
+  <section class="columna-tareas" data-estado="{{ estado }}" aria-label="{{ ESTADOS_TAREA[estado] }}">
+    <h2><span>{{ ESTADOS_TAREA[estado] }}</span><span class="sub">{{ columnas[estado] | length }}</span></h2>
+    {% for t in columnas[estado] %}
+    {% set vencida = tarea_vencida(t, hoy) %}
+    <article class="tarjeta {{ t.prioridad }}{{ ' vencida' if vencida }}" {% if puede('obra') %}draggable="true"{% endif %} data-id="{{ t.id }}" data-url="{{ url_for('encargos_tarea_guardar', id_tarea=t.id) }}">
+      <a class="titulo-tarjeta" href="{{ url_for('encargos_tarea', id_tarea=t.id) }}">{{ t.titulo }}</a>
+      <div class="datos-tarjeta">
+        {% if t.codigo %}{{ t.codigo }}{% else %}Del estudio{% endif %} · {{ t.persona or 'sin asignar' }}
+        {% if t.prioridad != 'normal' %} · prioridad {{ PRIORIDADES_TAREA[t.prioridad] | lower }}{% endif %}
+        {% if t.dia_previsto %}<br>Para el {{ t.dia_previsto | fecha }}{% endif %}
+        {% if t.vence %}<br>{% if vencida %}<span class="vencida-texto">Vencida el {{ t.vence | fecha }}</span>{% else %}Vence el {{ t.vence | fecha }}{% endif %}{% endif %}
+        {% if t.horas_previstas or t.horas_apuntadas %}<br>{{ t.horas_apuntadas | horas }}{% if t.horas_previstas %} de {{ t.horas_previstas | horas }}{% endif %} h{% endif %}
+      </div>
+      {% if puede('obra') %}
+      <form method="post" action="{{ url_for('encargos_tarea_guardar', id_tarea=t.id) }}">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="mover">
+        {% for otro in COLUMNAS_TAREA if otro != estado %}<button name="estado" value="{{ otro }}" title="Pasar a «{{ ESTADOS_TAREA[otro] }}»">{{ ESTADOS_TAREA[otro] }}</button>{% endfor %}
+      </form>
+      {% endif %}
+    </article>
+    {% else %}<p class="sub">Ninguna.</p>{% endfor %}
+    {% if estado == 'hecha' and hechas_ocultas %}<p class="sub">Y {{ hechas_ocultas }} más hechas hace más de {{ DIAS_HECHAS }} días.</p>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% if puede('obra') %}
+<form id="mover-tarea" method="post" action="" hidden>
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="mover">
+  <input type="hidden" name="estado"><input type="hidden" name="antes_de">
+</form>
+{% endif %}
+{% else %}
+<div class="tabla"><table>
+  <tr><th>Estado</th><th>Tarea</th><th>Expediente</th><th>Persona</th><th>Prioridad</th><th>Día previsto</th><th>Vence</th><th class="num">Horas</th></tr>
+  {% for estado in COLUMNAS_TAREA %}{% for t in columnas[estado] %}
+  <tr><td>{{ ESTADOS_TAREA[t.estado] }}</td><td><a href="{{ url_for('encargos_tarea', id_tarea=t.id) }}">{{ t.titulo }}</a></td>
+    <td>{{ t.codigo or 'Del estudio' }}</td><td>{{ t.persona or '—' }}</td><td>{{ PRIORIDADES_TAREA[t.prioridad] }}</td>
+    <td>{{ t.dia_previsto | fecha if t.dia_previsto }}</td>
+    <td>{{ t.vence | fecha if t.vence }}{% if tarea_vencida(t, hoy) %} <strong class="error">vencida</strong>{% endif %}</td>
+    <td class="num">{{ t.horas_apuntadas | horas }}{% if t.horas_previstas %} / {{ t.horas_previstas | horas }}{% endif %}</td></tr>
+  {% endfor %}{% else %}{% endfor %}
+</table></div>
+<p class="sub no-imprimir">Para imprimirla, Ctrl+P en el navegador: el menú y los filtros no salen en el papel.</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if vista == 'tablero' %}<script src="{{ url_for('static', filename='tablero.js') }}"></script>{% endif %}{% endblock %}

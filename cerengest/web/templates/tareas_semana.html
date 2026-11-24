@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_tareas_semana.html" import tarjeta with context %}
+{% block titulo %}Plan de la semana{% endblock %}
+{% block cabecera %}<link rel="stylesheet" href="{{ url_for('static', filename='tareas.css') }}">{% endblock %}
+{% block contenido %}
+<h1>Plan de la semana del {{ lunes | fecha }} al {{ viernes | fecha }}</h1>
+<p class="sub no-imprimir">Las tareas de cada persona en su día previsto, con sus horas frente a lo que puede ese día: la
+  capacidad de la planificación, a cero en festivos y ausencias, menos lo que ya tiene en la agenda con hora. No
+  sustituye a la <a href="{{ url_for('planificacion_pantalla') }}">planificación por encargos</a>: la detalla.</p>
+
+<p class="no-imprimir">
+  <a href="{{ url_for('encargos_semana', semana=anterior) }}">← Semana anterior</a> ·
+  <a href="{{ url_for('encargos_semana') }}">Esta semana</a> ·
+  <a href="{{ url_for('encargos_semana', semana=siguiente) }}">Semana siguiente →</a> ·
+  <a href="{{ url_for('encargos_tareas_tablero') }}">Tablero de tareas</a>
+</p>
+
+{% for aviso in avisos %}<p class="aviso importante">{{ aviso }}</p>{% endfor %}
+
+<div class="tabla"><table class="semana-tareas">
+  <tr><th>Persona</th>{% for d in dias %}<th>{{ DIAS_SEMANA[loop.index0] | capitalize }} {{ d.day }}</th>{% endfor %}<th>Sin día previsto</th></tr>
+  {% for f in filas %}
+  <tr><th>{{ f.nombre }}</th>
+    {% for d in f.dias %}
+    <td class="{{ 'sobrecargado' if d.sobrecargado }}{{ ' libre-dia' if d.libre }}">
+      <span class="carga">{% if d.libre %}{{ d.libre }}{% else %}{{ d.previstas | horas }} de {{ d.capacidad | horas }} h{% if d.comprometido %} · {{ d.comprometido | horas }} h en la agenda{% endif %}{% endif %}{% if d.sobrecargado %} · sobrecargado{% endif %}</span>
+      {% for t in d.tareas %}{{ tarjeta(t, f, d) }}{% endfor %}
+    </td>
+    {% endfor %}
+    <td>{% for t in f.sin_dia %}{{ tarjeta(t, f, None) }}{% else %}<span class="sub">—</span>{% endfor %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="sub">No hay personas activas en <a href="{{ url_for('personas_estudio') }}">Personas del estudio</a>.</td></tr>
+  {% endfor %}
+</table></div>
+
+{% if sin_asignar %}
+<h2>Con día esta semana y sin persona</h2>
+<div class="tabla"><table>
+  {% for t in sin_asignar %}<tr><td>{{ t.dia_previsto | fecha }}</td><td>{{ tarjeta(t, None, None) }}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

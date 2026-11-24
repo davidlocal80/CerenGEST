@@ -53,6 +53,70 @@ def registrar(app, con, ejecutar, volver):
         return {k: f.get(k, "") for k in ("titulo", "detalle", "expediente_id", "persona_id", "vence", "dia_previsto",
                                           "horas_previstas", "prioridad")}
 
+    # --- Tablero (P18, tarea 2) ---------------------------------------------------------------------------------------
+
+    DIAS_HECHAS = 30            # en la columna «Hecha», solo las de los últimos 30 días
+
+    @app.get("/encargos/tareas")
+    def encargos_tareas_tablero():
+        a = request.args
+        propia = persona_propia()
+        filtros = {"persona": a.get("persona", ""), "expediente": a.get("expediente", ""),
+                   "mias": bool(a.get("mias")) and bool(propia)}
+        if solo_asignados() and filtros["expediente"] == "-":
+            filtros["expediente"] = ""
+        vista = "lista" if a.get("vista") == "lista" else "tablero"
+        sql, params = alcance()
+        lista = tareas.lista(con, sql, params, persona=propia if filtros["mias"] else filtros["persona"] or None,
+                             expediente=filtros["expediente"] or None)
+        hoy = date.today()
+        limite = (hoy.toordinal() - DIAS_HECHAS)
+        columnas = {c: [] for c in tareas.COLUMNAS}
+        hechas_ocultas = 0
+        for t in lista:
+            if (t["estado"] == "hecha" and t["terminada"]
+                    and date.fromisoformat(t["terminada"][:10]).toordinal() < limite):
+                hechas_ocultas += 1
+                continue
+            columnas[t["estado"]].append(t)
+        filtros_url = {k: ("1" if v is True else v) for k, v in filtros.items() if v}
+        return render_template("tareas.html", columnas=columnas, filtros=filtros, filtros_url=filtros_url, vista=vista,
+                               expedientes=expedientes_abiertos(), persona_propia=propia, hoy=hoy,
+                               solo_asignados=solo_asignados(), hechas_ocultas=hechas_ocultas,
+                               DIAS_HECHAS=DIAS_HECHAS)
+
+    # --- Plan de la semana (P18, tarea 3) -----------------------------------------------------------------------------
+
+    @app.get("/encargos/semana")
+    def encargos_semana():
+        from datetime import timedelta
+
+        from .. import tareas_semana as ts
+
+        hoy = date.today()
+        try:
+            ref = date.fromisoformat(request.args.get("semana") or hoy.isoformat())
+        except ValueError:
+            abort(404)
+        lunes = ts.lunes_de(ref)
+        sql, params = alcance()
+        solo_mia = solo_asignados()
+        propia = persona_propia()
+        filas = ts.plan(con, lunes, filtro=sql, params=params, solo_persona=(propia or "-") if solo_mia else None)
+        avisos = []
+        sobrecargados = [f"{f.nombre} el {d.fecha.strftime('%d/%m')}" for f in filas for d in f.dias if d.sobrecargado]
+        if sobrecargados:
+            avisos.append("Días sobrecargados: " + ", ".join(sobrecargados) + ".")
+        sin_nada = [f.nombre for f in filas if f.sin_nada and any(not d.libre for d in f.dias)]
+        if sin_nada and not solo_mia:
+            avisos.append("Sin nada asignado esta semana: " + ", ".join(sin_nada) + ".")
+        return render_template("tareas_semana.html", filas=filas, lunes=lunes, viernes=lunes + timedelta(days=4),
+                               dias=[lunes + timedelta(days=i) for i in range(5)], DIAS_SEMANA=ts.DIAS,
+                               anterior=(lunes - timedelta(days=7)).isoformat(),
+                               siguiente=(lunes + timedelta(days=7)).isoformat(), avisos=avisos, hoy=hoy,
+                               solo_mia=solo_mia,
+                               sin_asignar=[] if solo_mia else ts.sin_asignar(con, lunes, filtro=sql, params=params))
+
     # --- Alta ---------------------------------------------------------------------------------------------------------
 
     @app.post("/encargos/tareas")
@@ -111,6 +175,11 @@ def registrar(app, con, ejecutar, volver):
             if not d["expediente_id"] and solo_asignados():
                 abort(404)
             ejecutar(tareas.guardar, con, id_tarea, d, ok="Tarea guardada.")
+        elif accion == "planificar":         # plan de la semana: cambiar de día o de persona
+            datos = {"dia_previsto": f.get("dia_previsto", "")}
+            if "persona_id" in f:
+                datos["persona_id"] = f.get("persona_id", "")
+            ejecutar(tareas.guardar, con, id_tarea, datos, ok="Tarea cambiada de día o de persona.")
         elif accion == "mover":
             estado = f.get("estado", "")
             ejecutar(tareas.mover, con, id_tarea, estado, f.get("antes_de") or None,

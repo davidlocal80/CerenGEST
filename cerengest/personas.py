@@ -209,6 +209,17 @@ def ausencias(con, persona_id: str | None = None, desde: str | None = None):
     return con.execute(sql + " ORDER BY a.desde, p.nombre", params).fetchall()
 
 
+def ausencias_que_restan(con, desde: str, hasta: str, persona_id: str | None = None):
+    """Las ausencias que quitan capacidad entre esos días (P18: la planificación, el plan de la semana y los avisos de
+    la agenda las leen de aquí)."""
+    sql = "SELECT * FROM ausencias WHERE hasta >= ? AND desde <= ?"
+    params: list = [desde, hasta]
+    if persona_id:
+        sql += " AND persona_id = ?"
+        params.append(persona_id)
+    return con.execute(sql + " ORDER BY desde", params).fetchall()
+
+
 def anadir_ausencia(con, persona_id: str, desde: str, hasta: str, motivo: str, nota: str | None = None) -> str:
     if not con.execute("SELECT 1 FROM personas_equipo WHERE id = ?", (persona_id or "",)).fetchone():
         raise DatoInvalido("Elige la persona.", campo="persona_id")

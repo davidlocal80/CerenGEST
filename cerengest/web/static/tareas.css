@@ -1,0 +1,29 @@
+/* P18: tablero de tareas y plan de la semana. Usa las variables de color de estilo.css. */
+.tablero { display: grid; grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: 12px; align-items: start; }
+.columna-tareas { background: var(--lateral); border: 1px solid var(--borde); border-radius: var(--radio); padding: 8px;
+  min-height: 120px; }
+.columna-tareas h2 { font-size: 15px; margin: 2px 4px 8px; display: flex; justify-content: space-between; }
+.columna-tareas.encima { outline: 2px dashed var(--acento); }
+.tarjeta { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 8px;
+  margin-bottom: 8px; cursor: grab; }
+.tarjeta.arrastrando { opacity: .5; }
+.tarjeta .titulo-tarjeta { font-weight: 600; display: block; margin-bottom: 4px; overflow-wrap: anywhere; }
+.tarjeta .datos-tarjeta { font-size: 12px; color: var(--suave); }
+.tarjeta.alta { border-left: 4px solid var(--aviso); }
+.tarjeta.baja { opacity: .85; }
+.tarjeta.vencida { border-color: var(--error); background: var(--error-fondo); }
+.tarjeta .vencida-texto { color: var(--error); font-weight: 600; }
+.tarjeta form { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 0; }
+.tarjeta form button { font-size: 12px; padding: 2px 6px; }
+/* Plan de la semana */
+.semana-tareas td { vertical-align: top; min-width: 150px; }
+.semana-tareas .carga { font-size: 12px; color: var(--suave); display: block; margin-bottom: 4px; }
+.semana-tareas .sobrecargado { background: var(--error-fondo); }
+.semana-tareas .sobrecargado .carga { color: var(--error); font-weight: 600; }
+.semana-tareas .libre-dia { background: var(--lateral); }
+.semana-tareas .tarjeta { cursor: default; }
+@media (max-width: 900px) { .tablero { grid-template-columns: 1fr 1fr; } }
+@media print {
+  .tablero { display: block; }
+  .tarjeta form { display: none; }
+}

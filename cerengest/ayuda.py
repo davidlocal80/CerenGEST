@@ -112,6 +112,14 @@ PANTALLAS = {
                          "trámite por revisar y última visita. Arriba, los que tienen algo vencido.",
     "encargos_plazos": "Los plazos pendientes y vencidos y los trámites abiertos de todos los encargos. También "
                        "salen en la agenda.",
+    "encargos_tareas_tablero": "Lo que hay que hacer, en cuatro columnas (pendiente, en curso, en espera y hecha), "
+                               "con filtros por persona y expediente. Se mueven con los botones de cada tarjeta o "
+                               "arrastrándolas. Las tareas se anulan, no se borran. Las que tienen día salen en la "
+                               "agenda.",
+    "encargos_semana": "Una fila por persona y una columna por día, con las tareas de su día previsto y sus horas "
+                       "frente a lo que puede ese día (sin festivos, ausencias ni lo que ya tiene en la agenda con "
+                       "hora). Avisa de los días sobrecargados y de quien no tiene nada. Detalla la planificación por "
+                       "encargos; no la cambia.",
     "encargos_obras": "Las obras con su diario: visitas, órdenes, incidencias, actas y certificaciones. Lo anotado "
                       "en el diario no se modifica: se corrige con otra anotación.",
     "encargos_rc": "Las obras que se declaran cada año al seguro de responsabilidad civil, con los datos que pide. "

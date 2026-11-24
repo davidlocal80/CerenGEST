@@ -1,0 +1,23 @@
+{# P18: tarjeta de una tarea en el plan de la semana, con el formulario para moverla de día o de persona. #}
+{% macro tarjeta(t, fila, dia) %}
+<div class="tarjeta {{ t.prioridad }}{{ ' vencida' if tarea_vencida(t, hoy) }}">
+  <a class="titulo-tarjeta" href="{{ url_for('encargos_tarea', id_tarea=t.id) }}">{{ t.titulo }}</a>
+  <div class="datos-tarjeta">{{ t.codigo or 'Del estudio' }}{% if t.horas_previstas %} · {{ t.horas_previstas | horas }} h{% endif %}
+    {% if t.estado != 'pendiente' %} · {{ ESTADOS_TAREA[t.estado] | lower }}{% endif %}
+    {% if t.vence %} · vence {{ t.vence | fecha }}{% endif %}</div>
+  {% if puede('obra') and t.estado != 'hecha' %}
+  <form method="post" action="{{ url_for('encargos_tarea_guardar', id_tarea=t.id) }}" class="no-imprimir">
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="planificar">
+    <select name="dia_previsto" aria-label="Día">
+      <option value="">sin día</option>
+      {% for d in dias %}<option value="{{ d.isoformat() }}" {{ 'selected' if t.dia_previsto == d.isoformat() }}>{{ DIAS_SEMANA[loop.index0][:3] }} {{ d.day }}</option>{% endfor %}
+      {% if t.dia_previsto and (t.dia_previsto < dias[0].isoformat() or t.dia_previsto > dias[-1].isoformat()) %}<option value="{{ t.dia_previsto }}" selected>{{ t.dia_previsto | fecha }}</option>{% endif %}
+    </select>
+    {% if not solo_mia %}<select name="persona_id" aria-label="Persona"><option value="">sin asignar</option>
+      {% for g in GENTE_TAREAS() %}<option value="{{ g.id }}" {{ 'selected' if g.id == t.persona_id }}>{{ g.nombre }}</option>{% endfor %}</select>
+    {% else %}<input type="hidden" name="persona_id" value="{{ t.persona_id or '' }}">{% endif %}
+    <button>Mover</button>
+  </form>
+  {% endif %}
+</div>
+{% endmacro %}

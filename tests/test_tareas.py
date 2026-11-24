@@ -304,3 +304,97 @@ def test_un_colaborador_solo_llega_a_las_tareas_de_su_expediente(web, entrar):
     assert r.status_code == 302 and not con.execute("SELECT 1 FROM tareas WHERE titulo = 'Sin expediente'").fetchone()
     r = c.post("/encargos/tareas", data={"_token": t, "titulo": "En otro", "expediente_id": e2})
     assert r.status_code == 404
+
+
+# --- Tarea 2: tablero -----------------------------------------------------------------------------------------------
+
+def test_tablero_columnas_filtros_y_vencidas(web):
+    app, con, c = web
+    e1 = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
+    ana = horas.crear_persona(con, "Ana del tablero", horas_semana=40)
+    a = tareas.crear(con, "Tarea vencida del tablero", expediente_id=e1, persona_id=ana, vence="2020-01-01")
+    b = tareas.crear(con, "Tarea en curso del tablero")
+    tareas.mover(con, b, "en_curso")
+    html = c.get("/encargos/tareas").get_data(as_text=True)
+    assert "Tarea vencida del tablero" in html and "Tarea en curso del tablero" in html
+    assert "Vencida el 01/01/2020" in html and 'draggable="true"' in html and "tablero.js" in html
+    # filtros: por persona y por expediente
+    html = c.get(f"/encargos/tareas?persona={ana}").get_data(as_text=True)
+    assert "Tarea vencida del tablero" in html and "Tarea en curso del tablero" not in html
+    html = c.get("/encargos/tareas?expediente=-").get_data(as_text=True)
+    assert "Tarea vencida del tablero" not in html and "Tarea en curso del tablero" in html
+    html = c.get("/encargos/tareas?vista=lista").get_data(as_text=True)
+    assert "Tarea vencida del tablero" in html and "tablero.js" not in html
+    # mover arrastrando = el mismo POST que los botones, con el puesto
+    t = _token(c, "/encargos/tareas")
+    r = c.post(f"/encargos/tarea/{a}", data={"_token": t, "accion": "mover", "estado": "en_curso", "antes_de": b},
+               headers={"Referer": "http://127.0.0.1/encargos/tareas"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/encargos/tareas")
+    assert [x["id"] for x in tareas.lista(con, estados=("en_curso",))][:2] == [a, b]
+
+
+def test_las_hechas_antiguas_no_llenan_la_columna(web):
+    app, con, c = web
+    vieja = tareas.crear(con, "Hecha hace mucho")
+    tareas.mover(con, vieja, "hecha")
+    with transaccion(con):
+        con.execute("UPDATE tareas SET terminada = '2020-01-01T10:00:00+00:00' WHERE id = ?", (vieja,))
+    html = c.get("/encargos/tareas").get_data(as_text=True)
+    assert "Hecha hace mucho" not in html and "más hechas hace más de 30 días" in html
+
+
+# --- Tarea 3: plan de la semana -------------------------------------------------------------------------------------
+
+def test_capacidad_del_dia_con_festivo_ausencia_y_agenda(con):
+    """40 h a la semana al 100 %: 8 h al día. El martes es festivo, el miércoles está de vacaciones, el jueves tiene
+    una reunión de 10:00 a 12:30 y el viernes una cita sin hora de fin (una hora)."""
+    from decimal import Decimal as D
+
+    from cerengest import agenda_anotaciones as an
+    from cerengest import personas, tareas_semana as ts
+
+    us.crear(con, "david", "David", "socio")
+    ana = personas.crear(con, "Ana", horas_semana="40", usuario_id="david")
+    lunes = date(2026, 11, 23)
+    personas.anadir_festivo(con, "2026-11-24", "Fiesta local")
+    personas.anadir_ausencia(con, ana, "2026-11-25", "2026-11-25", "vacaciones")
+    ctx = agenda.contexto(con, "david")
+    an.guardar(con, {"titulo": "Reunión", "clase": "reunion", "fecha": "2026-11-26", "hora_inicio": "10:00",
+                     "hora_fin": "12:30", "participantes": [ana]}, ctx)
+    an.guardar(con, {"titulo": "Llamada", "clase": "llamada", "fecha": "2026-11-27", "hora_inicio": "09:00",
+                     "participantes": [ana]}, ctx)
+    an.guardar(con, {"titulo": "Sin hora", "clase": "tarea", "fecha": "2026-11-23", "participantes": [ana]}, ctx)
+    tareas.crear(con, "Lunes largo", persona_id=ana, dia_previsto="2026-11-23", horas_previstas="6")
+    tareas.crear(con, "Lunes corto", persona_id=ana, dia_previsto="2026-11-23", horas_previstas="3")
+    tareas.crear(con, "Jueves", persona_id=ana, dia_previsto="2026-11-26", horas_previstas="5,5")
+    tareas.crear(con, "Sin día", persona_id=ana)
+    tareas.crear(con, "De nadie", dia_previsto="2026-11-27")
+    fila = next(f for f in ts.plan(con, lunes) if f.persona_id == ana)
+    lu, ma, mi, ju, vi = fila.dias
+    assert (lu.capacidad, lu.previstas, lu.sobrecargado) == (D(8), D(9), True)
+    assert (ma.capacidad, ma.libre) == (D(0), "Festivo")
+    assert (mi.capacidad, mi.libre) == (D(0), "Vacaciones")
+    assert (ju.comprometido, ju.capacidad, ju.previstas, ju.sobrecargado) == (D("2.5"), D("5.5"), D("5.5"), False)
+    assert (vi.comprometido, vi.capacidad) == (D(1), D(7))
+    assert [t["titulo"] for t in fila.sin_dia] == ["Sin día"]
+    assert [t["titulo"] for t in ts.sin_asignar(con, lunes)] == ["De nadie"]
+    assert not fila.sin_nada
+
+
+def test_pantalla_del_plan_y_mover_de_dia(web):
+    app, con, c = web
+    persona = con.execute("SELECT id FROM personas_equipo WHERE activo = 1 ORDER BY nombre LIMIT 1").fetchone()[0]
+    lunes = date.today() - timedelta(days=date.today().weekday())
+    id_t = tareas.crear(con, "Tarea del plan", persona_id=persona, dia_previsto=lunes.isoformat(), horas_previstas="20")
+    html = c.get("/encargos/semana").get_data(as_text=True)
+    assert "Tarea del plan" in html and "sobrecargado" in html and "Días sobrecargados" in html
+    otra = (lunes + timedelta(days=7)).isoformat()
+    assert "Tarea del plan" not in c.get(f"/encargos/semana?semana={otra}").get_data(as_text=True)
+    assert c.get("/encargos/semana?semana=mal").status_code == 404
+    t = _token(c, "/encargos/semana")
+    martes = (lunes + timedelta(days=1)).isoformat()
+    r = c.post(f"/encargos/tarea/{id_t}", data={"_token": t, "accion": "planificar", "dia_previsto": martes,
+                                                "persona_id": ""})
+    assert r.status_code == 302
+    fila = tareas.obtener(con, id_t)
+    assert (fila["dia_previsto"], fila["persona_id"], fila["titulo"]) == (martes, None, "Tarea del plan")
