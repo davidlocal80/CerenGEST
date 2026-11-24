@@ -342,6 +342,13 @@ def test_pantallas_de_nominas(base, entrar, tmp_path):
                                          "anio": "2026", "nivel": "ADM", "base_mes_cent": "1.406,20",
                                          "estado": "vigente", "fuente": "BOP 144/2026"})
     assert nt.nivel(con, "oficinas_sa", 2026, "ADM")["fuente"] == "BOP 144/2026"
+    assert nt.nivel(con, "oficinas_sa", 2026, "ADM")["grupo_cotizacion"] == 5          # no venía: se queda
+    socio.post("/personal/tablas", data={"_token": token, "accion": "nivel", "convenio": "oficinas_sa",
+                                         "anio": "2026", "nivel": "ADM", "base_mes_cent": "1.406,20",
+                                         "estado": "vigente", "grupo_cotizacion": "7", "categorias": "Administrativo"})
+    assert nt.nivel(con, "oficinas_sa", 2026, "ADM")["grupo_cotizacion"] == 7
+    tablas = socio.get("/personal/tablas?convenio=oficinas_sa&anio=2026").get_data(as_text=True)
+    assert 'value="Administrativo"' in tablas and 'placeholder="Personal titulado de grado superior"' in tablas
     # una empleada no entra en nada de esto
     empleada = como(app, entrar, "ana")
     assert empleada.get("/personal/tablas").status_code == 403

@@ -183,6 +183,7 @@ def registrar(app, con, ejecutar, volver):
                                niveles=nt.niveles(con, id_c, anio) if convenio else [],
                                anios_convenio=nt.anios_convenio(con, id_c) if convenio else [],
                                ESTADOS=nt.ESTADOS, COLUMNAS=nt.COLUMNAS, ETIQUETAS=nt.ETIQUETAS_COLUMNAS,
+                               GRUPOS=nt.GRUPOS_COTIZACION, categorias_de=nt.categorias_de,
                                revisar=nt.por_revisar(con))
 
     # --- Protección de datos ---

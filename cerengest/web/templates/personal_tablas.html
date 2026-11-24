@@ -54,7 +54,7 @@
   <label>Tabla del año<select name="anio" data-enviar-al-cambiar>{% for a in (anios_convenio + [anio]) | unique | sort(reverse=true) %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></label>
 </form>
 <div class="tabla"><table>
-  <tr><th>Nivel</th><th>Descripción</th>{% for c in COLUMNAS %}<th class="num">{{ ETIQUETAS[c] }}</th>{% endfor %}<th>Estado y fuente</th><th></th></tr>
+  <tr><th>Nivel</th><th>Descripción</th>{% for c in COLUMNAS %}<th class="num">{{ ETIQUETAS[c] }}</th>{% endfor %}<th title="Lo propone la ficha de personal al elegir el nivel. Los que trae CerenGEST son una propuesta: compruébalos.">Grupo de cotización</th><th title="Separadas por «;». Si no hay, salen de la descripción.">Categorías</th><th>Estado y fuente</th><th></th></tr>
   {% for n in niveles %}
   {% set f = 'n-' ~ loop.index %}
   <tr>
@@ -63,12 +63,14 @@
       <input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="nivel" value="{{ n.nivel }}"></form></td>
     <td><input form="{{ f }}" name="descripcion" value="{{ n.descripcion or '' }}"></td>
     {% for c in COLUMNAS %}<td class="num"><input form="{{ f }}" name="{{ c }}" value="{{ (n[c] / 100) | numero if n[c] is not none else '' }}" size="8" inputmode="decimal"></td>{% endfor %}
+    <td><select form="{{ f }}" name="grupo_cotizacion"><option value="">—</option>{% for k, t in GRUPOS.items() %}<option value="{{ k }}" title="{{ t }}" {{ 'selected' if n.grupo_cotizacion == k }}>{{ k }}</option>{% endfor %}</select></td>
+    <td><input form="{{ f }}" name="categorias" value="{{ n.categorias or '' }}" placeholder="{{ categorias_de(n) | join('; ') }}" title="{{ n.categorias or '' }}"></td>
     <td><select form="{{ f }}" name="estado">{% for k, t in ESTADOS.items() %}<option value="{{ k }}" {{ 'selected' if n.estado == k }}>{{ t }}</option>{% endfor %}</select>
       <input form="{{ f }}" name="fuente" value="{{ n.fuente or '' }}" title="{{ n.fuente or '' }}"></td>
     <td><button form="{{ f }}">Guardar</button></td>
   </tr>
   {% else %}
-  <tr><td colspan="{{ COLUMNAS | length + 4 }}" class="sub">Sin tabla de {{ anio }}.</td></tr>
+  <tr><td colspan="{{ COLUMNAS | length + 6 }}" class="sub">Sin tabla de {{ anio }}.</td></tr>
   {% endfor %}
 </table></div>
 {% if anios_convenio %}
