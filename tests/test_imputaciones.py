@@ -273,3 +273,11 @@ def test_vincular_es_cosa_de_socios_y_la_asesoria_solo_mira(comunidad, entrar):
     assert c.post("/contabilidad/modelos/imputaciones/vincular",
                   data={"_token": t, "socio": "socio_david"}).status_code == 403     # ni con edición: solo socios
     assert imp.vinculos(comunidad) == []
+
+
+def test_una_rectificativa_resta_de_lo_que_llevo_retencion(comunidad):
+    """Repaso de noviembre (m5): para el aviso del 70 % del 130, abonar 500 € de la factura con retención la baja."""
+    f1 = comunidad.execute("SELECT id FROM operaciones WHERE referencia = 'F26_001'").fetchone()[0]
+    op.apuntar(comunidad, "rectificativa_emitida", {"fecha": "2026-05-20", "factura": f1, "numero": "R26_001",
+                                                    "base": "500,00"})
+    assert imp.datos_imputacion(comunidad, "socio_david", 2026, "2T")["ingresos_con_retencion"] == 75000

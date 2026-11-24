@@ -204,13 +204,15 @@ def _huella(datos: dict) -> str:
 
 
 def _con_retencion(con, desde: str, hasta: str) -> int:
-    """Honorarios facturados con retención en el periodo (para la regla del 70 % del 130 de cada socio)."""
+    """Honorarios facturados con retención en el periodo (para la regla del 70 % del 130 de cada socio). Una
+    rectificativa de una factura con retención resta (en su asiento la retención va al revés)."""
     return -con.execute(
         """SELECT COALESCE(SUM(ap.debe_cent - ap.haber_cent), 0) FROM operaciones o
            JOIN apuntes ap ON ap.asiento_id = o.asiento_id
-           WHERE o.tipo = 'factura_emitida' AND o.estado = 'activa' AND o.fecha BETWEEN ? AND ? AND ap.cuenta LIKE '705%'
+           WHERE o.tipo IN ('factura_emitida', 'rectificativa_emitida') AND o.estado = 'activa'
+             AND o.fecha BETWEEN ? AND ? AND ap.cuenta LIKE '705%'
              AND EXISTS (SELECT 1 FROM apuntes r WHERE r.asiento_id = o.asiento_id AND r.cuenta LIKE '473%'
-                         AND r.debe_cent > 0)""", (desde, hasta)).fetchone()[0]
+                         AND (r.debe_cent > 0 OR r.haber_cent > 0))""", (desde, hasta)).fetchone()[0]
 
 
 def _pagos_a_cuenta(con, socio: str, desde: str, hasta: str) -> int:
