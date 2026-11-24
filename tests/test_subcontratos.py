@@ -193,3 +193,18 @@ def test_un_colaborador_no_ve_produccion_ni_subcontratos(web, entrar):
     assert c.get("/contabilidad/produccion/informe").status_code == 403
     assert c.post(f"/subcontratos/{id_s}", data={"_token": t, "accion": "estado_contratado"}).status_code == 403
     assert "Subcontratos y pedidos" not in c.get(f"/expedientes/{e1}").get_data(as_text=True)
+
+
+def test_la_misma_factura_ligada_en_dos_equipos_da_la_misma_fila(estudio):
+    """Repaso de noviembre (M2): el enlace lleva un id fijo por factura; ligada en dos equipos sin conexión, al
+    sincronizar es la misma fila (gana la última) y no choca con «una factura, un subcontrato»."""
+    from cerengest.bd import id_fijo
+
+    con, e1, calc = estudio["con"], estudio["e1"], estudio["calculista"]
+    a = sc.crear(con, e1, calc, "Estructura", "1000")
+    f = _factura(con, calc, e1, "500", "C-1")
+    sc.ligar(con, a, f)
+    assert con.execute("SELECT id FROM subcontrato_gastos").fetchone()[0] == id_fijo("subcontrato_gasto", f)
+    sc.desligar(con, id_fijo("subcontrato_gasto", f))
+    sc.ligar(con, a, f)                                               # se puede volver a ligar
+    assert sc.facturado(con, a) == 50000

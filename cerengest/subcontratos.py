@@ -16,7 +16,7 @@ import json
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from .bd import ahora, nuevo_id, transaccion, usuario_actual
+from .bd import ahora, id_fijo, nuevo_id, transaccion, usuario_actual
 from .terceros import DatoInvalido
 
 ESTADOS = {"propuesto": "Propuesto", "contratado": "Contratado", "terminado": "Terminado", "anulado": "Anulado"}
@@ -164,8 +164,11 @@ def ligar(con, id_sub: str, id_op: str) -> list[str]:
     if con.execute("SELECT 1 FROM subcontrato_gastos WHERE operacion_id = ?", (id_op,)).fetchone():
         raise DatoInvalido("Esa factura ya está ligada a un subcontrato.")
     with transaccion(con):
+        # Id fijo por factura (una factura va, como mucho, a un subcontrato): si dos equipos la ligan sin conexión,
+        # al sincronizar queda una sola fila (gana la última) en vez de dos que chocan con la restricción.
         con.execute("INSERT INTO subcontrato_gastos (id, subcontrato_id, operacion_id, usuario_id, creado)"
-                    " VALUES (?, ?, ?, ?, ?)", (nuevo_id(), id_sub, id_op, usuario_actual.get(), ahora()))
+                    " VALUES (?, ?, ?, ?, ?)", (id_fijo("subcontrato_gasto", id_op), id_sub, id_op,
+                                                usuario_actual.get(), ahora()))
     return avisos(con, id_sub)
 
 
