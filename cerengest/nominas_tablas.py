@@ -31,6 +31,64 @@ ETIQUETAS_COLUMNAS = {"base_mes_cent": "Salario base al mes", "base_dia_cent": "
                       "vacaciones_cent": "Vacaciones", "plus_mes_cent": "Pluses al mes",
                       "plus_dia_cent": "Pluses por día trabajado"}
 
+# Grupos de cotización del Régimen General (lista cerrada; la ficha los ofrece en un desplegable).
+GRUPOS_COTIZACION = {
+    1: "Ingenieros y licenciados; alta dirección", 2: "Ingenieros técnicos, peritos y ayudantes titulados",
+    3: "Jefes administrativos y de taller", 4: "Ayudantes no titulados", 5: "Oficiales administrativos",
+    6: "Subalternos", 7: "Auxiliares administrativos", 8: "Oficiales de primera y segunda",
+    9: "Oficiales de tercera y especialistas", 10: "Peones", 11: "Trabajadores menores de dieciocho años"}
+
+# Grupo de cotización que CerenGEST propone para cada nivel de los convenios que trae (M77). Es una propuesta deducida
+# de la categoría de cada nivel, no un dato del boletín: se revisa en «Tablas de nóminas». Los niveles de Valladolid
+# (oficinas) solo traen un número y no se proponen.
+_ROMANOS_CONSTRUCCION = {"II": 1, "III": 2, "IV": 3, "V": 3, "VI": 5, "VII": 8, "VIII": 8, "IX": 8, "X": 9, "XI": 9,
+                         "XII": 10}
+GRUPOS_PROPUESTOS = {
+    "ingenieria": {"1": 1, "2": 2, "3": 3, "4": 3, "5": 5, "6": 5, "7": 7, "8": 7},
+    "oficinas_sa": {"TGS": 1, "TGM": 2, "JP": 3, "JS": 3, "OP": 5, "OS": 5, "ADM": 5, "AUX": 7, "ANA": 2, "PRO": 3,
+                    "OPE": 5, "OFI": 8, "VIG": 6},
+    "construccion_sa": _ROMANOS_CONSTRUCCION, "construccion_va": _ROMANOS_CONSTRUCCION,
+}
+
+
+def _con_columnas_m77(con) -> bool:
+    return any(f[1] == "grupo_cotizacion" for f in con.execute("PRAGMA table_info(convenio_tablas)"))
+
+
+def proponer_grupos(con) -> int:
+    """Pone el grupo propuesto en los niveles que aún no tienen ninguno. Devuelve cuántos ha puesto."""
+    n = 0
+    with transaccion(con):
+        for id_c, grupos in GRUPOS_PROPUESTOS.items():
+            for nivel_, grupo in grupos.items():
+                n += con.execute("UPDATE convenio_tablas SET grupo_cotizacion = ? WHERE convenio_id = ? AND nivel = ?"
+                                 " AND grupo_cotizacion IS NULL", (grupo, id_c, nivel_)).rowcount
+    return n
+
+
+def categorias_de(fila) -> list[str]:
+    """Categorías profesionales de un nivel: las escritas en «categorías» (separadas por «;») o, si no hay, las que
+    se leen en su descripción («Nivel 1 · Ingeniero, arquitecto…» → Ingeniero, Arquitecto…). Un nivel que solo dice
+    «Nivel 0» no tiene ninguna."""
+    escritas = (fila["categorias"] if "categorias" in fila.keys() else None) or ""
+    if escritas.strip():
+        partes = escritas.split(";")
+    else:
+        texto = (fila["descripcion"] or "").strip()
+        if " · " in texto:
+            texto = texto.split(" · ", 1)[1]
+        elif texto.lower().startswith("nivel"):
+            return []
+        # Fuera los paréntesis con importes o con «mensual»/«diario»; los demás se quedan (dicen qué categoría es).
+        texto = re.sub(r"\s*\([^)]*(€|mensual|diario)[^)]*\)", "", texto)
+        partes = re.split(r"[;,]", texto)
+    salida = []
+    for p in partes:
+        p = " ".join(p.split())
+        if p and p[0].upper() + p[1:] not in salida:
+            salida.append(p[0].upper() + p[1:])
+    return salida
+
 
 def _referencia() -> dict:
     return json.loads(resources.files("cerengest").joinpath("referencias/nominas_tablas.json").read_text("utf-8"))
@@ -77,6 +135,8 @@ def cargar_referencia(con) -> int:
                         (f"{c['id']}:{anio}:{fila[0]}", c["id"], int(anio), fila[0], fila[1], orden,
                          *(_cent(v) for v in fila[2:9]), tabla["fuente"], tabla["estado"], t))
                     nuevas += cur.rowcount
+    if _con_columnas_m77(con):          # antes de M77 (al crear una entidad) lo pone la propia migración
+        proponer_grupos(con)
     return nuevas
 
 
@@ -167,6 +227,16 @@ def niveles(con, id_c: str, anio: int) -> list:
                        (id_c, anio)).fetchall()
 
 
+def anio_de_tabla(con, id_c: str, anio: int) -> int | None:
+    """La tabla que se enseña en la ficha para el año `anio`: la de ese año si la hay; si no, la más reciente
+    anterior; si no, la más antigua posterior. None si el convenio no tiene ninguna."""
+    anios = anios_convenio(con, id_c)
+    if not anios:
+        return None
+    anteriores = [a for a in anios if a <= anio]
+    return max(anteriores) if anteriores else min(anios)
+
+
 def anios_convenio(con, id_c: str) -> list[int]:
     return [r[0] for r in con.execute("SELECT DISTINCT anio FROM convenio_tablas WHERE convenio_id = ? ORDER BY 1 DESC",
                                       (id_c,))]
@@ -200,19 +270,44 @@ def guardar_nivel(con, id_c: str, anio: int, datos: dict) -> None:
     if not (importes["base_mes_cent"] or importes["base_dia_cent"]):
         raise DatoInvalido("Escribe el salario base (al mes o al día).", campo="base_mes_cent")
     id_n = f"{id_c}:{anio}:{nivel_}"
-    orden = con.execute("SELECT orden FROM convenio_tablas WHERE id = ?", (id_n,)).fetchone()
-    if orden is None:
+    previo = con.execute("SELECT orden, grupo_cotizacion, categorias FROM convenio_tablas WHERE id = ?",
+                         (id_n,)).fetchone()
+    if previo is None:
         orden = con.execute("SELECT COALESCE(MAX(orden), -1) + 1 FROM convenio_tablas WHERE convenio_id = ? AND anio = ?",
-                            (id_c, anio)).fetchone()
+                            (id_c, anio)).fetchone()[0]
+    else:
+        orden = previo["orden"]
+    # Grupo y categorías (M77): si el formulario no los trae, se quedan como estaban.
+    if "grupo_cotizacion" in datos:
+        grupo = leer_grupo(datos.get("grupo_cotizacion"))
+    else:
+        grupo = previo["grupo_cotizacion"] if previo else None
+    if "categorias" in datos:
+        categorias = "; ".join(" ".join(c.split()) for c in (datos.get("categorias") or "").split(";")
+                               if c.strip()) or None
+    else:
+        categorias = previo["categorias"] if previo else None
     with transaccion(con):
         con.execute(f"""INSERT INTO convenio_tablas (id, convenio_id, anio, nivel, descripcion, orden,
-                        {', '.join(COLUMNAS)}, fuente, estado, modificado)
-                        VALUES (?,?,?,?,?,?,{','.join('?' for _ in COLUMNAS)},?,?,?)
+                        {', '.join(COLUMNAS)}, fuente, estado, grupo_cotizacion, categorias, modificado)
+                        VALUES (?,?,?,?,?,?,{','.join('?' for _ in COLUMNAS)},?,?,?,?,?)
                         ON CONFLICT (id) DO UPDATE SET descripcion = excluded.descripcion,
                         {', '.join(f'{c} = excluded.{c}' for c in COLUMNAS)}, fuente = excluded.fuente,
-                        estado = excluded.estado, modificado = excluded.modificado""",
-                    (id_n, id_c, anio, nivel_, (datos.get("descripcion") or "").strip() or None, orden[0],
-                     *importes.values(), (datos.get("fuente") or "").strip() or None, estado, ahora()))
+                        estado = excluded.estado, grupo_cotizacion = excluded.grupo_cotizacion,
+                        categorias = excluded.categorias, modificado = excluded.modificado""",
+                    (id_n, id_c, anio, nivel_, (datos.get("descripcion") or "").strip() or None, orden,
+                     *importes.values(), (datos.get("fuente") or "").strip() or None, estado, grupo, categorias,
+                     ahora()))
+
+
+def leer_grupo(texto) -> int | None:
+    """Un grupo de cotización escrito o elegido (vacío = ninguno)."""
+    texto = str(texto or "").strip()
+    if not texto:
+        return None
+    if not texto.isdigit() or int(texto) not in GRUPOS_COTIZACION:
+        raise DatoInvalido("El grupo de cotización va del 1 al 11.", campo="grupo_cotizacion")
+    return int(texto)
 
 
 def copiar_anio(con, id_c: str, de: int, a: int) -> int:
@@ -227,10 +322,12 @@ def copiar_anio(con, id_c: str, de: int, a: int) -> int:
         for f in filas:
             cur = con.execute(
                 f"""INSERT INTO convenio_tablas (id, convenio_id, anio, nivel, descripcion, orden,
-                    {', '.join(COLUMNAS)}, fuente, estado, modificado)
-                    VALUES (?,?,?,?,?,?,{','.join('?' for _ in COLUMNAS)},?, 'revisar', ?) ON CONFLICT (id) DO NOTHING""",
+                    {', '.join(COLUMNAS)}, fuente, estado, grupo_cotizacion, categorias, modificado)
+                    VALUES (?,?,?,?,?,?,{','.join('?' for _ in COLUMNAS)},?, 'revisar', ?, ?, ?)
+                    ON CONFLICT (id) DO NOTHING""",
                 (f"{id_c}:{a}:{f['nivel']}", id_c, a, f["nivel"], f["descripcion"], f["orden"],
-                 *(f[c] for c in COLUMNAS), f"Tabla de {de} copiada (sin tabla nueva publicada)", ahora()))
+                 *(f[c] for c in COLUMNAS), f"Tabla de {de} copiada (sin tabla nueva publicada)",
+                 f["grupo_cotizacion"], f["categorias"], ahora()))
             n += cur.rowcount
     return n
 

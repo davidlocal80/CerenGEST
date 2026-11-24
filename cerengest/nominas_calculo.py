@@ -165,6 +165,59 @@ class _Contexto:
         return D(dias) / D((fin - ini).days + 1)
 
 
+def salario_convenio(con, id_c: str, nivel: str, anio: int, horas=None, por_dias: bool = False) -> dict:
+    """Lo que paga el convenio en un año a ese nivel y con esa jornada (horas a la semana; vacío = la completa).
+
+    Sale de las mismas piezas que la nómina del mes (`_Contexto`): salario base, plus de convenio, pluses fijos, el
+    complemento hasta el salario mínimo y las pagas extra. Los pluses por día trabajado se cuentan con los días
+    laborables del año (de lunes a viernes), así que en los convenios por días el total es aproximado."""
+    e = {"nombre": "", "fecha_alta": f"{int(anio)}-01-01", "fecha_baja": None, "clase": "empleado",
+         "practicas_remuneradas": 0, "convenio_id": id_c, "nivel": nivel, "grupo_cotizacion": 1,
+         "jornada_horas_semana": horas or None, "por_dias": 1 if por_dias else 0}
+    ctx = _Contexto(con, e, f"{int(anio)}-01")
+    niv, coef = ctx.nivel, ctx.coef
+    ref = ctx.mes_completo()
+    smi = ctx.complemento_smi()
+    paga = ctx.paga()
+    n_pagas = len(ctx.meses_pagas)
+    ini, fin = date(int(anio), 1, 1), date(int(anio), 12, 31)
+    base_anual = eur(niv["base_dia_cent"]) * ((fin - ini).days + 1) if ctx.por_dias else ref["base"] * 12
+    pluses_mes = pluses_dia = CERO
+    if niv["plus_mes_cent"] and not ctx.por_dias:
+        pluses_mes = eur(niv["plus_mes_cent"])
+    elif niv["plus_dia_cent"]:
+        pluses_dia = eur(niv["plus_dia_cent"]) * _laborables(ini, fin)
+    escalable = base_anual + (ref["plus_convenio"] + pluses_mes + smi) * 12 + paga * n_pagas
+    anual = _r(escalable * coef + pluses_dia)
+    revisar = ctx.convenio["estado"] == "revisar" or niv["estado"] == "revisar"
+    return {"anio": int(anio), "convenio": ctx.convenio["nombre"], "nivel": niv["nivel"],
+            "descripcion": niv["descripcion"], "horas_convenio": D(str(ctx.convenio["horas_semana"])),
+            "coef": coef, "parcial": coef < 1, "por_dias": ctx.por_dias,
+            "base_mes": _r(ref["base"] * coef), "plus_mes": _r((ref["plus_convenio"] + pluses_mes) * coef),
+            "smi_mes": _r(smi * coef), "paga": _r(paga * coef), "pagas": n_pagas, "pluses_dia": _r(pluses_dia),
+            "anual": anual, "anual_cent": cent(anual), "escalable_cent": cent(escalable),
+            "pluses_dia_cent": cent(pluses_dia), "revisar": revisar,
+            "grupo": niv["grupo_cotizacion"], "categorias": nt.categorias_de(niv)}
+
+
+def mejora_sobre_convenio(con, e, anio: int) -> dict | None:
+    """Con un salario anual pactado en la ficha: lo que falta para llegar a él desde el convenio del año y el
+    complemento fijo, repartido en los doce meses (la «mejora voluntaria»). None sin salario pactado o sin convenio.
+
+    El pactado es el total fijo del año: el complemento fijo cuenta dentro de él (decisión de David, 24/11/2026). Si
+    un año sube la tabla y el convenio pasa del pactado, se paga el convenio y se avisa."""
+    if not e["salario_anual_cent"] or not e["convenio_id"] or not e["nivel"]:
+        return None
+    if e["clase"] == "becario" and not e["practicas_remuneradas"]:
+        return None
+    conv = salario_convenio(con, e["convenio_id"], e["nivel"], anio, e["jornada_horas_semana"], bool(e["por_dias"]))
+    pactado = eur(e["salario_anual_cent"])
+    complemento = eur(e["complemento_mes_cent"]) * 12
+    falta = pactado - conv["anual"] - complemento
+    return {"convenio": conv, "pactado": pactado, "complemento_anual": complemento,
+            "mes": _r(falta / 12) if falta > 0 else CERO, "por_debajo": pactado < conv["anual"]}
+
+
 def calcular(con, id_e: str, mes: str, entradas: dict | None = None) -> dict:
     """La nómina de un mes. `entradas`: dias_sin_sueldo, dias_trabajados (pluses por día), y los conceptos de EXTRAS
     con su importe (texto)."""
@@ -218,6 +271,16 @@ def calcular(con, id_e: str, mes: str, entradas: dict | None = None) -> dict:
         devengo(f"Pluses por día trabajado ({dias_trab} días)", eur(niv["plus_dia_cent"]) * dias_trab, cra="0032")
     if e["complemento_mes_cent"]:
         devengo("Complemento personal", eur(e["complemento_mes_cent"]) * fraccion)
+    mejora = mejora_sobre_convenio(con, e, ctx.anio)
+    if mejora:
+        if mejora["mes"]:
+            devengo("Mejora voluntaria sobre convenio", mejora["mes"] * fraccion)
+        if mejora["por_debajo"]:
+            ctx.avisos.append(f"El salario pactado ({_eur(mejora['pactado'])} €) es menor que lo que paga el convenio "
+                              f"en {ctx.anio} ({_eur(mejora['convenio']['anual'])} €): se paga el del convenio. "
+                              "Corrígelo en la ficha.")
+        elif not mejora["mes"] and mejora["complemento_anual"]:
+            ctx.avisos.append("El salario pactado ya lo cubren el convenio y el complemento fijo: no lleva mejora.")
     smi = ctx.complemento_smi()
     if smi:
         devengo("Complemento hasta el salario mínimo", smi * coef * fraccion)

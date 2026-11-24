@@ -2592,6 +2592,23 @@ CREATE INDEX preguntas_datos_creado ON preguntas_datos(creado);
 """
 
 
+# Repaso de noviembre (nóminas): cada nivel de un convenio puede llevar el grupo de cotización que le corresponde y las
+# categorías profesionales que agrupa (separadas por «;»). La ficha de personal los propone al elegir el nivel. Los
+# grupos de partida son una propuesta de CerenGEST, a revisar en «Tablas de nóminas»; solo se ponen en los niveles que
+# no tengan grupo.
+_M77 = """
+ALTER TABLE convenio_tablas ADD COLUMN grupo_cotizacion INTEGER
+    CHECK (grupo_cotizacion IS NULL OR grupo_cotizacion BETWEEN 1 AND 11);
+ALTER TABLE convenio_tablas ADD COLUMN categorias TEXT;
+"""
+
+
+def _semillas_m77(con) -> None:
+    from .nominas_tablas import proponer_grupos
+
+    proponer_grupos(con)
+
+
 def _semillas_m73(con) -> None:
     from .oportunidades import sembrar
 
@@ -2682,6 +2699,7 @@ MIGRACIONES = [
     (_M74, None),
     (_M75, None),
     (_M76, None),
+    (_M77, _semillas_m77),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

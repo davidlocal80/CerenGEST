@@ -79,13 +79,35 @@ def registrar(app, con, ejecutar, volver):
                              archivo.read(), ok="Contrato guardado en la carpeta de personal.")
             return volver()
         ficha = con.execute("SELECT ficha_jornada FROM personas_equipo WHERE id = ?", (e["persona_id"],)).fetchone()[0]
+        propuesta = pers.propuesta_convenio(con, e["convenio_id"], e["nivel"], e["jornada_horas_semana"],
+                                            bool(e["por_dias"]))
+        mejora = nc.mejora_sobre_convenio(con, e, propuesta["anio"]) if propuesta else None
         return render_template("personal_ficha.html", e=e, mes=mes, anio=anio, ficha_jornada=ficha,
                                nominas=pers.nominas(con, id_e), coste=pers.coste_real(con, id_e, anio),
                                CLASES=pers.CLASES, SITUACIONES=pers.SITUACIONES, CONTRATOS=pers.CONTRATOS,
-                               CONVENIO=pers.CONVENIO, convenios=nt.convenios(con),
-                               niveles={c["id"]: nt.niveles(con, c["id"], (nt.anios_convenio(con, c["id"]) or [anio])[0])
-                                        for c in nt.convenios(con)},
+                               CONVENIO=pers.CONVENIO, convenios=_convenios_para_la_ficha(hoy.year),
+                               propuesta=propuesta, mejora=mejora, GRUPOS=nt.GRUPOS_COTIZACION,
+                               OTRA=pers.OTRA_CATEGORIA,
                                d145=nc.datos_145(e), DISCAPACIDADES=pers.DISCAPACIDADES, EXTRAS=nc.EXTRAS)
+
+    def _convenios_para_la_ficha(anio: int) -> list[dict]:
+        """Cada convenio con la tabla de este año (o la más cercana) y, por nivel, lo que propone a jornada completa:
+        lo que lee `static/personal_ficha.js` para rehacer la propuesta al cambiar el nivel o las horas."""
+        salida = []
+        for c in nt.convenios(con):
+            tabla = nt.anio_de_tabla(con, c["id"], anio)
+            if tabla is None:
+                continue
+            niveles = []
+            for n in nt.niveles(con, c["id"], tabla):
+                try:
+                    p = nc.salario_convenio(con, c["id"], n["nivel"], tabla)
+                except DatoInvalido:
+                    continue
+                niveles.append({"nivel": n["nivel"], "etiqueta": n["descripcion"] or n["nivel"], **p})
+            salida.append({"id": c["id"], "nombre": c["nombre"], "anio": tabla, "otro_anio": tabla != anio,
+                            "niveles": niveles})
+        return salida
 
     @app.route("/personal/<id_e>/nomina", methods=["GET", "POST"])
     def personal_nomina(id_e):

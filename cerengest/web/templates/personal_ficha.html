@@ -17,16 +17,32 @@
     <label>Alta<input type="date" name="fecha_alta" value="{{ e.fecha_alta }}" required></label>
     <label>Baja<input type="date" name="fecha_baja" value="{{ e.fecha_baja or '' }}"></label>
     <label>Contrato (190)<select name="contrato">{% for k, t in CONTRATOS.items() %}<option value="{{ k }}" {{ 'selected' if e.contrato == k }}>{{ t }}</option>{% endfor %}</select></label>
-    <label class="ancho">Convenio y nivel (tablas de nóminas)<select name="convenio_nivel">
+    <label class="ancho">Convenio y nivel (tablas de nóminas)<select name="convenio_nivel" data-convenio-nivel>
       <option value="">— sin convenio de las tablas{{ ': ' ~ e.convenio if e.convenio and not e.convenio_id }} —</option>
-      {% for c in convenios %}<optgroup label="{{ c.nombre }}">{% for n in niveles[c.id] %}
-        <option value="{{ c.id }}|{{ n.nivel }}" {{ 'selected' if e.convenio_id == c.id and e.nivel == n.nivel }}>{{ n.descripcion or n.nivel }}</option>{% endfor %}</optgroup>{% endfor %}
+      {% for c in convenios %}<optgroup label="{{ c.nombre }} · tabla de {{ c.anio }}{{ ' (no hay la de este año)' if c.otro_anio }}">{% for n in c.niveles %}
+        <option value="{{ c.id }}|{{ n.nivel }}" {{ 'selected' if e.convenio_id == c.id and e.nivel == n.nivel }}
+          data-anio="{{ c.anio }}" data-escalable="{{ n.escalable_cent }}" data-por-dia="{{ n.pluses_dia_cent }}"
+          data-horas="{{ n.horas_convenio }}" data-pagas="{{ n.pagas }}" data-grupo="{{ n.grupo or '' }}"
+          data-categorias="{{ n.categorias | join(';') }}" data-revisar="{{ '1' if n.revisar else '' }}">{{ n.etiqueta }}</option>{% endfor %}</optgroup>{% endfor %}
     </select></label>
-    <label>Categoría<input name="categoria" value="{{ e.categoria or '' }}"></label>
-    <label>Grupo de cotización<input name="grupo_cotizacion" value="{{ e.grupo_cotizacion or '' }}" size="3" inputmode="numeric"></label>
-    <label>Horas a la semana<input name="jornada_horas_semana" value="{{ e.jornada_horas_semana | numero if e.jornada_horas_semana else '' }}" size="5" inputmode="decimal"></label>
-    <label>Salario bruto anual (€)<input name="salario_anual" value="{{ (e.salario_anual_cent / 100) | numero if e.salario_anual_cent else '' }}" inputmode="decimal"></label>
-    <label>Complemento fijo al mes (€)<input name="complemento_mes" value="{{ (e.complemento_mes_cent / 100) | numero if e.complemento_mes_cent else '' }}" inputmode="decimal" title="Mejora voluntaria, antigüedad, plus de vinculación…"></label>
+    <p class="ancho sub" data-linea-convenio>{% if propuesta %}Según el convenio (tabla de {{ propuesta.anio }}{{ ', a revisar' if propuesta.revisar }}): {{ propuesta.anual_cent | euros }} al año con {{ (e.jornada_horas_semana or propuesta.horas_convenio) | numero }} h a la semana ({{ propuesta.pagas }} pagas extra).{% elif e.convenio_id %}Ese nivel no está en la tabla del convenio: elige otro.{% else %}Elige el convenio y el nivel y aquí sale lo que paga el convenio.{% endif %}</p>
+    {% set cats = propuesta.categorias if propuesta else [] %}
+    <label class="{{ 'con-error' if campo_error == 'categoria' }}">Categoría<select name="categoria_lista" data-categoria>
+      <option value="">—</option>
+      {% for c in cats %}<option {{ 'selected' if e.categoria == c }}>{{ c }}</option>{% endfor %}
+      {% if e.categoria and e.categoria not in cats %}<option selected>{{ e.categoria }}</option>{% endif %}
+      <option value="{{ OTRA }}">Otra…</option>
+    </select></label>
+    <label data-categoria-otra>Otra categoría<input name="categoria_otra" value=""></label>
+    <label class="{{ 'con-error' if campo_error == 'grupo_cotizacion' }}">Grupo de cotización<select name="grupo_cotizacion" data-grupo-cotizacion>
+      <option value="">—</option>
+      {% for k, t in GRUPOS.items() %}<option value="{{ k }}" {{ 'selected' if e.grupo_cotizacion == k }}>{{ k }} · {{ t }}</option>{% endfor %}
+    </select></label>
+    <label>Horas a la semana<input name="jornada_horas_semana" value="{{ e.jornada_horas_semana | numero if e.jornada_horas_semana else '' }}" size="5" inputmode="decimal" data-horas-semana></label>
+    <label class="{{ 'con-error' if campo_error == 'salario_anual' }}">Salario bruto anual pactado (€)<input name="salario_anual" value="{{ (e.salario_anual_cent / 100) | numero if e.salario_anual_cent else '' }}" inputmode="decimal" data-salario-pactado
+      placeholder="{{ (propuesta.anual_cent | euros) ~ ' (convenio)' if propuesta else '' }}" title="Vacío: el del convenio. Si pagáis más, escribe el total del año: la diferencia entra en la nómina como mejora."></label>
+    <label>Complemento fijo al mes (€)<input name="complemento_mes" value="{{ (e.complemento_mes_cent / 100) | numero if e.complemento_mes_cent else '' }}" inputmode="decimal" data-complemento title="Antigüedad, plus de vinculación… Cuenta dentro del salario pactado."></label>
+    <p class="ancho sub" data-mejora>{% if mejora and mejora.mes %}Mejora sobre el convenio: {{ (mejora.mes * 100) | euros }} al mes (12 meses), hasta el salario pactado.{% elif mejora and mejora.por_debajo %}El salario pactado no llega al del convenio de {{ mejora.convenio.anio }}: se paga el del convenio.{% elif propuesta %}Salario pactado vacío: se paga el del convenio.{% endif %}</p>
     <label class="check"><input type="checkbox" name="prorrata_pagas" value="1" {{ 'checked' if e.prorrata_pagas }}> Pagas extra prorrateadas cada mes</label>
     <label class="check"><input type="checkbox" name="temporal" value="1" {{ 'checked' if e.temporal }}> Contrato temporal</label>
     <label class="check"><input type="checkbox" name="por_dias" value="1" {{ 'checked' if e.por_dias }}> Salario por días (construcción)</label>
@@ -125,3 +141,4 @@
   <a href="{{ url_for('horas_jornada', persona=e.persona_id) }}">Horas → Registro de jornada</a>, con las horas (así ficha desde su
   equipo sin la clave de personal).{% else %}No ficha la jornada: se marca arriba, en la ficha.{% endif %}</p>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='personal_ficha.js') }}"></script>{% endblock %}

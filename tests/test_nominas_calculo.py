@@ -346,3 +346,130 @@ def test_pantallas_de_nominas(base, entrar, tmp_path):
     empleada = como(app, entrar, "ana")
     assert empleada.get("/personal/tablas").status_code == 403
     assert empleada.get(f"/personal/{b['ana']}/nomina?mes=2026-02").status_code == 403
+
+
+# --- Repaso de noviembre: salario del convenio propuesto, desplegables y salario pactado ---------------------------------
+
+def test_salario_del_convenio_al_centimo(con):
+    """Ingeniería, nivel 1 (2026): 1.869,33 × 12 + 2.493,50 de plus + 2 pagas de 1.869,33 = 28.664,12."""
+    p = nc.salario_convenio(con, "ingenieria", "1", 2026)
+    assert (p["anual_cent"], p["pagas"], p["grupo"]) == (2866412, 2, 1)
+    assert "Arquitecto" in p["categorias"] and p["revisar"]
+    # Oficinas de Salamanca, titulado superior: 1.876,53 × 14 + plus del 7,5 % de eso = 28.241,78; a 19 h, la mitad
+    sa = nc.salario_convenio(con, "oficinas_sa", "TGS", 2026)
+    assert (sa["anual_cent"], sa["horas_convenio"], sa["grupo"]) == (2824178, D(38), 1)
+    assert nc.salario_convenio(con, "oficinas_sa", "TGS", 2026, horas=19)["anual_cent"] == 1412089
+    # Valladolid: sale el salario; sin categorías ni grupo propuestos (solo «Nivel 0…»)
+    va = nc.salario_convenio(con, "oficinas_va", "0", 2026)
+    assert va["anual_cent"] > 0 and (va["categorias"], va["grupo"]) == ([], None)
+
+
+def test_categorias_de_cada_nivel(con):
+    assert nt.categorias_de(nt.nivel(con, "construccion_va", 2026, "VI")) == ["Oficial administrativo de 1.ª",
+                                                                              "Delineante de 1.ª"]
+    assert nt.categorias_de(nt.nivel(con, "oficinas_sa", 2026, "OFI")) == ["Oficial (subalternos y oficios varios)"]
+    # las escritas en la tabla mandan sobre la descripción
+    nt.guardar_nivel(con, "oficinas_va", 2026, {**dict(nt.nivel(con, "oficinas_va", 2026, "0")),
+                                                 "base_mes_cent": "2.444,26", "categorias": "Arquitecto; Ingeniero ;",
+                                                 "grupo_cotizacion": "1"})
+    n0 = nt.nivel(con, "oficinas_va", 2026, "0")
+    assert (nt.categorias_de(n0), n0["grupo_cotizacion"]) == (["Arquitecto", "Ingeniero"], 1)
+    # copiar el año lleva el grupo y las categorías
+    nt.copiar_anio(con, "oficinas_va", 2026, 2027)
+    assert nt.nivel(con, "oficinas_va", 2027, "0")["categorias"] == "Arquitecto; Ingeniero"
+    with pytest.raises(DatoInvalido, match="del 1 al 11"):
+        nt.leer_grupo("12")
+
+
+def test_la_ficha_propone_categoria_y_grupo_del_nivel(base):
+    con, b = base
+    _ficha(con, b, grupo_cotizacion="", nivel="5")
+    e = pers.obtener(con, b["ana"])
+    assert (e["grupo_cotizacion"], e["categoria"]) == (5, "Delineante")
+    # lo elegido a mano se respeta, y «Otra…» guarda lo escrito
+    _ficha(con, b, nivel="5", grupo_cotizacion="4", categoria_lista=pers.OTRA_CATEGORIA,
+           categoria_otra="Delineante BIM")
+    e = pers.obtener(con, b["ana"])
+    assert (e["grupo_cotizacion"], e["categoria"]) == (4, "Delineante BIM")
+
+
+def test_salario_pactado_mayor_menor_e_igual(base):
+    con, b = base
+    # menor que el convenio: no se guarda
+    with pytest.raises(DatoInvalido, match="no puede ser menor") as error:
+        _ficha(con, b, salario_anual="28.000")
+    assert error.value.campo == "salario_anual"
+    assert pers.obtener(con, b["ana"])["salario_anual_cent"] is None
+    # igual: no hay mejora
+    _ficha(con, b, salario_anual="28.664,12")
+    n = nc.calcular(con, b["ana"], "2026-01")
+    assert "Mejora voluntaria sobre convenio" not in {d["concepto"] for d in n["devengos"]}
+    # mayor: la diferencia, en doce meses → (30.000 − 28.664,12) / 12 = 111,32 al mes
+    _ficha(con, b, salario_anual="30000")
+    n = nc.calcular(con, b["ana"], "2026-01")
+    assert {d["concepto"]: d["importe_cent"] for d in n["devengos"]}["Mejora voluntaria sobre convenio"] == 11132
+    assert n["bruto_cent"] == 207712 + 11132
+    # con un complemento fijo, el complemento cuenta dentro del pactado: (30.000 − 28.664,12 − 600) / 12 = 61,32
+    _ficha(con, b, salario_anual="30000", complemento_mes="50")
+    conceptos = {d["concepto"]: d["importe_cent"] for d in nc.calcular(con, b["ana"], "2026-01")["devengos"]}
+    assert (conceptos["Complemento personal"], conceptos["Mejora voluntaria sobre convenio"]) == (5000, 6132)
+    # si la tabla sube y el convenio pasa del pactado, se paga el convenio y se avisa
+    con.execute("UPDATE empleados SET salario_anual_cent = 2800000, complemento_mes_cent = NULL WHERE id = ?",
+                (b["ana"],))
+    n = nc.calcular(con, b["ana"], "2026-01")
+    assert n["bruto_cent"] == 207712 and any("menor que lo que paga el convenio" in a for a in n["avisos"])
+
+
+def test_las_nominas_del_anio_suman_lo_propuesto(base):
+    """Doce nóminas (con sus dos pagas) suman lo que propone la ficha, salvo el redondeo mensual del plus."""
+    con, b = base
+    _ficha(con, b, salario_anual="31.000")
+    total = sum(nc.calcular(con, b["ana"], f"2026-{m:02d}")["bruto_cent"] for m in range(1, 13))
+    assert abs(total - 3100000) <= 12
+
+
+def test_migracion_m77_propone_grupos_sin_pisar(tmp_path, monkeypatch):
+    from cerengest import entidad, esquema
+
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", 76)
+    c, _ = entidad.crear_entidad(tmp_path, "m77", "M77", "comunidad_bienes")
+    assert c.execute("SELECT count(*) FROM convenio_tablas").fetchone()[0] > 50
+    monkeypatch.setattr(esquema, "VERSION_ACTUAL", len(esquema.MIGRACIONES))
+    assert esquema.migrar(c) >= 77
+    assert nt.nivel(c, "oficinas_sa", 2026, "AUX")["grupo_cotizacion"] == 7
+    assert nt.nivel(c, "oficinas_va", 2026, "0")["grupo_cotizacion"] is None
+    c.execute("UPDATE convenio_tablas SET grupo_cotizacion = 4 WHERE id = 'ingenieria:2024:1'")
+    nt.proponer_grupos(c)
+    assert nt.nivel(c, "ingenieria", 2024, "1")["grupo_cotizacion"] == 4
+    c.close()
+
+
+def test_pantalla_de_la_ficha_con_desplegables(base, entrar):
+    import re
+
+    from test_permisos import como
+
+    from cerengest import usuarios as us
+    from cerengest.web import crear_app
+
+    con, b = base
+    us.crear(con, "david", "David", "socio")
+    socio = como(crear_app(con), entrar, "david")
+    html = socio.get(f"/personal/{b['ana']}").get_data(as_text=True)
+    assert "Según el convenio (tabla de 2026, a revisar): 28.664,12 € al año con 40 h a la semana" in html
+    assert 'data-escalable="2866412"' in html and 'data-categorias="Ingeniero;Arquitecto;' in html
+    assert '<option value="1" selected>1 · Ingenieros y licenciados' in html
+    assert 'placeholder="28.664,12 € (convenio)"' in html and "personal_ficha.js" in html
+    assert "<script>" not in html
+    token = re.search(r'name="_token" value="([^"]+)"', html).group(1)
+    datos = {"_token": token, "accion": "ficha", "clase": "empleado", "fecha_alta": "2026-01-01",
+             "anio_nacimiento": "1995", "situacion_familiar": "3", "contrato": "1", "convenio_nivel": "ingenieria|1",
+             "categoria_lista": "Arquitecto", "grupo_cotizacion": "1", "jornada_horas_semana": "40",
+             "salario_anual": "30.000"}
+    socio.post(f"/personal/{b['ana']}", data=datos)
+    html = socio.get(f"/personal/{b['ana']}").get_data(as_text=True)
+    assert "Mejora sobre el convenio: 111,32 € al mes" in html and "<option selected>Arquitecto</option>" in html
+    # por debajo del convenio: dice por qué y no se guarda
+    socio.post(f"/personal/{b['ana']}", data={**datos, "salario_anual": "20.000"})
+    assert "no puede ser menor que el del convenio" in socio.get(f"/personal/{b['ana']}").get_data(as_text=True)
+    assert pers.obtener(con, b["ana"])["salario_anual_cent"] == 3000000

@@ -98,10 +98,9 @@ def guardar(con, persona_id: str, datos: dict, id_e: str | None = None) -> str:
         if valor not in opciones:
             raise DatoInvalido("Opción no válida.", campo=campo)
         v[campo] = valor
-    grupo = (datos.get("grupo_cotizacion") or "").strip()
-    if grupo and not (grupo.isdigit() and 1 <= int(grupo) <= 11):
-        raise DatoInvalido("El grupo de cotización va del 1 al 11.", campo="grupo_cotizacion")
-    v["grupo_cotizacion"] = int(grupo) if grupo else None
+    from . import nominas_tablas as nt
+
+    v["grupo_cotizacion"] = nt.leer_grupo(datos.get("grupo_cotizacion"))
     jornada = (datos.get("jornada_horas_semana") or "").strip().replace(",", ".")
     try:
         v["jornada_horas_semana"] = float(D(jornada)) if jornada else None
@@ -117,8 +116,6 @@ def guardar(con, persona_id: str, datos: dict, id_e: str | None = None) -> str:
                  "nivel": datos["convenio_nivel"].split("|", 1)[-1]}
     id_c = (datos.get("convenio_id") or "").strip() or None
     if id_c:
-        from . import nominas_tablas as nt
-
         v["convenio"] = nt.convenio(con, id_c)["nombre"]
     v["convenio_id"] = id_c
     v["nivel"] = (datos.get("nivel") or "").strip() or None
@@ -127,7 +124,28 @@ def guardar(con, persona_id: str, datos: dict, id_e: str | None = None) -> str:
     v["temporal"] = 1 if datos.get("temporal") else 0
     complemento = (datos.get("complemento_mes") or "").strip()
     v["complemento_mes_cent"] = a_centimos(complemento) if complemento else None
-    v["categoria"] = (datos.get("categoria") or "").strip() or None
+    # Categoría: la elegida en el desplegable o, con «Otra…», la escrita a mano.
+    if "categoria_lista" in datos:
+        lista = (datos.get("categoria_lista") or "").strip()
+        categoria = datos.get("categoria_otra") if lista == OTRA_CATEGORIA else lista
+    else:
+        categoria = datos.get("categoria")
+    v["categoria"] = (categoria or "").strip() or None
+    # Con convenio y nivel, lo que se deja vacío lo pone el nivel (categoría y grupo) y el salario pactado no puede
+    # quedar por debajo de lo que paga el convenio con esa jornada.
+    propuesta = propuesta_convenio(con, id_c, v["nivel"], v["jornada_horas_semana"], bool(v["por_dias"])) \
+        if id_c and v["nivel"] else None
+    if propuesta:
+        if not v["categoria"] and propuesta["categorias"]:
+            v["categoria"] = propuesta["categorias"][0]
+        if v["grupo_cotizacion"] is None:
+            v["grupo_cotizacion"] = propuesta["grupo"]
+        if v["salario_anual_cent"] is not None and v["salario_anual_cent"] < propuesta["anual_cent"]:
+            from .documentos import euros
+
+            raise DatoInvalido(f"El salario pactado no puede ser menor que el del convenio con esta jornada "
+                               f"({euros(propuesta['anual'])} al año, tabla de {propuesta['anio']}). Déjalo vacío "
+                               "para pagar el del convenio.", campo="salario_anual")
     v["practicas_remuneradas"] = 1 if datos.get("practicas_remuneradas") else 0
     v["notas"] = (datos.get("notas") or "").strip() or None
     # registro de jornada: los empleados fichan (de partida); los becarios, solo si se marca
@@ -146,6 +164,30 @@ def guardar(con, persona_id: str, datos: dict, id_e: str | None = None) -> str:
                         (id_e, persona_id, *v.values(), ahora(), ahora()))
         jornada.marcar(con, persona_id, ficha, v["fecha_baja"])
     return id_e
+
+
+OTRA_CATEGORIA = "_otra"            # en el desplegable de la categoría: «Otra…» (se escribe a mano)
+
+
+def propuesta_convenio(con, id_c: str | None, nivel: str | None, horas=None, por_dias: bool = False,
+                       anio: int | None = None) -> dict | None:
+    """Lo que el convenio propone para ese nivel este año (o con la tabla más cercana): salario anual con la jornada,
+    grupo de cotización y categorías. None sin convenio, sin nivel o si ese nivel no está en la tabla."""
+    from . import nominas_calculo as nc
+    from . import nominas_tablas as nt
+
+    if not id_c or not nivel:
+        return None
+    anio = anio or date.today().year
+    tabla = nt.anio_de_tabla(con, id_c, anio)
+    if tabla is None:
+        return None
+    try:
+        p = nc.salario_convenio(con, id_c, nivel, tabla, horas, por_dias)
+    except DatoInvalido:
+        return None
+    p["otro_anio"] = tabla != anio
+    return p
 
 
 def guardar_contrato(con, id_e: str, carpeta: Path | str, nombre: str, contenido: bytes) -> str:
