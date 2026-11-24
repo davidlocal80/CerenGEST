@@ -65,6 +65,13 @@
   <a href="{{ url_for('claude_propuestas') }}">Propuestas de Claude</a></div>
 {% endif %}{% endif %}
 
+{% set aus = AUSENCIAS_INICIO() %}
+{% if aus and aus.pendientes %}<div class="aviso importante" style="margin-top:12px">{{ aus.pendientes }} ausencia{{ 's' if aus.pendientes > 1 }}
+  esperando tu visto bueno. <a href="{{ url_for('agenda_ausencias') }}">Ausencias y vacaciones</a></div>{% endif %}
+{% if aus %}{% for a in aus.resueltas %}<div class="aviso{{ ' importante' if a.estado == 'rechazada' }}" style="margin-top:12px">
+  Tu ausencia del {{ a.desde | fecha }} al {{ a.hasta | fecha }} ({{ MOTIVOS_AUSENCIA[a.motivo] | lower }})
+  está {{ ESTADOS_AUSENCIA[a.estado] | lower }}{% if a.quien_resolvio %} por {{ a.quien_resolvio }}{% endif %}{% if a.nota_resolucion %}: {{ a.nota_resolucion }}{% endif %}.</div>{% endfor %}{% endif %}
+
 {% set ag = AGENDA_INICIO() %}
 {% if ag is not none %}
 {% from "_agenda_evento.html" import evento %}

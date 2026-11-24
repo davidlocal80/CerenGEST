@@ -57,10 +57,18 @@ def _ausencia_propia_o_socio(con, ctx: agenda.Contexto, persona_id: str) -> None
 
 def apuntar_ausencia(con, ctx: agenda.Contexto, persona_id: str, desde: str, hasta: str, motivo: str,
                      nota: str | None = None) -> list[str]:
-    """Apunta una ausencia y devuelve los avisos de retraso en la planificación (no bloquean)."""
+    """Apunta una ausencia y devuelve los avisos de retraso en la planificación (no bloquean).
+
+    P18: con el visto bueno encendido, la de quien no es socio queda solicitada y no mueve nada hasta que se aprueba."""
+    from . import ausencias
+
     _ausencia_propia_o_socio(con, ctx, persona_id or ctx.persona or "")
+    estado = ausencias.estado_al_apuntar(con, ctx.usuario)
     antes = _plan(con, ctx)
-    personas.anadir_ausencia(con, persona_id or ctx.persona or "", desde, hasta, motivo, nota)
+    personas.anadir_ausencia(con, persona_id or ctx.persona or "", desde, hasta, motivo, nota, estado=estado,
+                             pedida_por=ctx.usuario)
+    if estado == "solicitada":
+        return ["Queda solicitada: cuenta cuando un socio le dé el visto bueno."]
     return _retrasos(antes, _plan(con, ctx), persona_id or ctx.persona)
 
 
@@ -76,7 +84,12 @@ def cambiar_fecha(con, ctx: agenda.Contexto, origen: str, origen_id: str, fecha:
         if quitar:
             personas.quitar_ausencia(con, origen_id)
         else:
-            personas.cambiar_ausencia(con, origen_id, fecha, fecha_fin or fecha)
+            from . import ausencias
+
+            otra_vez = ausencias.necesita_visto_bueno(con, ctx.usuario)
+            personas.cambiar_ausencia(con, origen_id, fecha, fecha_fin or fecha, volver_a_pedir=otra_vez)
+            if otra_vez:
+                return ["Con las fechas nuevas queda solicitada otra vez: cuenta cuando un socio le dé el visto bueno."]
         return _retrasos(antes, _plan(con, ctx), fila["persona_id"])
     if origen not in ORIGENES:
         raise DatoInvalido("Esa fecha no se cambia desde la agenda: ábrela en su sitio.")

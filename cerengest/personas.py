@@ -21,7 +21,10 @@ from .bd import ahora, nuevo_id, transaccion
 from .expedientes import leer_numero
 from .terceros import DatoInvalido
 
-MOTIVOS_AUSENCIA = {"vacaciones": "Vacaciones", "baja": "Baja", "formacion": "Formación", "otro": "Otro"}
+MOTIVOS_AUSENCIA = {"vacaciones": "Vacaciones", "baja": "Baja", "formacion": "Formación", "teletrabajo": "Teletrabajo",
+                    "otro": "Otro"}
+# P18: solo las aprobadas restan capacidad, y el teletrabajo nunca (se trabaja, fuera del estudio).
+QUE_RESTAN = "estado = 'aprobada' AND motivo <> 'teletrabajo'"
 _DATOS_FIRMA = ("titulacion", "colegio", "num_colegiado", "nif")
 
 
@@ -212,7 +215,7 @@ def ausencias(con, persona_id: str | None = None, desde: str | None = None):
 def ausencias_que_restan(con, desde: str, hasta: str, persona_id: str | None = None):
     """Las ausencias que quitan capacidad entre esos días (P18: la planificación, el plan de la semana y los avisos de
     la agenda las leen de aquí)."""
-    sql = "SELECT * FROM ausencias WHERE hasta >= ? AND desde <= ?"
+    sql = f"SELECT * FROM ausencias WHERE {QUE_RESTAN} AND hasta >= ? AND desde <= ?"
     params: list = [desde, hasta]
     if persona_id:
         sql += " AND persona_id = ?"
@@ -220,7 +223,9 @@ def ausencias_que_restan(con, desde: str, hasta: str, persona_id: str | None = N
     return con.execute(sql + " ORDER BY desde", params).fetchall()
 
 
-def anadir_ausencia(con, persona_id: str, desde: str, hasta: str, motivo: str, nota: str | None = None) -> str:
+def anadir_ausencia(con, persona_id: str, desde: str, hasta: str, motivo: str, nota: str | None = None, *,
+                    estado: str = "aprobada", pedida_por: str | None = None) -> str:
+    """Apunta una ausencia. `estado`: «aprobada» o, si hace falta el visto bueno de un socio, «solicitada» (P18)."""
     if not con.execute("SELECT 1 FROM personas_equipo WHERE id = ?", (persona_id or "",)).fetchone():
         raise DatoInvalido("Elige la persona.", campo="persona_id")
     desde, hasta = _fecha(desde, "desde"), _fecha(hasta or desde, "hasta")
@@ -230,13 +235,15 @@ def anadir_ausencia(con, persona_id: str, desde: str, hasta: str, motivo: str, n
         raise DatoInvalido("Elige el motivo.", campo="motivo")
     id_a = nuevo_id()
     with transaccion(con):
-        con.execute("INSERT INTO ausencias (id, persona_id, desde, hasta, motivo, nota) VALUES (?, ?, ?, ?, ?, ?)",
-                    (id_a, persona_id, desde, hasta, motivo, (nota or "").strip() or None))
+        con.execute("INSERT INTO ausencias (id, persona_id, desde, hasta, motivo, nota, estado, pedida_por)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    (id_a, persona_id, desde, hasta, motivo, (nota or "").strip() or None, estado, pedida_por))
     return id_a
 
 
-def cambiar_ausencia(con, id_ausencia: str, desde: str, hasta: str) -> None:
-    """P17: cambia las fechas de una ausencia (desde la agenda)."""
+def cambiar_ausencia(con, id_ausencia: str, desde: str, hasta: str, *, volver_a_pedir: bool = False) -> None:
+    """P17: cambia las fechas de una ausencia (desde la agenda). P18: con `volver_a_pedir` (quien no es socio, con el
+    visto bueno encendido), vuelve a quedar solicitada."""
     if not con.execute("SELECT 1 FROM ausencias WHERE id = ?", (id_ausencia or "",)).fetchone():
         raise DatoInvalido("Esa ausencia no existe.")
     desde, hasta = _fecha(desde, "desde"), _fecha(hasta or desde, "hasta")
@@ -244,6 +251,9 @@ def cambiar_ausencia(con, id_ausencia: str, desde: str, hasta: str) -> None:
         raise DatoInvalido("La fecha final es anterior a la inicial.", campo="hasta")
     with transaccion(con):
         con.execute("UPDATE ausencias SET desde = ?, hasta = ? WHERE id = ?", (desde, hasta, id_ausencia))
+        if volver_a_pedir:
+            con.execute("UPDATE ausencias SET estado = 'solicitada', resuelta_por = NULL, resuelta_fecha = NULL,"
+                        " nota_resolucion = NULL WHERE id = ? AND estado <> 'solicitada'", (id_ausencia,))
 
 
 def quitar_ausencia(con, id_ausencia: str) -> None:
@@ -322,7 +332,8 @@ def disponibilidad(con, desde: date, semanas: int) -> dict:
     for p in con.execute("SELECT id, nombre, horas_semana FROM personas_equipo WHERE activo = 1"
                          " ORDER BY nombre COLLATE NOCASE"):
         libres = set(libres_estudio)
-        for a in con.execute("SELECT desde, hasta FROM ausencias WHERE persona_id = ? AND hasta >= ? AND desde < ?",
+        for a in con.execute(f"SELECT desde, hasta FROM ausencias WHERE {QUE_RESTAN} AND persona_id = ?"
+                             " AND hasta >= ? AND desde < ?",
                              (p["id"], desde.isoformat(), hasta.isoformat())):
             d, fin = date.fromisoformat(a["desde"]), date.fromisoformat(a["hasta"])
             while d <= fin:

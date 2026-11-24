@@ -247,7 +247,8 @@ def avisos_al_guardar(con, id_evento: str, hoy: date | None = None) -> list[str]
                          (inicio.isoformat(), fin.isoformat())):
         avisos.append(f"El {date.fromisoformat(f[0]).strftime('%d/%m/%Y')} es festivo ({f[1]}).")
     for p in gente:
-        if con.execute("SELECT 1 FROM ausencias WHERE persona_id = ? AND desde <= ? AND hasta >= ?",
+        if con.execute("SELECT 1 FROM ausencias WHERE estado = 'aprobada' AND motivo <> 'teletrabajo'"
+                       " AND persona_id = ? AND desde <= ? AND hasta >= ?",
                        (p, fin.isoformat(), inicio.isoformat())).fetchone():
             avisos.append(f"{nombres.get(p, 'Un participante')} está ausente ese día.")
     if fila["hora_inicio"] and gente:

@@ -210,6 +210,9 @@ table.superficies select[data-solo-rehabilitacion][hidden], table.superficies .c
 .ev-hito { border-left-color: #0e7490; } .ev-hito .letra { color: #0e7490; }
 .ev-presupuesto { border-left-color: #be185d; } .ev-presupuesto .letra { color: #be185d; }
 .ev-ausencia { border-left-color: #854f0b; background: var(--aviso-fondo); }
+/* P18: pendiente del visto bueno de un socio (trazo discontinuo) y teletrabajo (no resta capacidad) */
+.ev-solicitada { border: 1px dashed #854f0b; border-left: 3px dashed #854f0b; }
+.ev-teletrabajo { border-left-color: #0f766e; }
 .ev-festivo { border-left-color: #854f0b; background: var(--aviso-fondo); }
 .ev-impuesto { border-left-color: #1d4ed8; } .ev-impuesto .letra { color: #1d4ed8; }
 .ev-recurrente { border-left-color: #9a3412; }

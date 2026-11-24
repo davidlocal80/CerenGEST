@@ -2342,6 +2342,35 @@ CREATE INDEX partes_tarea ON partes_horas(tarea_id);
 """
 
 
+# P18: ausencias con visto bueno (opcional) y teletrabajo. `estado`: aprobada (las que ya había y todas mientras el
+# interruptor «necesitan el visto bueno de un socio» esté apagado), solicitada o rechazada; solo las aprobadas restan
+# capacidad, y el teletrabajo nunca. El motivo nuevo obliga a rehacer la tabla (la lista cerrada va en un CHECK).
+# `personas_equipo.dias_vacaciones`: días laborables de vacaciones al año (vacío = 22, el valor de partida).
+_M69 = """
+CREATE TABLE ausencias_nueva (
+    id              TEXT PRIMARY KEY,
+    persona_id      TEXT NOT NULL REFERENCES personas_equipo(id),
+    desde           TEXT NOT NULL,
+    hasta           TEXT NOT NULL,
+    motivo          TEXT NOT NULL CHECK (motivo IN ('vacaciones', 'baja', 'formacion', 'teletrabajo', 'otro')),
+    nota            TEXT,
+    estado          TEXT NOT NULL DEFAULT 'aprobada' CHECK (estado IN ('aprobada', 'solicitada', 'rechazada')),
+    pedida_por      TEXT,
+    resuelta_por    TEXT,
+    resuelta_fecha  TEXT,
+    nota_resolucion TEXT,
+    CHECK (hasta >= desde)
+);
+INSERT INTO ausencias_nueva (id, persona_id, desde, hasta, motivo, nota)
+    SELECT id, persona_id, desde, hasta, motivo, nota FROM ausencias;
+DROP TABLE ausencias;
+ALTER TABLE ausencias_nueva RENAME TO ausencias;
+CREATE INDEX ausencias_persona ON ausencias(persona_id, desde);
+CREATE INDEX ausencias_estado ON ausencias(estado);
+ALTER TABLE personas_equipo ADD COLUMN dias_vacaciones INTEGER CHECK (dias_vacaciones IS NULL OR dias_vacaciones >= 0);
+"""
+
+
 def _semillas_m57(con) -> None:
     from .seguimiento import sembrar
 
@@ -2418,6 +2447,7 @@ MIGRACIONES = [
     (_M66, None),
     (_M67, None),
     (_M68, None),
+    (_M69, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

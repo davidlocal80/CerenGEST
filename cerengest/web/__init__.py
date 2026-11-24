@@ -141,6 +141,7 @@ AREAS = [
         ("Inicio", "inicio", ("inicio",), ""),
         ("Agenda", "agenda_pantalla", ("agenda",), ""),
         ("Hoja del día", "agenda_hoja", ("agenda_hoja",), ""),
+        ("Ausencias y vacaciones", "agenda_ausencias", ("agenda_ausencia",), ""),
         ("Expedientes", "expedientes", ("expediente", "pem_", "proforma", "documento", "entregas"), ""),
         ("Correos", "correos_pantalla", ("correo",), ""),
         ("Chats de WhatsApp", "whatsapp_pantalla", ("whatsapp",), ""),
@@ -1221,6 +1222,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import tareas_equipo_web      # P18: tareas del estudio, tablero y plan de la semana
 
     tareas_equipo_web.registrar(app, con, ejecutar, volver)
+    from . import ausencias_web          # P18: ausencias con visto bueno y saldo de vacaciones
+
+    ausencias_web.registrar(app, con, ejecutar, volver)
     seguimiento_web.registrar_hitos_y_rc(app, con, ejecutar, volver)
     from . import obra_web
 

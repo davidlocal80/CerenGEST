@@ -112,6 +112,9 @@ PANTALLAS = {
                          "trámite por revisar y última visita. Arriba, los que tienen algo vencido.",
     "encargos_plazos": "Los plazos pendientes y vencidos y los trámites abiertos de todos los encargos. También "
                        "salen en la agenda.",
+    "agenda_ausencias": "Las ausencias del año con su estado, las que esperan el visto bueno de un socio (si está "
+                        "encendido en Datos del estudio) y el saldo de vacaciones de cada persona en días laborables. "
+                        "Quien no es socio ve las suyas.",
     "encargos_tareas_tablero": "Lo que hay que hacer, en cuatro columnas (pendiente, en curso, en espera y hecha), "
                                "con filtros por persona y expediente. Se mueven con los botones de cada tarjeta o "
                                "arrastrándolas. Las tareas se anulan, no se borran. Las que tienen día salen en la "

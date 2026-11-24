@@ -105,6 +105,17 @@
 </details>
 {% endfor %}
 
+<h2 id="ausencias">Ausencias</h2>
+<form method="post" action="{{ url_for('estudio_ausencias') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label class="check"><input type="checkbox" name="visto_bueno" value="1" {{ 'checked' if VISTO_BUENO_AUSENCIAS() }}>
+    Las ausencias necesitan el visto bueno de un socio</label>
+  <p class="sub">Encendido, las vacaciones o ausencias que apunte quien no es socio quedan «solicitadas» y no cuentan en
+    la planificación hasta que un socio las aprueba en Gestión → Ausencias y vacaciones. Apagado, valen desde que se
+    apuntan. Lo pueden cambiar los socios.</p>
+  <p><button>Guardar</button></p>
+</form>
+
 <h2 id="pasos">Pasos de cada tipo de encargo</h2>
 <p class="sub">La lista que se copia a un expediente cuando pasa a encargo (un paso por línea). Los encargos que ya tienen
   sus pasos no cambian. Las categorías sin lista usan la de «Otros».</p>

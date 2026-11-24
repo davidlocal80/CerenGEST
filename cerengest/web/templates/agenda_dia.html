@@ -53,7 +53,8 @@
     <label>Nota<input name="nota"></label>
     <button type="submit">Apuntar</button>
   </form>
-  <p class="sub">Las ausencias reducen las horas de la planificación: si una entrega queda con retraso, se avisa al guardar.</p>
+  <p class="sub">Las ausencias reducen las horas de la planificación: si una entrega queda con retraso, se avisa al guardar.
+    El teletrabajo no quita horas.{% if VISTO_BUENO_AUSENCIAS() and not es_socio %} La tuya queda solicitada hasta que un socio le dé el visto bueno.{% endif %}</p>
 </details>
 {% endif %}
 <section class="panel no-imprimir">

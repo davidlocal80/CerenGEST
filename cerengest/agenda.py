@@ -28,9 +28,12 @@ CLASES = {
     "impuesto": ("Impuestos", "I"), "recurrente": ("Factura que falta", "G"),
     "plazo": ("Plazo", "Z"), "tramite": ("Trámite", "X"),
     "cobro": ("Cobro que vence", "B"), "pago": ("Pago previsto", "D"),
+    # P18: ausencia pendiente del visto bueno de un socio, y teletrabajo (no es una ausencia: no resta capacidad)
+    "solicitada": ("Ausencia solicitada", "Q"), "teletrabajo": ("Teletrabajo", "W"),
 }
 CLASES_PROPIAS = ("reunion", "visita", "llamada", "tarea", "recordatorio", "formacion", "otro")
-MOTIVOS = {"vacaciones": "vacaciones", "baja": "baja", "formacion": "formación", "otro": "otro motivo"}
+MOTIVOS = {"vacaciones": "vacaciones", "baja": "baja", "formacion": "formación", "teletrabajo": "teletrabajo",
+           "otro": "otro motivo"}
 DIAS_SIN_RESPUESTA = 15
 _ACTIVOS = "e.estado NOT IN ('rechazado', 'archivado')"
 
@@ -234,12 +237,19 @@ def _ausencias(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
     eventos = []
     for f in con.execute(
             """SELECT a.*, p.nombre FROM ausencias a JOIN personas_equipo p ON p.id = a.persona_id
-               WHERE a.desde <= ? AND a.hasta >= ? ORDER BY a.desde""", (_iso(hasta), _iso(desde))):
+               WHERE a.desde <= ? AND a.hasta >= ? AND a.estado <> 'rechazada' ORDER BY a.desde""",
+            (_iso(hasta), _iso(desde))):
         propia = f["persona_id"] == ctx.persona
-        # A quien no es socio, las ausencias de otra persona se le enseñan sin motivo.
-        motivo = MOTIVOS.get(f["motivo"], f["motivo"]) if (ctx.socio or propia) else None
+        # A quien no es socio, las ausencias de otra persona se le enseñan sin motivo (el teletrabajo, sí: no lo es).
+        teletrabajo = f["motivo"] == "teletrabajo"
+        motivo = MOTIVOS.get(f["motivo"], f["motivo"]) if (ctx.socio or propia or teletrabajo) else None
         titulo = f"{f['nombre']} · {motivo}" if motivo else f"{f['nombre']} · Ausente"
-        eventos.append(Evento(f["desde"], titulo, "ausencia", "ausencia", f["id"], "agenda",
+        clase = "ausencia"
+        if f["estado"] == "solicitada":       # P18: pendiente del visto bueno de un socio
+            clase, titulo = "solicitada", titulo + " (solicitada)"
+        elif teletrabajo:
+            clase = "teletrabajo"
+        eventos.append(Evento(f["desde"], titulo, clase, "ausencia", f["id"], "agenda",
                               fecha_fin=f["hasta"] if f["hasta"] != f["desde"] else None, personas=(f["persona_id"],),
                               editable=ctx.puede("agenda", 2) and (ctx.socio or propia),
                               detalle=(f["nota"] or "") if (ctx.socio or propia) else ""))
@@ -807,7 +817,8 @@ def avisos(con, hoy: date, usuario: str | None) -> Avisos:
                 continue
             d = date.fromisoformat(ev.fecha)
             lunes, viernes = d - timedelta(days=d.weekday()), d - timedelta(days=d.weekday()) + timedelta(days=4)
-            if con.execute("SELECT 1 FROM ausencias WHERE persona_id = ? AND desde <= ? AND hasta >= ?",
+            if con.execute("SELECT 1 FROM ausencias WHERE estado = 'aprobada' AND motivo <> 'teletrabajo'"
+                           " AND persona_id = ? AND desde <= ? AND hasta >= ?",
                            (ev.personas[0], _iso(viernes), _iso(lunes))).fetchone():
                 a.textos.append(f"La entrega de {ev.codigo} ({d.strftime('%d/%m/%Y')}) cae en una semana en que "
                                 f"{nombres.get(ev.personas[0], 'su responsable')} está ausente.")

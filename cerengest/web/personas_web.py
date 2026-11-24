@@ -6,7 +6,7 @@ from datetime import date, timedelta
 
 from flask import redirect, render_template, request, url_for
 
-from .. import personas
+from .. import ausencias, personas
 
 
 def registrar(app, con, ejecutar, volver):
@@ -28,7 +28,8 @@ def registrar(app, con, ejecutar, volver):
         return render_template(
             "personas.html", anio=anio, equipo=personas.del_estudio(con),
             sin_enlazar=personas.tecnicos_sin_persona(con), externos=personas.colaboradores_externos(con),
-            festivos=personas.festivos(con, anio), ausencias=personas.ausencias(con, desde=hace_un_mes))
+            festivos=personas.festivos(con, anio), ausencias=personas.ausencias(con, desde=hace_un_mes),
+            saldos=ausencias.saldos(con, anio))
 
     # Las direcciones antiguas llevan a la pantalla nueva.
     @app.get("/tecnicos")
@@ -95,8 +96,19 @@ def registrar(app, con, ejecutar, volver):
     @app.post("/personas/ausencias")
     def personas_ausencia():
         f = request.form
+        from .. import bd
+
+        usuario = bd.usuario_actual.get()
+        estado = ausencias.estado_al_apuntar(con, usuario)        # P18: con visto bueno, la de quien no es socio
         ejecutar(personas.anadir_ausencia, con, f.get("persona_id", ""), f.get("desde", ""), f.get("hasta", ""),
-                 f.get("motivo", ""), f.get("nota"), ok="Ausencia apuntada.")
+                 f.get("motivo", ""), f.get("nota"), estado=estado, pedida_por=usuario,
+                 ok="Ausencia apuntada." if estado == "aprobada" else "Ausencia solicitada: falta el visto bueno de un socio.")
+        return volver()
+
+    @app.post("/personas/<id_persona>/vacaciones")
+    def personas_vacaciones(id_persona):
+        ejecutar(ausencias.guardar_dias, con, id_persona, request.form.get("dias_vacaciones", ""),
+                 ok="Días de vacaciones guardados.")
         return volver()
 
     @app.post("/personas/ausencias/<id_ausencia>/quitar")

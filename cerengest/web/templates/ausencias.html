@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titulo %}Ausencias y vacaciones{% endblock %}
+{% block contenido %}
+<h1>Ausencias y vacaciones de {{ anio }}</h1>
+<form method="get" class="fila no-imprimir"><label>Año <input name="anio" value="{{ anio }}" size="5" data-enviar-al-cambiar></label></form>
+<p class="sub">{% if visto_bueno %}Las ausencias de quien no es socio necesitan el visto bueno de un socio: mientras están
+  solicitadas no cuentan en la planificación.{% else %}Las ausencias valen desde que se apuntan (sin visto bueno; se
+  cambia en <a href="{{ url_for('estudio') }}#ausencias">Datos del estudio</a>).{% endif %}
+  El teletrabajo sale en la agenda y no quita horas. Se apuntan en la <a href="{{ url_for('agenda_pantalla', vista='dia') }}">agenda</a> (vista de día).</p>
+
+<h2>Pendientes de visto bueno</h2>
+{% if pendientes %}
+<div class="tabla"><table>
+  <tr><th>Persona</th><th>Desde</th><th>Hasta</th><th>Motivo</th><th>Nota</th><th></th></tr>
+  {% for a in pendientes %}
+  <tr><td>{{ a.persona }}</td><td>{{ a.desde | fecha }}</td><td>{{ a.hasta | fecha }}</td><td>{{ MOTIVOS_AUSENCIA[a.motivo] }}</td>
+    <td>{{ a.nota or '' }}</td>
+    <td>{% if socio %}<form method="post" action="{{ url_for('agenda_ausencia_resolver', id_ausencia=a.id) }}" class="fila" style="margin:0">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <input name="nota" placeholder="Nota (opcional)" aria-label="Nota para quien la pidió">
+      <button name="accion" value="aprobar" class="primario">Aprobar</button>
+      <button name="accion" value="rechazar">Rechazar</button></form>
+    {% else %}<span class="sub">esperando a un socio</span>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}<p class="sub">Nada pendiente.</p>{% endif %}
+
+<h2>Vacaciones (días laborables)</h2>
+<div class="tabla"><table>
+  <tr><th>Persona</th><th class="num">Le tocan</th><th class="num">Disfrutados</th><th class="num">Aprobados que vienen</th>
+    <th class="num">Solicitados</th><th class="num">Le quedan</th></tr>
+  {% for s in saldos %}
+  <tr><td>{{ s.nombre }}</td><td class="num">{{ s.tocan }}</td><td class="num">{{ s.disfrutados }}</td><td class="num">{{ s.aprobados }}</td>
+    <td class="num">{{ s.solicitados }}</td><td class="num"><strong class="{{ 'error' if s.quedan < 0 }}">{{ s.quedan }}</strong></td></tr>
+  {% else %}<tr><td colspan="6" class="sub">{% if not persona_propia and not socio %}Tu usuario no está ligado a una persona del estudio.{% else %}Nadie.{% endif %}</td></tr>{% endfor %}
+</table></div>
+<p class="sub">Sin sábados, domingos ni festivos del estudio. Los días que le tocan a cada persona se cambian en
+  {% if puede('configuracion') %}<a href="{{ url_for('personas_estudio') }}#vacaciones">Personas del estudio</a>{% else %}Personas del estudio{% endif %}
+  (de partida, 22).</p>
+
+<h2>Todas las de {{ anio }}</h2>
+<div class="tabla"><table>
+  <tr><th>Persona</th><th>Desde</th><th>Hasta</th><th>Motivo</th><th>Estado</th><th>Nota</th><th>Visto bueno</th></tr>
+  {% for a in lista %}
+  <tr class="{{ 'sub' if a.estado == 'rechazada' }}"><td>{{ a.persona }}</td><td>{{ a.desde | fecha }}</td><td>{{ a.hasta | fecha }}</td>
+    <td>{{ MOTIVOS_AUSENCIA[a.motivo] }}</td><td>{{ ESTADOS_AUSENCIA[a.estado] }}</td><td>{{ a.nota or '' }}</td>
+    <td>{% if a.resuelta_por %}{{ a.quien_resolvio }} el {{ a.resuelta_fecha | momento }}{% if a.nota_resolucion %}: {{ a.nota_resolucion }}{% endif %}{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="sub">Ninguna.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

@@ -35,7 +35,9 @@ SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "activid
                # P15: vincular esta entidad con otra (la comunidad con la de un socio) y anular el vínculo
                "modelo_imputaciones_vincular", "modelo_imputaciones_anular",
                # P15: llevar la vivienda de un socio a su entidad
-               "vivienda_traspasar")
+               "vivienda_traspasar",
+               # P18: dar el visto bueno a una ausencia y encender o apagar que haga falta
+               "agenda_ausencia_resolver", "estudio_ausencias")
 
 MODULO_DE_PREFIJO = {
     # expedientes

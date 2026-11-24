@@ -124,16 +124,18 @@
 </form>
 
 <h2 id="ausencias">Ausencias</h2>
-<p class="sub">Vacaciones, bajas y formación de cada persona. La planificación no le asigna trabajo esos días.</p>
+<p class="sub">Vacaciones, bajas y formación de cada persona. La planificación no le asigna trabajo esos días (el
+  teletrabajo no quita horas; las solicitadas, hasta que se aprueban, tampoco). El visto bueno y el saldo, en
+  <a href="{{ url_for('agenda_ausencias') }}">Ausencias y vacaciones</a>.</p>
 <div class="tabla"><table>
-  <tr><th>Persona</th><th>Desde</th><th>Hasta</th><th>Motivo</th><th>Nota</th><th></th></tr>
+  <tr><th>Persona</th><th>Desde</th><th>Hasta</th><th>Motivo</th><th>Estado</th><th>Nota</th><th></th></tr>
   {% for a in ausencias %}
-  <tr><td>{{ a.persona }}</td><td>{{ a.desde | fecha }}</td><td>{{ a.hasta | fecha }}</td>
-    <td>{{ MOTIVOS_AUSENCIA[a.motivo] }}</td><td>{{ a.nota or '' }}</td>
+  <tr class="{{ 'sub' if a.estado == 'rechazada' }}"><td>{{ a.persona }}</td><td>{{ a.desde | fecha }}</td><td>{{ a.hasta | fecha }}</td>
+    <td>{{ MOTIVOS_AUSENCIA[a.motivo] }}</td><td>{{ ESTADOS_AUSENCIA[a.estado] }}</td><td>{{ a.nota or '' }}</td>
     <td><form method="post" action="{{ url_for('personas_ausencia_quitar', id_ausencia=a.id) }}">
       <input type="hidden" name="_token" value="{{ token }}"><button class="enlace" title="Quitar">×</button></form></td></tr>
   {% else %}
-  <tr><td colspan="6" class="sub">Ninguna desde hace un mes.</td></tr>
+  <tr><td colspan="7" class="sub">Ninguna desde hace un mes.</td></tr>
   {% endfor %}
 </table></div>
 {% if equipo %}
@@ -148,4 +150,17 @@
   <button class="primario">Apuntar</button>
 </form>
 {% endif %}
+
+<h2 id="vacaciones">Días de vacaciones de {{ anio }}</h2>
+<p class="sub">Días laborables al año que le tocan a cada persona (vacío: 22). El saldo se lleva solo con las vacaciones
+  aprobadas.</p>
+<div class="tabla"><table>
+  <tr><th>Persona</th><th class="num">Le tocan</th><th class="num">Disfrutados</th><th class="num">Aprobados que vienen</th><th class="num">Le quedan</th></tr>
+  {% for v in saldos %}
+  <tr><td>{{ v.nombre }}</td>
+    <td class="num"><form method="post" action="{{ url_for('personas_vacaciones', id_persona=v.persona_id) }}" class="fila" style="margin:0;justify-content:flex-end">
+      <input type="hidden" name="_token" value="{{ token }}"><input name="dias_vacaciones" value="{{ v.tocan }}" size="3" inputmode="numeric" aria-label="Días que le tocan"><button>Guardar</button></form></td>
+    <td class="num">{{ v.disfrutados }}</td><td class="num">{{ v.aprobados }}</td><td class="num">{{ v.quedan }}</td></tr>
+  {% endfor %}
+</table></div>
 {% endblock %}
