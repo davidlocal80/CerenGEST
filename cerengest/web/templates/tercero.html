@@ -39,7 +39,7 @@
   <summary>Cobro por domiciliación {% if t.iban %}<small class="sub">· {{ t.iban[:4] }} … {{ t.iban[-4:] }} · mandato {{ t.mandato_ref }}</small>{% endif %}</summary>
   <form method="post" action="{{ url_for('tercero_domiciliacion', id_tercero=t.id) }}">
     <input type="hidden" name="_token" value="{{ token }}">
-    <p class="sub">Para cobrarle con una remesa (Contabilidad → Remesas de cobro). Hace falta el mandato SEPA firmado
+    <p class="sub">Para cobrarle con una remesa (Contabilidad → Cobros, pagos y tesorería → Remesas de cobro). Hace falta el mandato SEPA firmado
       por el cliente: su referencia y la fecha de firma. Todo vacío lo quita.</p>
     <div class="campos">
       <label>IBAN<input name="iban" value="{{ t.iban or '' }}" size="30" placeholder="ES00 0000 0000 0000 0000 0000"></label>
