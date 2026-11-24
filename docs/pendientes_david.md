@@ -10,8 +10,8 @@ Actualizado: 24/11/2026.
 - [ ] **Currículum de proyectos (P19):** dejar un ejemplo real del currículum que usáis hoy en
   `C:\CerenGEST1\datos_prueba\curriculum\`, para ajustar a él la plantilla `curriculum.docx` (hoy tiene un formato
   de partida: ficha por proyecto con fotos o listado en tabla).
-- [ ] **Instalador nuevo:** se rehace cuando acaben P18 y P19 (decisión del 24/11/2026). Pedirlo entonces en la
-  conversación de coordinación.
+- [ ] **Instalar la versión 2026.11.2** en tu equipo (instalar encima de la anterior: no toca datos) con
+  `C:\CerenGEST1\dist\CerenGEST-instalar-2026.11.2.exe`, y en el otro equipo el mismo día. Es la prueba 1.1 de la hoja.
 
 ## 2. Decisiones
 
@@ -71,7 +71,8 @@ Actualizado: 24/11/2026.
 ## 5. En tus equipos
 
 - [ ] **Claude:** en `claude_desktop_config.json`, quitar `"--puerto", "8772"` del bloque «cerengest» (hoy apunta a
-  la demo) y reiniciar la aplicación. Cuando esté el instalador nuevo, poner la ruta del programa instalado.
+  la demo) y poner la ruta del programa instalado (la enseña Gestión → Ayuda → «Pedirle cosas a Claude»). Después,
+  reiniciar la aplicación.
 - [ ] **Usuarios:** ligar tu usuario a tu persona del estudio (Configuración → Usuarios y permisos), para que Claude
   pueda proponerte horas.
 - [ ] **Tu entidad personal de verdad:** crearla, escribir tu nombre como «Apellido1 Apellido2 Nombre» y vincularla
@@ -83,7 +84,7 @@ Actualizado: 24/11/2026.
 
 ## 6. Pruebas
 
-Empiezan cuando esté el instalador nuevo. La hoja es `docs/pruebas/hoja_de_pruebas.html` (108 pruebas en 13 bloques,
+El instalador nuevo ya está hecho (2026.11.2, 24/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (108 pruebas en 13 bloques,
 para imprimir y marcar).
 
 - [ ] 1. Instalar y actualizar (7)
@@ -100,10 +101,11 @@ para imprimir y marcar).
 - [ ] 12. Tareas, equipo y producción (8)
 - [ ] 13. Comercial, currículum y cliente (9)
 
-Se puede adelantar sin esperar al instalador: la firma y el validador de FACe con el archivo de ejemplo (prueba
-10.6) y el repaso del plan de cuentas con la asesoría (11.5).
-
 ## Hecho
+
+- 24/11/2026 · Instalador 2026.11.2 rehecho con todo hasta P19 (`dist\CerenGEST-instalar-2026.11.2.exe`). Probado
+  en una carpeta aparte de este equipo: las 13 piezas, el puente para Claude, crear una entidad, PDF con Word, QR y
+  cerrar. Sin probar todavía en otro equipo ni instalado encima del tuyo.
 
 - 24/11/2026 · P19 (comercial, currículum y cliente): preguntas contestadas («sí a todo») y fase hecha en la rama
   `p19-comercial`. Falta probarla a mano (bloque 13 de la hoja; pasos en `docs/pruebas/comercial_cliente.md`) y el
