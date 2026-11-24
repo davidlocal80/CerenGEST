@@ -74,16 +74,13 @@ COLUMNAS = ("Expediente", "Versión", "Título", "Cliente", "Categoría", "Proce
 
 
 def exportar_excel(lista: list[dict], destino: Path | str, etiquetas_estado: dict[str, str]) -> Path:
-    from openpyxl import Workbook
 
-    from .excel import anadir_fila
+    from .excel import anadir_fila, hoja as hoja_nueva, libro_nuevo
 
     destino = Path(destino)
     destino.parent.mkdir(parents=True, exist_ok=True)
-    libro = Workbook()
-    hoja = libro.active
-    hoja.title = "Registro"
-    anadir_fila(hoja, COLUMNAS)
+    libro = libro_nuevo()
+    hoja = hoja_nueva(libro, "Registro", COLUMNAS)
     for f in lista:
         anadir_fila(hoja, [f["codigo"], f["version"], f["titulo"], f["cliente"] or "", f["categoria"] or "",
                            f["procedencia"] or "", f["responsable"] or "", f["fecha"], f["fecha_envio"] or "",

@@ -132,38 +132,32 @@ def pasados_de_plazo(con, hoy: date | None = None) -> dict[str, list[dict]]:
 def exportar_persona(con, tercero_id: str, carpeta: Path | str) -> Path:
     """Derecho de acceso: todo lo que hay de esta persona (ficha, expedientes, documentos, facturas, consentimientos y
     reclamaciones) en un Excel."""
-    from openpyxl import Workbook
 
-    from .excel import anadir_fila
+    from .excel import anadir_fila, hoja as hoja_nueva, libro_nuevo
 
     t = con.execute("SELECT * FROM terceros WHERE id = ?", (tercero_id,)).fetchone()
     if t is None:
         raise DatoInvalido("Ese cliente o proveedor no existe.")
-    libro = Workbook()
-    h = libro.active
-    h.title = "Ficha"
+    libro = libro_nuevo()
+    h = hoja_nueva(libro, "Ficha")
     for k in t.keys():
         if t[k] not in (None, "") and k not in ("id",):
             anadir_fila(h, [k, t[k]])
     expedientes = con.execute(
         """SELECT DISTINCT e.* FROM expedientes e LEFT JOIN expediente_personas p ON p.expediente_id = e.id
            WHERE e.cliente_id = ? OR p.tercero_id = ? ORDER BY e.codigo""", (tercero_id, tercero_id)).fetchall()
-    h = libro.create_sheet("Expedientes")
-    anadir_fila(h, ["Código", "Título", "Estado", "Alta", "Encargo", "Fin"])
+    h = hoja_nueva(libro, "Expedientes", ["Código", "Título", "Estado", "Alta", "Encargo", "Fin"])
     for e in expedientes:
         anadir_fila(h, [e["codigo"], e["titulo"], e["estado"], e["fecha_alta"], e["fecha_encargo"], e["fecha_fin"]])
-    h = libro.create_sheet("Documentos")
-    anadir_fila(h, ["Expediente", "Documento", "Fecha"])
+    h = hoja_nueva(libro, "Documentos", ["Expediente", "Documento", "Fecha"])
     for e in expedientes:
         for d in con.execute("SELECT * FROM documentos WHERE expediente_id = ? ORDER BY creado", (e["id"],)):
             anadir_fila(h, [e["codigo"], d["nombre"] if "nombre" in d.keys() else d["id"], d["creado"]])
-    h = libro.create_sheet("Facturas y operaciones")
-    anadir_fila(h, ["Fecha", "Tipo", "Número", "Concepto", "Importe (€)"])
+    h = hoja_nueva(libro, "Facturas y operaciones", ["Fecha", "Tipo", "Número", "Concepto", "Importe (€)"])
     for o in con.execute("SELECT * FROM operaciones WHERE tercero_id = ? AND estado = 'activa' ORDER BY fecha",
                          (tercero_id,)):
         anadir_fila(h, [o["fecha"], o["tipo"], o["referencia"], o["concepto"], o["importe_cent"] / 100])
-    h = libro.create_sheet("Consentimientos")
-    anadir_fila(h, ["Fecha", "Qué", "Documento", "Nota"])
+    h = hoja_nueva(libro, "Consentimientos", ["Fecha", "Qué", "Documento", "Nota"])
     for c in consentimientos(con, tercero_id):
         anadir_fila(h, [c["fecha"], CLASES_CONSENTIMIENTO[c["clase"]], c["documento"], c["nota"]])
     carpeta = Path(carpeta)

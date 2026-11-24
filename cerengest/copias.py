@@ -449,24 +449,16 @@ def exportar_sin_cifrar(con, destino: Path | str) -> Path:
 
 def exportar_excel(con, destino: Path | str) -> Path:
     """Todas las tablas de negocio en un Excel, sin cifrar. ¡Guárdalo con cuidado!"""
-    from openpyxl import Workbook
-
-    from .excel import anadir_fila
-    from openpyxl.utils import get_column_letter
+    from .excel import anadir_fila, hoja as hoja_nueva, libro_nuevo
 
     destino = Path(destino)
-    libro = Workbook()
-    libro.remove(libro.active)
+    libro = libro_nuevo()
     for tabla in sincronizacion.tablas_sincronizadas(con):
-        hoja = libro.create_sheet(tabla[:31])
         cur = con.execute(f"SELECT * FROM {tabla}")
         columnas = [d[0] for d in cur.description]
-        anadir_fila(hoja, columnas)
+        hoja = hoja_nueva(libro, tabla, columnas)
         for fila in cur:
             anadir_fila(hoja, [fila[c] for c in columnas])
-        hoja.freeze_panes = "A2"
-        for i, col in enumerate(columnas, start=1):
-            hoja.column_dimensions[get_column_letter(i)].width = max(10, min(40, len(col) + 4))
     destino.parent.mkdir(parents=True, exist_ok=True)
     libro.save(destino)
     return destino

@@ -22,3 +22,14 @@ def test_las_copias_de_antes_dan_lo_mismo():
     assert filtro_euros(123456) == "1.234,56 €" and docs.euros(D("1234.56")) == "1.234,56 €"
     assert limites.euros(300506) == "3.005,06" and limites.euros(2500000) == "25.000"
     assert _eur(-123456) == "-1.234,56" and docs.numero("0.5") == "0,5"
+
+
+def test_hojas_de_excel_con_lo_comun():
+    """Repaso de noviembre (F7): toda exportación crea sus hojas igual (títulos en negrita, fijos, ancho legible)."""
+    from cerengest import excel
+
+    libro = excel.libro_nuevo()
+    h = excel.hoja(libro, "Una hoja con un nombre demasiado largo para Excel", ["Cliente", "=FORMULA", "Importe (€)"])
+    assert libro.sheetnames == ["Una hoja con un nombre demasiad"] and h.freeze_panes == "A2"
+    assert h["A1"].font.bold and h["B1"].data_type == "s"                 # un título con «=» no es una fórmula
+    assert h.column_dimensions["C"].width == 15 and excel.euros(123456) == D("1234.56") and excel.euros(None) is None

@@ -81,26 +81,23 @@ def sumas_y_saldos(con, desde: str, hasta: str) -> dict:
 # --- Excel -----------------------------------------------------------------------------------------------------------
 
 def _e(cent: int | None):
-    return None if cent is None else D(cent) / 100
+    from .excel import euros
+
+    return euros(cent)
 
 
 def _hoja(libro, titulo: str, cabecera: list[str]):
-    from .excel import anadir_fila
+    from .excel import hoja
 
-    h = libro.create_sheet(titulo)
-    anadir_fila(h, cabecera)
-    return h
+    return hoja(libro, titulo, cabecera)
 
 
 def exportar(con, carpeta: Path | str, anio: int, ahora: datetime | None = None) -> Path:
     """Libros del año en un Excel: diario, mayor, sumas y saldos, libros registro de IVA y bienes."""
-    from openpyxl import Workbook
-
-    from .excel import anadir_fila
+    from .excel import anadir_fila, libro_nuevo
 
     desde, hasta = f"{anio}-01-01", f"{anio}-12-31"
-    libro = Workbook()
-    libro.remove(libro.active)
+    libro = libro_nuevo()
 
     h = _hoja(libro, "Diario", ["Nº", "Fecha", "Concepto", "Cuenta", "Nombre", "Debe", "Haber"])
     for a in diario(con, desde, hasta):
@@ -150,14 +147,10 @@ def exportar(con, carpeta: Path | str, anio: int, ahora: datetime | None = None)
 
 def exportar_bolsas(con, carpeta: Path | str, anio: int, id_entidad: str) -> Path:
     """Resumen de bolsas en `bolsas_<entidad>.xlsx` (nombre fijo: se rehace cada vez, para enlazarlo)."""
-    from openpyxl import Workbook
+    from .excel import anadir_fila, libro_nuevo
 
-    from .excel import anadir_fila
-
-    libro = Workbook()
-    h = libro.active
-    h.title = "Bolsas"
-    anadir_fila(h, ["Bolsa", "Clase", "Importe", "Qué es", f"A 31/12/{anio} (o del año en gastos e ingresos)"])
+    libro = libro_nuevo()
+    h = _hoja(libro, "Bolsas", ["Bolsa", "Clase", "Importe", "Qué es", f"A 31/12/{anio} (o del año en gastos e ingresos)"])
     for s in op.saldos(con, anio):
         anadir_fila(h, [s["nombre"], op.CLASES.get(s["clase"], s["clase"]), _e(s["importe"]), s["frase"], None])
     anadir_fila(h, ["Actualizado", None, None, f"{datetime.now():%d/%m/%Y %H:%M}", None])

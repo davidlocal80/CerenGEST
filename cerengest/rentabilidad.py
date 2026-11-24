@@ -170,31 +170,33 @@ COLUMNAS = ("Expedientes", "Facturado (€)", "Horas", "Coste de las horas (€)
             "Estructura (€)", "Margen con estructura (€)", "Margen con estructura (%)", "€/h real")
 
 
+def _euros(cent):
+    from .excel import euros
+
+    return euros(cent)
+
+
 def _valores(f: dict) -> list:
-    return [Decimal(f["facturado"]) / 100, f["horas"], Decimal(f["coste_horas"]) / 100, Decimal(f["gastos"]) / 100,
-            Decimal(f["margen"]) / 100, f["margen_pct"], Decimal(f["estructura"]) / 100,
-            Decimal(f["margen_completo"]) / 100, f["margen_completo_pct"], f["eur_h"]]
+    return [_euros(f["facturado"]), f["horas"], _euros(f["coste_horas"]), _euros(f["gastos"]),
+            _euros(f["margen"]), f["margen_pct"], _euros(f["estructura"]),
+            _euros(f["margen_completo"]), f["margen_completo_pct"], f["eur_h"]]
 
 
 def libro_excel(filas: list[dict]):
     """Libro con una hoja por expediente y una por cada agrupación."""
-    from openpyxl import Workbook
+    from .excel import anadir_fila, hoja as hoja_nueva, libro_nuevo
 
-    from .excel import anadir_fila
-
-    libro = Workbook()
-    hoja = libro.active
-    hoja.title = "Por expediente"
-    anadir_fila(hoja, ["Expediente", "Título", "Estado", "Tipo de encargo", "Cliente", "Procedencia", *COLUMNAS[1:],
-                       "Horas rentables", "Falta el coste hora de alguien"])
+    libro = libro_nuevo()
+    hoja = hoja_nueva(libro, "Por expediente", ["Expediente", "Título", "Estado", "Tipo de encargo", "Cliente",
+                                                "Procedencia", *COLUMNAS[1:], "Horas rentables",
+                                                "Falta el coste hora de alguien"])
     for f in filas:
         anadir_fila(hoja, [f["codigo"], f["titulo"], f["estado"], f["categoria"], f["cliente"], f["procedencia"],
                            *_valores(f), f["horas_rentables"], "sí" if f["sin_coste"] else ""])
     t = totales(filas)
     anadir_fila(hoja, ["Total", f"{t['expedientes']} expedientes", None, None, None, None, *_valores(t)])
     for clave, titulo in AGRUPACIONES.items():
-        hoja = libro.create_sheet(titulo)
-        anadir_fila(hoja, [titulo.removeprefix("Por ").capitalize(), *COLUMNAS])
+        hoja = hoja_nueva(libro, titulo, [titulo.removeprefix("Por ").capitalize(), *COLUMNAS])
         for g in agregado(filas, clave):
             anadir_fila(hoja, [g["clave"], g["expedientes"], *_valores(g)])
     return libro

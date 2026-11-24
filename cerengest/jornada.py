@@ -190,9 +190,8 @@ def _hm(minutos_: int) -> str:
 def exportar_mes(con, persona_id: str, mes: str, carpeta: Path | str) -> tuple[Path, Path]:
     """Informe mensual para firmar (Word, del que se saca el PDF con Word) y en Excel."""
     from docx import Document
-    from openpyxl import Workbook
 
-    from .excel import anadir_fila
+    from .excel import anadir_fila, hoja as hoja_nueva, libro_nuevo
 
     r = informe_mes(con, persona_id, mes)
     p = r["persona"]
@@ -217,10 +216,8 @@ def exportar_mes(con, persona_id: str, mes: str, carpeta: Path | str) -> tuple[P
     doc.add_paragraph("\nFirma de la empresa:                                Firma de la persona trabajadora:")
     docx = base.with_suffix(".docx")
     doc.save(docx)
-    libro = Workbook()
-    h = libro.active
-    h.title = "Jornada"
-    anadir_fila(h, ["Fecha", "Entrada", "Salida", "Pausa (min)", "Minutos", "Corregido", "Motivo"])
+    libro = libro_nuevo()
+    h = hoja_nueva(libro, "Jornada", ["Fecha", "Entrada", "Salida", "Pausa (min)", "Minutos", "Corregido", "Motivo"])
     for f in r["filas"]:
         anadir_fila(h, [f["fecha"], f["entrada"], f["salida"] or "", f["pausa_min"], f["minutos"],
                         "sí" if f["corregido"] and f["motivo"] != "salida" else "",

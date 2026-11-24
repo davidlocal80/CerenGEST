@@ -21,3 +21,37 @@ def anadir_fila(hoja, valores: Iterable) -> None:
     hoja.append(list(valores))
     for celda in hoja[hoja.max_row]:
         celda_texto(celda)
+
+
+# --- Lo común de las exportaciones (repaso de noviembre, F7) --------------------------------------------------------------
+
+def libro_nuevo():
+    """Un libro sin hojas: cada una se añade con `hoja`."""
+    from openpyxl import Workbook
+
+    libro = Workbook()
+    libro.remove(libro.active)
+    return libro
+
+
+def hoja(libro, titulo: str, cabecera: list | None = None):
+    """Una hoja nueva con su fila de títulos en negrita, fija al bajar y columnas con un ancho que se lea."""
+    from openpyxl.styles import Font
+    from openpyxl.utils import get_column_letter
+
+    h = libro.create_sheet(titulo[:31])               # Excel no admite nombres de hoja más largos
+    if cabecera:
+        anadir_fila(h, cabecera)
+        for celda in h[1]:
+            celda.font = Font(bold=True)
+        h.freeze_panes = "A2"
+        for i, titulo_columna in enumerate(cabecera, start=1):
+            h.column_dimensions[get_column_letter(i)].width = max(10, min(40, len(str(titulo_columna or "")) + 4))
+    return h
+
+
+def euros(cent):
+    """Céntimos → euros (`Decimal`) para una celda; vacío si no hay importe."""
+    from decimal import Decimal
+
+    return None if cent is None else Decimal(int(cent)) / 100

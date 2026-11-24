@@ -149,19 +149,17 @@ def html(informe: str, d: dict, hecho: datetime | None = None) -> str:
 # --- Excel -----------------------------------------------------------------------------------------------------------------
 
 def _e(cent) -> Decimal | None:
-    return None if cent is None else Decimal(cent) / 100
+    from .excel import euros
+
+    return euros(cent)
 
 
 def libro_excel(d: dict):
-    from openpyxl import Workbook
-
-    from .excel import anadir_fila
+    from .excel import anadir_fila, hoja as hoja_nueva, libro_nuevo
 
     p = d["panel"]
-    libro = Workbook()
-    hoja = libro.active
-    hoja.title = "Panel del estudio"
-    anadir_fila(hoja, ["Concepto", "Valor", "Nota"])
+    libro = libro_nuevo()
+    hoja = hoja_nueva(libro, "Panel del estudio", ["Concepto", "Valor", "Nota"])
     t, c, r = p["tesoreria"], p["cobros"], p["resultado"]
     for fila in (
         ["Fecha", d["hoy"].isoformat(), d["entidad"]],
@@ -182,14 +180,12 @@ def libro_excel(d: dict):
     ):
         anadir_fila(hoja, fila)
 
-    hoja = libro.create_sheet("Pendiente de cobro")
-    anadir_fila(hoja, ["Cliente", "Factura", "Fecha", "Vencimiento", "Días vencida", "Pendiente (€)"])
+    hoja = hoja_nueva(libro, "Pendiente de cobro", ["Cliente", "Factura", "Fecha", "Vencimiento", "Días vencida", "Pendiente (€)"])
     for f in d["facturas"]:
         anadir_fila(hoja, [f["cliente"], f["referencia"], f["fecha"], f["vencimiento"], f["dias"], _e(f["pendiente"])])
     anadir_fila(hoja, ["Total", None, None, None, None, _e(c["total"])])
 
-    hoja = libro.create_sheet("Previsión de tesorería")
-    anadir_fila(hoja, ["Periodo", "Desde", "Hasta", "Entra (€)", "Sale (€)", "Saldo previsto (€)"])
+    hoja = hoja_nueva(libro, "Previsión de tesorería", ["Periodo", "Desde", "Hasta", "Entra (€)", "Sale (€)", "Saldo previsto (€)"])
     for nombre, filas in (("Semana", d["prevision"]["semanas"]), ("Mes", d["prevision"]["meses"])):
         for f in filas:
             anadir_fila(hoja, [nombre, f["desde"].isoformat(), f["hasta"].isoformat(), _e(f["entradas"]),
@@ -200,8 +196,7 @@ def libro_excel(d: dict):
         anadir_fila(hoja, [x["fecha"].isoformat(), x["clase"], x["grupo"], x["concepto"], _e(x["importe"]),
                            "sí" if x["dudosa"] else ""])
 
-    hoja = libro.create_sheet("IVA del trimestre")
-    anadir_fila(hoja, ["Trimestre", "Cobrado a clientes (€)", "Pagado a proveedores (€)", "Resultado (€)", "Pagado"])
+    hoja = hoja_nueva(libro, "IVA del trimestre", ["Trimestre", "Cobrado a clientes (€)", "Pagado a proveedores (€)", "Resultado (€)", "Pagado"])
     for i in p["iva"]:
         anadir_fila(hoja, [i["trimestre"], _e(i["repercutido"]), _e(i["soportado"]), _e(i["resultado"]),
                            "sí" if i["pagado"] else ""])
@@ -210,8 +205,7 @@ def libro_excel(d: dict):
     for i in d["impuestos"]:
         anadir_fila(hoja, [i["texto"], i["limite"].isoformat(), None if i["informativo"] else _e(i["importe"])])
 
-    hoja = libro.create_sheet("Carga de trabajo")
-    anadir_fila(hoja, ["Persona (% de su capacidad)", *[f"Semana del {s}" for s in p["carga"]["semanas"]]])
+    hoja = hoja_nueva(libro, "Carga de trabajo", ["Persona (% de su capacidad)", *[f"Semana del {s}" for s in p["carga"]["semanas"]]])
     for persona in p["carga"]["personas"]:
         anadir_fila(hoja, [persona["nombre"], *persona["carga"]])
     anadir_fila(hoja, [])
@@ -224,8 +218,7 @@ def libro_excel(d: dict):
     from .seguimiento import COLUMNAS_RC
 
     for grupo in d["rc"]:
-        hoja = libro.create_sheet(f"Obras RC {grupo['anio']}")
-        anadir_fila(hoja, COLUMNAS_RC)
+        hoja = hoja_nueva(libro, f"Obras RC {grupo['anio']}", COLUMNAS_RC)
         for o in grupo["obras"]:
             anadir_fila(hoja, [o["codigo"], o["titulo"], o["municipio"] or "", o["clase_intervencion"] or "",
                                o["uso"] or "", o["superficie"] or "", _e(o["pem_cent"]), o["fecha_visado"] or "",
