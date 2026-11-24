@@ -183,6 +183,8 @@ AREAS = [
         ("Previsión de tesorería", "contabilidad_prevision", ("contabilidad_prevision",), ""),
         ("Presupuesto anual", "contabilidad_presupuesto", ("contabilidad_presupuesto",), ""),
         ("Modelos de impuestos", "modelos_pantalla", ("modelo",), ""),
+        # P15: solo en la entidad de una persona física (en la comunidad cuelga de cada socio del plan de cuentas)
+        ("Gastos de la vivienda", "titular_vivienda", ("titular_vivienda",), ""),
         ("Ayuda", "ayuda_contabilidad", ("ayuda_contabilidad",), ""),
     ]),
     # P12: cómo va el estudio. El módulo `paneles` da la pantalla; cada bloque exige además el módulo de sus datos.

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block titulo %}Gastos de la vivienda{% endblock %}
+{% block contenido %}
+<h1>Gastos de la vivienda</h1>
+<p class="sub">Para quien trabaja en su casa. Se deduce solo la parte afecta al trabajo: de los suministros (luz, agua,
+  gas, teléfono, internet), el {{ LIMITE('suministros_vivienda_pct') }} % de esa parte; de los gastos del inmueble (IBI, comunidad, seguro, intereses,
+  alquiler), esa parte. Si el despacho sirve a la comunidad y también a tu actividad propia, se reparte: la misma
+  superficie no se deduce dos veces. La afectación hay que declararla en el censo (modelo 036). En qué actividad se
+  resta cada parte está pendiente de confirmar con la asesoría.</p>
+
+<div class="dos">
+  <form method="post" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h2 style="margin-top:0">Vivienda afecta</h2>
+    <div class="campos">
+      <label>Metros de la vivienda<input name="m2_total" value="{{ previo.get('m2_total', '') }}" inputmode="decimal" required></label>
+      <label>Metros del despacho<input name="m2_afectos" value="{{ previo.get('m2_afectos', '') }}" inputmode="decimal" required></label>
+      <label>Del despacho, para la comunidad (%)<input name="pct_comunidad" value="{{ previo.get('pct_comunidad', '0') }}" inputmode="decimal" required>
+        <small class="sub">el resto es para tu actividad propia: 0 si solo trabajas ahí para ti, 100 si solo para la comunidad</small></label>
+      <label>Desde<input type="date" name="desde" value="{{ previo.get('desde', hoy) }}" required></label>
+    </div>
+    <p><button name="accion" value="afectar" class="primario">Guardar</button>
+      <span class="sub">Una afectación nueva termina la anterior el día antes; los recibos ya anotados no cambian.</span></p>
+    <div class="tabla"><table>
+      <tr><th class="num">m²</th><th class="num">Despacho</th><th class="num">% afecto</th><th class="num">Para la comunidad</th><th>Desde</th><th>Hasta</th></tr>
+      {% for a in afectaciones %}<tr><td class="num">{{ a.m2_total | numero }}</td>
+        <td class="num">{{ a.m2_afectos | numero }}</td><td class="num">{{ (a.m2_afectos / a.m2_total * 100) | round(1) | numero }} %</td>
+        <td class="num">{{ (a.pct_comunidad or '0') | numero }} %</td>
+        <td>{{ a.desde | fecha }}</td><td>{{ a.hasta | fecha if a.hasta else '—' }}</td></tr>
+      {% else %}<tr><td colspan="6" class="sub">Aún no has dado de alta la vivienda afecta.</td></tr>{% endfor %}
+    </table></div>
+  </form>
+
+  <form method="post" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h2 style="margin-top:0">Anotar un recibo</h2>
+    <p class="sub">También desde «Facturas y tickets recibidos», marcándolo como «Recibo de mi vivienda». El pago del
+      recibo entero se apunta aparte, como gasto personal.</p>
+    <div class="campos">
+      <label>Fecha<input type="date" name="fecha" value="{{ hoy }}" required></label>
+      <label class="ancho">Concepto<input name="concepto" required></label>
+      <label>Clase<select name="clase"><option value="suministro">Suministro</option><option value="inmueble">Gasto del inmueble</option></select></label>
+      <label>Importe (€)<input name="importe" inputmode="decimal" required></label>
+    </div>
+    <p><button name="accion" value="gasto">Anotar</button></p>
+  </form>
+</div>
+
+{% if vinculada %}
+<details class="panel" {{ 'open' if en_carpeta | rejectattr('traida') | list }}>
+  <summary>Traer lo que se anotó en la comunidad</summary>
+  <p class="sub">Si tu vivienda se llevaba hasta ahora en la entidad de la comunidad: allí, en «Gastos de la vivienda»,
+    un socio pulsa «Llevar a su entidad». Se trae una sola vez; lo ya traído no se duplica.</p>
+  {% for a in en_carpeta %}
+  <div class="fila"><span>{{ a.comunidad }}: {{ a.afectaciones }} afectación(es) y {{ a.gastos }} recibo(s)</span>
+    {% if a.traida %}<span class="sub">ya traído</span>{% else %}
+    <form method="post" style="margin:0"><input type="hidden" name="_token" value="{{ token }}">
+      <input type="hidden" name="de_carpeta" value="{{ a.archivo }}"><button name="accion" value="traer" class="primario">Traer</button></form>{% endif %}</div>
+  {% else %}<p class="sub">No hay ningún archivo de vivienda para esta entidad en la carpeta de exportaciones.</p>{% endfor %}
+  <form method="post" enctype="multipart/form-data" class="fila">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>O de un archivo que te hayan pasado<input type="file" name="archivo" accept=".cgimp" required></label>
+    <button name="accion" value="traer">Traer</button>
+  </form>
+</details>
+{% endif %}
+
+<form class="fila" method="get"><h2 style="margin:0">Año</h2>
+  <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>
+<div class="tabla"><table>
+  <tr><th class="num">Suministros</th><th class="num">Gastos del inmueble</th><th class="num">Deducible</th>
+    <th class="num">de ello, por la comunidad</th><th class="num">por tu actividad</th></tr>
+  {% if resumen %}<tr><td class="num">{{ resumen.suministro | euros }}</td><td class="num">{{ resumen.inmueble | euros }}</td>
+    <td class="num"><strong>{{ resumen.deducible | euros }}</strong></td><td class="num">{{ resumen.comunidad | euros }}</td>
+    <td class="num">{{ (resumen.deducible - resumen.comunidad) | euros }}</td></tr>
+  {% else %}<tr><td colspan="5" class="sub">Sin recibos en {{ anio }}.</td></tr>{% endif %}
+</table></div>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Concepto</th><th>Clase</th><th class="num">Importe</th><th class="num">Deducible</th>
+    <th class="num">por la comunidad</th><th></th></tr>
+  {% for g in gastos %}<tr><td>{{ g.fecha | fecha }}</td><td>{{ g.concepto }}</td>
+    <td>{{ 'Suministro' if g.clase == 'suministro' else 'Inmueble' }}</td><td class="num">{{ g.importe_cent | euros }}</td>
+    <td class="num">{{ g.deducible_cent | euros }}</td><td class="num">{{ g.deducible_comunidad_cent | euros }}</td>
+    <td><form method="post" style="margin:0"><input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="gasto" value="{{ g.id }}">
+      <input type="hidden" name="anio" value="{{ anio }}"><button name="accion" value="anular" class="enlace">Anular</button></form></td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

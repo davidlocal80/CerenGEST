@@ -8,7 +8,8 @@ from pathlib import Path
 
 from flask import abort, flash, redirect, render_template, request, send_file, url_for
 
-from .. import copias, bancos
+from .. import copias, bancos, imputaciones
+from .. import vivienda_traspaso as traspaso
 from .. import contabilidad as cont
 from .. import equipo
 from .. import operaciones as op
@@ -206,8 +207,15 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
             flash(str(exc), "error")
             return None, None
 
+    def _de_vivienda() -> list[tuple[str, str]]:
+        """De quién puede ser un recibo de vivienda en esta entidad: (código, cómo se lee)."""
+        if op.es_persona(con):
+            return [(traspaso.TITULAR, "Recibo de mi vivienda (la parte afecta al trabajo)")]
+        return [(b["codigo"], f"Recibo de la vivienda de {b['nombre']} (no es de CEREN)")
+                for b in op.bolsas(con, "socio") if not traspaso.traspasada(con, b["codigo"])]
+
     def _opciones():
-        return {"bancos": op.bolsas(con, "banco"), "socios": op.bolsas(con, "socio"),
+        return {"bancos": op.bolsas(con, "banco"), "socios": op.bolsas(con, "socio"), "de_vivienda": _de_vivienda(),
                 "tipos_gasto": op.tipos_gasto(con), "grupos_gasto": op.GRUPOS_GASTO,
                 "expedientes": con.execute("SELECT id, codigo, titulo FROM expedientes WHERE estado <> 'archivado'"
                                            " ORDER BY codigo DESC").fetchall(),
@@ -217,6 +225,10 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
     @app.route("/vivienda", methods=["GET", "POST"])
     def vivienda():
         hoy = date.today()
+        if op.es_persona(con):        # P15: en la entidad de una persona tiene su propia pantalla
+            if request.method == "POST":
+                abort(404)
+            return redirect(url_for("titular_vivienda", anio=request.args.get("anio") or None))
         if request.method == "POST":
             accion = request.form.get("accion")
             if accion == "afectar":
@@ -247,4 +259,61 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
             afectaciones=de(con.execute("SELECT * FROM viviendas_afectas ORDER BY socio, desde DESC").fetchall()),
             gastos=de(con.execute("SELECT * FROM gastos_vivienda WHERE estado = 'activo' AND substr(fecha, 1, 4) = ?"
                                   " ORDER BY fecha", (str(anio),)).fetchall()),
-            resumen=de(rec.resumen_vivienda(con, anio)))
+            resumen=de(rec.resumen_vivienda(con, anio)),
+            # P15: socios con su entidad vinculada (se les puede llevar la vivienda) y los que ya la llevan allí
+            vinculados={c for c in socios if imputaciones.vinculo_de_socio(con, c) is not None},
+            traspasadas={c: dia for c in socios if (dia := traspaso.traspasada(con, c))})
+
+    @app.post("/vivienda/llevar")
+    def vivienda_traspasar():
+        """P15: lleva la vivienda afecta y los recibos de un socio a su propia entidad (archivo cifrado)."""
+        socio = request.form.get("socio", "")
+        r, ok = ejecutar(traspaso.exportar, con, socio, app.config.get("CARPETA_EXPORTACIONES"))
+        if ok:
+            flash(f"Archivo para su entidad en {r['ruta']} ({r['afectaciones']} afectación(es) y {r['gastos']} "
+                  "recibo(s)). Desde hoy sus recibos se anotan allí; aquí queda lo ya anotado, para consulta.", "ok")
+        return redirect(url_for("vivienda", socio=socio or None))
+
+    @app.route("/persona/vivienda", methods=["GET", "POST"])
+    def titular_vivienda():
+        """P15: la vivienda afecta de la persona, en su entidad, repartida entre la comunidad y su actividad."""
+        hoy, yo = date.today(), traspaso.TITULAR
+        carpeta = app.config.get("CARPETA_EXPORTACIONES")
+        if request.method == "POST":
+            f, accion = request.form, request.form.get("accion")
+            if accion == "afectar":
+                ejecutar(rec.afectar_vivienda, con, yo, f.get("m2_total", ""), f.get("m2_afectos", ""),
+                         f.get("desde", ""), f.get("notas", "").strip() or None, f.get("pct_comunidad", ""),
+                         ok="Vivienda afecta guardada.")
+            elif accion == "gasto":
+                ejecutar(lambda: rec.anotar_gasto_vivienda(
+                    con, yo, f.get("fecha", ""), f.get("concepto", ""), f.get("clase", ""),
+                    cont.a_centimos(f.get("importe", "0") or "0")), ok="Recibo anotado.")
+            elif accion == "anular":
+                ejecutar(rec.anular_gasto_vivienda, con, f.get("gasto", ""), ok="Recibo anulado.")
+            elif accion == "traer":
+                archivo = request.files.get("archivo")
+                if archivo and archivo.filename:
+                    r, ok = ejecutar(traspaso.importar, con, archivo.read(1_000_001))
+                else:
+                    r, ok = ejecutar(traspaso.importar_de_carpeta, con, carpeta, f.get("de_carpeta", ""))
+                if ok and (r["afectaciones"] or r["gastos"]):
+                    flash(f"Traído de la comunidad: {r['afectaciones']} afectación(es) y {r['gastos']} recibo(s). "
+                          "Entran como «todo para la comunidad»: si el despacho es también para tu actividad, "
+                          "guarda una afectación nueva con el reparto.", "ok")
+                elif ok:
+                    flash("Ya estaba todo traído: no hay nada nuevo.", "ok")
+            return redirect(url_for("titular_vivienda", anio=f.get("anio") or None))
+        try:
+            anio = int(request.args.get("anio") or hoy.year)
+        except ValueError:
+            abort(404)
+        resumen = next(iter(rec.resumen_vivienda(con, anio)), None)
+        return render_template(
+            "vivienda_persona.html", anio=anio, anios=range(hoy.year, hoy.year - 6, -1), hoy=hoy.isoformat(),
+            afectaciones=con.execute("SELECT * FROM viviendas_afectas WHERE socio = ? ORDER BY desde DESC",
+                                     (yo,)).fetchall(),
+            gastos=con.execute("SELECT * FROM gastos_vivienda WHERE socio = ? AND estado = 'activo'"
+                               " AND substr(fecha, 1, 4) = ? ORDER BY fecha", (yo, str(anio))).fetchall(),
+            resumen=resumen, en_carpeta=traspaso.en_carpeta(con, carpeta),
+            vinculada=bool(imputaciones.vinculos(con, "socio")))

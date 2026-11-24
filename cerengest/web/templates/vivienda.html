@@ -21,7 +21,7 @@
     <p><button name="accion" value="afectar" class="primario">Guardar</button></p>
     <div class="tabla"><table>
       <tr><th>Socio</th><th class="num">m²</th><th class="num">Despacho</th><th class="num">% afecto</th><th>Desde</th><th>Hasta</th></tr>
-      {% for a in afectaciones %}<tr><td>{{ socios.get(a.socio, a.socio) }}</td><td class="num">{{ a.m2_total | numero }}</td>
+      {% for a in afectaciones %}<tr><td>{{ socios.get(a.socio, a.socio) }}{% if a.socio in traspasadas %} <small class="sub">(en su entidad)</small>{% endif %}</td><td class="num">{{ a.m2_total | numero }}</td>
         <td class="num">{{ a.m2_afectos | numero }}</td><td class="num">{{ (a.m2_afectos / a.m2_total * 100) | round(1) }} %</td>
         <td>{{ a.desde | fecha }}</td><td>{{ a.hasta | fecha if a.hasta else '—' }}</td></tr>
       {% else %}<tr><td colspan="6" class="sub">Ningún socio tiene vivienda afecta.</td></tr>{% endfor %}
@@ -42,6 +42,19 @@
     <p><button name="accion" value="gasto">Anotar</button></p>
   </form>
 </div>
+
+{# P15: la vivienda de un socio pasa a su propia entidad, una vez, si la tiene vinculada #}
+{% for c, n in socios.items() if (not socio or socio == c) and (c in vinculados or c in traspasadas) %}
+<div class="panel fila">
+  {% if c in traspasadas %}<span>La vivienda de <strong>{{ n }}</strong> se lleva en su propia entidad desde el {{ traspasadas[c] | fecha }}:
+    aquí queda lo anotado hasta entonces y ya no se admiten recibos suyos.</span>{% else %}
+  <span>La entidad de <strong>{{ n }}</strong> está vinculada: su vivienda y sus recibos se pueden llevar allí, que es donde los deduce.</span>{% endif %}
+  <form method="post" action="{{ url_for('vivienda_traspasar') }}" style="margin:0"
+        data-confirmar="{{ '¿Rehacer el archivo para su entidad?' if c in traspasadas else '¿Llevar la vivienda de ' ~ n ~ ' a su entidad? Desde hoy sus recibos se anotarán allí.' }}">
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="socio" value="{{ c }}">
+    <button>{{ 'Rehacer el archivo' if c in traspasadas else 'Llevar a su entidad' }}</button></form>
+</div>
+{% endfor %}
 
 <form class="fila" method="get"><h2 style="margin:0">Año</h2>{% if socio %}<input type="hidden" name="socio" value="{{ socio }}">{% endif %}
   <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>

@@ -150,6 +150,8 @@ PANTALLAS = {
                               "espera cobrar y pagar y los impuestos que vienen. Solo informa.",
     "contabilidad_presupuesto": "Los ingresos y gastos previstos del año frente a lo real a hoy y la proyección "
                                 "a final de año.",
+    "titular_vivienda": "Solo en la entidad de una persona física: la parte de su casa en la que trabaja, repartida "
+                        "entre la comunidad y su actividad propia, y los recibos de los que sale lo deducible.",
     "modelos_pantalla": "Los modelos de impuestos (303, 111, 349, 390, 190, 184, 347) preparados con la "
                         "contabilidad: borrador, autorización y fichero para la sede de la AEAT. Lo presentas tú.",
     # Paneles

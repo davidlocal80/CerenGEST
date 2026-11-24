@@ -224,7 +224,7 @@ def cambiar_tipo(con, id_doc: str, tipo: str, socio: str | None = None) -> None:
         raise DatoInvalido("Tipo de documento desconocido.")
     socio = (socio or None) if tipo == "vivienda" else None
     if socio:
-        op._banco(con, socio, "Socio", ("socio",))
+        _de_quien_es_la_vivienda(con, socio)
     with transaccion(con):
         con.execute("UPDATE documentos_recibidos SET tipo = ?, socio = ?, modificado = ? WHERE id = ?"
                     " AND estado = 'pendiente'", (tipo, socio, ahora(), id_doc))
@@ -419,7 +419,26 @@ def _cent(x: Decimal) -> int:
     return int(x.quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
-def afectar_vivienda(con, socio: str, m2_total, m2_afectos, desde: str, notas: str | None = None) -> str:
+def _de_quien_es_la_vivienda(con, socio: str) -> None:
+    """Comprueba de quién es la vivienda. En la comunidad, un socio cuya vivienda no se haya llevado ya a su
+    entidad; en la entidad de una persona (P15), ella misma."""
+    from .vivienda_traspaso import TITULAR, traspasada
+
+    if op.es_persona(con):
+        if socio != TITULAR:
+            raise DatoInvalido("En la entidad de una persona, la vivienda es la suya.")
+        return
+    bolsa = op._banco(con, socio, "Socio", ("socio",))
+    dia = traspasada(con, socio)
+    if dia:
+        raise DatoInvalido(f"La vivienda de {bolsa['nombre']} se lleva en su propia entidad desde el "
+                           f"{dia[8:10]}/{dia[5:7]}/{dia[:4]}: anótalo allí.")
+
+
+def afectar_vivienda(con, socio: str, m2_total, m2_afectos, desde: str, notas: str | None = None,
+                     pct_comunidad=None) -> str:
+    """`pct_comunidad` (solo en la entidad de una persona, P15): qué parte del despacho es para la comunidad; el
+    resto es para su actividad propia. La misma superficie no se deduce dos veces."""
     try:
         total, afectos = Decimal(str(m2_total).replace(",", ".")), Decimal(str(m2_afectos).replace(",", "."))
         date.fromisoformat(desde)
@@ -427,14 +446,25 @@ def afectar_vivienda(con, socio: str, m2_total, m2_afectos, desde: str, notas: s
         raise DatoInvalido("Escribe los metros (total y del despacho) y la fecha de afectación.") from exc
     if not 0 < afectos <= total:
         raise DatoInvalido("Los metros del despacho deben ser más que cero y no más que los de la vivienda.")
-    op._bolsa(con, socio)
+    _de_quien_es_la_vivienda(con, socio)
+    reparto = None
+    if op.es_persona(con):
+        try:
+            reparto = Decimal(str(pct_comunidad if pct_comunidad not in (None, "") else "0").replace(",", "."))
+        except Exception as exc:
+            raise DatoInvalido("Escribe qué parte del despacho es para la comunidad (de 0 a 100).",
+                               campo="pct_comunidad") from exc
+        if not 0 <= reparto <= 100:
+            raise DatoInvalido("La parte del despacho para la comunidad va de 0 a 100 %.", campo="pct_comunidad")
+        reparto = format(reparto.normalize(), "f")
     with transaccion(con):
         # La afectación anterior de ese socio termina el día antes.
         con.execute("UPDATE viviendas_afectas SET hasta = date(?, '-1 day') WHERE socio = ? AND hasta IS NULL",
                     (desde, socio))
         id_v = nuevo_id()
-        con.execute("INSERT INTO viviendas_afectas (id, socio, m2_total, m2_afectos, desde, notas, creado)"
-                    " VALUES (?,?,?,?,?,?,?)", (id_v, socio, str(total), str(afectos), desde, notas, ahora()))
+        con.execute("INSERT INTO viviendas_afectas (id, socio, m2_total, m2_afectos, desde, notas, creado,"
+                    " pct_comunidad) VALUES (?,?,?,?,?,?,?,?)",
+                    (id_v, socio, str(total), str(afectos), desde, notas, ahora(), reparto))
     return id_v
 
 
@@ -463,12 +493,17 @@ def anotar_gasto_vivienda(con, socio: str, fecha: str, concepto: str, clase: str
         raise DatoInvalido("Escribe el concepto (luz, agua, IBI...).")
     if importe_cent <= 0:
         raise DatoInvalido("El importe debe ser mayor que cero.")
+    _de_quien_es_la_vivienda(con, socio)
     deducible = parte_deducible(con, socio, fecha, clase, importe_cent)
+    # P15, entidad de una persona: de lo deducible, lo que toca a la comunidad (el resto, a su actividad propia)
+    reparto = afectacion(con, socio, fecha)["pct_comunidad"]
+    de_la_comunidad = _cent(Decimal(deducible) * Decimal(reparto) / 100) if reparto else 0
     id_g = nuevo_id()
     with transaccion(con):
         con.execute("INSERT INTO gastos_vivienda (id, socio, fecha, concepto, clase, importe_cent, deducible_cent,"
-                    " documento_id, creado) VALUES (?,?,?,?,?,?,?,?,?)",
-                    (id_g, socio, fecha, concepto.strip(), clase, importe_cent, deducible, id_doc, ahora()))
+                    " documento_id, creado, deducible_comunidad_cent) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    (id_g, socio, fecha, concepto.strip(), clase, importe_cent, deducible, id_doc, ahora(),
+                     de_la_comunidad))
         if id_doc:
             con.execute("UPDATE documentos_recibidos SET estado = 'validado', tipo = 'vivienda', socio = ?,"
                         " gasto_vivienda_id = ?, validado_en = ?, modificado = ? WHERE id = ?",
@@ -488,13 +523,16 @@ def anular_gasto_vivienda(con, id_g: str) -> None:
 def resumen_vivienda(con, anio: int) -> list[dict]:
     """Por socio: lo gastado y lo deducible en su IRPF (no es gasto de CEREN)."""
     filas = con.execute(
-        """SELECT socio, clase, SUM(importe_cent) AS importe, SUM(deducible_cent) AS deducible, count(*) AS n
+        """SELECT socio, clase, SUM(importe_cent) AS importe, SUM(deducible_cent) AS deducible, count(*) AS n,
+                  SUM(deducible_comunidad_cent) AS comunidad
            FROM gastos_vivienda WHERE estado = 'activo' AND substr(fecha, 1, 4) = ? GROUP BY socio, clase""",
         (str(anio),)).fetchall()
     por_socio: dict[str, dict] = {}
     for f in filas:
-        s = por_socio.setdefault(f["socio"], {"socio": f["socio"], "suministro": 0, "inmueble": 0, "deducible": 0, "n": 0})
+        s = por_socio.setdefault(f["socio"], {"socio": f["socio"], "suministro": 0, "inmueble": 0, "deducible": 0,
+                                              "comunidad": 0, "n": 0})
         s[f["clase"]] += f["importe"]
         s["deducible"] += f["deducible"]
+        s["comunidad"] += f["comunidad"]      # P15: la parte de lo deducible que es para la comunidad
         s["n"] += f["n"]
     return list(por_socio.values())

@@ -44,7 +44,7 @@
 <div class="tabla"><table>
   <tr><th>Recibido</th><th>Documento</th><th>Tipo</th><th>Estado</th><th>Gasto</th><th></th></tr>
   {% for d in lista %}
-  <tr><td>{{ d.recibido[:10] | fecha }}</td><td>{{ d.nombre }}</td><td>{% if d.tipo == 'vivienda' and d.nombre_socio %}Vivienda de {{ d.nombre_socio }} <small class="sub">(no es de CEREN)</small>{% else %}{{ TIPOS_RECIBIDO[d.tipo] }}{% endif %}</td>
+  <tr><td>{{ d.recibido[:10] | fecha }}</td><td>{{ d.nombre }}</td><td>{% if d.tipo == 'vivienda' and es_persona %}Recibo de mi vivienda{% elif d.tipo == 'vivienda' and d.nombre_socio %}Vivienda de {{ d.nombre_socio }} <small class="sub">(no es de CEREN)</small>{% else %}{{ TIPOS_RECIBIDO[d.tipo] }}{% endif %}</td>
     <td>{{ ESTADOS_RECIBIDO[d.estado] }}</td>
     <td>{% if d.operacion_id %}{{ d.proveedor or '' }} {{ d.referencia or '' }} · {{ d.importe_cent | euros }}{% endif %}</td>
     <td><a href="{{ url_for('recibido', id_doc=d.id) }}">{{ 'Revisar' if d.estado == 'pendiente' else 'Ver' }}</a></td></tr>

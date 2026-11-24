@@ -33,7 +33,9 @@ SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "activid
                # P22: encender, apagar y cambiar la clave de la entrada para Claude
                "claude_entrada",
                # P15: vincular esta entidad con otra (la comunidad con la de un socio) y anular el vínculo
-               "modelo_imputaciones_vincular", "modelo_imputaciones_anular")
+               "modelo_imputaciones_vincular", "modelo_imputaciones_anular",
+               # P15: llevar la vivienda de un socio a su entidad
+               "vivienda_traspasar")
 
 MODULO_DE_PREFIJO = {
     # expedientes
@@ -95,6 +97,7 @@ MODULO_DE_PREFIJO = {
     "claude": "claude",
     # P15: opciones de una persona física y su economía personal (solo existen en su entidad)
     "titular": "configuracion",
+    "titular_vivienda": "contabilidad",
     "economia": "economia",
 }
 

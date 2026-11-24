@@ -151,7 +151,7 @@ def test_vivienda_afecta(base):
     rec.anotar_gasto_vivienda(con, "socio_david", "2026-05-01", "Luz mayo", "suministro", 8000, id_d)
     assert rec.obtener(con, id_d)["estado"] == "validado"
     assert rec.resumen_vivienda(con, 2026) == [{"socio": "socio_david", "suministro": 8000, "inmueble": 0,
-                                               "deducible": 360, "n": 1}]
+                                               "deducible": 360, "comunidad": 0, "n": 1}]   # (P15) sin reparto
     assert cont.saldo(con, "6") == 0                        # no es gasto de CEREN
 
 
