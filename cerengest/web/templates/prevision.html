@@ -75,9 +75,9 @@
     <input type="hidden" name="_token" value="{{ token }}">
     <h2 style="margin-top:0">Ajustes</h2>
     <div class="campos">
-      <label>Colchón mínimo (€)<input name="colchon" value="{{ (colchon_escrito / 100) | numero if colchon_escrito is not none else '' }}" placeholder="3.000" inputmode="decimal">
+      <label>Colchón mínimo (€)<input name="colchon" value="{{ colchon_escrito | importe if colchon_escrito is not none else '' }}" placeholder="3.000" inputmode="decimal">
         <small class="sub">vacío: 3.000 €</small></label>
-      <label>Retiradas de los socios al mes (€)<input name="retiradas" value="{{ (p.retiradas_mes / 100) | numero if p.retiradas_escritas else '' }}" placeholder="{{ (p.retiradas_media / 100) | numero }}" inputmode="decimal">
+      <label>Retiradas de los socios al mes (€)<input name="retiradas" value="{{ p.retiradas_mes | importe if p.retiradas_escritas else '' }}" placeholder="{{ p.retiradas_media | importe }}" inputmode="decimal">
         <small class="sub">vacío: la media de los últimos 6 meses ({{ p.retiradas_media | euros }})</small></label>
     </div>
     <p><button>Guardar</button></p>

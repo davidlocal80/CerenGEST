@@ -22,6 +22,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from . import archivo, rutas
+from . import formato
 from .bd import ahora, id_fijo, nuevo_id, transaccion
 from .terceros import DatoInvalido
 
@@ -345,10 +346,7 @@ def presentacion_de_partida(con) -> str:
 
 # --- El documento --------------------------------------------------------------------------------------------------
 
-def _euros(cent: int | None) -> str:
-    from .documentos import euros
-
-    return euros(Decimal(cent) / 100) if cent is not None else ""
+_euros = formato.euros
 
 
 def _m2(valor: Decimal | None) -> str:

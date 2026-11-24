@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import secrets
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 
 from flask import Flask, abort, flash, g, jsonify, redirect, render_template, request, url_for
@@ -29,6 +29,7 @@ from .. import nif as nifmod
 from .. import terceros as ter
 from ..bd import transaccion
 from ..contabilidad import Linea
+from ..formato import euros, fecha, importe, numero
 from ..terceros import DatoInvalido
 
 
@@ -59,48 +60,7 @@ ETIQUETAS_BLOQUE = {"emplazamiento": "Emplazamiento", "obra": "Datos de la obra"
                     "urbanismo": "Urbanismo", "propio": "Campos propios"}
 
 
-# --- Formatos a la española -------------------------------------------------------
-
-def _miles(entero: str) -> str:
-    signo = "-" if entero.startswith("-") else ""
-    entero = entero.lstrip("-")
-    grupos = []
-    while len(entero) > 3:
-        grupos.insert(0, entero[-3:])
-        entero = entero[:-3]
-    grupos.insert(0, entero)
-    return signo + ".".join(grupos)
-
-
-def euros(cent) -> str:
-    if cent is None:
-        return ""
-    cent = int(cent)
-    signo = "-" if cent < 0 else ""
-    cent = abs(cent)
-    return f"{signo}{_miles(str(cent // 100))},{cent % 100:02d} €"
-
-
-def numero(texto) -> str:
-    if texto in (None, ""):
-        return ""
-    try:
-        d = Decimal(str(texto))
-    except InvalidOperation:
-        return str(texto)
-    if d == d.to_integral_value():
-        d = d.quantize(Decimal(1))
-    else:
-        d = d.normalize()
-    entero, _, decimales = format(d, "f").partition(".")
-    return _miles(entero) + ("," + decimales if decimales else "")
-
-
-def fecha(texto) -> str:
-    if not texto:
-        return ""
-    t = str(texto)[:10]
-    return f"{t[8:10]}/{t[5:7]}/{t[0:4]}" if len(t) == 10 else t
+# --- Formatos a la española (los importes, números y fechas, en `formato`) ----------------------------------
 
 
 def momento(texto) -> str:
@@ -302,7 +262,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     estado = {"recuperacion": recuperacion_nueva}
     app.config["CON_LANZADOR"] = con_lanzador
 
-    app.jinja_env.filters.update(euros=euros, numero=numero, fecha=fecha, opcion=opcion, momento=momento,
+    app.jinja_env.filters.update(euros=euros, importe=importe, numero=numero, fecha=fecha, opcion=opcion, momento=momento,
                                  hora=hora)
     app.jinja_env.globals.update(
         ETIQUETAS_ESTADO=ETIQUETAS_ESTADO, ETIQUETAS_PAPEL=ETIQUETAS_PAPEL,

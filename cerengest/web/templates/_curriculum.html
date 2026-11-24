@@ -15,7 +15,7 @@
       <label>Provincia<input name="provincia" value="{{ cv.provincia if 'provincia' in cv.escrito else '' }}" placeholder="{{ cv.propuesta.provincia or '' }}"></label>
       <label>Uso<input name="uso" value="{{ cv.uso if 'uso' in cv.escrito else '' }}" placeholder="{{ cv.propuesta.uso or '' }}"></label>
       <label>Superficie (m²)<input name="superficie" value="{{ cv.superficie | numero if 'superficie' in cv.escrito else '' }}" placeholder="{{ cv.propuesta.superficie | numero if cv.propuesta.superficie is not none else '' }}" inputmode="decimal" size="8"></label>
-      <label>PEM (€)<input name="pem" value="{{ (cv.pem / 100) | numero if 'pem' in cv.escrito else '' }}" placeholder="{{ (cv.propuesta.pem / 100) | numero if cv.propuesta.pem is not none else '' }}" inputmode="decimal" size="10"></label>
+      <label>PEM (€)<input name="pem" value="{{ cv.pem | importe if 'pem' in cv.escrito else '' }}" placeholder="{{ cv.propuesta.pem | importe if cv.propuesta.pem is not none else '' }}" inputmode="decimal" size="10"></label>
       <label>Trabajo del estudio<input name="papel" value="{{ cv.papel if 'papel' in cv.escrito else '' }}" placeholder="{{ cv.propuesta.papel or 'Proyecto y dirección de obra' }}"></label>
       <label class="ancho">Descripción corta<textarea name="descripcion" rows="3" maxlength="1200">{{ cv.descripcion or '' }}</textarea></label>
       <label class="ancho">Premios o menciones<input name="premios" value="{{ cv.premios or '' }}"></label>

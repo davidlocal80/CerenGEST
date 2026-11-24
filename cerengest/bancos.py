@@ -26,6 +26,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from . import extractos
+from . import formato
 from . import operaciones as op
 from .bd import ahora, nuevo_id, transaccion
 from .contabilidad import saldo as saldo_cuenta
@@ -53,7 +54,8 @@ CAMPO_IMPORTE = {"gasto_factura": "total", "gasto_sin_factura": "total", "cobro"
 
 
 def _eur(cent: int) -> str:
-    return f"{abs(cent) / 100:.2f}".replace(".", ",")
+    """Para dejarlo escrito en un formulario: «1234,56», sin signo."""
+    return formato.casilla(abs(cent))
 
 
 def _plano(texto) -> str:

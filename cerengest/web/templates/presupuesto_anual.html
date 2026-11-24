@@ -19,7 +19,7 @@
     <tr><th>Tipo</th><th class="num">Presupuesto</th><th class="num">Real a hoy</th><th class="num">Proyección</th><th class="num">Desviación</th></tr>
     {% for f in r[clase] %}
     <tr><td>{{ f.nombre }}</td>
-      <td class="num">{% if f.editable %}<input name="importe:{{ f.tipo }}" value="{{ (f.presupuesto / 100) | numero if f.presupuesto else '' }}" size="9" inputmode="decimal">{% endif %}</td>
+      <td class="num">{% if f.editable %}<input name="importe:{{ f.tipo }}" value="{{ f.presupuesto | importe if f.presupuesto else '' }}" size="9" inputmode="decimal">{% endif %}</td>
       <td class="num">{{ f.real | euros }}</td><td class="num">{{ f.proyeccion | euros }}</td>
       <td class="num {{ 'sale' if (f.desviacion > 0 and clase == 'gastos') or (f.desviacion < 0 and clase == 'ingresos') }}">{{ f.desviacion | euros }}</td></tr>
     {% else %}<tr><td colspan="5" class="sub">Nada todavía.</td></tr>{% endfor %}

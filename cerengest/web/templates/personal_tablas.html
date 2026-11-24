@@ -62,7 +62,7 @@
       <input type="hidden" name="accion" value="nivel"><input type="hidden" name="convenio" value="{{ convenio.id }}">
       <input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="nivel" value="{{ n.nivel }}"></form></td>
     <td><input form="{{ f }}" name="descripcion" value="{{ n.descripcion or '' }}"></td>
-    {% for c in COLUMNAS %}<td class="num"><input form="{{ f }}" name="{{ c }}" value="{{ (n[c] / 100) | numero if n[c] is not none else '' }}" size="8" inputmode="decimal"></td>{% endfor %}
+    {% for c in COLUMNAS %}<td class="num"><input form="{{ f }}" name="{{ c }}" value="{{ n[c] | importe if n[c] is not none else '' }}" size="8" inputmode="decimal"></td>{% endfor %}
     <td><select form="{{ f }}" name="grupo_cotizacion"><option value="">—</option>{% for k, t in GRUPOS.items() %}<option value="{{ k }}" title="{{ t }}" {{ 'selected' if n.grupo_cotizacion == k }}>{{ k }}</option>{% endfor %}</select></td>
     <td><input form="{{ f }}" name="categorias" value="{{ n.categorias or '' }}" placeholder="{{ categorias_de(n) | join('; ') }}" title="{{ n.categorias or '' }}"></td>
     <td><select form="{{ f }}" name="estado">{% for k, t in ESTADOS.items() %}<option value="{{ k }}" {{ 'selected' if n.estado == k }}>{{ t }}</option>{% endfor %}</select>

@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from . import calendario_fiscal as cf
+from . import formato
 from . import usuarios as us
 
 # clase → (nombre, letra). La letra va junto al color para que no dependa solo del color.
@@ -120,11 +121,7 @@ def _alcance(ctx: Contexto, columna: str = "e.id") -> tuple[str, list]:
 
 
 def _euros(cent: int | None) -> str:
-    if cent is None:
-        return ""
-    entero, dec = divmod(abs(int(cent)), 100)
-    texto = f"{entero:,}".replace(",", ".") + (f",{dec:02d}" if dec else "")
-    return ("-" if cent < 0 else "") + texto + " €"
+    return formato.euros(cent, sin_ceros=True)
 
 
 # --- Fuentes ---------------------------------------------------------------------------------------

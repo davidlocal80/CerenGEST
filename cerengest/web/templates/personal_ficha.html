@@ -39,9 +39,9 @@
       {% for k, t in GRUPOS.items() %}<option value="{{ k }}" {{ 'selected' if e.grupo_cotizacion == k }}>{{ k }} · {{ t }}</option>{% endfor %}
     </select></label>
     <label>Horas a la semana<input name="jornada_horas_semana" value="{{ e.jornada_horas_semana | numero if e.jornada_horas_semana else '' }}" size="5" inputmode="decimal" data-horas-semana></label>
-    <label class="{{ 'con-error' if campo_error == 'salario_anual' }}">Salario bruto anual pactado (€)<input name="salario_anual" value="{{ (e.salario_anual_cent / 100) | numero if e.salario_anual_cent else '' }}" inputmode="decimal" data-salario-pactado
+    <label class="{{ 'con-error' if campo_error == 'salario_anual' }}">Salario bruto anual pactado (€)<input name="salario_anual" value="{{ e.salario_anual_cent | importe if e.salario_anual_cent else '' }}" inputmode="decimal" data-salario-pactado
       placeholder="{{ (propuesta.anual_cent | euros) ~ ' (convenio)' if propuesta else '' }}" title="Vacío: el del convenio. Si pagáis más, escribe el total del año: la diferencia entra en la nómina como mejora."></label>
-    <label>Complemento fijo al mes (€)<input name="complemento_mes" value="{{ (e.complemento_mes_cent / 100) | numero if e.complemento_mes_cent else '' }}" inputmode="decimal" data-complemento title="Antigüedad, plus de vinculación… Cuenta dentro del salario pactado."></label>
+    <label>Complemento fijo al mes (€)<input name="complemento_mes" value="{{ e.complemento_mes_cent | importe if e.complemento_mes_cent else '' }}" inputmode="decimal" data-complemento title="Antigüedad, plus de vinculación… Cuenta dentro del salario pactado."></label>
     <p class="ancho sub" data-mejora>{% if mejora and mejora.mes %}Mejora sobre el convenio: {{ (mejora.mes * 100) | euros }} al mes (12 meses), hasta el salario pactado.{% elif mejora and mejora.por_debajo %}El salario pactado no llega al del convenio de {{ mejora.convenio.anio }}: se paga el del convenio.{% elif propuesta %}Salario pactado vacío: se paga el del convenio.{% endif %}</p>
     <label class="check"><input type="checkbox" name="prorrata_pagas" value="1" {{ 'checked' if e.prorrata_pagas }}> Pagas extra prorrateadas cada mes</label>
     <label class="check"><input type="checkbox" name="temporal" value="1" {{ 'checked' if e.temporal }}> Contrato temporal</label>

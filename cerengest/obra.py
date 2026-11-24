@@ -14,6 +14,7 @@ from datetime import date
 from pathlib import Path
 
 from . import archivo, rutas
+from . import formato
 from .bd import ahora, nuevo_id, transaccion, usuario_actual
 from .terceros import DatoInvalido
 
@@ -371,9 +372,7 @@ def anular_certificacion(con, id_certificacion: str) -> None:
         con.execute("UPDATE certificaciones SET anulada = 1 WHERE id = ?", (id_certificacion,))
 
 
-def _euros(cent: int) -> str:
-    entero, dec = divmod(abs(int(cent)), 100)
-    return ("-" if cent < 0 else "") + f"{entero:,}".replace(",", ".") + f",{dec:02d} €"
+_euros = formato.euros
 
 
 def certificaciones(con, id_expediente: str, hoy: date | None = None) -> dict:

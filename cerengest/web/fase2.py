@@ -15,7 +15,7 @@ from .. import presupuestos as pres
 from .. import expedientes as exp
 from ..expedientes import leer_numero
 from ..terceros import DatoInvalido
-from .. import bd, historial, rutas, urbanismo
+from .. import bd, formato, historial, rutas, urbanismo
 from .. import usuarios as us
 
 # Lo que se puede abrir en este equipo desde la lista de documentos de un expediente.
@@ -815,7 +815,7 @@ def registrar_proformas(app, con, ejecutar, volver, carpeta_plantillas=None, car
                                  " ORDER BY version DESC LIMIT 1", (id_expediente,)).fetchone()
             propuesta = {"concepto": pf.concepto_propuesto(con, id_expediente), "base_cent": 0,
                          "iva_pct": pf.iva_del_presupuesto(con, ultimo[0] if ultimo else None)}
-        base_txt = docs.euros(Decimal(propuesta["base_cent"]) / 100)[:-2] if propuesta["base_cent"] else ""
+        base_txt = formato.importe(propuesta["base_cent"]) if propuesta["base_cent"] else ""
         ret_defecto = pf.retencion_propuesta(con, id_expediente)
         hitos_pendientes = con.execute(
             "SELECT * FROM hitos_facturacion WHERE expediente_id = ? AND estado = 'pendiente' ORDER BY orden",

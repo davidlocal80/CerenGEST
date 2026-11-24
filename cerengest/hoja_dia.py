@@ -20,6 +20,7 @@ from pathlib import Path
 from jinja2 import Environment
 
 from . import agenda, archivo, entidad, rutas
+from . import formato
 from . import usuarios as us
 from .terceros import DatoInvalido
 
@@ -42,10 +43,7 @@ def _fecha(iso: str | None) -> str:
     return date.fromisoformat(iso).strftime("%d/%m/%Y") if iso else ""
 
 
-def _euros(cent: int) -> str:
-    """Céntimos (entero) → «1.234,56 €». Sin `float`."""
-    entero, dec = divmod(abs(int(cent)), 100)
-    return ("-" if cent < 0 else "") + f"{entero:,}".replace(",", ".") + f",{dec:02d} €"
+_euros = formato.euros
 
 
 def ruta(con, carpeta_exportaciones, usuario: str) -> Path:

@@ -392,7 +392,8 @@ def celdas(resultado: dict) -> list[list[tuple[str, bool]]]:
     """Las filas como texto para la pantalla: (texto, es un número). Los importes, en euros al céntimo."""
     from decimal import ROUND_HALF_UP
 
-    from .documentos import euros, numero
+    from . import formato
+    from .documentos import numero
 
     salida = []
     for fila in resultado["filas"]:
@@ -402,7 +403,7 @@ def celdas(resultado: dict) -> list[list[tuple[str, bool]]]:
                 linea.append(("", False))
             elif es_importe(c) and isinstance(v, (int, float)) and not isinstance(v, bool):
                 cent = Decimal(str(v)).quantize(Decimal(1), rounding=ROUND_HALF_UP)
-                linea.append((euros(cent / 100), True))
+                linea.append((formato.euros(int(cent)), True))
             elif isinstance(v, (int, float)) and not isinstance(v, bool):
                 linea.append((numero(Decimal(str(v)).quantize(Decimal("0.01")) if isinstance(v, float) else v), True))
             else:

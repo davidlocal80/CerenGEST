@@ -40,7 +40,7 @@
     <tr><th>Persona</th><th class="num">Coste anual (€)</th><th class="num">Jornada (h/año)</th><th class="num">Facturable (%)</th><th class="num">Coste hora</th><th></th></tr>
     {% for c in directos %}{% set f = 'cp-' ~ c.persona_id %}
     <tr><td>{{ c.nombre }}</td>
-      <td class="num"><input form="{{ f }}" name="coste_anual" value="{{ (c.coste_anual_cent / 100) | numero }}" size="9" aria-label="Coste anual de {{ c.nombre }}"></td>
+      <td class="num"><input form="{{ f }}" name="coste_anual" value="{{ c.coste_anual_cent | importe }}" size="9" aria-label="Coste anual de {{ c.nombre }}"></td>
       <td class="num"><input form="{{ f }}" name="jornada_h" value="{{ c.jornada_h | numero }}" size="6" aria-label="Jornada de {{ c.nombre }}"></td>
       <td class="num"><input form="{{ f }}" name="pct_facturable" value="{{ (c.pct_facturable * 100) | numero }}" size="4" aria-label="Parte facturable de {{ c.nombre }}"></td>
       <td class="num">{{ c.coste_hora | eur }}</td>

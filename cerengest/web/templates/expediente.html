@@ -450,7 +450,7 @@
   <tr><td><input type="hidden" name="h_id:{{ loop.index0 }}" value="{{ h.id }}">
       <input name="h_nombre:{{ loop.index0 }}" value="{{ h.nombre }}" size="22" aria-label="Nombre del hito"></td>
     <td class="num"><input name="h_pct:{{ loop.index0 }}" value="{{ (h.pct * 100) | numero }}" size="4" aria-label="Porcentaje de {{ h.nombre }}"></td>
-    <td class="num"><input name="h_importe:{{ loop.index0 }}" value="{{ (h.importe_cent / 100) | numero }}" size="9" aria-label="Importe de {{ h.nombre }}"></td>
+    <td class="num"><input name="h_importe:{{ loop.index0 }}" value="{{ h.importe_cent | importe }}" size="9" aria-label="Importe de {{ h.nombre }}"></td>
     <td><input type="checkbox" name="h_estudio:{{ loop.index0 }}" value="1" {{ 'checked' if h.depende_estudio }} aria-label="{{ h.nombre }} depende del estudio"></td>
     <td><input type="date" name="h_fecha:{{ loop.index0 }}" value="{{ h.fecha_prevista or '' }}" aria-label="Fecha prevista de {{ h.nombre }}"></td>
     <td class="num">{{ h.horas | horas if h.horas }}</td><td>pendiente</td>

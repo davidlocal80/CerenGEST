@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal, ROUND_HALF_UP
+from .. import formato
 from ..contabilidad import a_centimos
 from ..terceros import DatoInvalido
 
@@ -22,9 +23,7 @@ def _p(fraccion: Decimal) -> str:
 
 def _eur(cent: int) -> str:
     """123456 → «1.234,56»."""
-    signo, cent = ("-" if cent < 0 else ""), abs(cent)
-    entero = f"{cent // 100:,}".replace(",", ".")
-    return f"{signo}{entero},{cent % 100:02d}"
+    return formato.importe(cent)
 
 
 def _linea_iva(lado: str, base: int, pct: Decimal, cuota: int, deducible: bool = True,

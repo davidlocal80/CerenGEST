@@ -17,6 +17,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from . import proformas
+from . import formato
 from .bd import transaccion
 from .terceros import DatoInvalido
 
@@ -84,8 +85,7 @@ def clave_valida(con, recibida: str | None) -> bool:
     return bool(fila and recibida and secrets.compare_digest(fila[0], recibida))
 
 
-def _imp(cent: int) -> str:
-    return format(Decimal(cent) / 100, ".2f").replace(".", ",")
+_imp = formato.casilla
 
 
 def _pct(valor) -> str:

@@ -23,6 +23,7 @@ from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
 
 from . import archivo, entidad, equipo, panel, rutas
+from . import formato
 from . import usuarios as us
 from .terceros import DatoInvalido
 
@@ -107,12 +108,7 @@ def datos(con, hoy: date | None = None) -> dict:
 
 # --- HTML ------------------------------------------------------------------------------------------------------------------
 
-def _euros(cent) -> str:
-    """Céntimos (entero) → «1.234,56 €». Sin `float`."""
-    if cent is None:
-        return ""
-    entero, dec = divmod(abs(int(cent)), 100)
-    return ("-" if int(cent) < 0 else "") + f"{entero:,}".replace(",", ".") + f",{dec:02d} €"
+_euros = formato.euros
 
 
 def _fecha(valor) -> str:

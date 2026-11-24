@@ -16,7 +16,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from . import entidad
+from . import entidad, formato
 from . import expedientes as exp
 from .bd import ahora, nuevo_id, transaccion, usuario_actual
 from .terceros import DatoInvalido
@@ -38,27 +38,16 @@ URL_VERIFACTU = ("https://sede.agenciatributaria.gob.es/Sede/ayuda/consultas-inf
 
 # --- Formatos -------------------------------------------------------------------------
 
-def _miles(entero: str) -> str:
-    signo, entero = ("-", entero[1:]) if entero.startswith("-") else ("", entero)
-    grupos = []
-    while len(entero) > 3:
-        grupos.insert(0, entero[-3:])
-        entero = entero[:-3]
-    return signo + ".".join([entero] + grupos)
+_miles = formato.miles
 
 
 def euros(valor) -> str:
-    d = Decimal(str(valor)).quantize(Decimal("0.01"))
-    entero, _, dec = format(d, "f").partition(".")
-    return f"{_miles(entero)},{dec} €"
+    """Un importe en euros (no en céntimos) → «1.234,56 €»."""
+    return formato.euros_de(valor)
 
 
 def numero(valor, decimales: int | None = None) -> str:
-    d = Decimal(str(valor))
-    d = d.quantize(Decimal(1).scaleb(-decimales)) if decimales is not None else (
-        d.quantize(Decimal(1)) if d == d.to_integral_value() else d.normalize())
-    entero, _, dec = format(d, "f").partition(".")
-    return _miles(entero) + (f",{dec}" if dec else "")
+    return formato.numero(valor, decimales)
 
 
 def porcentaje(valor) -> str:

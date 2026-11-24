@@ -138,9 +138,9 @@ def estado(anio: int, carpeta: Path | None = None) -> dict:
 
 def euros(cent: int) -> str:
     """«3.005,06» o «300» (sin decimales si son ceros): para los textos que citan un límite."""
-    entero, dec = divmod(abs(int(cent)), 100)
-    texto = f"{entero:,}".replace(",", ".")
-    return f"{texto},{dec:02d}" if dec else texto
+    from .formato import euros as _euros
+
+    return _euros(cent, simbolo=False, sin_ceros=True)
 
 
 def pct(valor: Decimal | str) -> str:

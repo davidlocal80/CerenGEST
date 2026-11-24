@@ -236,7 +236,7 @@ class _PrepararGastos:
                         g["expediente_id"], g["tercero_id"], g["referencia"], vinculo_id=g["id"], detalle=detalle,
                         datos_extra={"pagado_banco_cent": importe, "diferencia_cambio_cent": diferencia})
         if importe > pend:
-            raise DatoInvalido(f"Solo quedan {pend / 100:.2f} € por pagar de ese gasto."
+            raise DatoInvalido(f"Solo quedan {_eur(pend)} € por pagar de ese gasto."
                                + (" Si la factura es en otra moneda, marca «Salda la factura»." if moneda != "EUR" else ""))
         lineas = [Linea("410", debe_cent=importe, tercero_id=g["tercero_id"], expediente_id=g["expediente_id"]),
                   Linea(_cuenta_de(b), haber_cent=importe, expediente_id=g["expediente_id"])]

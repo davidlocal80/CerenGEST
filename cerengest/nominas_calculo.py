@@ -32,6 +32,7 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from . import irpf_retencion as irpf
+from . import formato
 from . import nominas_tablas as nt
 from .personal import obtener
 from .terceros import DatoInvalido
@@ -403,7 +404,7 @@ _NOMBRE_MES = {1: "enero", 2: "febrero", 3: "marzo", 4: "abril", 5: "mayo", 6: "
 
 
 def _eur(x: Decimal) -> str:
-    return f"{_r(x):,.2f}".replace(",", " ").replace(".", ",").replace(" ", ".")
+    return formato.importe(cent(x))
 
 
 def _anteriores(con, id_e: str, mes: str) -> list[dict]:

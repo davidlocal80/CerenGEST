@@ -15,6 +15,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from . import graficos
+from . import formato
 
 SEMANAS_CARGA = 8
 MESES_TESORERIA = 3
@@ -25,10 +26,7 @@ BLOQUES_ECONOMICOS = ("tesoreria", "cobros", "iva", "resultado", "socios", "prod
 MESES_PRODUCCION = 6
 
 
-def _eur(cent: int) -> str:
-    """Céntimos (entero) → «1.234,56 €». Sin `float`."""
-    entero, dec = divmod(abs(int(cent)), 100)
-    return ("-" if cent < 0 else "") + f"{entero:,}".replace(",", ".") + f",{dec:02d} €"
+_eur = formato.euros
 
 
 # --- Bloques con dinero (módulo contabilidad) --------------------------------------------------------------------------

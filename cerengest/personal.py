@@ -261,7 +261,7 @@ def guardar_145(con, id_e: str, datos: dict) -> None:
     importes = {}
     for k in ("pension_compensatoria", "anualidades"):
         t = (datos.get(k) or "").strip()
-        importes[k] = f"{a_centimos(t) / 100:.2f}" if t else "0"
+        importes[k] = format(D(a_centimos(t)) / 100, ".2f") if t else "0"
     nif_conyuge = (datos.get("nif_conyuge") or "").strip().upper()
     if e["situacion_familiar"] == 2 and not nif_conyuge:
         raise DatoInvalido("Con la situación 2 hace falta el NIF del cónyuge.", campo="nif_conyuge")

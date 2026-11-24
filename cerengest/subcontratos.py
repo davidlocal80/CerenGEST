@@ -181,10 +181,10 @@ def avisos(con, id_sub: str) -> list[str]:
     s = obtener(con, id_sub)
     total = facturado(con, id_sub)
     if s["estado"] in CONTRATADOS and total > s["importe_cent"]:
-        from .documentos import euros
+        from .formato import euros
 
-        return [f"Las facturas de {s['proveedor']} en «{s['concepto']}» suman {euros(Decimal(total) / 100)} (base), "
-                f"más de lo contratado ({euros(Decimal(s['importe_cent']) / 100)})."]
+        return [f"Las facturas de {s['proveedor']} en «{s['concepto']}» suman {euros(total)} (base), "
+                f"más de lo contratado ({euros(s['importe_cent'])})."]
     return []
 
 
@@ -245,9 +245,9 @@ def fijar_documento(con, id_sub: str, id_documento: str | None) -> None:
 
 def datos_plantilla(s) -> dict:
     """Huecos de la hoja de pedido («pedido.*» en la plantilla Word)."""
-    from .documentos import euros
+    from .formato import euros
 
-    return {"concepto": s["concepto"], "importe": euros(Decimal(s["importe_cent"]) / 100),
+    return {"concepto": s["concepto"], "importe": euros(s["importe_cent"]),
             "fecha": date.fromisoformat(s["fecha"]).strftime("%d/%m/%Y"), "forma_pago": s["forma_pago"] or "",
             "nota": s["nota"] or "", "estado": ESTADOS[s["estado"]],
             "colaborador": {"nombre": s["proveedor"], "nif": s["proveedor_nif"] or ""}}

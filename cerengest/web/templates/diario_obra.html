@@ -17,7 +17,7 @@
   </div>
   <div class="fila">
     <label>Contratista<input name="contratista" size="30" value="{{ datos.contratista or '' if datos }}"></label>
-    <label>Importe de contrata<input name="importe_contrata" size="12" inputmode="decimal" value="{{ (datos.importe_contrata_cent / 100) | numero if datos and datos.importe_contrata_cent is not none }}"></label>
+    <label>Importe de contrata<input name="importe_contrata" size="12" inputmode="decimal" value="{{ datos.importe_contrata_cent | importe if datos and datos.importe_contrata_cent is not none }}"></label>
     <label class="check"><input type="checkbox" name="control_economico" value="1" {{ 'checked' if datos and datos.control_economico }}> Llevar el control económico (certificaciones)</label>
   </div>
   {% if editar %}<p><button class="primario">Guardar</button></p>{% endif %}

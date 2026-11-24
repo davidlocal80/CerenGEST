@@ -423,12 +423,11 @@ def _preparar_proforma(con, usuario: str, a: dict):
 
 def datos_de_proforma(con, id_expediente: str, id_hito: str, notas: str = "") -> dict:
     """Lo que propone el formulario de la proforma abierto desde ese hito, con los importes como se escriben."""
-    from . import proformas
-    from .documentos import euros
+    from . import formato, proformas
 
     de_hito = proformas.propuesta_de_hito(con, id_hito)
     return {"hito_id": id_hito, "fecha": date.today().isoformat(), "concepto": de_hito["concepto"],
-            "base": euros(Decimal(de_hito["base_cent"]) / 100)[:-2], "iva_pct": f"{de_hito['iva_pct']:f}",
+            "base": formato.importe(de_hito["base_cent"]), "iva_pct": f"{de_hito['iva_pct']:f}",
             "ret_pct": str(proformas.retencion_propuesta(con, id_expediente)), "pedido": "", "notas": notas}
 
 

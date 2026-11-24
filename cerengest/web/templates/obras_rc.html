@@ -15,7 +15,7 @@
   <input type="hidden" name="anio" value="{{ anio }}">
   <p><strong><a href="{{ url_for('expediente', id_expediente=r.expediente_id, bloque='seguimiento') }}">{{ r.codigo }}</a> {{ r.titulo }}</strong></p>
   <div class="fila">
-    <label>PEM<input name="pem" size="12" inputmode="decimal" value="{{ (r.pem_cent / 100) | numero if r.pem_cent is not none }}"></label>
+    <label>PEM<input name="pem" size="12" inputmode="decimal" value="{{ r.pem_cent | importe if r.pem_cent is not none }}"></label>
     <label>Visado<input type="date" name="fecha_visado" value="{{ r.fecha_visado or '' }}"></label>
     <label>Inicio<input type="date" name="fecha_inicio" value="{{ r.fecha_inicio or '' }}"></label>
     <label>Fin<input type="date" name="fecha_fin" value="{{ r.fecha_fin or '' }}"></label>

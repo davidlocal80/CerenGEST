@@ -19,6 +19,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import archivo, rutas
+from . import formato
 from .terceros import DatoInvalido
 
 SUBCARPETA = "Para el cliente"
@@ -38,10 +39,7 @@ def _f(texto: str | None) -> str:
     return date.fromisoformat(texto[:10]).strftime("%d/%m/%Y") if texto else ""
 
 
-def _eur(cent: int) -> str:
-    from .documentos import euros
-
-    return euros(cent / 100)
+_eur = formato.euros
 
 
 def lineas(con, id_expediente: str, niveles: dict, hoy: date | None = None) -> dict:
