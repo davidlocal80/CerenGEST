@@ -149,3 +149,13 @@ def test_web_sin_paneles_o_con_alcance_limitado(demo, entrar, tmp_path):
     with transaccion(con):
         con.execute("INSERT OR REPLACE INTO usuario_permisos (usuario_id, modulo, nivel) VALUES ('colab', 'paneles', 1)")
     assert como(app, entrar, "colab").get("/panel/preguntar").status_code == 403
+
+
+@pytest.mark.parametrize("nombre", list(pq.VISTAS))
+def test_las_preguntas_de_cuantos_hay_funcionan_en_cada_vista(demo, nombre):
+    """Repaso de noviembre (m7): «¿cuántos hay?» se ejecuta en todas las vistas. El autorizador solo deja leer lo
+    que lee cada vista; con una vista de una sola tabla, SQLite cuenta las filas leyendo la tabla directamente y la
+    pregunta se rechazaría por error. Si una vista nueva cae en eso, esta prueba lo dice."""
+    for consulta in (f"SELECT count(*) FROM {nombre}", f"SELECT 1 FROM {nombre} LIMIT 1",
+                     f"SELECT count(*) FROM (SELECT * FROM {nombre})"):
+        pq.ejecutar(demo, consulta, pq.VISTAS)
