@@ -189,7 +189,11 @@ PANTALLAS = {
     "panel_rentabilidad": "Lo facturado de cada expediente frente a lo que ha costado: horas apuntadas por el coste "
                           "hora de cada persona y gastos del expediente. Agrupada por tipo de encargo, cliente y "
                           "procedencia. Pide además acceso a contabilidad y a horas.",
-    "panel_comercial": "Cuántos presupuestos se aceptan: por años, por procedencia y por tipo de encargo, con el "
+    "panel_preguntar": "Una pregunta en llano sobre los datos del estudio. A Claude solo le llega la pregunta y la "
+                       "descripción de lo que se puede consultar (sin ningún dato); la consulta que propone se "
+                       "comprueba (solo lectura, solo tus módulos, tope de filas) y se hace aquí. Con el mismo aviso "
+                       "y tope de gasto que el lector con Claude. Cada pregunta queda anotada.",
+    "panel_comercial":"Cuántos presupuestos se aceptan: por años, por procedencia y por tipo de encargo, con el "
                        "importe medio y el tiempo que tarda el cliente en contestar. Pide además acceso a honorarios.",
     "panel_informes": "El panel y cinco informes (cobros, tesorería, IVA, carga de trabajo y obras para el seguro) en "
                       "archivos para consultar desde el móvil. Los rehace un socio; salen sin el cifrado de CerenGEST.",

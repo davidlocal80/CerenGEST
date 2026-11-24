@@ -2572,6 +2572,26 @@ CREATE INDEX peticiones_consentimiento_tercero ON peticiones_consentimiento(terc
 """
 
 
+# P19: registro de «Preguntar a los datos»: la pregunta, la consulta que propuso Claude, si se ejecutó o por qué no y
+# cuántas filas salieron (nunca las filas). Las vistas que consulta no van en ninguna migración: se crean al usarlas,
+# temporales, para poder cambiarlas sin tocar el esquema. Módulo paneles.
+_M76 = """
+CREATE TABLE preguntas_datos (
+    id           TEXT PRIMARY KEY,
+    pregunta     TEXT NOT NULL,
+    consulta     TEXT,
+    explicacion  TEXT,
+    vistas       TEXT NOT NULL,
+    estado       TEXT NOT NULL CHECK (estado IN ('ejecutada', 'rechazada', 'error')),
+    motivo       TEXT,
+    filas        INTEGER,
+    usuario_id   TEXT,
+    creado       TEXT NOT NULL
+);
+CREATE INDEX preguntas_datos_creado ON preguntas_datos(creado);
+"""
+
+
 def _semillas_m73(con) -> None:
     from .oportunidades import sembrar
 
@@ -2661,6 +2681,7 @@ MIGRACIONES = [
     (_M73, _semillas_m73),
     (_M74, None),
     (_M75, None),
+    (_M76, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

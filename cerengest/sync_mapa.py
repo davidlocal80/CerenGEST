@@ -138,6 +138,8 @@ MAPA: dict[str, Sitio] = {
     "curriculum_selecciones": Sitio("expedientes"),
     # P19: peticiones de consentimiento, con los consentimientos (clientes)
     "peticiones_consentimiento": Sitio("clientes"),
+    # P19: registro de «Preguntar a los datos» (la pregunta y la consulta; nunca las filas)
+    "preguntas_datos": Sitio("paneles"),
 }
 
 # Columnas que solo tienen sentido juntas: si cambia una, el evento lleva todas y ganan o pierden a la vez.

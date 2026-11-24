@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titulo %}Preguntar a los datos{% endblock %}
+{% block contenido %}
+<h1>Preguntar a los datos</h1>
+<p class="sub">Escribe una pregunta en llano («¿cuánto facturamos a ayuntamientos en 2026?», «encargos de CEE sin cobrar»).
+  Claude propone una consulta; CerenGEST la comprueba (solo lectura, solo sobre tus vistas, con tope de filas) y la
+  hace aquí. Si no pasa la comprobación, se dice y no se ejecuta.</p>
+
+{% if no_disponible %}<p class="aviso">{{ no_disponible }}</p>{% endif %}
+<form method="post" action="{{ url_for('panel_preguntar_enviar') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label class="ancho">Pregunta<textarea name="pregunta" rows="2" maxlength="500" required placeholder="¿Cuánto facturamos a ayuntamientos en 2026?">{{ resultado.pregunta if resultado else '' }}</textarea></label>
+  <p class="aviso">{{ AVISO }}</p>
+  <p><button class="primario" {{ 'disabled' if no_disponible or not vistas }} data-confirmar="Sale la pregunta y la descripción de tus vistas (sin ningún dato). ¿Preguntar a Claude?">Preguntar</button></p>
+</form>
+
+{% if error %}<p class="aviso error">{{ error }}</p>{% endif %}
+{% if resultado %}
+<section class="panel" style="margin-top:12px">
+  <h2 style="margin-top:0">{{ resultado.explicacion or resultado.pregunta }}</h2>
+  {% if resultado.error %}
+  <p class="aviso importante">{{ resultado.error }}</p>
+  {% else %}
+  {% if resultado.filas %}
+  <div class="tabla"><table>
+    <tr>{% for c in resultado.columnas %}<th class="{{ 'num' if es_importe(c) }}">{{ titulo_columna(c) }}</th>{% endfor %}</tr>
+    {% for fila in celdas(resultado) %}<tr>{% for texto, es_numero in fila %}<td class="{{ 'num' if es_numero }}">{{ texto }}</td>{% endfor %}</tr>{% endfor %}
+  </table></div>
+  {% if resultado.recortado %}<p class="sub">Solo se enseñan las {{ TOPE }} primeras filas.</p>{% endif %}
+  <p><a href="{{ url_for('panel_preguntar_excel', id_pregunta=resultado.id) }}">Sacar a Excel</a></p>
+  {% else %}<p class="sub">La consulta no devuelve ninguna fila.</p>{% endif %}
+  {% endif %}
+  {% if resultado.consulta %}<details><summary>Ver la consulta</summary><pre class="texto-largo">{{ resultado.consulta }}</pre></details>{% endif %}
+</section>
+{% endif %}
+
+<div class="dos" style="margin-top:12px">
+  <div class="panel">
+    <h2 style="margin-top:0">Lo que se puede consultar</h2>
+    {% for nombre, v in vistas.items() %}<p><strong>{{ nombre | replace('vista_', '') | replace('_', ' ') }}</strong>: {{ v.descripcion }}
+      <br><span class="sub">{{ v.columnas.keys() | join(', ') }}</span></p>
+    {% else %}<p class="sub">No tienes ninguno de los módulos de los que salen los datos.</p>{% endfor %}
+  </div>
+  <div class="panel">
+    <h2 style="margin-top:0">Tus últimas preguntas</h2>
+    {% for p in recientes %}<p><a href="{{ url_for('panel_preguntar', ver=p.id) }}">{{ p.pregunta }}</a>
+      <span class="sub">· {{ p.creado | fecha }}{% if p.estado != 'ejecutada' %} · no se ejecutó{% else %} · {{ p.filas }} fila{{ 's' if p.filas != 1 }}{% endif %}</span></p>
+    {% else %}<p class="sub">Todavía ninguna.</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

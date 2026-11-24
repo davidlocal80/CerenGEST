@@ -199,6 +199,7 @@ AREAS = [
         ("Panel del estudio", "panel_estudio", ("panel_estudio",), ""),
         ("Rentabilidad", "panel_rentabilidad", ("panel_rentabilidad",), ""),
         ("Estadísticas comerciales", "panel_comercial", ("panel_comercial",), ""),
+        ("Preguntar a los datos", "panel_preguntar", ("panel_preguntar",), ""),
         ("Informes en archivo", "panel_informes", ("panel_informes",), ""),
         ("Ayuda", "ayuda_paneles", ("ayuda_paneles",), ""),
     ]),
@@ -1268,6 +1269,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import informe_cliente_web    # P19: informe de estado para el cliente
 
     informe_cliente_web.registrar(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
+    from . import preguntas_web          # P19: preguntar a los datos
+
+    preguntas_web.registrar(app, con, ejecutar, volver)
     seguimiento_web.registrar_hitos_y_rc(app, con, ejecutar, volver)
     from . import obra_web
 

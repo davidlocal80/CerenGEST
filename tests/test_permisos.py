@@ -279,7 +279,7 @@ def cuatro(demo):
         "id_tercero": con.execute("SELECT id FROM terceros LIMIT 1").fetchone()[0],
         "id_op": (con.execute("SELECT id FROM operaciones LIMIT 1").fetchone() or ["x"])[0],
         "id_doc": "x", "id_p": "x", "id_r": "x", "id_e": "x", "id_adjunto": "x", "id_adjunto_obra": "x", "id_entrada": "x", "id_acta": "x", "id_hito": "x", "id_rc": "x", "modelo": "303", "anio": 2026, "id_evento": "x", "id_tarea": "x", "periodo": "2T", "tipo": "gasto_factura",
-        "id_propuesta": "x", "id_i": "x", "nombre": "x.docx", 
+        "id_propuesta": "x", "id_i": "x", "nombre": "x.docx", "id_pregunta": "x",
     }
     return app, con, valores
 

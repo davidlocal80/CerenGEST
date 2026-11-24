@@ -33,7 +33,8 @@ CLASES_CONSENTIMIENTO = {"informacion": "Información de protección de datos en
 ENCARGADOS = [("Dropbox", "Almacenamiento y sincronización de los archivos (cifrados los de la contabilidad)"),
               ("Asesoría fiscal y contable", "Contabilidad, impuestos y declaraciones"),
               ("Gestoría laboral (si la hay)", "Personal y Seguridad Social"),
-              ("Anthropic (solo si se usa el lector con Claude)", "Lectura de facturas recibidas, a petición")]
+              ("Anthropic (solo si se usa el lector con Claude)",
+               "Lectura de facturas recibidas, a petición; en «Preguntar a los datos», solo la pregunta")]
 
 
 def clausula(con) -> str:
