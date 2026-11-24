@@ -203,31 +203,6 @@ def de_expediente(con, id_expediente: str):
                        (id_expediente,)).fetchall()
 
 
-def estadisticas(con, desde: str | None = None) -> dict[str, list[dict]]:
-    """Tasa de aceptación y precios por procedencia y por tipo de encargo.
-
-    Cuenta el último presupuesto decidido (aceptado o rechazado) de cada expediente.
-    """
-    filtro = "AND p.fecha >= ?" if desde else ""
-    params = [desde] if desde else []
-    base = f"""
-        WITH ultimo AS (
-            SELECT p.*, ROW_NUMBER() OVER (PARTITION BY p.expediente_id ORDER BY p.version DESC) AS n
-            FROM presupuestos p WHERE p.estado IN ('aceptado', 'rechazado') {filtro}
-        )
-        SELECT {{campo}} AS clave, count(*) AS presupuestos,
-               SUM(u.estado = 'aceptado') AS aceptados,
-               ROUND(100.0 * SUM(u.estado = 'aceptado') / count(*), 1) AS pct_aceptacion,
-               CAST(AVG(CASE WHEN u.estado = 'aceptado' THEN u.base_cent END) AS INTEGER) AS base_media_cent,
-               ROUND(SUM(u.base_cent) / NULLIF(SUM(u.horas_total), 0) / 100.0, 2) AS euros_hora
-        FROM ultimo u JOIN expedientes e ON e.id = u.expediente_id
-        WHERE u.n = 1 GROUP BY clave ORDER BY presupuestos DESC"""
-    return {
-        "procedencia": [dict(f) for f in con.execute(base.format(campo="COALESCE(e.procedencia, 'Sin indicar')"), params)],
-        "tipo": [dict(f) for f in con.execute(base.format(campo="COALESCE(json_extract(u.entrada, '$.tipo'), '—')"), params)],
-    }
-
-
 def fijar_documento_enviado(con, id_presupuesto: str, id_documento: str) -> None:
     """Anota cuál es el documento que de verdad se envió al cliente (PDF generado o adjuntado)."""
     p = _obtener(con, id_presupuesto)

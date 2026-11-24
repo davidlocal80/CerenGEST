@@ -59,7 +59,7 @@ def test_pantalla_y_exportacion(tmp_path, copia_demo, entrar):
     c = entrar(crear_app(con, rec, carpeta_exportaciones=tmp_path / "exp"))
     h = {"Host": "127.0.0.1"}
     html = c.get("/presupuestos?anio=2026&estado=&categoria=&responsable=&procedencia=", headers=h).get_data(as_text=True)
-    assert "Días sin respuesta" in html and "Exportar a Excel" in html and "Aceptación por procedencia" in html
+    assert "Días sin respuesta" in html and "Exportar a Excel" in html and "Comercial → Aceptación de" in html
     token = re.search(r'name="_token" value="([^"]+)"', html).group(1)
     r = c.post("/presupuestos/exportar", data={"_token": token, "anio": "2026"}, headers=h)
     assert r.status_code == 302

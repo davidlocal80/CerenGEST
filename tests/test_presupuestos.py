@@ -86,9 +86,13 @@ def test_estadisticas(con, expediente):
         id_p = pres.crear(con, e, Entrada(tipo=tipo, modo="horas", horas_totales=D(8)))
         pres.enviar(con, id_p)
         (pres.aceptar if aceptar else pres.rechazar)(con, id_p)
-    est = pres.estadisticas(con)
+    from decimal import Decimal
+
+    from cerengest import comercial
+
+    est = comercial.datos(con)["grupos"]
     web = next(f for f in est["procedencia"] if f["clave"] == "Web")
-    assert (web["presupuestos"], web["aceptados"], web["pct_aceptacion"]) == (2, 1, 50.0)
+    assert (web["decididos"], web["aceptados"], web["pct"]) == (2, 1, Decimal("50.0"))
     assert {f["clave"] for f in est["tipo"]} == {"IEE_ITE", "CEE_PISO"}
 
 

@@ -32,7 +32,6 @@ def registrar(app, con, ejecutar, volver, carpeta_exportaciones: Path | None = N
         return render_template("presupuestos.html", presupuestos=lista[:300], hay_mas=len(lista) > 300,
                                totales=reg.totales(lista), filtros=filtros, opciones=reg.opciones(con),
                                categorias=cat.lista(con, todas=True), pendientes=pendientes,
-                               estadisticas=pres.estadisticas(con) if visibles is None else None,
                                caducado=pres.caducado, puede_exportar=carpeta_exportaciones is not None)
 
     @app.post("/presupuestos/exportar")

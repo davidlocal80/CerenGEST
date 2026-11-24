@@ -59,21 +59,9 @@
 </form>
 {% endif %}
 
-{% if estadisticas %}
-<div class="dos" style="margin-top:14px">
-  {% for titulo, clave in (("Por procedencia", "procedencia"), ("Por tipo de encargo", "tipo")) %}
-  <div>
-    <h2>Aceptación {{ titulo | lower }}</h2>
-    <div class="tabla"><table>
-      <tr><th></th><th class="num">Decididos</th><th class="num">Aceptados</th><th class="num">%</th><th class="num">Base media</th><th class="num">€/h</th></tr>
-      {% for f in estadisticas[clave] %}
-      <tr><td>{{ f.clave }}</td><td class="num">{{ f.presupuestos }}</td><td class="num">{{ f.aceptados }}</td>
-        <td class="num">{{ f.pct_aceptacion | numero }} %</td><td class="num">{{ f.base_media_cent | euros }}</td>
-        <td class="num">{{ f.euros_hora | numero }}</td></tr>
-      {% else %}<tr><td colspan="6" class="sub">Aún no hay presupuestos aceptados o rechazados.</td></tr>{% endfor %}
-    </table></div>
-  </div>
-  {% endfor %}
-</div>
+{% if puede('paneles', 1) %}
+<p class="sub" style="margin-top:14px">La aceptación por procedencia y por tipo de encargo (decididos, aceptados, importe
+  medio, tiempo de respuesta y €/h) está en <a href="{{ url_for('panel_comercial') }}">Comercial → Aceptación de
+  presupuestos</a>.</p>
 {% endif %}
 {% endblock %}

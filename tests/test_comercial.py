@@ -7,7 +7,6 @@ import pytest
 
 from cerengest import comercial, panel
 from cerengest import expedientes as exp
-from cerengest import presupuestos as pres
 from cerengest import usuarios as us
 from cerengest.web import crear_app
 from test_permisos import como
@@ -57,13 +56,10 @@ def test_por_anios_con_medias_y_tiempo_de_respuesta(registro):
     assert len(d["grafico_anios"]["barras"]) == 4
 
 
-def test_por_procedencia_y_tipo_como_las_estadisticas_de_presupuestos(registro):
+def test_por_procedencia_y_tipo(registro):
+    """Repaso de noviembre (V1): es la única aceptación por procedencia y tipo (la de «Presupuestos» se ha quitado)."""
     con, _ = registro
     d = comercial.datos(con)
-    for clave in ("procedencia", "tipo"):
-        mias = {f["clave"]: (f["decididos"], f["aceptados"]) for f in d["grupos"][clave]}
-        suyas = {f["clave"]: (f["presupuestos"], f["aceptados"]) for f in pres.estadisticas(con)[clave]}
-        assert mias == suyas
     assert [(f["clave"], f["decididos"], f["pct"]) for f in d["grupos"]["procedencia"]] == [
         ("Web", 3, D("33.3")), ("Recomendación", 1, D("100.0")), ("Sin indicar", 1, D("100.0"))]
     # Con un año elegido, el detalle es de ese año; la evolución sigue entera.
