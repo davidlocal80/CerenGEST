@@ -43,6 +43,7 @@ MODULO_DE_PREFIJO = {
     # expedientes
     "expediente": "expedientes",
     "lugares": "expedientes",
+    "curriculum": "expedientes",              # P19: currículum de proyectos
     # clientes
     "tercero": "clientes",
     # honorarios

@@ -416,9 +416,65 @@ def crear_pedido(destino: Path, logo: Path | None = None) -> None:
     doc.save(destino)
 
 
+def crear_curriculum(destino: Path, logo: Path | None = None) -> None:
+    """P19: currículum de proyectos. Portada con el logo y la presentación del estudio y, según el formato elegido,
+    una ficha por proyecto (cada una en su página, con sus fotos) o un listado en tabla («cv.*»). Formato de partida
+    a la espera del modelo que usa el estudio."""
+    from docx.shared import Cm
+
+    doc = _documento(logo)
+    _p(doc, "CURRÍCULUM DE PROYECTOS\t\t\t\t{{ cv.fecha }}", negrita=True, justificado=False, antes=12)
+    _p(doc, "{%p if cv.titulo %}")
+    _p(doc, "{{ cv.titulo }}", negrita=True, antes=6)
+    _p(doc, "{%p endif %}")
+    _p(doc, "{%p for parrafo in cv.presentacion %}")
+    _p(doc, "{{ parrafo }}", antes=6)
+    _p(doc, "{%p endfor %}")
+    _p(doc, "{%p if cv.formato == 'tabla' %}")
+    t = doc.add_table(rows=0, cols=7)
+    t.style = "Table Grid"
+    filas = [("AÑO", "PROYECTO", "EMPLAZAMIENTO", "USO", "SUPERFICIE", "PEM", "CLIENTE"),
+             ("{%tr for p in cv.proyectos %}", "", "", "", "", "", ""),
+             ("{{ p.anio }}", "{{ p.titulo }}", "{{ p.emplazamiento }}", "{{ p.uso }}", "{{ p.superficie_texto }}",
+              "{{ p.pem_texto }}", "{{ p.cliente }}"),
+             ("{%tr endfor %}", "", "", "", "", "", "")]
+    for i, fila in enumerate(filas):
+        celdas = t.add_row().cells
+        for celda, texto in zip(celdas, fila):
+            celda.text = texto
+            if i == 0:
+                celda.paragraphs[0].runs[0].bold = True
+    for fila in t.rows:
+        for celda, ancho in zip(fila.cells, (1.2, 4, 3, 2, 1.8, 1.8, 2.2)):
+            celda.width = Cm(ancho)
+    _p(doc, "{%p else %}")
+    _p(doc, "{%p for p in cv.proyectos %}")
+    titulo = _p(doc, "{{ p.titulo }}", negrita=True, justificado=False)
+    titulo.paragraph_format.page_break_before = True
+    _p(doc, "{{ p.anio }}{% if p.emplazamiento %} · {{ p.emplazamiento }}{% endif %}", justificado=False)
+    _p(doc, "{%p if p.cliente %}")
+    _p(doc, "Cliente: {{ p.cliente }}", justificado=False)
+    _p(doc, "{%p endif %}")
+    _p(doc, "{{ p.datos }}", justificado=False)
+    _p(doc, "{%p if p.papel %}")
+    _p(doc, "Trabajo del estudio: {{ p.papel }}", justificado=False)
+    _p(doc, "{%p endif %}")
+    _p(doc, "{%p if p.descripcion %}")
+    _p(doc, "{{ p.descripcion }}", antes=6)
+    _p(doc, "{%p endif %}")
+    _p(doc, "{%p if p.premios %}")
+    _p(doc, "Premios y menciones: {{ p.premios }}", antes=6)
+    _p(doc, "{%p endif %}")
+    _p(doc, "{% for f in p.fotos %}{{ f }} {% endfor %}", justificado=False, antes=8)
+    _p(doc, "{%p endfor %}")
+    _p(doc, "{%p endif %}")
+    doc.save(destino)
+
+
 PLANTILLAS = (("presupuesto.docx", crear_presupuesto), ("hoja_encargo.docx", crear_hoja_encargo),
               ("proforma.docx", crear_proforma), ("autopromocion.docx", crear_autopromocion),
-              ("acta_visita.docx", crear_acta_visita), ("pedido.docx", crear_pedido))
+              ("acta_visita.docx", crear_acta_visita), ("pedido.docx", crear_pedido),
+              ("curriculum.docx", crear_curriculum))
 
 
 def crear_si_faltan(carpeta: Path | str) -> list[Path]:

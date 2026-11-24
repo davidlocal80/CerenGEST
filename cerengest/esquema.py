@@ -2492,6 +2492,65 @@ ALTER TABLE terceros ADD COLUMN posible_cliente INTEGER NOT NULL DEFAULT 0;
 """
 
 
+# P19: currículum de proyectos. `curriculum_proyectos`: una fila por expediente (id fijo) con lo que sale en el
+# currículum; un dato vacío = el propuesto desde la ficha (así, si se corrige la ficha, el currículum la sigue).
+# `curriculum_fotos`: hasta seis fotos por expediente, por su ruta relativa a la carpeta del expediente y con su orden.
+# `curriculum_selecciones`: selecciones guardadas con nombre (filtros, expedientes elegidos en orden, formato y texto
+# de presentación). Consentimiento nuevo «publicacion» (rehacer la tabla: la lista cerrada va en un CHECK).
+_M74 = """
+CREATE TABLE curriculum_proyectos (
+    id            TEXT PRIMARY KEY,
+    expediente_id TEXT NOT NULL REFERENCES expedientes(id),
+    incluir       INTEGER NOT NULL DEFAULT 0,
+    titulo        TEXT,
+    descripcion   TEXT,
+    anio          INTEGER,
+    municipio     TEXT,
+    provincia     TEXT,
+    uso           TEXT,
+    superficie    TEXT,
+    pem_cent      INTEGER,
+    papel         TEXT,
+    premios       TEXT,
+    modificado    TEXT NOT NULL
+);
+CREATE INDEX curriculum_proyectos_expediente ON curriculum_proyectos(expediente_id);
+CREATE TABLE curriculum_fotos (
+    id            TEXT PRIMARY KEY,
+    expediente_id TEXT NOT NULL REFERENCES expedientes(id),
+    ruta          TEXT NOT NULL,
+    orden         INTEGER NOT NULL DEFAULT 0,
+    creado        TEXT NOT NULL
+);
+CREATE INDEX curriculum_fotos_expediente ON curriculum_fotos(expediente_id, orden);
+CREATE TABLE curriculum_selecciones (
+    id            TEXT PRIMARY KEY,
+    nombre        TEXT NOT NULL,
+    filtros       TEXT NOT NULL DEFAULT '{}',
+    expedientes   TEXT NOT NULL DEFAULT '[]',
+    formato       TEXT NOT NULL DEFAULT 'fichas' CHECK (formato IN ('fichas', 'tabla')),
+    presentacion  TEXT,
+    usuario_id    TEXT,
+    creado        TEXT NOT NULL,
+    modificado    TEXT NOT NULL
+);
+CREATE TABLE consentimientos_nueva (
+    id          TEXT PRIMARY KEY,
+    tercero_id  TEXT NOT NULL REFERENCES terceros(id),
+    fecha       TEXT NOT NULL,
+    clase       TEXT NOT NULL CHECK (clase IN ('informacion', 'hoja_encargo', 'comunicaciones', 'imagenes',
+                                               'publicacion', 'otro')),
+    documento   TEXT,
+    nota        TEXT,
+    creado      TEXT NOT NULL
+);
+INSERT INTO consentimientos_nueva SELECT id, tercero_id, fecha, clase, documento, nota, creado FROM consentimientos;
+DROP TABLE consentimientos;
+ALTER TABLE consentimientos_nueva RENAME TO consentimientos;
+CREATE INDEX consentimientos_tercero ON consentimientos(tercero_id);
+"""
+
+
 def _semillas_m73(con) -> None:
     from .oportunidades import sembrar
 
@@ -2579,6 +2638,7 @@ MIGRACIONES = [
     (_M71, None),
     (_M72, None),
     (_M73, _semillas_m73),
+    (_M74, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

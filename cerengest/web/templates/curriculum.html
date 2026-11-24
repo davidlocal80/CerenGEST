@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block titulo %}Currículum de proyectos{% endblock %}
+{% block contenido %}
+<h1>Currículum de proyectos{% if sel %}: {{ sel.nombre }}{% endif %}</h1>
+<p class="sub">Salen los expedientes marcados «Incluir en el currículum» en su pestaña Datos, con los datos y las fotos
+  que se eligieron allí. El nombre de un cliente particular solo sale si tiene anotado el consentimiento de imágenes o
+  de publicación; si no, «{{ PROMOTOR_PRIVADO }}».</p>
+
+{% if selecciones %}
+<p class="fila">Selecciones guardadas:
+  {% for s in selecciones %}<a class="{{ 'etiqueta encargo' if sel and sel.id == s.id else 'etiqueta' }}" href="{{ url_for('curriculum_pantalla', seleccion=s.id) }}">{{ s.nombre }}</a>{% endfor %}
+  {% if sel %}<a href="{{ url_for('curriculum_pantalla') }}">Sin selección</a>{% endif %}</p>
+{% endif %}
+
+<form method="get" class="panel">
+  {% if sel %}<input type="hidden" name="seleccion" value="{{ sel.id }}">{% endif %}
+  <div class="campos">
+    <label>Categoría<select name="categoria"><option value="">Todas</option>
+      {% for c in categorias %}<option value="{{ c.codigo }}" {{ 'selected' if filtros.categoria == c.codigo }}>{{ c.nombre }}</option>{% endfor %}</select></label>
+    <label>Uso<select name="uso"><option value="">Todos</option>
+      {% for u in opciones.usos %}<option value="{{ u }}" {{ 'selected' if filtros.uso == u }}>{{ u }}</option>{% endfor %}</select></label>
+    <label>Provincia<select name="provincia"><option value="">Todas</option>
+      {% for p in opciones.provincias %}<option value="{{ p }}" {{ 'selected' if filtros.provincia == p }}>{{ p }}</option>{% endfor %}</select></label>
+    <label>Tipo de cliente<select name="tipo_cliente"><option value="">Todos</option>
+      {% for k, v in TIPOS_CLIENTE.items() %}<option value="{{ k }}" {{ 'selected' if filtros.tipo_cliente == k }}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Años<span class="fila"><input name="desde" value="{{ filtros.desde or '' }}" size="5" placeholder="desde" inputmode="numeric"><input name="hasta" value="{{ filtros.hasta or '' }}" size="5" placeholder="hasta" inputmode="numeric"></span></label>
+    <label>Superficie (m²)<span class="fila"><input name="sup_min" value="{{ filtros.sup_min or '' }}" size="6" placeholder="mínima" inputmode="decimal"><input name="sup_max" value="{{ filtros.sup_max or '' }}" size="6" placeholder="máxima" inputmode="decimal"></span></label>
+    <label>PEM (€)<span class="fila"><input name="pem_min" value="{{ filtros.pem_min or '' }}" size="8" placeholder="mínimo" inputmode="decimal"><input name="pem_max" value="{{ filtros.pem_max or '' }}" size="8" placeholder="máximo" inputmode="decimal"></span></label>
+    <label>Orden<select name="orden">{% for k, v in ORDENES.items() %}<option value="{{ k }}" {{ 'selected' if (filtros.orden or 'anio') == k }}>{{ v }}</option>{% endfor %}</select></label>
+  </div>
+  <p><button>Filtrar</button> <a href="{{ url_for('curriculum_pantalla', seleccion=sel.id) if sel else url_for('curriculum_pantalla') }}">Quitar filtros</a></p>
+</form>
+
+<form method="post" action="{{ url_for('curriculum_generar') }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  {% for k, v in filtros.items() %}<input type="hidden" name="filtro_{{ k }}" value="{{ v }}">{% endfor %}
+  {% if lista %}
+  <div class="tabla"><table>
+    <tr><th>Elegir</th><th>Orden</th><th>Año</th><th>Proyecto</th><th>Emplazamiento</th><th>Uso</th><th class="num">Superficie</th><th class="num">PEM</th><th>Cliente</th><th class="num">Fotos</th></tr>
+    {% for p in lista %}
+    <tr><td><input type="checkbox" name="proyecto" value="{{ p.expediente_id }}" {{ 'checked' if p.expediente_id in elegidos }} aria-label="Elegir {{ p.codigo }}"></td>
+      <td><input name="orden:{{ p.expediente_id }}" value="{{ loop.index }}" size="3" inputmode="numeric" aria-label="Orden de {{ p.codigo }}"></td>
+      <td>{{ p.anio or '' }}</td>
+      <td><a href="{{ url_for('expediente', id_expediente=p.expediente_id) }}#curriculum">{{ p.codigo }}</a> {{ p.titulo }}</td>
+      <td>{{ [p.municipio, p.provincia] | select | join(', ') }}</td><td>{{ p.uso or '' }}</td>
+      <td class="num">{{ (p.superficie | numero) ~ ' m²' if p.superficie is not none }}</td>
+      <td class="num">{{ p.pem | euros if p.pem is not none }}</td>
+      <td>{{ p.cliente }}</td><td class="num">{{ p.fotos | length }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="sub">Ningún proyecto marcado para el currículum cumple los filtros. Se marcan en cada expediente, pestaña
+    Datos, «Para el currículum».</p>{% endif %}
+
+  <div class="panel" style="margin-top:12px">
+    <div class="campos">
+      <label>Formato<select name="formato">{% for k, v in FORMATOS.items() %}<option value="{{ k }}" {{ 'selected' if (sel.formato if sel else 'fichas') == k }}>{{ v }}</option>{% endfor %}</select></label>
+      <label>Título (opcional)<input name="titulo" value="{{ sel.nombre if sel else '' }}" placeholder="Concurso de vivienda pública"></label>
+      <label class="ancho">Presentación del estudio<textarea name="presentacion" rows="4">{{ presentacion }}</textarea></label>
+    </div>
+    <p class="fila"><label class="check"><input type="checkbox" name="pdf" value="1" checked> También en PDF (con Word)</label>
+      <button class="primario" {{ 'disabled' if not hay_salida or not lista }}>Generar el currículum</button></p>
+    {% if not hay_salida %}<p class="aviso">Falta la carpeta de exportaciones en Configuración → Este equipo.</p>{% endif %}
+    <p class="fila"><label>Guardar esta selección como<input name="nombre_seleccion" value="{{ sel.nombre if sel else '' }}" placeholder="Concurso de vivienda pública"></label>
+      <button formaction="{{ url_for('curriculum_seleccion_guardar') }}">Guardar la selección</button></p>
+  </div>
+</form>
+{% if sel %}
+<form method="post" action="{{ url_for('curriculum_seleccion_borrar', id_seleccion=sel.id) }}" class="fila" style="margin-top:8px">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <button class="enlace" data-confirmar="¿Borrar la selección «{{ sel.nombre }}»? Los proyectos no se tocan.">Borrar esta selección</button></form>
+{% endif %}
+
+{% if archivos %}
+<h2>Últimos generados</h2>
+<ul>{% for a in archivos %}<li><a href="{{ url_for('curriculum_archivo', nombre=a.name) }}">{{ a.name }}</a></li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

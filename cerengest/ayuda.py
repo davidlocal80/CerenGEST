@@ -97,6 +97,10 @@ PANTALLAS = {
                               "presupuesto enviado, en negociación): importe, probabilidad, importe ponderado y "
                               "próxima acción de la agenda. Avisa de las que no tienen próxima acción o llevan más de "
                               "30 días sin contacto. Desde aquí, el informe de pérdidas por motivo.",
+    "curriculum_pantalla": "Los proyectos marcados «para el currículum» en su expediente: se filtran (uso, años, "
+                           "superficie, PEM, provincia, tipo de cliente), se ordenan y se eligen, y sale un Word (y "
+                           "PDF) con una ficha por proyecto y sus fotos o un listado en tabla. El nombre de un cliente "
+                           "particular solo sale con su consentimiento; si no, «Promotor privado».",
     "terceros": "Clientes, proveedores y demás personas y empresas; avisa si el NIF está mal escrito. Una misma ficha puede "
                 "ser cliente y proveedor.",
     "horas_pantalla": "Las horas trabajadas: una línea por persona, día y expediente o actividad de gestión. De "

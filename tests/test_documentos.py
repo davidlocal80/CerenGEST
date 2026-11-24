@@ -74,7 +74,7 @@ def test_plantilla_mal_escrita(demo, tmp_path):
 
 
 def test_no_sobrescribe_plantillas(tmp_path):
-    assert len(plantillas_ejemplo.crear_si_faltan(tmp_path)) == 6          # presupuesto, hoja de encargo, proforma, autopromoción y acta
+    assert len(plantillas_ejemplo.crear_si_faltan(tmp_path)) == len(plantillas_ejemplo.PLANTILLAS)
     assert plantillas_ejemplo.crear_si_faltan(tmp_path) == []
 
 
@@ -111,8 +111,8 @@ def test_logo_y_renovar(tmp_path):
     Image.new("RGB", (200, 60), "white").save(tmp_path / "logo.png")
     plantillas_ejemplo.crear_si_faltan(tmp_path)
     assert len(Document(str(tmp_path / "presupuesto.docx")).inline_shapes) == 1
-    assert len(plantillas_ejemplo.renovar(tmp_path)) == 6
-    assert len(list((tmp_path / "anteriores").glob("*.docx"))) == 6
+    assert len(plantillas_ejemplo.renovar(tmp_path)) == len(plantillas_ejemplo.PLANTILLAS)
+    assert len(list((tmp_path / "anteriores").glob("*.docx"))) == len(plantillas_ejemplo.PLANTILLAS)
 
 
 def test_la_demo_tiene_expedientes_variados(demo):

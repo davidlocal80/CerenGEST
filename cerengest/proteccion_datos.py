@@ -28,7 +28,8 @@ PLAZOS = {"contabilidad": (6, "Contabilidad y facturas"), "obra": (12, "Document
           "presupuestos": (2, "Presupuestos no aceptados"), "personal": (4, "Personal y registro de jornada")}
 CLASES_CONSENTIMIENTO = {"informacion": "Información de protección de datos entregada",
                          "hoja_encargo": "Hoja de encargo firmada", "comunicaciones": "Comunicaciones comerciales",
-                         "imagenes": "Uso de imágenes de la obra", "otro": "Otro"}
+                         "imagenes": "Uso de imágenes de la obra",
+                         "publicacion": "Publicación del proyecto con su nombre (currículum, web)", "otro": "Otro"}
 ENCARGADOS = [("Dropbox", "Almacenamiento y sincronización de los archivos (cifrados los de la contabilidad)"),
               ("Asesoría fiscal y contable", "Contabilidad, impuestos y declaraciones"),
               ("Gestoría laboral (si la hay)", "Personal y Seguridad Social"),

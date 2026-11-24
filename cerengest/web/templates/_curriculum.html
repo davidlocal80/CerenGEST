@@ -1,0 +1,39 @@
+{# P19: «Para el currículum» en el expediente (módulo expedientes). Un dato vacío es el de la ficha. #}
+{% set cv = CURRICULUM_DE(e.id) %}
+<details class="panel" id="curriculum" {{ 'open' if cv.incluir }}>
+  <summary>Para el currículum {% if cv.incluir %}<span class="etiqueta terminado">incluido</span>{% else %}<small class="sub">· no incluido</small>{% endif %}</summary>
+  <form method="post" action="{{ url_for('curriculum_guardar', id_expediente=e.id) }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <p><label class="check"><input type="checkbox" name="incluir" value="1" {{ 'checked' if cv.incluir }}> Incluir este proyecto en el currículum</label></p>
+    <p class="sub">Lo que dejes vacío se toma de la ficha (se ve en gris). Solo el municipio y la provincia: nunca la
+      dirección. Cliente en el currículum: <strong>{{ cv.cliente_publico or 'sin cliente' }}</strong>{% if cv.cliente_publico == PROMOTOR_PRIVADO %}
+      (es un particular sin consentimiento de imágenes ni de publicación anotado en su ficha){% endif %}.</p>
+    <div class="campos">
+      <label class="ancho">Título público<input name="titulo" value="{{ cv.titulo if 'titulo' in cv.escrito else '' }}" placeholder="{{ cv.propuesta.titulo or '' }}" maxlength="200"></label>
+      <label>Año<input name="anio" value="{{ cv.anio if 'anio' in cv.escrito else '' }}" placeholder="{{ cv.propuesta.anio or '' }}" size="5" inputmode="numeric"></label>
+      <label>Municipio<input name="municipio" value="{{ cv.municipio if 'municipio' in cv.escrito else '' }}" placeholder="{{ cv.propuesta.municipio or '' }}"></label>
+      <label>Provincia<input name="provincia" value="{{ cv.provincia if 'provincia' in cv.escrito else '' }}" placeholder="{{ cv.propuesta.provincia or '' }}"></label>
+      <label>Uso<input name="uso" value="{{ cv.uso if 'uso' in cv.escrito else '' }}" placeholder="{{ cv.propuesta.uso or '' }}"></label>
+      <label>Superficie (m²)<input name="superficie" value="{{ cv.superficie | numero if 'superficie' in cv.escrito else '' }}" placeholder="{{ cv.propuesta.superficie | numero if cv.propuesta.superficie is not none else '' }}" inputmode="decimal" size="8"></label>
+      <label>PEM (€)<input name="pem" value="{{ (cv.pem / 100) | numero if 'pem' in cv.escrito else '' }}" placeholder="{{ (cv.propuesta.pem / 100) | numero if cv.propuesta.pem is not none else '' }}" inputmode="decimal" size="10"></label>
+      <label>Trabajo del estudio<input name="papel" value="{{ cv.papel if 'papel' in cv.escrito else '' }}" placeholder="{{ cv.propuesta.papel or 'Proyecto y dirección de obra' }}"></label>
+      <label class="ancho">Descripción corta<textarea name="descripcion" rows="3" maxlength="1200">{{ cv.descripcion or '' }}</textarea></label>
+      <label class="ancho">Premios o menciones<input name="premios" value="{{ cv.premios or '' }}"></label>
+    </div>
+    <h3>Fotos (hasta {{ CURRICULUM_MAX_FOTOS }}, con su orden)</h3>
+    {% if cv.fotos_disponibles %}
+    <input type="hidden" name="fotos_enviadas" value="1">
+    <p class="sub">Las de la carpeta de fotos y del diario de obra del expediente. Marca las que quieras y pon el orden (1, 2…).</p>
+    <div class="fotos-cv">
+      {% for f in cv.fotos_disponibles %}{% set pos = cv.fotos_elegidas.index(f.ruta) + 1 if f.ruta in cv.fotos_elegidas else '' %}
+      <label class="foto-cv"><img src="{{ url_for('curriculum_foto', id_expediente=e.id, ruta=f.ruta) }}" alt="{{ f.nombre }}" loading="lazy" width="140">
+        <span><input type="checkbox" name="foto" value="{{ f.ruta }}" {{ 'checked' if pos }}> <input name="orden_foto:{{ f.ruta }}" value="{{ pos }}" size="2" inputmode="numeric" aria-label="Orden de {{ f.nombre }}"></span>
+        <small class="sub">{{ f.nombre }}</small></label>
+      {% endfor %}
+    </div>
+    {% else %}<p class="sub">No hay fotos JPG o PNG en la carpeta de fotos ni en el diario de obra de este expediente (en este
+      equipo).{% if cv.fotos_elegidas %} Se conservan las {{ cv.fotos_elegidas | length }} elegidas en otro equipo.{% endif %}</p>
+    {% endif %}
+    <p><button class="primario">Guardar</button> <a href="{{ url_for('curriculum_pantalla') }}">Ir al currículum de proyectos</a></p>
+  </form>
+</details>
