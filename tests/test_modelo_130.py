@@ -186,8 +186,8 @@ def test_aviso_del_70_por_ciento_con_retencion(yo):
 def test_autorizar_presentar_y_apuntar_el_pago(yo):
     _factura(yo, "2026-02-10", "10.000,00", ret="0")
     id_p = md.autorizar(yo, "130", 2026, "1T", "I")
-    with pytest.raises(DatoInvalido, match="no tiene fichero"):
-        md.fichero(yo, id_p)
+    nombre, contenido = md.fichero(yo, id_p)
+    assert nombre == "130_2026_1T.txt" and b"<T13001000>" in contenido
     id_op = md.registrar_presentacion(yo, id_p, "1301234567890", "2026-04-15")
     pago = yo.execute("SELECT * FROM operaciones WHERE id = ?", (id_op,)).fetchone()
     assert (pago["tipo"], pago["importe_cent"], pago["referencia"]) == ("impuesto_130", 190000, "2026-1T")
@@ -280,7 +280,7 @@ def test_pantallas_del_130_y_de_la_renta(yo, entrar):
     url = "/contabilidad/modelos/130/2026/1T"
     html = c.get(url).get_data(as_text=True)
     assert "Modelo 130" in html and "1.900,00 €" in html and "De dónde sale" in html
-    assert "copia estas casillas" in html and "Descargar el fichero" not in html
+    assert "importa el fichero" in html and "Apellido1 Apellido2 Nombre" in html
     t = _token(html)
     r = c.post("/contabilidad/modelos/130/2026/1T/datos", data={"_token": t, "rendimiento_anterior": "8.500,00",
                                                                "vivienda": ""}, follow_redirects=True)
@@ -307,3 +307,63 @@ def test_en_la_comunidad_no_hay_130_ni_resumen_de_renta(con, entrar):
     lista = c.get("/contabilidad/modelos?anio=2026").get_data(as_text=True)
     assert "Atribución de rentas" in lista and "Pago fraccionado del IRPF" not in lista
     assert "Datos para el 130 de cada socio" in lista
+
+
+# --- Fichero (DR130e15v12, versión 1.2) ----------------------------------------------------------------------------------
+
+def _pagina(texto: str) -> str:
+    inicio = texto.index("<T13001000>")
+    return texto[inicio:texto.index("</T13001000>") + len("</T13001000>")]
+
+
+def test_fichero_del_130_con_el_diseno_oficial(yo):
+    docs.guardar_datos_estudio(yo, nombre="Apellidouno Apellidodos Nombre", nif=NIF_PERSONA)
+    _factura(yo, "2026-02-10", "10.000,00", ret="0")
+    id_p = md.autorizar(yo, "130", 2026, "1T", "U", "ES9121000418450200051332")
+    nombre, crudo = md.fichero(yo, id_p)
+    texto = crudo.decode("latin-1")
+    assert texto.startswith("<T13002026" + "1T0000><AUX>") and texto.endswith("</T130020261T0000>")
+    assert len(texto[texto.index("<AUX>"):texto.index("</AUX>") + 6]) == 5 + 70 + 4 + 4 + 9 + 213 + 6
+    p = _pagina(texto)
+    assert len(p) == 600
+    campo = lambda posicion, largo: p[posicion - 1:posicion - 1 + largo]          # noqa: E731  (posiciones del diseño)
+    assert campo(12, 1) == " " and campo(13, 1) == "U" and campo(14, 9) == NIF_PERSONA
+    assert campo(23, 60).rstrip() == "APELLIDOUNO APELLIDODOS NOMBRE" and campo(83, 20) == " " * 20
+    assert campo(103, 4) == "2026" and campo(107, 2) == "1T"
+    casillas = {k: campo(109 + 17 * i, 17) for i, k in enumerate(modelo_130.CASILLAS_FICHERO)}
+    assert casillas["01"] == "1000000".zfill(17) and casillas["04"] == "190000".zfill(17)
+    assert casillas["19"] == "190000".zfill(17) and casillas["08"] == "0" * 17
+    assert campo(432, 1) == " " and campo(433, 13) == " " * 13
+    assert campo(446, 34).rstrip() == "ES9121000418450200051332" and campo(589, 12) == "</T13001000>"
+
+
+def test_fichero_con_resultado_negativo_a_deducir(yo):
+    _factura(yo, "2026-02-10", "1.000,00")
+    _gasto(yo, "2026-03-01", "1.200,00")
+    b = md.borrador(yo, "130", 2026, "1T")
+    assert b.casillas["03"] < 0 and b.casillas["19"] == 0
+    p = _pagina(md.fichero(yo, md.autorizar(yo, "130", 2026, "1T", "B" if b.casillas["19"] < 0 else "N"))[1]
+                .decode("latin-1"))
+    tres = p[108 + 17 * 2:108 + 17 * 3]
+    assert tres.startswith("N") and int(tres[1:]) == -b.casillas["03"] and len(tres) == 17
+    # un 1T con resultado negativo (por la minoración) va como «a deducir», con la N en la 19
+    modelo_130.guardar_dato(yo, 2026, "0A", modelo_130.DATO_RENDIMIENTO_ANTERIOR, 100000)
+    _factura(yo, "2026-03-05", "1.000,00", ret="0")
+    b = md.borrador(yo, "130", 2026, "1T")
+    assert b.casillas["19"] < 0 and [t for t, _ in b.tipos_declaracion] == ["B"]
+    p = _pagina(md.fichero(yo, md.autorizar(yo, "130", 2026, "1T", "B"))[1].decode("latin-1"))
+    assert p[12] == "B" and p[108 + 17 * 18:108 + 17 * 19] == "N" + str(-b.casillas["19"]).zfill(16)
+
+
+def test_fichero_de_una_complementaria(yo):
+    _factura(yo, "2026-02-10", "10.000,00", ret="0")
+    id_p = md.autorizar(yo, "130", 2026, "1T", "I")
+    md.registrar_presentacion(yo, id_p, "1301234567890", "2026-04-15", "banco")
+    md.abrir_rectificacion(yo, id_p, "Factura olvidada")
+    _factura(yo, "2026-03-20", "1.000,00", ret="0")
+    b = md.borrador(yo, "130", 2026, "1T")
+    assert (b.casillas["18"], b.casillas["19"]) == (190000, 19000)      # el 20 % de los 950 € netos de más
+    p = _pagina(md.fichero(yo, md.autorizar(yo, "130", 2026, "1T", "I"))[1].decode("latin-1"))
+    assert p[431] == "X" and p[432:445] == "1301234567890"
+    assert p[108 + 17 * 17:108 + 17 * 18] == "190000".zfill(17)
+    assert p[108 + 17 * 18:108 + 17 * 19] == "19000".zfill(17)

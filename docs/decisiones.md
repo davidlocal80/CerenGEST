@@ -2261,8 +2261,10 @@ autónomo y su economía personal, y que su parte de la comunidad le llegue sola
   anterior (la persona escribe ese rendimiento), resultados negativos de trimestres anteriores, deducción por
   vivienda (la escribe la persona; se comprueba su máximo) y complementaria. Suma la actividad propia y la
   imputación traída; avisa si falta la del trimestre, si se aplica el tope de difícil justificación y si el año
-  anterior el 70 % o más de los ingresos llevó retención. **No hay fichero**: las casillas se copian en el
-  formulario de la sede. El pago se apunta en la **4732**, aparte de las retenciones soportadas (473). Cada modelo
+  anterior el 70 % o más de los ingresos llevó retención. **Fichero** para importar en el formulario de la sede
+  (añadido a petición de David el 24/11/2026, tras el cierre): diseño DR130e15v12.xls, versión 1.2 (Orden
+  HAP/258/2015, actualizado en marzo de 2019), página de 600 posiciones; el declarante va entero en el campo de
+  apellidos, así que el nombre de la entidad tiene que ir como «Apellido1 Apellido2 Nombre». El pago se apunta en la **4732**, aparte de las retenciones soportadas (473). Cada modelo
   en su entidad (`modelos.modelos_de`): el 184 en la comunidad, el 130 en la de la persona. Tipos de gasto propios de
   la persona (mutualidad o autónomos, colegio, responsabilidad civil) y marca «ligado a la comunidad». Porcentajes e
   importes del pago fraccionado, en `limites_2026.json` con su fuente. El resumen para la renta reúne actividad,
@@ -2300,11 +2302,11 @@ autónomo y su economía personal, y que su parte de la comunidad le llegue sola
   - El tope deducible de la mutualidad y el límite del seguro de salud: no se aplican; el resumen de la renta avisa.
   - Si colegio y responsabilidad civil se pactan a cargo de la comunidad: la comunidad sigue como estaba.
 - **Sin verificar (pasos en `docs/pruebas/personas_fisicas.md`):** nada se ha hecho con las entidades reales (no se
-  ha creado la de David ni se ha vinculado con CEREN); el 130 no se ha cotejado con uno presentado de verdad ni con
-  el formulario de la sede; la migración solo se ha contrastado en sus totales, no fila a fila; dos equipos
+  ha creado la de David ni se ha vinculado con CEREN); el 130 no se ha cotejado con uno presentado de verdad ni se ha
+  importado su fichero en el formulario de la sede; la migración solo se ha contrastado en sus totales, no fila a fila; dos equipos
   sincronizando una entidad de persona; el instalador no se ha rehecho ni se ha subido la versión.
 - Pruebas: `tests/test_persona.py`, `test_imputaciones.py`, `test_modelo_130.py`, `test_vivienda_persona.py`,
-  `test_economia.py` y `test_migracion_personal.py` (66), con datos inventados. Suite completa: 1282 en verde (1216
+  `test_economia.py` y `test_migracion_personal.py` (69), con datos inventados. Suite completa: 1285 en verde (1216
   al empezar). El resumen del código del vínculo no se copia al historial de cambios
   (`sincronizacion.CAMPOS_FUERA_DEL_HISTORIAL`). Comprobado en el navegador con una
   demo aislada (comunidad y persona vinculadas): crear la entidad, opciones, publicar y traer la imputación, 130,

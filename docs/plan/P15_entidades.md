@@ -100,7 +100,6 @@ Sociedades (Impuesto sobre Sociedades, PGC obligatorio). Presentar la renta. Con
 
 ## Ideas para después
 
-- Fichero del modelo 130 (su diseño de registro no se ha incorporado: las casillas se copian en la sede).
 - Publicar la imputación al presentar el 303 o al cerrar el año sin tener que ir a su pantalla, y avisar en la entidad del socio de que hay una nueva.
 - Que el informe para imprimir de la imputación salga también como PDF con la plantilla del estudio.
 - Tope de la mutualidad y del seguro de salud en el archivo de límites, cuando la asesoría los confirme.

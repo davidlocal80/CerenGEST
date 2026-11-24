@@ -34,9 +34,11 @@ Comprueba: en la entidad de la comunidad tu fila dice «Su entidad está vincula
 1. En tu entidad: Modelos de impuestos → 130 del trimestre. Revisa «De dónde sale» (tu actividad, la comunidad, los
    gastos de difícil justificación con un solo tope).
 2. **Cotéjalo con un 130 que ya hayas presentado** (el mismo trimestre): las casillas 01, 02, 03, 04, 06 y 07.
-3. Abre el formulario del modelo 130 en la sede de la AEAT, copia las casillas y comprueba que el resultado que
-   calcula el formulario coincide con la casilla 19 **antes de firmar nada**. Si no coincide, no presentes y anota en
-   qué casilla se separan.
+3. Autoriza el borrador y descarga el fichero (`130_<año>_<trimestre>.txt`). En la sede de la AEAT, abre el formulario
+   del modelo 130 e **importa el fichero** (o copia las casillas). Comprueba que se cargan tu NIF y tu nombre (en
+   Datos del estudio tiene que ir como «Apellido1 Apellido2 Nombre») y que el resultado que calcula el formulario
+   coincide con la casilla 19 **antes de firmar nada**. Si no coincide o el formulario rechaza el fichero, no
+   presentes y anota el mensaje o en qué casilla se separan.
 4. Si en tu caso aplica, escribe el rendimiento neto del año anterior (minoración, casilla 13) y la deducción por
    vivienda (casilla 16) y repite el cotejo.
 

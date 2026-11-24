@@ -13,6 +13,7 @@
 Diseños de registro usados (sede de la AEAT, «Diseños de registro»):
 - 303: DR303e26v101.xlsx (ejercicio 2026 y siguientes, versión 1.01).
 - 111: dr111e16v18.xls (versión 1.8).
+- 130: DR130e15v12.xls (versión 1.2, P15).
 - 349: Orden HAC/174/2020, anexo (ejercicio 2020 y siguientes).
 """
 
@@ -52,6 +53,9 @@ from .modelo_347 import (  # noqa: F401
 )
 from .modelo_190 import (  # noqa: F401
     _borrador_190, _fichero_190, _numero_declaracion, _provincia, _sustitutiva,
+)
+from .modelo_130 import (  # noqa: F401
+    _borrador_130, _fichero_130,
 )
 from .modelo_184 import (  # noqa: F401
     INGRESOS_DE_LA_ACTIVIDAD, _borrador_184, _fichero_184, _pct184,

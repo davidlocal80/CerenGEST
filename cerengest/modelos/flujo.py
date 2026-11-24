@@ -11,7 +11,7 @@ from ..bd import ahora, nuevo_id, transaccion, usuario_actual
 from ..terceros import DatoInvalido
 from .comun import Borrador, PERIODOS, vigente
 from .modelo_111 import _borrador_111, _fichero_111
-from .modelo_130 import _borrador_130
+from .modelo_130 import _borrador_130, _fichero_130
 from .modelo_184 import _borrador_184, _fichero_184
 from .modelo_190 import _borrador_190, _fichero_190, _numero_declaracion
 from .modelo_303 import _borrador_303, _fichero_303
@@ -33,8 +33,9 @@ MODELOS = {
             "periodos": ("0A",)},
     "184": {"nombre": "Atribución de rentas (comunidad de bienes)", "borrador": _borrador_184, "fichero": _fichero_184,
             "pago": None, "periodos": ("0A",), "solo": "comunidad"},
-    # P15: el 130 es de cada persona, en su entidad. No tiene fichero: sus casillas se copian en la sede.
-    "130": {"nombre": "Pago fraccionado del IRPF", "borrador": _borrador_130, "fichero": None, "pago": "impuesto_130",
+    # P15: el 130 es de cada persona, en su entidad.
+    "130": {"nombre": "Pago fraccionado del IRPF", "borrador": _borrador_130, "fichero": _fichero_130,
+            "pago": "impuesto_130",
             "periodos": PERIODOS, "solo": "persona"},
     "347": {"nombre": "Operaciones con terceros", "borrador": _borrador_347,
             "fichero": _fichero_347, "pago": None, "periodos": ("0A",)},

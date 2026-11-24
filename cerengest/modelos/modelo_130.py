@@ -15,19 +15,24 @@ Casillas según las instrucciones del modelo en la sede de la AEAT (leídas el 2
   pasar de la 14 · 16 deducción por el préstamo de la vivienda habitual (la escribe la persona) · 17 = 14 − 15 − 16 ·
   18 lo ya ingresado, en una complementaria · 19 = 17 − 18.
 
-No hay fichero: las casillas se copian en el formulario de la sede (son pocas). El diseño de registro no se ha
-incorporado; queda anotado en la fase.
+Fichero para importar en el formulario de la sede: diseño de registro DR130e15v12.xls (versión 1.2, Orden
+HAP/258/2015, «ejercicios 2019 y siguientes, actualizado marzo 2019»; leído el 24/11/2026). Una página de 600
+posiciones, <T13001000>, entre la cabecera <AUX> común y el cierre </T1300AAAAPP0000>. El declarante va en dos
+campos (apellidos, 60; nombre, 20): CerenGEST escribe el nombre de la entidad entero en el de los apellidos, así que
+en «Datos del estudio» tiene que ir como «Apellido1 Apellido2 Nombre».
 """
 
 from __future__ import annotations
 
 import json
+import re
 
 from .. import limites
 from .. import operaciones as op
 from ..bd import ahora, id_fijo, transaccion
 from ..terceros import DatoInvalido
-from .comun import PERIODOS, Borrador, _avisos_trimestre, _identificacion
+from .comun import (PERIODOS, Borrador, _avisos_trimestre, _cabecera, _cierre, _comprobar_largo, _identificacion, an,
+                    num, sn)
 from .modelo_184 import rendimiento_fiscal
 
 CUENTA_PAGO = "4732"       # Pagos fraccionados del IRPF (no es la 473 de las retenciones soportadas)
@@ -204,8 +209,10 @@ def _borrador_130(con, ejercicio: int, periodo: str) -> Borrador:
     desde, hasta = op.trimestre_fechas(f"{ejercicio}-{periodo}")
     b = Borrador("130", ejercicio, periodo, "Pago fraccionado del IRPF. Actividades económicas en estimación directa",
                  desde, hasta, "",
-                 presentacion="Sede de la AEAT → Modelo 130 → formulario: copia estas casillas, revisa el resultado que "
-                              "calcula el formulario y, si coincide, firma y envía. CerenGEST no hace fichero del 130.")
+                 presentacion="Sede de la AEAT → Modelo 130 → formulario: importa el fichero (o copia las casillas), "
+                              "revisa que el resultado que calcula el formulario coincide con la casilla 19 y, si "
+                              "coincide, firma y envía. Tu nombre va como en Datos del estudio: «Apellido1 Apellido2 "
+                              "Nombre».")
     _identificacion(con, b)
     calc = calculo(con, ejercicio, periodo)
     c, a = calc["casillas"], calc["actividad"]
@@ -284,3 +291,26 @@ def _borrador_130(con, ejercicio: int, periodo: str) -> Borrador:
         {"titulo": "De dónde sale", "filas": origen},
     ]
     return b
+
+
+# --- Fichero (DR130e15v12, versión 1.2) ----------------------------------------------------------------------------------
+
+# Casillas de la página 1, en su orden. Las de «N» admiten signo (una N delante si son negativas); las demás, no.
+CASILLAS_FICHERO = ("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16",
+                    "17", "18", "19")
+CON_SIGNO = ("03", "07", "11", "14", "17", "19")
+
+
+def _fichero_130(d: dict) -> str:
+    c, ej, per, ident = d["casillas"], d["ejercicio"], d["periodo"], d["identificacion"]
+    p = "<T13001000>" + " " + d["opciones"]["tipo"] + an(ident["nif"], 9) + an(ident["nombre"], 60) + " " * 20
+    p += str(ej) + per
+    for k in CASILLAS_FICHERO:
+        valor = int(c.get(k) or 0)
+        p += sn(valor, 17) if k in CON_SIGNO else num(valor, 17)
+    iban = re.sub(r"\s", "", d["opciones"].get("iban") or "").upper() if d["opciones"]["tipo"] == "U" else ""
+    rect = d.get("rectificativa") or {}
+    p += ("X" if rect else " ") + an(rect.get("justificante", ""), 13) + iban.ljust(34)[:34]
+    p += " " * 96 + " " * 13 + "</T13001000>"
+    _comprobar_largo(p, 600, "130 página 1")
+    return _cabecera("130", ej, per, ident["nif"]) + p + _cierre("130", ej, per)
