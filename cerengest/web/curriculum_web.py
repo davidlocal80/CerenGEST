@@ -24,6 +24,9 @@ def registrar(app, con, ejecutar, volver, carpeta_plantillas=None, carpeta_docum
     def alcance():
         return us.filtro_expedientes(con, bd.usuario_actual.get())
 
+    def solo_asignados() -> bool:
+        return us.expedientes_visibles(con, bd.usuario_actual.get()) is not None
+
     def carpeta_salida() -> Path | None:
         c = current_app.config.get("CARPETA_EXPORTACIONES")
         return Path(c) if c else None
@@ -83,7 +86,8 @@ def registrar(app, con, ejecutar, volver, carpeta_plantillas=None, carpeta_docum
             lista.sort(key=lambda p: posicion.get(p["expediente_id"], len(posicion)))
         archivos = []
         salida = carpeta_salida()
-        if salida and (salida / curriculum.CARPETA).is_dir():
+        # Lo generado en este equipo puede llevar proyectos que no ve quien solo tiene sus expedientes asignados.
+        if salida and (salida / curriculum.CARPETA).is_dir() and not solo_asignados():
             archivos = sorted((p for p in (salida / curriculum.CARPETA).iterdir()
                                if p.suffix.lower() in EXTENSIONES_SALIDA), key=lambda p: p.name, reverse=True)[:10]
         return render_template("curriculum.html", lista=lista, filtros=filtros, elegidos=set(elegidos), sel=sel,
@@ -139,6 +143,8 @@ def registrar(app, con, ejecutar, volver, carpeta_plantillas=None, carpeta_docum
     @app.get("/curriculum/archivos/<nombre>")
     def curriculum_archivo(nombre):
         salida = carpeta_salida()
+        if solo_asignados():
+            abort(404)
         try:
             if salida is None:
                 raise DatoInvalido("Sin carpeta de exportaciones.")

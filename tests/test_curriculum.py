@@ -265,3 +265,21 @@ def test_web_foto_solo_de_su_carpeta(web):
     r = c.get(f"/curriculum/{id_e}/foto?ruta=Fotos/f.jpg")
     assert r.status_code == 200 and r.headers["Content-Security-Policy"] == "sandbox"
     assert c.get(f"/curriculum/{id_e}/foto?ruta=../../fuera.jpg").status_code == 404
+
+
+def test_web_los_generados_solo_para_quien_ve_todos_los_expedientes(web, entrar):
+    """Repaso de noviembre (m4): lo generado en el equipo puede llevar proyectos de otros expedientes."""
+    from test_permisos import como
+
+    from cerengest import usuarios as us
+
+    c, con, tmp = web
+    carpeta = tmp / "exportaciones" / cv.CARPETA
+    carpeta.mkdir(parents=True, exist_ok=True)
+    (carpeta / "curriculum_de_todos.docx").write_bytes(b"x")
+    assert "curriculum_de_todos.docx" in c.get("/curriculum").get_data(as_text=True)
+    us.crear(con, "colab", "Colaborador", "colaborador")
+    us.asignar_expediente(con, "colab", con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0])
+    colab = como(c.application, entrar, "colab")
+    assert "curriculum_de_todos.docx" not in colab.get("/curriculum").get_data(as_text=True)
+    assert colab.get("/curriculum/archivos/curriculum_de_todos.docx").status_code == 404
