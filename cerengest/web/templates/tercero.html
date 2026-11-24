@@ -7,7 +7,8 @@
 <p class="sub">{% if t.nif %}{{ t.nif }}{% if t.tipo_identificador and t.tipo_identificador != 'nif' %}
   ({{ TIPOS_IDENTIFICADOR[t.tipo_identificador][0] | lower }}){% endif %}{% else %}Sin identificador{% endif %}
   · {{ "Persona jurídica" if t.tipo_persona == "juridica" else "Persona física" }}
-  {% if t.es_cliente and saldo_cliente is not none %} · saldo pendiente: {{ saldo_cliente | euros }}{% endif %}</p>
+  {% if t.es_cliente and saldo_cliente is not none %} · saldo pendiente: {{ saldo_cliente | euros }}{% endif %}
+  {% if estado_comercial %} · <span class="etiqueta {{ 'terminado' if estado_comercial == 'cliente' else '' }}">{{ ESTADOS_COMERCIALES[estado_comercial] }}</span>{% endif %}</p>
 
 <form class="panel" method="post">
   <input type="hidden" name="_token" value="{{ token }}">
@@ -27,6 +28,7 @@
   <p style="display:flex;gap:16px;align-items:center">
     <label class="check"><input type="checkbox" name="es_cliente" {{ 'checked' if t.es_cliente }}> Cliente</label>
     <label class="check"><input type="checkbox" name="es_proveedor" {{ 'checked' if t.es_proveedor }}> Proveedor</label>
+    <label class="check" title="Contacto comercial que aún no tiene expediente"><input type="checkbox" name="posible_cliente" {{ 'checked' if t.posible_cliente }}> Posible cliente</label>
     <label class="check" title="Sus facturas deben llevar el número de pedido que nos da"><input type="checkbox" name="exige_pedido" {{ 'checked' if t.exige_pedido }}> Exige nº de pedido en la factura</label>
     <button class="primario">Guardar cambios</button>
   </p>
@@ -94,6 +96,20 @@
     {% if razon %}<small class="sub">{{ razon }}</small>{% endif %}
   </div>
 </details>
+{% endif %}
+
+{% if acciones is not none and (estado_comercial or acciones.hechas or acciones.proxima) %}
+<h2>Acciones comerciales</h2>
+<p class="sub">Llamadas, reuniones y visitas de la agenda ligadas a este cliente.
+  {% if puede('agenda', 2) %}<a href="{{ url_for('agenda_anotacion_nueva', tercero=t.id) }}">Anotar una acción</a>{% endif %}</p>
+<p>{% if acciones.proxima %}Próxima: <strong>{{ acciones.proxima.fecha | fecha }}{% if acciones.proxima.hora_inicio %} {{ acciones.proxima.hora_inicio }}{% endif %}</strong>
+  · <a href="{{ url_for('agenda_anotacion', id_evento=acciones.proxima.id) }}">{{ acciones.proxima.titulo }}</a>
+  {% else %}<span class="sub">Ninguna acción pendiente.</span>{% endif %}</p>
+{% if acciones.hechas %}<div class="tabla"><table class="compacta">
+  <tr><th>Fecha</th><th>Clase</th><th>Qué</th><th>Expediente</th></tr>
+  {% for a in acciones.hechas[:20] %}<tr><td>{{ a.fecha | fecha }}</td><td>{{ CLASES_AGENDA_NOMBRE(a.clase) }}</td>
+    <td><a href="{{ url_for('agenda_anotacion', id_evento=a.id) }}">{{ a.titulo }}</a></td><td>{{ a.codigo or '' }}</td></tr>{% endfor %}
+</table></div>{% endif %}
 {% endif %}
 
 {% if puede('expedientes', 1) %}

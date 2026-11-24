@@ -217,8 +217,12 @@ def registrar(app, con, ejecutar, volver, carpeta_exportaciones=None, enviador_g
         fecha = _leer_fecha(request.args.get("fecha"), c.hoy).isoformat()
         expediente = request.args.get("expediente") or ""
         propia = c.persona
-        return render_template("agenda_anotacion.html", a=None, datos={"fecha": fecha, "expediente_id": expediente,
-                                                                      "clase": "reunion", "visibilidad": "estudio"},
+        datos = {"fecha": fecha, "expediente_id": expediente, "clase": "reunion", "visibilidad": "estudio"}
+        tercero = c.puede("clientes") and con.execute("SELECT id, nombre FROM terceros WHERE id = ?",
+                                                      (request.args.get("tercero") or "",)).fetchone()
+        if tercero:                      # P19: acción comercial desde la ficha del cliente
+            datos.update(tercero_id=tercero["id"], tercero_nombre=tercero["nombre"], clase="llamada")
+        return render_template("agenda_anotacion.html", a=None, datos=datos,
                                participantes=[propia] if propia else [], gente=personas_mod.del_estudio(con),
                                expedientes=_expedientes_visibles(), vuelta=_vuelta(request.referrer) or "",
                                ocurrencia=None, puede_cambiar=c.puede("agenda", 2), **_etiquetas())
@@ -233,7 +237,11 @@ def registrar(app, con, ejecutar, volver, carpeta_exportaciones=None, enviador_g
         excepcion = con.execute("SELECT * FROM agenda_excepciones WHERE evento_id = ? AND fecha = ?",
                                 (id_evento, ocurrencia or "")).fetchone()
         creador = us.obtener(con, fila["usuario_id"])
-        return render_template("agenda_anotacion.html", a=fila, datos=dict(fila),
+        datos = dict(fila)
+        if fila["tercero_id"] and c.puede("clientes"):      # para que el buscador enseñe el nombre ya elegido
+            nombre = con.execute("SELECT nombre FROM terceros WHERE id = ?", (fila["tercero_id"],)).fetchone()
+            datos["tercero_nombre"] = nombre[0] if nombre else ""
+        return render_template("agenda_anotacion.html", a=fila, datos=datos,
                                participantes=an.participantes(con, id_evento), gente=personas_mod.del_estudio(con),
                                expedientes=_expedientes_visibles(), vuelta=_vuelta(request.referrer) or "",
                                ocurrencia=ocurrencia, excepcion=excepcion, puede_cambiar=an.puede_cambiar(con, fila, c),

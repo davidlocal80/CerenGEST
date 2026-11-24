@@ -513,6 +513,11 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         filas = con.execute(sql + " ORDER BY nombre COLLATE NOCASE", params).fetchall()
         if tipo == "activos":
             filas = [t for t in filas if t["id"] in activos]
+        elif tipo == "posibles":            # P19: posibles clientes, aún sin expediente
+            from .. import clientes_comercial
+
+            ids_posibles = {t["id"] for t in clientes_comercial.posibles(con)}
+            filas = [t for t in filas if t["id"] in ids_posibles]
         return render_template("terceros.html", terceros=filas, q=q, tipo=tipo, anio=anio,
                                activos_clientes=activos, activos_proveedores=prov_activos)
 
@@ -542,6 +547,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
         datos["es_cliente"] = 1 if request.form.get("es_cliente") else 0
         datos["es_proveedor"] = 1 if request.form.get("es_proveedor") else 0
         datos["exige_pedido"] = 1 if request.form.get("exige_pedido") else 0
+        if request.form.get("posible_cliente"):     # P19: aún sin encargo; pasa a cliente con su primer expediente
+            datos.update(posible_cliente=1, es_cliente=0)
         id_t, ok = ejecutar(ter.crear_tercero, con, ok="Tercero dado de alta.", **datos)
         if ok:
             return redirect(url_for("tercero", id_tercero=id_t))
@@ -581,6 +588,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             datos["es_cliente"] = 1 if request.form.get("es_cliente") else 0
             datos["es_proveedor"] = 1 if request.form.get("es_proveedor") else 0
             datos["exige_pedido"] = 1 if request.form.get("exige_pedido") else 0
+            datos["posible_cliente"] = 1 if request.form.get("posible_cliente") else 0
             _, ok = ejecutar(ter.modificar_tercero, con, id_tercero, ok="Cambios guardados.", **datos)
             if ok:
                 return volver()
@@ -622,7 +630,15 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             "SELECT COALESCE(SUM(debe_cent - haber_cent), 0) FROM apuntes WHERE cuenta = '430' AND tercero_id = ?",
             (id_tercero,),
         ).fetchone()[0] if niveles.get("contabilidad", 0) >= 1 else None
+        from .. import agenda as _agenda
+        from .. import clientes_comercial      # P19: estado comercial y acciones comerciales (estas, con la agenda)
+
         return render_template("tercero.html", t=fila, expedientes=expedientes_t, saldo_cliente=saldo_cliente,
+                               estado_comercial=clientes_comercial.estado(con, id_tercero),
+                               ESTADOS_COMERCIALES=clientes_comercial.ESTADOS,
+                               CLASES_AGENDA_NOMBRE=lambda clase: _agenda.CLASES[clase][0],
+                               acciones=clientes_comercial.acciones(con, id_tercero, usuario)
+                               if niveles.get("agenda", 0) >= 1 else None,
                                presupuestos_t=presupuestos_t, proformas_t=proformas_t, facturas_t=facturas_t,
                                gastos_t=gastos_t, cambios=historial.de_fila(con, "terceros", id_tercero),
                                reclamaciones=cobros_historial(con, id_tercero)

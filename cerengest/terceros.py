@@ -8,7 +8,7 @@ from .bd import ahora, nuevo_id, transaccion
 _CAMPOS_TERCERO = {
     "codigo", "tipo_persona", "nombre", "nif", "direccion", "cp", "municipio",
     "provincia", "pais", "telefono", "email", "notas", "es_cliente", "es_proveedor", "baja", "exige_pedido",
-    "tipo_identificador", "dias_pago",
+    "tipo_identificador", "dias_pago", "posible_cliente",
 }
 _CAMPOS_TECNICO = {
     "tercero_id", "nombre", "nif", "titulacion", "colegio", "num_colegiado", "interno", "activo",
@@ -163,13 +163,15 @@ def buscar(con, texto: str, *, tipo: str = "", limite: int = 15) -> list[dict]:
     palabras = _plano(texto).split()
     if not palabras:
         return []
-    filas = con.execute("SELECT id, codigo, nombre, nif, municipio, es_cliente, es_proveedor FROM terceros"
-                        " WHERE baja = 0").fetchall()
+    filas = con.execute("SELECT id, codigo, nombre, nif, municipio, es_cliente, es_proveedor, posible_cliente"
+                        " FROM terceros WHERE baja = 0").fetchall()
     encontrados = []
     for f in filas:
         nombre = _plano(f["nombre"])
         texto_fila = " ".join(_plano(x) for x in (f["nombre"], f["nif"], f["codigo"], f["municipio"]) if x)
-        if (tipo == "clientes" and not f["es_cliente"]) or (tipo == "proveedores" and not f["es_proveedor"]):
+        # P19: un posible cliente sale entre los clientes, para poder abrirle su primer expediente
+        if ((tipo == "clientes" and not (f["es_cliente"] or f["posible_cliente"]))
+                or (tipo == "proveedores" and not f["es_proveedor"])):
             continue
         if all(p in texto_fila for p in palabras):
             encontrados.append(((not nombre.startswith(palabras[0]), nombre), f))

@@ -24,13 +24,14 @@
     <p class="fila" style="display:flex;gap:16px;align-items:center">
       <label class="check"><input type="checkbox" name="es_cliente" {{ 'checked' if previo.es_cliente or not previo }}> Cliente</label>
       <label class="check"><input type="checkbox" name="es_proveedor" {{ 'checked' if previo.es_proveedor }}> Proveedor</label>
+      <label class="check" title="Un contacto que aún no tiene ningún expediente: pasa a cliente al abrirle el primero"><input type="checkbox" name="posible_cliente" {{ 'checked' if previo.posible_cliente }}> Posible cliente (aún sin encargo)</label>
       <button class="primario">Dar de alta</button>
     </p>
   </form>
 </details>
 
 <p class="fila">
-  {% for k, t in (('activos', 'Clientes activos'), ('clientes', 'Todos los clientes'), ('proveedores', 'Proveedores'), ('todos', 'Todos')) %}
+  {% for k, t in (('activos', 'Clientes activos'), ('clientes', 'Todos los clientes'), ('posibles', 'Posibles clientes'), ('proveedores', 'Proveedores'), ('todos', 'Todos')) %}
   <a href="{{ url_for('terceros', tipo=k, anio=anio) }}" class="{{ 'etiqueta encargo' if tipo == k else 'etiqueta' }}">{{ t }}</a>{% endfor %}
 </p>
 <form class="fila" method="get" action="{{ url_for('terceros') }}" style="margin-bottom:12px">
@@ -49,7 +50,7 @@
     <td>{{ t.codigo or "" }}</td>
     <td><a href="{{ url_for('tercero', id_tercero=t.id) }}">{{ t.nombre }}</a></td>
     <td>{{ t.nif or "" }}</td><td>{{ t.municipio or "" }}</td><td>{{ t.telefono or "" }}</td>
-    <td>{% if t.es_cliente %}<span class="etiqueta encargo">Cliente</span>{% endif %}
+    <td>{% if t.es_cliente %}<span class="etiqueta encargo">Cliente</span>{% elif t.posible_cliente %}<span class="etiqueta">Posible cliente</span>{% endif %}
         {% if t.es_proveedor %}<span class="etiqueta">Proveedor</span>{% endif %}</td>
     <td>{% set act = (t.id in activos_proveedores) if tipo == 'proveedores' else (t.id in activos_clientes or (t.es_proveedor and t.id in activos_proveedores)) %}
       {% if act %}<span class="etiqueta terminado">activo</span>{% else %}<span class="sub">inactivo</span>{% endif %}</td>

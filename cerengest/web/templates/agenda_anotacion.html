@@ -21,14 +21,14 @@
     <label>Clase<select name="clase">
       {% for c in CLASES_PROPIAS %}<option value="{{ c }}" {{ 'selected' if c == datos.clase }}>{{ CLASES_AGENDA[c][0] }}</option>{% endfor %}</select></label>
   </div>
-  <details {{ 'open' if a }}>
+  <details {{ 'open' if a or datos.tercero_id }}>
     <summary>Más datos (hora de fin, lugar, con quién, participantes, repetición, aviso, quién la ve)</summary>
     <div class="campos">
       <label>Hora de fin<input type="time" name="hora_fin" value="{{ datos.hora_fin or '' }}"></label>
       <label>Hasta el día (si dura varios)<input type="date" name="fecha_fin" value="{{ datos.fecha_fin or '' }}"></label>
       <label>Lugar<input name="lugar" value="{{ datos.lugar or '' }}"></label>
       <label>Con quién<input name="con_quien" value="{{ datos.con_quien or '' }}" placeholder="texto libre"></label>
-      {% if puede('clientes', 1) %}<label>Cliente o proveedor de la lista{{ buscador_tercero('tercero_id', datos.tercero_id or '', '') }}</label>{% endif %}
+      {% if puede('clientes', 1) %}<label>Cliente o proveedor de la lista{{ buscador_tercero('tercero_id', datos.tercero_id or '', datos.tercero_nombre or '') }}</label>{% endif %}
       <label class="ancho">Nota<textarea name="nota" rows="3">{{ datos.nota or '' }}</textarea></label>
       <fieldset class="ancho"><legend>Personas del estudio que participan</legend>
         {% for g in gente if g.activo or g.id in participantes %}<label class="check"><input type="checkbox" name="participantes" value="{{ g.id }}" {{ 'checked' if g.id in participantes }}> {{ g.nombre }}</label>{% endfor %}
