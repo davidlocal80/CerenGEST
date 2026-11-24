@@ -367,7 +367,15 @@ def test_rotacion_sin_el_socio_dado_de_baja(esc):
 
 # --- Periodos de acceso --------------------------------------------------------------------------
 
-def test_periodos_de_acceso(esc):
+def test_periodos_de_acceso(esc, monkeypatch):
+    # El reloj avanza una milésima en cada lectura: «antes» queda siempre antes del cambio de permisos. Con el reloj de
+    # verdad, las dos lecturas caían a veces en la misma milésima y la prueba fallaba de vez en cuando.
+    from datetime import datetime, timedelta
+    from itertools import count
+
+    inicio, paso = datetime.fromisoformat(accesos.momento()), count(1)
+    monkeypatch.setattr(accesos, "momento",
+                        lambda: (inicio + timedelta(milliseconds=next(paso))).isoformat(timespec="milliseconds"))
     antes = accesos.momento()
     us.cambiar(esc.a, "carla", niveles={"expedientes": 1, "horas": 1}, quien="david")
     comp = mapa.nombre("horas", esc.e1)

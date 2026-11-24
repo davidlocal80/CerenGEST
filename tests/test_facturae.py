@@ -433,9 +433,11 @@ def test_pantalla_del_facturae(base, entrar, tmp_path):
     assert r.status_code == 302
     assert "no es la misma" in c.get(f"/contabilidad/facturas/{id_f}/facturae").get_data(as_text=True)
     assert fe.registro(con, id_f) is None
-    # con el PDF bueno se genera y la pantalla da los archivos y los pasos
+    # con el PDF bueno se genera y la pantalla da los archivos y los pasos. El PDF se hace una sola vez: lleva la hora
+    # de creación al segundo, y hacerlo otra vez para compararlo fallaba si entre las dos cambiaba el segundo.
+    pdf = _pdf_aeat()
     c.post(f"/contabilidad/facturas/{id_f}/facturae", content_type="multipart/form-data",
-           data={"_token": _token(html), "pdf": (io.BytesIO(_pdf_aeat()), "F26_7.pdf")})
+           data={"_token": _token(html), "pdf": (io.BytesIO(pdf), "F26_7.pdf")})
     html = c.get(f"/contabilidad/facturas/{id_f}/facturae").get_data(as_text=True)
     assert "Facturae generado y guardado junto al PDF de la AEAT" in html and "Qué hacer ahora" in html
     assert "Facturae_F26_00000007.xml" in html and "sin firmar" in html and "AutoFirma" in html
@@ -447,7 +449,7 @@ def test_pantalla_del_facturae(base, entrar, tmp_path):
     assert r.headers["Content-Security-Policy"] == "sandbox"
     fe.validar(r.get_data())
     r = c.get(f"/contabilidad/facturas/{id_f}/facturae/archivo?cual=pdf")
-    assert r.status_code == 200 and r.mimetype == "application/pdf" and r.get_data() == _pdf_aeat()
+    assert r.status_code == 200 and r.mimetype == "application/pdf" and r.get_data() == pdf
     # lo que no es una factura emitida apuntada no tiene pantalla ni archivo
     assert c.get("/contabilidad/facturas/no-existe/facturae").status_code == 404
     assert c.get(f"/contabilidad/facturas/{id_otra}/facturae/archivo").status_code == 404
