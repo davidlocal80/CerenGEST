@@ -136,6 +136,8 @@ MAPA: dict[str, Sitio] = {
     # que solo reciben los socios)
     "curriculum_proyectos": Sitio("expedientes", _EXP), "curriculum_fotos": Sitio("expedientes", _EXP),
     "curriculum_selecciones": Sitio("expedientes"),
+    # P19: peticiones de consentimiento, con los consentimientos (clientes)
+    "peticiones_consentimiento": Sitio("clientes"),
 }
 
 # Columnas que solo tienen sentido juntas: si cambia una, el evento lleva todas y ganan o pierden a la vez.

@@ -86,6 +86,15 @@
     <select name="clase">{% for k, v in CLASES_CONSENTIMIENTO.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
     <input type="date" name="fecha" required><input name="documento" placeholder="documento (opcional)"><button>Anotar</button>
   </form>
+  {% set peticiones = PETICIONES_DE(t.id) %}
+  {% for p in peticiones %}<div class="fila-pend sub"><span>{{ p.fecha | fecha }} · petición de {{ p.clases | replace(',', ', ') }}{% if p.recordada %} · recordada el {{ p.recordada | fecha }}{% endif %}</span>
+    <span>{% if p.respondida %}contestada{% elif p.estado == 'cerrada' %}cerrada{% if p.nota %}: {{ p.nota }}{% endif %}{% else %}<strong>sin respuesta</strong>{% endif %}</span></div>{% endfor %}
+  <form method="post" action="{{ url_for('tercero_peticion_consentimiento', id_tercero=t.id) }}" class="fila" style="margin-top:8px">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <span class="sub">Pedirle permiso para:</span>
+    {% for k, v in CLASES_PEDIBLES.items() %}<label class="check"><input type="checkbox" name="clases" value="{{ k }}" checked> {{ CLASES_CONSENTIMIENTO[k] }}</label>{% endfor %}
+    <button {{ 'disabled' if not t.email }} title="{{ 'Deja un borrador en Outlook; no se envía solo' if t.email else 'No tiene correo anotado' }}">Preparar la petición de consentimiento</button>
+  </form>
   <div class="fila" style="margin-top:8px">
     <form method="post" action="{{ url_for('tercero_datos', id_tercero=t.id) }}"><input type="hidden" name="_token" value="{{ token }}">
       <button>Todo lo de esta persona (Excel)</button></form>

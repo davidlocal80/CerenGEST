@@ -25,6 +25,48 @@
   </div>
 </div>
 
+<h2 id="comunicaciones">Comunicaciones</h2>
+{% set pendientes = PETICIONES_PENDIENTES() %}
+<h3>Peticiones de consentimiento sin respuesta</h3>
+<p class="sub">Las que se prepararon en Outlook y no tienen aún la respuesta anotada en la ficha del cliente (un consentimiento de
+  lo pedido, con fecha igual o posterior). A partir de {{ DIAS_RECORDATORIO }} días, «Recordar» prepara otro borrador.</p>
+{% if pendientes %}<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Cliente</th><th>Se pidió</th><th class="num">Días</th><th></th></tr>
+  {% for p in pendientes %}
+  <tr><td>{{ p.fecha | fecha }}{% if p.recordada %}<br><span class="sub">recordada el {{ p.recordada | fecha }}</span>{% endif %}</td>
+    <td><a href="{{ url_for('tercero', id_tercero=p.tercero_id) }}">{{ p.nombre }}</a></td><td>{{ p.clases_texto }}</td>
+    <td class="num {{ 'negativo' if p.toca_recordar }}">{{ p.dias }}</td>
+    <td class="fila"><form method="post" action="{{ url_for('proteccion_datos_peticion_recordar', id_peticion=p.id) }}"><input type="hidden" name="_token" value="{{ token }}">
+        <button {{ '' if p.toca_recordar else 'class=enlace' }}>Recordar</button></form>
+      <form method="post" action="{{ url_for('proteccion_datos_peticion_cerrar', id_peticion=p.id) }}" class="fila"><input type="hidden" name="_token" value="{{ token }}">
+        <input name="nota" placeholder="por qué (opcional)" size="14"><button class="enlace">Cerrar</button></form></td></tr>
+  {% endfor %}
+</table></div>{% else %}<p class="sub">Ninguna pendiente.</p>{% endif %}
+
+<details class="panel">
+  <summary>Plantilla de la petición de consentimiento</summary>
+  {% set asunto, cuerpo = PLANTILLA_PETICION() %}
+  <form method="post" action="{{ url_for('proteccion_datos_plantilla_peticion') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <p class="sub">Huecos que se rellenan solos: {% for h in HUECOS_PETICION %}<code>{{ '{' ~ h ~ '}' }}</code>{{ ', ' if not loop.last }}{% endfor %}.</p>
+    <div class="campos">
+      <label class="ancho">Asunto<input name="asunto" value="{{ asunto }}"></label>
+      <label class="ancho">Texto<textarea name="cuerpo" rows="10">{{ cuerpo }}</textarea></label>
+    </div>
+    <p><button>Guardar la plantilla</button></p>
+  </form>
+</details>
+
+<h3>Lista para boletines</h3>
+{% set boletin = LISTA_BOLETIN() %}
+<p class="sub">Solo quienes tienen anotado el consentimiento de comunicaciones comerciales y un correo: hoy, <strong>{{ boletin | length }}</strong>.
+  CerenGEST no envía boletines ni se conecta con ningún servicio de envío: saca un archivo CSV para cargarlo en el que uséis.</p>
+{% if puede_exportar %}<form method="post" action="{{ url_for('proteccion_datos_boletin') }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <p class="aviso">{{ AVISO_BOLETIN }}</p>
+  <button {{ 'disabled' if not boletin }} data-confirmar="Sale un archivo con {{ boletin | length }} nombres y correos, sin cifrar. ¿Seguir?">Sacar la lista (CSV)</button>
+</form>{% else %}<p class="aviso">Falta la carpeta de exportaciones en Configuración → Este equipo.</p>{% endif %}
+
 <h2>Datos que han pasado su plazo</h2>
 <p class="sub">Para que un socio decida qué hacer. CerenGEST no borra nada solo; la contabilidad no se borra nunca.</p>
 {% for clase, (anios, nombre) in PLAZOS.items() %}

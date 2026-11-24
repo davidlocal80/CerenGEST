@@ -25,6 +25,7 @@
       <label class="check"><input type="checkbox" name="es_cliente" {{ 'checked' if previo.es_cliente or not previo }}> Cliente</label>
       <label class="check"><input type="checkbox" name="es_proveedor" {{ 'checked' if previo.es_proveedor }}> Proveedor</label>
       <label class="check" title="Un contacto que aún no tiene ningún expediente: pasa a cliente al abrirle el primero"><input type="checkbox" name="posible_cliente" {{ 'checked' if previo.posible_cliente }}> Posible cliente (aún sin encargo)</label>
+      <label class="check" title="Deja en Outlook un borrador pidiéndole permiso para comunicaciones, imágenes y publicación; no se envía solo"><input type="checkbox" name="pedir_consentimiento" {{ 'checked' if previo.pedir_consentimiento }}> Preparar la petición de consentimiento</label>
       <button class="primario">Dar de alta</button>
     </p>
   </form>

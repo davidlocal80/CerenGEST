@@ -552,6 +552,11 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             datos.update(posible_cliente=1, es_cliente=0)
         id_t, ok = ejecutar(ter.crear_tercero, con, ok="Tercero dado de alta.", **datos)
         if ok:
+            if request.form.get("pedir_consentimiento"):    # P19: borrador en Outlook; si falla, el alta ya está hecha
+                from .. import comunicaciones
+
+                ejecutar(comunicaciones.pedir, con, id_t, list(comunicaciones.CLASES_PEDIBLES), bd.usuario_actual.get(),
+                         ok="Petición de consentimiento preparada en un borrador de Outlook: revísala y envíala tú.")
             return redirect(url_for("tercero", id_tercero=id_t))
         _rellenar_con_lo_escrito()
         return terceros()
@@ -1257,6 +1262,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import curriculum_web         # P19: currículum de proyectos
 
     curriculum_web.registrar(app, con, ejecutar, volver, carpeta_plantillas, carpeta_documentos)
+    from . import comunicaciones_web     # P19: lista para boletines y petición de consentimiento
+
+    comunicaciones_web.registrar(app, con, ejecutar, volver)
     seguimiento_web.registrar_hitos_y_rc(app, con, ejecutar, volver)
     from . import obra_web
 

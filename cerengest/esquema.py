@@ -2551,6 +2551,27 @@ CREATE INDEX consentimientos_tercero ON consentimientos(tercero_id);
 """
 
 
+# P19: peticiones de consentimiento que el estudio ha preparado (borrador en Outlook). La respuesta se anota a mano como
+# un consentimiento en la ficha; una petición sin consentimiento anotado después de su fecha sigue pendiente hasta que
+# llega o se cierra a mano. `clases`: las pedidas, separadas por comas. Módulo clientes.
+_M75 = """
+CREATE TABLE peticiones_consentimiento (
+    id          TEXT PRIMARY KEY,
+    tercero_id  TEXT NOT NULL REFERENCES terceros(id),
+    fecha       TEXT NOT NULL,
+    clases      TEXT NOT NULL,
+    para        TEXT,
+    estado      TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'cerrada')),
+    recordada   TEXT,
+    nota        TEXT,
+    usuario_id  TEXT,
+    creado      TEXT NOT NULL,
+    modificado  TEXT NOT NULL
+);
+CREATE INDEX peticiones_consentimiento_tercero ON peticiones_consentimiento(tercero_id, fecha);
+"""
+
+
 def _semillas_m73(con) -> None:
     from .oportunidades import sembrar
 
@@ -2639,6 +2660,7 @@ MIGRACIONES = [
     (_M72, None),
     (_M73, _semillas_m73),
     (_M74, None),
+    (_M75, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

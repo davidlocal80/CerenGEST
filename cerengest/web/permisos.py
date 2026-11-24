@@ -37,7 +37,9 @@ SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "activid
                # P15: llevar la vivienda de un socio a su entidad
                "vivienda_traspasar",
                # P18: dar el visto bueno a una ausencia y encender o apagar que haga falta
-               "agenda_ausencia_resolver", "estudio_ausencias")
+               "agenda_ausencia_resolver", "estudio_ausencias",
+               # P19: la lista para boletines lleva nombres y correos y sale sin cifrar
+               "proteccion_datos_boletin")
 
 MODULO_DE_PREFIJO = {
     # expedientes
