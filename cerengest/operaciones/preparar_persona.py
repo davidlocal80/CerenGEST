@@ -6,12 +6,15 @@ Solo se ofrecen en la entidad de una persona (`persona.tipos_operacion`).
 from __future__ import annotations
 
 from ..contabilidad import Linea
+from ..economia_fiscal import TRATAMIENTOS as _FISCALES
 from ..terceros import DatoInvalido
 from .bolsas import _cuenta_de
 from .calculo import D, _eur, _importe, _pct, _r
 from .comun import Plan, _banco, _movimiento, trimestre_fechas
 from .tipos import FECHA, TIPOS, Campo
 
+# tratamiento en la renta de un ingreso personal → cómo se llama (para el desplegable)
+_TRATAMIENTOS = {clave: nombre for clave, (nombre, _) in _FISCALES.items()}
 CUENTA_PAGO_130 = "4732"      # pagos fraccionados del IRPF: aparte de la 473 (retenciones soportadas)
 CUENTA_PERSONAL = "550"       # titular de la explotación: por aquí pasa todo lo personal
 CUENTA_COMPARTIDOS = "552"    # lo que me deben de gastos compartidos
@@ -33,6 +36,20 @@ TIPOS.update({
                 Campo("concepto", "Concepto", "texto", True, ayuda="si no, el nombre de la categoría"),
                 Campo("mi_parte_pct", "Mi parte %", "pct", True, defecto="100",
                       ayuda="en un gasto compartido: 50 si vais a medias")]),
+    "ingreso_personal": dict(
+        nombre="Ingreso personal (sin factura)", grupo=GRUPO_PERSONAL,
+        ayuda="Dinero que entra y no es de tu actividad: lo que cobras de la comunidad a cuenta, dividendos e "
+              "intereses, un premio, la venta de un objeto, una donación… CerenGEST propone cómo va en la renta "
+              "según la categoría; lo decides tú. El efectivo que ingresas en el banco no es un ingreso: es un "
+              "traspaso entre cuentas propias.",
+        campos=[FECHA, Campo("categoria", "Categoría", "categoria_ingreso"),
+                Campo("importe", "Importe que entra", "importe", ayuda="lo que llega al banco o a la caja"),
+                Campo("banco", "Dónde entra", "banco"), Campo("concepto", "Concepto", "texto", True),
+                Campo("tratamiento", "En la renta", "lista", True, defecto="",
+                      opciones={"": "Lo que propone la categoría", **_TRATAMIENTOS}),
+                Campo("retencion", "Retención que te han practicado", "importe", True,
+                      ayuda="dividendos e intereses: lo retenido, que no llega al banco"),
+                Campo("coste", "Lo que te costó (venta de un objeto)", "importe", True)]),
     "gasto_compartido_cobro": dict(
         nombre="Me pagan su parte de un gasto compartido", grupo=GRUPO_PERSONAL,
         ayuda="Quien comparte gastos contigo te devuelve lo que adelantaste. No es un ingreso: baja lo que te deben.",
@@ -82,6 +99,36 @@ class _PrepararPersona:
         lineas.append(Linea(_cuenta_de(banco), haber_cent=importe))
         return Plan("gasto_personal", fecha, concepto or categoria["nombre"], importe, lineas, detalle=detalle,
                     ambito="personal", datos_extra={"mi_parte_cent": mia, "resto_cent": resto})
+
+    @staticmethod
+    def ingreso_personal(con, fecha, concepto, d) -> Plan:
+        """Entra dinero que no es de la actividad. Va a la cuenta del titular, no a los ingresos: lo que haya que
+        declarar lo recoge el resumen para la renta según el tratamiento elegido (`economia_fiscal`)."""
+        from .. import economia
+
+        categoria = economia.categoria(con, d.get("categoria"), "ingreso")
+        importe = _importe(d.get("importe"), "El importe")
+        banco = _banco(con, d.get("banco"), "Dónde entra")
+        tratamiento = (d.get("tratamiento") or "").strip() or categoria["tratamiento"]
+        if tratamiento not in _FISCALES:
+            raise DatoInvalido("Elige cómo va en la renta.", campo="tratamiento")
+        retencion = _importe(d.get("retencion"), "La retención", opcional=True) or 0
+        coste = _importe(d.get("coste"), "Lo que te costó", opcional=True) or 0
+        if retencion and tratamiento != "capital_mobiliario":
+            raise DatoInvalido("La retención solo se anota en dividendos e intereses.", campo="retencion")
+        if coste and tratamiento != "venta_objeto":
+            raise DatoInvalido("Lo que te costó solo se anota en la venta de un objeto.", campo="coste")
+        detalle = [("Entra", importe)]
+        if retencion:
+            detalle += [("Retención practicada", retencion), ("Importe íntegro", importe + retencion)]
+        if tratamiento == "venta_objeto":
+            detalle += [("Te costó", coste), ("Ganancia" if importe >= coste else "Pérdida", importe - coste)]
+        avisos = [] if tratamiento == "ninguno" else [f"{_FISCALES[tratamiento][0]}: {_FISCALES[tratamiento][1]}"]
+        return Plan("ingreso_personal", fecha, concepto or categoria["nombre"], importe,
+                    [Linea(_cuenta_de(banco), debe_cent=importe), Linea(CUENTA_PERSONAL, haber_cent=importe)],
+                    detalle=detalle, ambito="personal", avisos=avisos,
+                    datos_extra={"tratamiento": tratamiento, "integro_cent": importe + retencion,
+                                 "retencion_cent": retencion, "coste_cent": coste})
 
     @staticmethod
     def gasto_compartido_cobro(con, fecha, concepto, d) -> Plan:

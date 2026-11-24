@@ -10,6 +10,7 @@
     <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>
   {% if puede('contabilidad') %}
   <a href="{{ url_for('contabilidad_operacion', tipo='gasto_personal', _volver=url_for('economia_panel', anio=anio)) }}"><button class="primario">Apuntar un gasto personal</button></a>
+  <a href="{{ url_for('contabilidad_operacion', tipo='ingreso_personal', _volver=url_for('economia_panel', anio=anio)) }}"><button>Apuntar un ingreso personal</button></a>
   <a href="{{ url_for('contabilidad_operacion', tipo='gasto_compartido_cobro', _volver=url_for('economia_panel', anio=anio)) }}"><button>Me pagan un gasto compartido</button></a>
   <a href="{{ url_for('contabilidad_operacion', tipo='traspaso') }}"><button>Traspaso entre cuentas propias</button></a>
   {% endif %}
@@ -34,8 +35,8 @@
   {% for f in b.filas %}
   <tr><td><a href="{{ url_for('economia_movimientos', anio=anio, categoria=f.id) }}">{{ f.nombre }}</a></td>
     {% for v in f.meses %}<td class="num">{{ v | euros if v }}</td>{% endfor %}
-    <td class="num"><strong>{{ f.total | euros }}</strong></td><td class="num">{{ f.media | euros }}</td>
-    <td class="num">{{ f.estimacion | euros }}</td>
+    <td class="num"><strong>{{ f.total | euros if f.total }}</strong></td><td class="num">{{ f.media | euros if f.total }}</td>
+    <td class="num">{{ f.estimacion | euros if f.total }}</td>
     <td class="num {{ 'negativo' if b.clase != 'ingreso' and f.presupuesto and f.estimacion > f.presupuesto }}">{{ f.presupuesto | euros if f.presupuesto }}</td></tr>
   {% else %}<tr><td colspan="17" class="sub">Sin categorías.</td></tr>{% endfor %}
   {% if b.filas | length > 1 %}

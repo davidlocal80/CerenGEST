@@ -190,3 +190,91 @@ def test_en_la_comunidad_no_existe_la_economia_personal(con, entrar):
     assert "Economía personal" not in ayuda
     assert "Economía personal" not in [a for a, _ in menu_para({m: 2 for m in ("economia", "contabilidad")}, con)]
     assert "gasto_personal" not in persona.tipos_operacion(con)
+
+
+# --- Tarea 6: ingresos personales sin factura y su tratamiento en la renta --------------------------------------------
+
+def _ingreso(con, fecha, importe, categoria, **extra):
+    return op.apuntar(con, "ingreso_personal", {"fecha": fecha, "importe": importe, "categoria": CAT(categoria),
+                                                "banco": "banco", **extra})
+
+
+def test_un_ingreso_personal_no_es_ingreso_de_la_actividad(yo):
+    datos = {"fecha": "2026-04-10", "importe": "81,00", "categoria": CAT("dividendos"), "banco": "banco",
+             "retencion": "19,00"}
+    plan = op.preparar(yo, "ingreso_personal", datos)
+    assert any(a.startswith("Dividendos e intereses: Rendimiento del capital mobiliario") for a in plan.avisos)
+    assert dict(plan.detalle)["Importe íntegro"] == 10000
+    id_op = op.apuntar(yo, "ingreso_personal", datos)
+    o = yo.execute("SELECT ambito, concepto, importe_cent, datos FROM operaciones WHERE id = ?", (id_op,)).fetchone()
+    assert (o["ambito"], o["concepto"], o["importe_cent"]) == ("personal", "Dividendos e intereses", 8100)
+    assert cont.saldo(yo, "572") == 8100 and cont.saldo(yo, "550") == -8100
+    assert cont.saldo(yo, "7") == 0 and cont.saldo(yo, "473") == 0          # ni ingreso ni retención de la actividad
+    assert md.borrador(yo, "130", 2026, "2T").casillas["01"] == 0
+
+
+def test_tratamiento_propuesto_por_la_categoria_y_elegido_por_la_persona(yo):
+    from cerengest import economia_fiscal as fiscal
+
+    _ingreso(yo, "2026-01-05", "1.000,00", "de_la_comunidad")                     # no va a la renta por aquí
+    _ingreso(yo, "2026-02-01", "81,00", "dividendos", retencion="19,00")
+    _ingreso(yo, "2026-03-01", "40,50", "dividendos")
+    _ingreso(yo, "2026-03-10", "300,00", "ventas", coste="120,00")
+    _ingreso(yo, "2026-03-11", "50,00", "ventas", coste="80,00")                  # vendido por menos de lo que costó
+    _ingreso(yo, "2026-04-01", "2.000,00", "otros_ingresos", tratamiento="donacion")   # lo decide la persona
+    _ingreso(yo, "2026-05-01", "60,00", "juego", tratamiento="ninguno")           # y también que no vaya
+    por = {p["tratamiento"]: p for p in fiscal.para_la_renta(yo, 2026)}
+    assert set(por) == {"capital_mobiliario", "venta_objeto", "donacion"}
+    assert (por["capital_mobiliario"]["n"], por["capital_mobiliario"]["integro"],
+            por["capital_mobiliario"]["retencion"]) == (2, 10000 + 4050, 1900)
+    assert (por["venta_objeto"]["integro"], por["venta_objeto"]["coste"], por["venta_objeto"]["ganancia"]) == (
+        35000, 20000, 15000)
+    assert por["donacion"]["integro"] == 200000 and "Sucesiones y Donaciones" in por["donacion"]["propuesta"]
+    assert fiscal.para_la_renta(yo, 2025) == []
+    from cerengest import renta
+
+    assert [p["tratamiento"] for p in renta.resumen(yo, 2026)["personales"]] == [
+        "capital_mobiliario", "venta_objeto", "donacion"]
+    # el panel los cuenta como ingresos personales, por categoría
+    p = eco.panel(yo, 2026, date(2026, 12, 31))
+    assert p["ingresos"]["total"] == 100000 + 8100 + 4050 + 30000 + 5000 + 200000 + 6000
+    assert p["gastos"]["total"] == 0 and p["ahorro"] == p["ingresos"]["total"]
+
+
+def test_datos_que_no_casan_con_el_tratamiento(yo):
+    with pytest.raises(DatoInvalido, match="solo se anota en dividendos"):
+        _ingreso(yo, "2026-02-01", "100", "otros_ingresos", retencion="19")
+    with pytest.raises(DatoInvalido, match="solo se anota en la venta"):
+        _ingreso(yo, "2026-02-01", "100", "dividendos", coste="50")
+    with pytest.raises(DatoInvalido, match="Elige cómo va en la renta"):
+        _ingreso(yo, "2026-02-01", "100", "otros_ingresos", tratamiento="no-existe")
+    with pytest.raises(DatoInvalido, match="Elige la categoría"):
+        _ingreso(yo, "2026-02-01", "100", "ocio")                                 # una de gastos
+
+
+def test_el_efectivo_ingresado_en_el_banco_es_un_traspaso(yo):
+    _ingreso(yo, "2026-01-05", "500,00", "otros_ingresos", banco="caja")
+    op.apuntar(yo, "traspaso", {"fecha": "2026-01-10", "origen": "caja", "destino": "banco", "importe": "400,00"})
+    assert cont.saldo(yo, "570") == 10000 and cont.saldo(yo, "572") == 40000
+    p = eco.panel(yo, 2026, date(2026, 1, 31))
+    assert p["ingresos"]["total"] == 50000                       # el traspaso no suma como ingreso
+    assert len(eco.movimientos(yo, 2026)) == 1
+
+
+def test_pantallas_del_ingreso_personal_y_de_la_renta(yo, entrar):
+    c = entrar(crear_app(yo))
+    html = c.get("/contabilidad/operacion/ingreso_personal").get_data(as_text=True)
+    assert "Dividendos e intereses" in html and "En la renta" in html and "Lo que propone la categoría" in html
+    r = c.post("/contabilidad/operacion/ingreso_personal", data={
+        "_token": _token(html), "accion": "previa", "fecha": "2026-02-10", "importe": "300,00",
+        "categoria": CAT("ventas"), "banco": "banco", "coste": "120,00"})
+    previa = r.get_data(as_text=True)
+    assert "Venta de objetos personales: Posible ganancia patrimonial" in previa and "180,00" in previa
+    r = c.post("/contabilidad/operacion/ingreso_personal", data={
+        "_token": _token(html), "accion": "apuntar", "fecha": "2026-02-10", "importe": "300,00",
+        "categoria": CAT("ventas"), "banco": "banco", "coste": "120,00"})
+    assert r.status_code == 302
+    pagina = c.get("/contabilidad/modelos/renta?anio=2026").get_data(as_text=True)
+    assert "Ingresos personales que pueden ir a la renta" in pagina and "180,00 €" in pagina
+    assert "Venta de objetos" in c.get("/economia/movimientos?anio=2026").get_data(as_text=True)
+    assert "Apuntar un ingreso personal" in c.get("/economia").get_data(as_text=True)
