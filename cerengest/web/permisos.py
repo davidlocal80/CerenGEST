@@ -111,6 +111,14 @@ MODULO_DE_PREFIJO = {
 }
 
 
+def exigir(con, usuario: str | None, modulo: str, nivel: int = 1) -> None:
+    """Para una ruta que, además de su módulo, toca datos de otro: sin ese otro módulo, 403."""
+    from flask import abort
+
+    if us.permiso(con, usuario, modulo) < nivel:
+        abort(403)
+
+
 def libre(endpoint: str | None) -> bool:
     e = endpoint or ""
     return any(e == p or (p.endswith("_") and e.startswith(p)) for p in LIBRES)

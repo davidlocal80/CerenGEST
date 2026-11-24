@@ -545,7 +545,7 @@ def registrar_horas(app, con, ejecutar, volver):
         mes = request.args.get("mes") or hoy.strftime("%Y-%m")
         persona = request.args.get("persona") or ""
         usuario = bd.usuario_actual.get()
-        solo_suyo = us.expedientes_visibles(con, usuario) is not None
+        solo_suyo = us.solo_asignados(con, usuario)
         equipo = horas.equipo(con)
         if solo_suyo:       # solo ve y apunta sus propios partes, sin resúmenes del estudio
             persona = permisos.persona_propia(con, usuario) or "-"

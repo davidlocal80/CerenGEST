@@ -13,6 +13,7 @@ from flask import abort, redirect, render_template, request, url_for
 from .. import bd, tareas
 from .. import usuarios as us
 from ..terceros import DatoInvalido
+from . import permisos
 
 
 def registrar(app, con, ejecutar, volver):
@@ -35,7 +36,7 @@ def registrar(app, con, ejecutar, volver):
         return us.persona_id_de(con, usuario())
 
     def solo_asignados() -> bool:
-        return us.expedientes_visibles(con, usuario()) is not None
+        return us.solo_asignados(con, usuario())
 
     @app.context_processor
     def tareas_ctx():
@@ -136,8 +137,7 @@ def registrar(app, con, ejecutar, volver):
     @app.post("/encargos/correo/<id_correo>/tarea")
     def encargos_correo_tarea(id_correo):
         # La tarea copia el asunto y el remitente: hace falta también poder ver los correos (módulo documentos).
-        if us.permiso(con, usuario(), "documentos") < 1:
-            abort(403)
+        permisos.exigir(con, usuario(), "documentos")
         ejecutar(tareas.desde_correo, con, id_correo, persona_propia(), ok="Tarea creada desde el correo.")
         return volver()
 

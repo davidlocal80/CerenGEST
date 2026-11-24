@@ -850,7 +850,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             from .. import planificacion as pl
 
             # Quien solo ve lo asignado, en horas, solo se ve a sí mismo.
-            solo_suyo = us.expedientes_visibles(con, usuario) is not None
+            solo_suyo = us.solo_asignados(con, usuario)
             propia = permisos.persona_propia(con, usuario) if solo_suyo else None
             plan = ct.plan(con, date.today())
             contexto.update(

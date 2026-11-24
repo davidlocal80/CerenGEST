@@ -17,7 +17,7 @@ def registrar(app, con, ejecutar, volver):
 
     def quien() -> tuple[str | None, dict]:
         usuario = bd.usuario_actual.get()
-        if us.expedientes_visibles(con, usuario) is not None:
+        if us.solo_asignados(con, usuario):
             abort(403)
         return usuario, us.permisos(con, usuario or "")
 

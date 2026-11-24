@@ -199,7 +199,7 @@ def _apuntar_horas(con, usuario, d, id_expediente, entorno):
 
     # Como la pantalla de horas: quien solo ve sus expedientes solo apunta sus propias horas.
     propia = us.persona_de(con, usuario)
-    if us.expedientes_visibles(con, usuario) is not None and (propia is None or propia["id"] != d["persona_id"]):
+    if us.solo_asignados(con, usuario) and (propia is None or propia["id"] != d["persona_id"]):
         raise DatoInvalido("Estas horas son de otra persona: las confirma ella o un socio.")
     actividad = None if id_expediente else (d["destino"][2:] or None)
     tipo = d["tipo"] if id_expediente else "GESTION"
@@ -247,7 +247,7 @@ def _apuntar_tarea(con, usuario, d, id_expediente, entorno):
     """P18: como el alta de la pantalla de tareas."""
     from . import tareas
 
-    if not id_expediente and us.expedientes_visibles(con, usuario) is not None:
+    if not id_expediente and us.solo_asignados(con, usuario):
         raise DatoInvalido("Elige uno de tus expedientes.", campo="destino")
     return "tareas", tareas.crear(con, d["titulo"], detalle=d["detalle"] or None, expediente_id=id_expediente,
                                   persona_id=d.get("persona_id") or None, vence=d["vence"] or None,

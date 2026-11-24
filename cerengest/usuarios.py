@@ -109,6 +109,11 @@ def puede(con, usuario: str | None, modulo: str, nivel: int = 1) -> bool:
     return permiso(con, usuario, modulo) >= nivel
 
 
+def solo_asignados(con, usuario: str | None) -> bool:
+    """El usuario solo ve los expedientes que tiene asignados (alcance «asignados»)."""
+    return expedientes_visibles(con, usuario) is not None
+
+
 def expedientes_visibles(con, usuario: str | None) -> set[str] | None:
     """None = todos; si no, el conjunto de ids de los expedientes asignados."""
     fila = obtener(con, usuario) if usuario else None

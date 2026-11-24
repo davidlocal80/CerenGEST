@@ -8,7 +8,7 @@ from pathlib import Path
 from flask import abort, flash, request
 
 from .. import bd, subcontratos
-from .. import usuarios as us
+from . import permisos
 
 
 def registrar(app, con, ejecutar, volver, carpeta_plantillas=None, carpeta_documentos=None):
@@ -51,8 +51,7 @@ def registrar(app, con, ejecutar, volver, carpeta_plantillas=None, carpeta_docum
                 abort(404)
             ejecutar(subcontratos.desligar, con, f.get("ligado"), ok="Factura desligada (no se ha tocado la factura).")
         elif accion == "pedido":
-            if us.permiso(con, bd.usuario_actual.get(), "documentos") < 2:
-                abort(403)
+            permisos.exigir(con, bd.usuario_actual.get(), "documentos", 2)
             if not (carpeta_plantillas and carpeta_documentos):
                 abort(404)
             from .. import archivo

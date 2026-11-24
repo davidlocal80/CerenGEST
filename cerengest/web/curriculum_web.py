@@ -25,7 +25,7 @@ def registrar(app, con, ejecutar, volver, carpeta_plantillas=None, carpeta_docum
         return us.filtro_expedientes(con, bd.usuario_actual.get())
 
     def solo_asignados() -> bool:
-        return us.expedientes_visibles(con, bd.usuario_actual.get()) is not None
+        return us.solo_asignados(con, bd.usuario_actual.get())
 
     def carpeta_salida() -> Path | None:
         c = current_app.config.get("CARPETA_EXPORTACIONES")
