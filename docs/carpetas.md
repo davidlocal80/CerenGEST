@@ -41,6 +41,8 @@ Documentos\CerenGEST\                       (si «Documentos» está en OneDrive
 ├─ exportaciones\                           «Exportaciones e informes»
 │  ├─ libros, modelos y exportaciones en Excel, agenda_<usuario>_….ics, registro_presupuestos_….xlsx
 │  ├─ Facturae\                             Facturae y PDF de la AEAT de las facturas sin expediente (P14)
+│  ├─ imputaciones\                         lo que la comunidad publica para la entidad de cada socio (P15): su
+│  │                                        imputación y su vivienda. Estos archivos (.cgimp) SÍ van cifrados
 │  └─ Informes\<entidad>\
 │     ├─ panel_del_estudio.html, pendiente_de_cobro.html, prevision_de_tesoreria.html,
 │     │  iva_del_trimestre.html, carga_de_trabajo.html, obras_para_la_rc.html

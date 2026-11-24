@@ -60,7 +60,7 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P13 | `P13_personal_rgpd.md` | Personal, nóminas, registro de jornada y protección de datos | P2, P7 | hecha (18/11/2026); el cálculo de nóminas, en P13B |
 | P13B | `P13B_calculo_nominas.md` | Cálculo de nóminas desde el convenio (añadida por David el 18/11/2026) | P13 | hecha (18/11/2026) |
 | P14 | `P14_facturae.md` | Facturae para administraciones, como cambio de formato de una factura ya emitida en la AEAT | P10 | hecha (23/11/2026); falta probarla con una factura real: PDF de la AEAT, firma con AutoFirma y validador de FACe (`docs/pruebas/facturae.md`) |
-| P15 | `P15_entidades.md` | Personas físicas, economía personal e imputaciones entre entidades | P6, P7 | pendiente |
+| P15 | `P15_entidades.md` | Personas físicas, economía personal e imputaciones entre entidades | P6, P7 | hecha (24/11/2026); falta probarla con las entidades reales, cotejar el 130 con uno presentado y revisar las dudas de la migración del Excel (`docs/pruebas/personas_fisicas.md`) |
 | P16 | `P16_instalador_mantenimiento.md` | Instalador de Windows, actualizaciones y tareas de cada enero | P5 | hecha (23/11/2026); falta probar la instalación en otro equipo (`docs/pruebas/instalacion.md`) |
 | P17 | `P17_agenda.md` | Agenda y dietario: fechas de expedientes, hitos, plazos, impuestos y vacaciones, más reuniones y recordatorios | P2, P3 | hecha (18/11/2026) |
 | P18 | `P18_tareas_equipo.md` | Tareas con tablero y plan semanal, ausencias con visto bueno, producción del mes, subcontratos y pedidos (añadida el 19/11/2026) | P3, P9, P17 | pendiente |
@@ -138,7 +138,7 @@ se completa en P10 · 6 → hecha · 7 → hecha, se pule en P7 y P11 · 8 → h
 | Puntos dudosos de la calculadora (visado e impresión dentro de la base; la urgencia sube la RC) | No tocar | P3 |
 | Modelos de impresos y plantillas (representación, autorización ITE/CEE, colegios) | Solo se hacen las que estén en `impresos/` o `plantillas/` | P4, P8 |
 | Segundo destino de las copias (disco externo o segunda nube) | Carpeta configurable; aviso si coincide con el disco de los datos | P5 |
-| Lista de entidades y quién accede a cada una | Solo CEREN y la demo | P15 |
+| Lista de entidades y quién accede a cada una | Decidido 23/11/2026: en P15 solo la de David, que la crea él y solo entra él; Miguel recibe su parte como informe; familiares y empresa, cuando se pidan | P15 |
 
 ## Preguntas para la asesoría (ninguna bloquea: cada fase dice qué valor usar entretanto)
 

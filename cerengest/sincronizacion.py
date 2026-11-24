@@ -79,7 +79,8 @@ def _json_fila(con, tabla: str, alias: str, *, sin: tuple[str, ...] = ()) -> str
 
 
 # Campos que nunca se copian al historial de cambios (se sincronizan, pero no se guardan sus valores pasados).
-CAMPOS_FUERA_DEL_HISTORIAL = ("contrasena",)
+# («secreto»: el del vínculo entre dos entidades, P15.)
+CAMPOS_FUERA_DEL_HISTORIAL = ("contrasena", "secreto")
 _MOMENTO_SQL = "strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now')"
 
 

@@ -40,6 +40,9 @@ propia.
 - Demo para el navegador: configuración «cerengest-pruebas» de `.claude/launch.json` (puerto 8768). Usa un almacén
   de claves en memoria y rehace sus datos en cada arranque. **Nunca** crear entidades de prueba que guarden su clave
   en el almacén de Windows con un id que ya exista («demo», «ceren_prueba»): la clave va por id y se pisaría.
+- Demo de dos entidades vinculadas (P15): configuración «cerengest-p15» (puerto 8771, `.claude/pruebas/lanzador_p15.py`).
+  Abre el lanzador con la demo (la comunidad) y la entidad de una socia, ya vinculadas, con su propio `equipo.json`
+  y el almacén de claves en memoria: ahí sí se puede crear, cambiar de entidad, publicar y traer.
 - Flask guarda las plantillas en caché: tras cambiar una plantilla HTML hay que reiniciar el servidor.
 - **El programa se usa instalado (P16)**, sin consola y con su carpeta sustituida en cada actualización: nada de
   `print` para avisar a la persona (no se ve), nada de datos dentro de la carpeta del programa y toda ruta de datos
@@ -82,7 +85,7 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 ## Migraciones del esquema
 
 - Una migración publicada no se edita. Lo nuevo va al final: `_Mnn = """..."""`, función `_semillas_mnn(con)` si
-  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M67**.
+  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M68**.
 - Toda tabla nueva lleva clave primaria de texto y se sincroniza sola (cualquier tabla que no empiece por `sync_`).
   Lo que sea propio de un equipo va en `metadatos` con una clave que no esté en `METADATOS_SINCRONIZADOS`, o en
   `%APPDATA%\CerenGEST\equipo.json` (`equipo.guardar_seccion`).
@@ -111,6 +114,17 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
   (P16):** va en `cerengest/referencias/limites_<año>.json`, con su fuente, y se lee con `limites.de_fecha(fecha)`
   o `limites.del_anio(ejercicio)`; en las plantillas, `{{ LIMITE('clave') }}`. Uno nuevo se añade a `limites.py`
   (`CLAVES` y `Limites`) y a `test_ningun_limite_fiscal_escrito_en_el_codigo`.
+- **Dos clases de entidad (P15): la comunidad y la persona física.** Lo que solo tiene sentido en una se declara
+  en `persona.py` (tipos de operación, casillas de un formulario y pantallas), no con condiciones sueltas. En la
+  web se usan `persona.tipos_operacion(con)`, `op.tipos_gasto(con)` y `modelos.modelos_de(con)`, nunca las listas
+  enteras. Una ruta que solo existe en la entidad de una persona se llama `titular_…` o `economia_…`: en la
+  comunidad da 404 sola (`persona.endpoint_permitido`) y no sale en el menú ni en la ayuda. En las pruebas, la
+  fixture `con_persona`.
+- **Lo personal no toca la actividad (P15):** una operación personal lleva `Plan(ambito="personal")` y pasa por la
+  cuenta del titular (550); nunca por cuentas de gasto o ingreso (6 y 7), que son las que van a los modelos.
+- **Entre entidades no se mezclan datos (P15):** lo único que pasa de una a otra es un archivo que una persona
+  publica en una y trae en la otra, cifrado con el vínculo entre las dos (`imputaciones.cifrar` y `descifrar`).
+  Nada de abrir dos bases a la vez ni de leer la carpeta de otra entidad.
 - Criterios fiscales: `docs/gastos_deducibles.md` y las secciones de migración de `docs/decisiones.md`. Lo marcado
   «a confirmar con la asesoría» se implementa con el valor por defecto escrito y se deja ajustable.
 

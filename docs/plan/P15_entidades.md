@@ -4,6 +4,9 @@
 personal, cada una en su entidad, y que su parte de CEREN le llegue sola. Es la «fase 12» del plan original.
 
 **Depende de:** P5 (crear y cambiar de entidad), P6 (cada entidad con sus claves) y P7. **Desbloquea:** nada.
+**Migración de esquema:** M67. **Estado:** hecha el 24/11/2026 (rama `p15-entidades`); lo hecho, en
+`docs/decisiones.md` («P15: personas físicas, economía personal e imputaciones entre entidades»). Falta probarla con
+las entidades reales: `docs/pruebas/personas_fisicas.md`.
 
 Leer antes: `docs/requisitos.md`, «Tipos de entidad», «Reglas fiscales por apunte» (ingresos personales sin
 factura) y la fila de `CUENTAS_David_2025` en «Punto de partida»; en `docs/decisiones.md`, «Fase 8» (130 y 100 de
@@ -19,8 +22,12 @@ cada socio) e «IRPF de los socios». Copia del Excel: `datos_prueba/CUENTAS_Dav
   solo lectura** que alimenta su 130 y su 100. Si un socio no lleva su contabilidad en CerenGEST, la recibe como
   informe.
 - Las entidades de los socios importan su parte **por su NIF**.
-- El 5 % de gastos de difícil justificación va en el 100, no en el 130.
-- Los gastos de la vivienda afecta de un socio se llevan en su entidad (salen de CEREN en P7).
+- ~~El 5 % de gastos de difícil justificación va en el 100, no en el 130.~~ Ya no (asesoría, 23/11/2026): va en
+  la casilla 02 del 130, y el tope anual es uno solo para todas las actividades de la persona; su entidad suma lo
+  de la comunidad y lo propio.
+- Los gastos de la vivienda afecta de un socio se llevan en su entidad, **repartiendo la superficie** entre la
+  comunidad y su actividad propia (asesoría, 23/11/2026; se declara con el 036). La pantalla de la comunidad sigue
+  para el socio que no tenga entidad.
 - El resto de entidades (familiares, empresa) está por definir: lista y quién accede a cada una.
 
 ## Ronda de definición con David
@@ -29,6 +36,13 @@ cada socio) e «IRPF de los socios». Copia del Excel: `datos_prueba/CUENTAS_Dav
 2. Si la economía personal se activa en todas las personas físicas.
 3. Qué modelos presenta él como autónomo (303 propio, 130, 111) y con qué actividades.
 4. Límite deducible de la mutualidad de cada año y cómo lo declara hoy.
+
+**Respuestas de David (23/11/2026):** aceptó las doce propuestas de la ronda y el plan tal cual. En esta fase solo
+su entidad (Miguel, por informe); economía personal opcional por entidad; 130 y resumen de renta siempre, 303
+propio y sin 111; el tope de la mutualidad, sin aplicar y «a confirmar»; un solo tope de difícil justificación;
+la regla del 70 %, como aviso; vivienda repartida y traída de la comunidad una vez; colegio y responsabilidad civil
+como gasto «ligado a la comunidad» en su entidad; imputación por archivo cifrado con código de vínculo, a mano;
+solo él y sin sincronización de partida; el Excel, al final y sin sacar sus cifras; y la fase en dos mitades.
 
 ## Tareas (alcance por defecto)
 
@@ -75,6 +89,24 @@ cada socio) e «IRPF de los socios». Copia del Excel: `datos_prueba/CUENTAS_Dav
 
 Sociedades (Impuesto sobre Sociedades, PGC obligatorio). Presentar la renta. Consolidar entidades.
 
+## Pendiente de confirmar (valores puestos)
+
+- Que lo propio ligado a la comunidad (vivienda, colegio, responsabilidad civil) reste en el 130 de la persona:
+  opción encendida.
+- El reparto del despacho entre la comunidad y la actividad propia: lo escribe la persona (0 % a la comunidad de
+  partida; 100 % en lo traído de la comunidad).
+- El tope deducible de la mutualidad y el límite del seguro de salud: no se aplican; el resumen de renta avisa.
+- Las fechas de las filas del Excel sin fecha: día 1 de su mes.
+
 ## Ideas para después
 
-(vacío)
+- Fichero del modelo 130 (su diseño de registro no se ha incorporado: las casillas se copian en la sede).
+- Publicar la imputación al presentar el 303 o al cerrar el año sin tener que ir a su pantalla, y avisar en la entidad del socio de que hay una nueva.
+- Que el informe para imprimir de la imputación salga también como PDF con la plantilla del estudio.
+- Tope de la mutualidad y del seguro de salud en el archivo de límites, cuando la asesoría los confirme.
+- Gastos compartidos con varias personas (hoy hay una sola cuenta de «me deben»).
+- Proponer la categoría personal de un movimiento del banco (reglas del banco para lo personal).
+- Migrar la hoja AEAT del Excel personal (los 303 y 130 ya presentados) como presentaciones anteriores.
+- Resto de entidades (familiares, empresa) y quién entra a cada una.
+- Paso de la entidad de una persona a dos equipos (sincronización) probado de punta a punta.
+- El patrón de los identificadores de la pantalla «Entidades» no lo acepta el navegador (lo ignora): corregirlo.

@@ -2202,3 +2202,110 @@ Sale de la pregunta de David «¿puede Claude manejar el programa?»: puede **pr
   (85), con Claude simulado. Suite completa: 1216 en verde (1131 al empezar). Comprobado en el
   navegador con la demo: «Este equipo» (encender y apagar), el aviso de Inicio, la bandeja, una propuesta de
   proforma confirmada y la ayuda.
+
+## P15: personas físicas, economía personal e imputaciones entre entidades (24/11/2026, rama `p15-entidades`, esquema M67)
+
+Rama desde `p22-claude` (`9111278`), sin subir ni fusionar. Siguiente migración libre: **M68**. Un commit por tarea
+(siete) y el de cierre. Es la «fase 12» del plan original: que cada socio lleve en su entidad su actividad como
+autónomo y su economía personal, y que su parte de la comunidad le llegue sola.
+
+- **Decisiones de David en la ronda de definición (23/11/2026, las doce propuestas y el plan aceptados tal cual):**
+  - **Entidades:** en esta fase solo la de David. Miguel recibe su parte como informe para imprimir. Familiares y
+    empresa, fuera.
+  - **Economía personal:** opcional por entidad; activada de partida en la de una persona.
+  - **Modelos de la persona:** 130 y resumen para la renta siempre; 303 propio reutilizando el de la comunidad; sin
+    111 propio (el de siempre sigue ahí si retiene a alguien).
+  - **Mutualidad:** su tope deducible no se aplica; queda «a confirmar».
+  - **Gastos de difícil justificación:** el 130 de la persona suma lo de la comunidad y lo propio y aplica **un único
+    tope anual**.
+  - **Regla del 70 %:** solo un aviso en su 130; decide la persona.
+  - **Vivienda afecta:** en la entidad de la persona, con el despacho repartido entre la comunidad y su actividad.
+    Lo suyo se trae de la comunidad una vez; la pantalla de la comunidad sigue para quien no tenga entidad.
+  - **Colegio y responsabilidad civil:** en la entidad de la persona, gasto «ligado a la comunidad». En la comunidad
+    no cambia nada hasta que conteste la asesoría.
+  - **Cómo viaja la imputación:** archivo cifrado en la carpeta de exportaciones, con un código de vínculo que se
+    pone una vez. Se publica y se trae a mano.
+  - **Acceso:** solo la persona; sin sincronización de partida. **Excel personal:** última tarea; sus cifras no
+    salen del equipo. **Tamaño:** dos mitades en la misma rama (A, tareas 1–4, cerrada en verde antes de empezar B).
+- **Lo que el archivo de la fase daba por decidido y ya no vale** (respuestas de la asesoría del 23/11/2026): «el
+  5 % va en la renta y no en el 130» (va en la casilla 02, con un solo tope para todas las actividades de la
+  persona); «mover la vivienda de la comunidad a la entidad del socio» sin más (hay que repartir la superficie y se
+  declara con el 036); y la imputación solo con rendimiento y retenciones (lleva aparte la difícil justificación,
+  lo cobrado a cuenta y lo facturado con retención).
+- **Tarea 1 · Entidad de persona física y M67.** El tipo existía pero nada se adaptaba. Ahora, al crearla: bolsas
+  «Lo personal» (cuenta 550, titular de la explotación) y «Gastos compartidos» (552), el fondo como «Patrimonio y
+  resultados», cuentas propias (4732 y los gastos del titular) y categorías de la economía personal; **sin socios
+  ni reparto** (el cierre regulariza y deja el resultado en la 129). `persona.py` dice qué tipos de operación, qué
+  casillas y qué pantallas hay en cada clase de entidad: las de una persona **no existen en la comunidad** (404) y
+  al revés. `operaciones.ambito` («actividad» o «personal») en cada apunte. Pantalla «Opciones de la persona»
+  (economía personal, modalidad simplificada y si lo ligado a la comunidad resta en su 130). Módulo nuevo
+  **`economia`** («Economía personal»). M67 lleva todo el esquema de la fase: ámbito, `persona_ajustes`,
+  `vinculos_entidad`, `imputaciones`, `modelo_datos`, reparto de la vivienda (`pct_comunidad`,
+  `deducible_comunidad_cent`), `categorias_personales` y `presupuesto_personal`.
+- **Tarea 2 · Imputación desde la comunidad** (`imputaciones.py`; Modelos de impuestos → «Publicar la imputación de
+  cada socio» / «Imputación de la comunidad»). La comunidad publica por socio y periodo (cada trimestre, acumulado
+  desde el 1 de enero, y el año) los mismos datos del 184 y del 130 (`modelos.atribucion`), más lo cobrado a cuenta
+  del beneficio y lo facturado con retención. Queda guardada y, si la entidad del socio está vinculada, se escribe
+  `exportaciones/imputaciones/imputacion_<socio>_<año>_<periodo>.cgimp`. **Vínculo:** la comunidad enseña una vez un
+  código de 20 caracteres; el socio lo escribe en su entidad con el NIF de la comunidad. La clave del archivo sale
+  del código y de los dos NIF (HKDF; AES-GCM): **el archivo de un socio no se abre desde la entidad de otro**, ni
+  escribiendo allí su código. Cada entidad guarda solo un resumen del código, **dentro de su base cifrada y no en el
+  almacén de Windows** (excepción a la regla de las claves, a propósito): tiene que llegar con la entidad a los
+  demás equipos de quien la usa, y quien abre la base de la comunidad ya ve lo que se atribuye a cada socio. La entidad del socio la trae (de la
+  carpeta o de un archivo) como fila de **solo lectura** (la base no deja cambiarla ni borrarla); una publicación
+  nueva del mismo periodo sustituye a la anterior y deja historial en las dos entidades. Sin entidad del socio:
+  informe para imprimir. Vincular y anular, solo socios. Nada sale del ordenador.
+- **Tarea 3 · Modelo 130, su pago y resumen para la renta** (`modelos/modelo_130.py`, `renta.py`). Casillas 01 a 19
+  según las **instrucciones del modelo en la sede de la AEAT** (leídas el 23/11/2026; página del 11/09/2026):
+  acumulado, 20 % de la 03, pagos de trimestres anteriores, retenciones, minoración por rendimientos bajos del año
+  anterior (la persona escribe ese rendimiento), resultados negativos de trimestres anteriores, deducción por
+  vivienda (la escribe la persona; se comprueba su máximo) y complementaria. Suma la actividad propia y la
+  imputación traída; avisa si falta la del trimestre, si se aplica el tope de difícil justificación y si el año
+  anterior el 70 % o más de los ingresos llevó retención. **No hay fichero**: las casillas se copian en el
+  formulario de la sede. El pago se apunta en la **4732**, aparte de las retenciones soportadas (473). Cada modelo
+  en su entidad (`modelos.modelos_de`): el 184 en la comunidad, el 130 en la de la persona. Tipos de gasto propios de
+  la persona (mutualidad o autónomos, colegio, responsabilidad civil) y marca «ligado a la comunidad». Porcentajes e
+  importes del pago fraccionado, en `limites_2026.json` con su fuente. El resumen para la renta reúne actividad,
+  atribución (con lo que la minora), difícil justificación, retenciones, pagos fraccionados e ingresos personales.
+- **Tarea 4 · Vivienda afecta** (`recibidos.py`, `vivienda_traspaso.py`). En la entidad de la persona cada afectación
+  dice qué parte del despacho es para la comunidad; de cada recibo se guarda cuánto de lo deducible toca a la
+  comunidad y cuánto a su actividad, así que **la misma superficie no se deduce dos veces**. Pantalla propia en
+  Contabilidad y «Recibo de mi vivienda» en la bandeja. La vivienda de un socio anotada en la comunidad se lleva a
+  su entidad **una vez** (mismo archivo cifrado; solo socios): desde ese día la comunidad no admite recibos suyos y
+  conserva lo anotado. Lo traído entra como «todo para la comunidad»; el reparto lo fija la persona.
+- **Tarea 5 · Economía personal** (`economia.py`; área nueva del menú, solo si la persona la lleva). Categorías de
+  partida con identificador fijo (gastos fijos, variables, compartidos y ocasionales; ingresos). Un gasto personal
+  pasa por la 550 y **no toca la actividad ni llega a ningún modelo**; en uno compartido se apunta la parte propia y
+  el resto queda como «me deben» hasta que lo pagan. Los trasvases entre cuentas propias son el traspaso de siempre.
+  Presupuesto al mes por categoría y año. Panel anual por categoría y mes con media de los meses transcurridos,
+  estimación del año y presupuesto, y el ahorro (ingresos personales más resultado de la actividad menos gastos).
+- **Tarea 6 · Ingresos personales sin factura** (`economia_fiscal.py`). Cada categoría de ingreso propone un
+  tratamiento (capital mobiliario con su retención, juego, venta de objetos con su coste, donación con el aviso del
+  impuesto de donaciones, propina, o ninguno) y **la persona lo decide en cada apunte**. Van a la 550, no a los
+  ingresos de la actividad; lo que puede ir a la renta sale en su resumen. El efectivo ingresado en el banco es un
+  traspaso.
+- **Tarea 7 · Migración del Excel personal** (`migracion_personal.py`, mismo método que la de la comunidad): cada
+  fila de MENSUAL es una operación (gasto de la actividad con o sin factura, factura emitida y su cobro, gasto o
+  ingreso personal, traspaso); cada cuenta del Excel, un banco; dudas con su motivo, informe con columna
+  «Decisión» y `<excel>.decisiones.json`. Compara los totales del año de la hoja ANUAL y lo que entra y sale de
+  cada cuenta. **Con la copia de `datos_prueba` (en una entidad aislada que se borra): las 84 filas importadas y los
+  12 totales coinciden**; quedan como dudas las filas sin cuenta, tres con la fecha de otro año (se apuntan en el mes
+  de su bloque, como las cuenta el Excel) y las dos facturas, que el Excel no numera. La parte de la comunidad
+  tecleada en la hoja AEAT no se importa: llega con la imputación.
+- **Pendiente de confirmar con la asesoría (se ha puesto un valor y es configurable):**
+  - Que los gastos propios ligados a la comunidad (vivienda, colegio, responsabilidad civil) resten en el 130 de la
+    persona: opción «ligados en mi 130», encendida.
+  - En qué actividad resta la vivienda: el reparto lo escribe la persona en cada afectación (0 % a la comunidad de
+    partida).
+  - El tope deducible de la mutualidad y el límite del seguro de salud: no se aplican; el resumen de la renta avisa.
+  - Si colegio y responsabilidad civil se pactan a cargo de la comunidad: la comunidad sigue como estaba.
+- **Sin verificar (pasos en `docs/pruebas/personas_fisicas.md`):** nada se ha hecho con las entidades reales (no se
+  ha creado la de David ni se ha vinculado con CEREN); el 130 no se ha cotejado con uno presentado de verdad ni con
+  el formulario de la sede; la migración solo se ha contrastado en sus totales, no fila a fila; dos equipos
+  sincronizando una entidad de persona; el instalador no se ha rehecho ni se ha subido la versión.
+- Pruebas: `tests/test_persona.py`, `test_imputaciones.py`, `test_modelo_130.py`, `test_vivienda_persona.py`,
+  `test_economia.py` y `test_migracion_personal.py` (66), con datos inventados. Suite completa: 1282 en verde (1216
+  al empezar). El resumen del código del vínculo no se copia al historial de cambios
+  (`sincronizacion.CAMPOS_FUERA_DEL_HISTORIAL`). Comprobado en el navegador con una
+  demo aislada (comunidad y persona vinculadas): crear la entidad, opciones, publicar y traer la imputación, 130,
+  resumen de renta, llevar y traer la vivienda y la economía personal.

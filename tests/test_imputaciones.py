@@ -179,6 +179,21 @@ def test_sin_vinculo_se_publica_sin_archivo_y_cada_cosa_en_su_entidad(comunidad,
     assert imp.en_carpeta(socio, tmp_path / "no-existe") == []
 
 
+def test_el_secreto_del_vinculo_no_queda_en_el_historial_ni_se_ensena(comunidad, socio, entrar):
+    codigo = _vincular(comunidad, socio)
+    secreto = comunidad.execute("SELECT secreto FROM vinculos_entidad").fetchone()[0]
+    assert codigo.replace("-", "") not in secreto and len(secreto) == 64         # se guarda un resumen, no el código
+    for conexion in (comunidad, socio):
+        historial = " ".join(str(f[0]) + str(f[1]) for f in conexion.execute(
+            "SELECT antes, despues FROM sync_historial WHERE tabla = 'vinculos_entidad'"))
+        assert "vinculos_entidad" in [f[0] for f in conexion.execute("SELECT DISTINCT tabla FROM sync_historial")]
+        assert secreto not in historial and "nif_socio" in historial
+    c = entrar(crear_app(comunidad))
+    for url in ("/contabilidad/modelos/imputaciones", "/actividad?tabla=vinculos_entidad"):
+        html = c.get(url).get_data(as_text=True)
+        assert secreto not in html and codigo not in html
+
+
 def test_falta_el_nif_del_socio_o_de_la_comunidad(con):
     op.nuevo_socio(con, "David", 100)
     with pytest.raises(DatoInvalido, match="Falta el NIF de David"):
