@@ -4,7 +4,7 @@ Con la demo o una entidad de pruebas, nunca con los datos reales. Lo que abre Ou
 Las pantallas están comprobadas en el navegador con la demo; lo que queda aquí es lo que no se ha podido probar sin
 Word, sin Outlook o sin Claude de verdad, y el repaso de los textos.
 
-## 1. Oportunidades (Gestión → Oportunidades)
+## 1. Oportunidades (Gestión → Comercial)
 
 1. Mira el tablero: una columna por etapa (contacto, visita, presupuesto enviado, en negociación) con el importe, la
    probabilidad y el ponderado de cada tarjeta, y arriba el total y el ponderado.
@@ -13,9 +13,9 @@ Word, sin Outlook o sin Claude de verdad, y el repaso de los textos.
 2. Abre una tarjeta → pestaña «Presupuestos y facturación» → bloque «Oportunidad»: escribe una probabilidad, una
    fecha de decisión y fija la etapa a mano. Guarda.
    **Debe salir:** la tarjeta cambia de columna y de ponderado; vaciando la probabilidad vuelve la de partida.
-3. En un presupuesto enviado, «Rechazado…»: elige el motivo y escribe una nota. Abre «Informe de pérdidas».
+3. En un presupuesto enviado, «Rechazado…»: elige el motivo y escribe una nota. Abre la pestaña «Pérdidas».
    **Debe salir:** el expediente sale con su motivo; en «Datos del estudio» puedes añadir o dejar de ofrecer motivos.
-4. Contabilidad → Previsión de tesorería, al final: «Probable (oportunidades), aparte».
+4. Contabilidad → Cobros, pagos y tesorería → pestaña «Previsión de tesorería», al final: «Probable (oportunidades), aparte».
    **Debe salir:** importes por mes con su detalle; el saldo previsto de arriba no cambia.
 5. Paneles → Panel del estudio: bloque «Oportunidades» con las mismas cifras que la pantalla.
 

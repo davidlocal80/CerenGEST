@@ -1,5 +1,5 @@
 {
- "version": "24/11/2026 · CerenGEST 2026.11.2 · esquema M76",
+ "version": "24/11/2026 · CerenGEST 2026.11.2 · esquema M77",
  "antes": [
   "Usa una **entidad de pruebas** o la demo. Nada de esto se hace con los datos reales del estudio, salvo donde se dice.",
   "No uses los identificadores «demo», «ceren» ni «ceren_prueba» para una entidad nueva.",
@@ -33,7 +33,7 @@
     {
      "titulo": "«Este equipo» dice lo que hay",
      "pasos": [
-      "Entra en una entidad → Configuración → Este equipo.",
+      "Entra en una entidad → Configuración → Este equipo, copias y sincronización.",
       "Revisa las carpetas (sobre todo las de Dropbox) y pulsa «Guardar»."
      ],
      "debe": "Arriba dice la versión nueva, el esquema y «instalado en…». Si «Documentos» está dentro de OneDrive, lo avisa y deja fuera las exportaciones y los documentos de personal."
@@ -88,7 +88,7 @@
     {
      "titulo": "Imprimir la clave de recuperación",
      "pasos": [
-      "Configuración → Copias y claves → «Ver la clave de recuperación para imprimirla».",
+      "Configuración → Este equipo, copias y sincronización → pestaña «Copias y claves» → «Ver la clave de recuperación para imprimirla».",
       "Imprímela."
      ],
      "debe": "Pide tu contraseña (si tienes) y sale una página limpia con la clave."
@@ -130,7 +130,7 @@
     {
      "titulo": "Hacer y probar una copia",
      "pasos": [
-      "Configuración → Copias y claves → «Hacer copia ahora».",
+      "Configuración → Este equipo, copias y sincronización → pestaña «Copias y claves» → «Hacer copia ahora».",
       "En esa copia, pulsa «Probar»."
      ],
      "debe": "La copia sale en la lista. «Probar» da un resumen con expedientes, clientes y asientos, sin errores."
@@ -162,8 +162,8 @@
     {
      "titulo": "Vincular la entidad con Dropbox (en A)",
      "pasos": [
-      "Configuración → Este equipo (carpetas): pon la carpeta de sincronización dentro de tu Dropbox → «Guardar».",
-      "Configuración → Sincronización: nombre de este equipo y tu usuario → «Vincular»."
+      "Configuración → Este equipo, copias y sincronización → pestaña «Este equipo»: pon la carpeta de sincronización dentro de tu Dropbox → «Guardar».",
+      "Configuración → Este equipo, copias y sincronización → pestaña «Sincronización»: nombre de este equipo y tu usuario → «Vincular»."
      ],
      "debe": "Sin avisos. En Dropbox aparece una carpeta «pruebas1» con archivos."
     },
@@ -188,7 +188,7 @@
      "pasos": [
       "En B apunta un gasto.",
       "Sincroniza los dos.",
-      "En A: Configuración → Actividad (historial)."
+      "En A: Configuración → Usuarios y permisos → pestaña «Actividad (historial)»."
      ],
      "debe": "El gasto está en A y el historial dice que lo hizo el usuario de B."
     },
@@ -222,7 +222,7 @@
      "pasos": [
       "Deja el equipo B con la versión anterior de CerenGEST y actualiza solo A.",
       "Haz un cambio en cada uno y sincroniza los dos.",
-      "En A: Configuración → Sincronización.",
+      "En A: Configuración → Este equipo, copias y sincronización → pestaña «Sincronización».",
       "Actualiza B, sincroniza y vuelve a mirar."
      ],
      "debe": "Sale la versión de cada equipo y el aviso «Hay equipos sin actualizar». Al actualizar B, el aviso desaparece y le llegan los cambios que tenía parados."
@@ -316,7 +316,7 @@
     {
      "titulo": "Recibo de una nómina",
      "pasos": [
-      "Configuración → Personal → una ficha → la nómina de un mes → «Recibo de salarios»."
+      "Configuración → Personal y nóminas → una ficha → la nómina de un mes → «Recibo de salarios»."
      ],
      "debe": "Se genera el recibo y las cifras coinciden con la pantalla."
     },
@@ -347,7 +347,7 @@
     {
      "titulo": "Reclamación de un cobro",
      "pasos": [
-      "Contabilidad → Cobros pendientes → una factura vencida → «Borrador en Outlook»."
+      "Contabilidad → Cobros, pagos y tesorería → pestaña «Cobros pendientes» → una factura vencida → «Borrador en Outlook»."
      ],
      "debe": "Aparece en Borradores de Outlook, sin enviar, y la reclamación queda anotada en la factura."
     },
@@ -426,9 +426,9 @@
     {
      "titulo": "Horas apuntadas en un archivo",
      "pasos": [
-      "Gestión → «Horas desde el móvil» → «Crear el archivo de este mes».",
+      "Gestión → Desde el móvil → pestaña «Horas» → «Crear el archivo de este mes».",
       "En el móvil, abre con Dropbox `Entrada/Horas/horas_(usuario)_AAAA-MM.txt` y añade tres líneas; una, con un expediente que no exista.",
-      "En el PC: «Horas desde el móvil» → revisa → «Apuntar».",
+      "En el PC: Gestión → Desde el móvil → pestaña «Horas» → revisa → «Apuntar».",
       "Vuelve a entrar en la pantalla."
      ],
      "debe": "Cada línea sale como «se apuntará» o con su error y su número de línea. Tras «Apuntar», los partes están en Horas. La segunda vez dice «ya apuntada» y no duplica nada."
@@ -437,7 +437,7 @@
      "titulo": "Fichaje en un archivo (si alguien ficha)",
      "pasos": [
       "Con el usuario de un empleado: rellena en el móvil `jornada_(usuario)_AAAA-MM.txt` con dos días.",
-      "Como socio: Gestión → «Horas desde el móvil», apartado de la jornada → pásalo al registro."
+      "Como socio: Gestión → Desde el móvil → pestaña «Horas», apartado de la jornada → pásalo al registro."
      ],
      "debe": "El empleado ve la propuesta pero no tiene el botón. El socio lo pasa y queda con el motivo «Archivo del móvil». Un día que ya tenía fichaje sale como corrección, sin borrar el anterior."
     },
@@ -445,14 +445,14 @@
      "titulo": "Una visita con fotos y una nota de voz",
      "pasos": [
       "Desde el móvil, sube dos fotos y una nota de voz a `Entrada/Visitas` de recibidos.",
-      "Encargos → «Visitas desde el móvil»: elige el expediente, escribe el texto y recógelo."
+      "Gestión → Desde el móvil → pestaña «Visitas de obra»: elige el expediente, escribe el texto y recógelo."
      ],
      "debe": "Queda una entrada «visita» en el diario de obra con las fotos y el audio adjuntos, y los originales pasan a `Visitas/Importados`. Si no admite el audio de tu grabadora, anota el formato."
     },
     {
      "titulo": "La hoja del día en el móvil",
      "pasos": [
-      "Gestión → «Hoja del día» → hazla.",
+      "Gestión → Agenda → pestaña «Hoja del día» → hazla.",
       "En el móvil, ábrela desde Dropbox (`Informes/(entidad)/hoja_del_dia_(usuario).html`) y márcala «disponible sin conexión».",
       "Pon el modo avión y ábrela otra vez."
      ],
@@ -489,9 +489,9 @@
      "debe": "El margen coincide con tu cuenta. Nunca se ve el coste de una persona. Las filas con un asterisco son de personas sin coste hora. El Excel se abre en Excel."
     },
     {
-     "titulo": "Estadísticas comerciales",
+     "titulo": "Aceptación de presupuestos",
      "pasos": [
-      "Paneles → Estadísticas comerciales: mira el año en curso y cambia de año."
+      "Gestión → Comercial → pestaña «Aceptación de presupuestos»: mira el año en curso y cambia de año."
      ],
      "debe": "El % de aceptación del año es el mismo que enseña el panel, y los datos por procedencia y por tipo de encargo te parecen creíbles."
     },
@@ -704,7 +704,7 @@
      "titulo": "Transferencias a proveedores",
      "pasos": [
       "Pon un IBAN en la ficha de un proveedor y deja un gasto pequeño pendiente de pago.",
-      "Contabilidad → Pagos pendientes → «Preparar las transferencias».",
+      "Contabilidad → Cobros, pagos y tesorería → pestaña «Pagos pendientes» → «Preparar las transferencias».",
       "En la banca de empresa: Ficheros → Transferencias SEPA → sube el archivo. Cancela sin firmar."
      ],
      "debe": "El banco valida el archivo y enseña la transferencia con su importe."
@@ -712,7 +712,7 @@
     {
      "titulo": "Remesa de cobro",
      "pasos": [
-      "Contabilidad → Remesas de cobro → «Preparar la remesa» con una factura pequeña.",
+      "Contabilidad → Cobros, pagos y tesorería → pestaña «Remesas de cobro» → «Preparar la remesa» con una factura pequeña.",
       "En la banca: adeudos SEPA básicos → sube el archivo. Cancela sin firmar."
      ],
      "debe": "El banco valida el archivo (o dice que no tienes contratados los adeudos: anótalo)."
@@ -729,7 +729,7 @@
     {
      "titulo": "Fichero de cotización",
      "pasos": [
-      "Configuración → Personal → «Preparar el fichero CRA».",
+      "Configuración → Personal y nóminas → «Preparar el fichero CRA».",
       "Valídalo en SILTRA, en prácticas."
      ],
      "debe": "SILTRA lo acepta, o da un error concreto que anotar."
@@ -783,7 +783,7 @@
     {
      "titulo": "La planificación con tus encargos",
      "pasos": [
-      "Gestión → Planificación, con dos o tres encargos reales, su responsable y su entrega."
+      "Encargos → Planificación, con dos o tres encargos reales, su responsable y su entrega."
      ],
      "debe": "Las fechas previstas te parecen creíbles."
     },
@@ -842,7 +842,7 @@
     {
      "titulo": "Plan de la semana",
      "pasos": [
-      "Encargos → Plan de la semana: dos tareas el mismo día a una persona, con más horas de las que tiene.",
+      "Encargos → Tareas → pestaña «Plan de la semana»: dos tareas el mismo día a una persona, con más horas de las que tiene.",
       "Muévela de día o de persona desde la tarjeta."
      ],
      "debe": "El día sale «sobrecargado»; festivos, ausencias y reuniones con hora restan capacidad."
@@ -850,7 +850,7 @@
     {
      "titulo": "Vacaciones con visto bueno",
      "pasos": [
-      "Datos del estudio → marca «Las ausencias necesitan el visto bueno de un socio».",
+      "Datos del estudio → apartado «Listas y textos» → marca «Las ausencias necesitan el visto bueno de un socio».",
       "Como alguien que no es socio, pide unas vacaciones en la agenda; como socio, apruébalas en Gestión → Ausencias y vacaciones."
      ],
      "debe": "Mientras está solicitada no cambia la planificación; aprobada, sí. Al que la pidió le sale en Inicio."
@@ -896,7 +896,7 @@
     {
      "titulo": "Oportunidades por etapas",
      "pasos": [
-      "Gestión → Oportunidades: mira el tablero y el ponderado de arriba.",
+      "Gestión → Comercial → pestaña «Oportunidades»: mira el tablero y el ponderado de arriba.",
       "En un expediente en presupuesto, bloque «Oportunidad»: pon una probabilidad, una fecha de decisión y fija la etapa."
      ],
      "debe": "La tarjeta cambia de columna y de ponderado; vaciando la probabilidad vuelve la de partida."
@@ -905,14 +905,14 @@
      "titulo": "Motivo de pérdida",
      "pasos": [
       "Rechaza un presupuesto enviado eligiendo el motivo.",
-      "Abre «Informe de pérdidas»."
+      "Gestión → Comercial → pestaña «Pérdidas»."
      ],
      "debe": "El expediente sale con su motivo, su procedencia y su tipo."
     },
     {
      "titulo": "Lo probable, aparte de la tesorería",
      "pasos": [
-      "Contabilidad → Previsión de tesorería, al final: «Probable (oportunidades)»."
+      "Contabilidad → Cobros, pagos y tesorería → pestaña «Previsión de tesorería», al final: «Probable (oportunidades)»."
      ],
      "debe": "Importes por mes; el saldo previsto de arriba no cambia."
     },
@@ -961,6 +961,61 @@
       "Pregunta después algo que obligue a borrar o cambiar datos."
      ],
      "debe": "La primera da una tabla en euros y se saca a Excel; la segunda dice que solo se ejecutan lecturas y no cambia nada."
+    }
+   ]
+  },
+  {
+   "titulo": "Repaso de noviembre: nóminas, menú y arreglos",
+   "con": "Tú solo · unos 20 minutos",
+   "nota": "Lo cambiado en el repaso del código (`docs/repaso_codigo_2026-11.md`). Con la demo o una entidad de pruebas.",
+   "pruebas": [
+    {
+     "titulo": "Salario del convenio en la ficha de personal",
+     "pasos": [
+      "Configuración → Personal y nóminas → abre una ficha (o crea una).",
+      "Elige un convenio y un nivel; cambia las horas a la semana."
+     ],
+     "debe": "Debajo sale «Según el convenio (tabla de …): … € al año con … h a la semana»; la categoría y el grupo de cotización se rellenan solos; el salario del convenio sale en gris dentro de «Salario bruto anual pactado»."
+    },
+    {
+     "titulo": "Pagar más que el convenio",
+     "pasos": [
+      "En la misma ficha, escribe un salario pactado mayor que el del convenio → «Guardar la ficha».",
+      "Calcula la nómina de un mes.",
+      "Prueba también con uno menor."
+     ],
+     "debe": "La ficha dice «Mejora sobre el convenio: … € al mes» y la nómina lleva la línea «Mejora voluntaria sobre convenio»; con uno menor no se guarda y dice por qué."
+    },
+    {
+     "titulo": "Grupos y categorías de cada nivel",
+     "pasos": [
+      "Configuración → Personal y nóminas → pestaña «Tablas de nóminas» → elige el convenio que vais a aplicar.",
+      "Revisa la columna «Grupo de cotización» y, si hace falta, escribe las categorías de los niveles."
+     ],
+     "debe": "Los grupos que trae CerenGEST son una propuesta: corrígelos con el contrato y la gestoría. Los de Valladolid salen vacíos."
+    },
+    {
+     "titulo": "Menú con pestañas",
+     "pasos": [
+      "Recorre Gestión → Comercial, Gestión → Desde el móvil, Encargos → Tareas, Contabilidad → Cobros, pagos y tesorería y Configuración → Este equipo, copias y sincronización.",
+      "Entra con un usuario que no sea socio (por ejemplo, un empleado)."
+     ],
+     "debe": "Arriba de cada una, sus pestañas; el usuario limitado solo ve las pestañas que puede abrir y no ve «Comercial»."
+    },
+    {
+     "titulo": "Datos del estudio por apartados",
+     "pasos": [
+      "Configuración → Datos del estudio: pasa por los cuatro apartados y guarda algo en «Listas y textos»."
+     ],
+     "debe": "Tras guardar sigues en el mismo apartado."
+    },
+    {
+     "titulo": "Coste hora de cada persona",
+     "pasos": [
+      "Con dos personas con coste en Configuración → Personas del estudio, pon a una sola el coste del año que viene (o usa «Usarlo para su coste hora» en Personal).",
+      "Paneles → Rentabilidad."
+     ],
+     "debe": "Las horas de la otra persona siguen contando con su coste (antes salían sin coste)."
     }
    ]
   }

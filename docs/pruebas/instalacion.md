@@ -86,7 +86,7 @@ antes (con su última sincronización). Los datos, las copias y las carpetas no 
 cambia, al abrir cada entidad se hace antes una copia (`<datos>\antes-de-migrar`).
 
 Con varios equipos, **actualiza todos el mismo día**: un equipo con la versión antigua deja de recibir los cambios
-de uno con la nueva («actualiza CerenGEST») hasta que se actualiza. En Configuración → Sincronización se ve la
+de uno con la nueva («actualiza CerenGEST») hasta que se actualiza. En Configuración → Este equipo, copias y sincronización → «Sincronización» se ve la
 versión de cada equipo y el aviso «Hay equipos sin actualizar».
 
 ## 7. Quitarlo
