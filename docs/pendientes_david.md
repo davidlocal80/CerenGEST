@@ -3,7 +3,7 @@
 Lista única de lo que está en manos de David. La mantiene la conversación «Pendientes de David»; las fases, al
 cerrar, añaden aquí lo que dejen en su mano. Lo hecho no se borra: pasa a «Hecho», con su fecha.
 
-Actualizado: 24/11/2026.
+Actualizado: 25/11/2026.
 
 ## 1. Para que el trabajo siga (lo primero)
 
@@ -17,9 +17,18 @@ Actualizado: 24/11/2026.
 ## 2. Decisiones
 
 - [ ] **Emitir o no con VERI\*FACTU desde CerenGEST.** El informe (`docs/verifactu/informe.md`) recomienda no emitir
-  todavía: CEREN pasaría a ser «fabricante» del programa. La obligación empieza el 1 de julio de 2027.
-- [ ] **Fusionar las ramas en `main`** (y subirlas, si quieres copia fuera). Hoy todo está en una cadena de ramas sin
-  fusionar; `main` sigue en la fase 8.
+  todavía: CEREN pasaría a ser «fabricante» del programa. La obligación ya no empieza el 1 de julio de 2027: el Real
+  Decreto-ley 43/2026 (BOE del 25/11/2026) la lleva a la fecha de la factura electrónica obligatoria (según la
+  prensa, octubre de 2028; el texto remite al Real Decreto 238/2026 y no escribe la fecha).
+- [ ] **Real Decreto-ley 43/2026 (BOE del 25/11/2026): dos opciones que se piden en marzo de 2027**, para hablar con
+  la asesoría. El detalle está en `docs/consultas/rdl_43_2026.md`.
+  - **IVA una vez al año:** CEREN puede acogerse (factura menos de 85.000 € y sus socios son personas físicas). Una
+    declaración anual y tres pagos domiciliados el 20 de abril, julio y octubre, cada uno un cuarto del IVA del año
+    anterior. Si se renuncia después, la renuncia dura tres años como mínimo.
+  - **Pago fraccionado del IRPF de cada socio:** en 2027 baja al 19 % sin pedir nada. Aparte, se puede optar por
+    pagarlo con el tipo medio del año anterior, domiciliado.
+- [ ] **Subir el código a algún sitio fuera** (si quieres copia fuera del equipo). Las ramas ya están fusionadas en
+  `main` (24/11/2026); no hay ningún remoto.
 - [ ] **Carpeta de exportaciones dentro de Dropbox, sí o no.** Hace falta para ver en el móvil la hoja del día y los
   informes, pero esos archivos salen sin el cifrado de CerenGEST.
 - [ ] **Convenio de oficinas y despachos** que se aplica a las nóminas: Salamanca o Valladolid. Cuando lo sepas,
