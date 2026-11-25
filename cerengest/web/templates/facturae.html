@@ -3,9 +3,15 @@
 {% block contenido %}
 <p class="sub"><a href="{{ url_for('contabilidad_facturas', anio=f.fecha[:4]) }}">← Facturas emitidas</a></p>
 <h1>Facturae de la factura {{ f.referencia }}</h1>
+{% if f.expedida %}
+<p class="sub">Para una administración que exige factura electrónica. Esta factura la expidió CerenGEST: el Facturae es
+  su factura electrónica original, con los datos de lo expedido y la huella de su registro. CerenGEST no la firma ni la
+  envía.</p>
+{% else %}
 <p class="sub">Para una administración que exige factura electrónica. La factura ya está emitida en la aplicación de la
   AEAT: aquí solo se pasa a formato Facturae, con los mismos datos. No es otra factura, CerenGEST no la firma ni la
   envía, y el PDF de la AEAT sigue siendo el original.</p>
+{% endif %}
 
 {% if f.problemas %}
 <div class="aviso error"><strong>Todavía no se puede generar:</strong>
@@ -34,7 +40,15 @@
   </table></div>
 </div>
 
-{% if not f.problemas and (not anotado or anotado.estado == 'generada') %}
+{% if f.expedida and not f.problemas and (not anotado or anotado.estado == 'generada') %}
+<form class="panel" method="post">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <h2>{{ 'Volver a generar' if anotado else 'Generar el Facturae' }}</h2>
+  <p class="sub">Sale de lo expedido, sin leer ningún PDF. Se guarda en la carpeta Facturas del expediente, junto al
+    documento original de la factura.</p>
+  <p><button class="primario">{{ 'Volver a generar' if anotado else 'Generar el Facturae' }}</button></p>
+</form>
+{% elif not f.problemas and (not anotado or anotado.estado == 'generada') %}
 <form class="panel" method="post" enctype="multipart/form-data">
   <input type="hidden" name="_token" value="{{ token }}">
   <h2>{{ 'Volver a generar' if anotado else 'Generar el Facturae' }}</h2>
@@ -52,7 +66,7 @@
   <p>{% if hay_archivo %}Están en <strong>{{ carpeta }}</strong>:{% else %}<span class="aviso error">No están en la carpeta de este equipo{% if carpeta %} ({{ carpeta }}){% endif %}. Si se generaron en otro equipo, llegarán con la carpeta compartida; si no, vuelve a generarlo.</span>{% endif %}</p>
   <ul>
     <li>{{ anotado.archivo }} · el Facturae, <strong>sin firmar</strong>{% if hay_archivo %} · <a href="{{ url_for('contabilidad_facturas_facturae_archivo', id_op=f.id) }}">descargar</a>{% endif %}</li>
-    <li>{{ anotado.pdf }} · el PDF de la AEAT, que es el original{% if hay_archivo %} · <a href="{{ url_for('contabilidad_facturas_facturae_archivo', id_op=f.id, cual='pdf') }}">descargar</a>{% endif %}</li>
+    {% if anotado.pdf %}<li>{{ anotado.pdf }} · {{ 'el documento original de la factura' if f.expedida else 'el PDF de la AEAT, que es el original' }}{% if hay_archivo %} · <a href="{{ url_for('contabilidad_facturas_facturae_archivo', id_op=f.id, cual='pdf') }}">descargar</a>{% endif %}</li>{% endif %}
   </ul>
   <p class="sub">Generado el {{ anotado.generado | momento }}.</p>
 </div>
@@ -65,8 +79,8 @@
       firmado nuevo: ese es el que se sube.</li>
     <li><strong>Validar</strong> el archivo firmado en el portal de FACe (Facturas → Validar factura): comprueba el
       formato, la firma y los códigos DIR3 sin presentar nada.</li>
-    <li><strong>Remitir</strong> la factura en FACe (Remitir factura). En el paso «Subir anexos», adjunta el PDF de la
-      AEAT ({{ anotado.pdf }}).</li>
+    <li><strong>Remitir</strong> la factura en FACe (Remitir factura).{% if anotado.pdf %} En el paso «Subir anexos», adjunta
+      {{ 'el documento de la factura' if f.expedida else 'el PDF de la AEAT' }} ({{ anotado.pdf }}).{% endif %}</li>
     <li>Guardar el justificante que da FACe y <strong>anotar aquí</strong> el número de registro.</li>
   </ol>
   <p class="sub">Portal de proveedores de FACe: <a href="https://proveedores.face.gob.es/" target="_blank" rel="noopener noreferrer">proveedores.face.gob.es ↗</a>.

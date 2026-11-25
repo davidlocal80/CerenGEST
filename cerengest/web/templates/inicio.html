@@ -19,6 +19,11 @@
   <div class="cifra"><div class="et">Pendiente de cobro</div><div class="val">{{ resumen.pendiente_cobro | euros }}</div></div>{% endif %}
 </div>
 
+{% if resumen.avisos_expedidas %}
+<div class="aviso error" style="margin-top:12px"><strong>Facturas expedidas:</strong>
+  {% for t in resumen.avisos_expedidas %}<br>· {{ t }}{% endfor %}
+  <br><a href="{{ url_for('contabilidad_facturas_registro') }}">Ver el Registro de facturación</a></div>
+{% endif %}
 {% if resumen.facturas_faltan or resumen.recibidos_pendientes %}
 <div class="aviso importante" style="margin-top:12px">
   {% if resumen.recibidos_pendientes %}{{ resumen.recibidos_pendientes }} documento(s) recibido(s) por revisar. {% endif %}

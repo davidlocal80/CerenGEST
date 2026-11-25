@@ -529,6 +529,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             from .. import tesoreria    # P11: saldo previsto, impuestos cercanos y pagos vencidos
 
             resumen["avisos_tesoreria"] = tesoreria.avisos(con)
+            from .. import facturas_expedidas    # P23: números repetidos, base que va por detrás, cambios rechazados
+
+            resumen["avisos_expedidas"] = facturas_expedidas.avisos(con)
         socio = us.es_socio(con, usuario)
         return render_template("inicio.html", resumen=resumen, recientes=recientes,
                                recuperacion=bool(estado.get("recuperacion")) and socio,

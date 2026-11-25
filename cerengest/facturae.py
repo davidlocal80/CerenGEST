@@ -1,6 +1,8 @@
-"""Facturae para administraciones (P14): cambio de formato de una factura ya emitida en la AEAT.
+"""Facturae para administraciones (P14), y desde P23 también de las facturas que expide CerenGEST.
 
-CerenGEST no emite facturas. Cuando una administración exige factura electrónica, aquí se pasa a formato
+Una factura expedida por CerenGEST (P23) se pasa a Facturae sin más: este archivo es la factura electrónica original,
+con los datos de lo expedido, y no hace falta ningún PDF ni QR (`generar_original`). Lo que sigue es para las
+anteriores, expedidas en la aplicación de la AEAT. Cuando una administración exige factura electrónica, aquí se pasa a formato
 Facturae una factura que **ya está expedida** en la aplicación VERI*FACTU de la AEAT y apuntada como «Factura
 emitida». No es una factura nueva: mismo emisor, destinatario, serie, número, fecha, bases, tipos, cuotas,
 retención y total. No se crea registro de facturación, numeración, huella ni QR, y no se envía nada a nadie: el
@@ -65,6 +67,7 @@ VERSION = "3.2.2"                      # la que admite FACe (3.2, 3.2.1 y 3.2.2)
 ESQUEMAS = Path(__file__).parent / "referencias" / "facturae"
 LEYENDA = ("Factura expedida con la aplicación VERI*FACTU de la Agencia Tributaria, cuyo PDF es el original. "
            "Este archivo reproduce sus datos en formato Facturae: no es otra factura.")
+LEYENDA_ORIGINAL = "Factura expedida por el emisor con su propio programa. Huella de su registro de facturación: {}."
 
 
 def partir_referencia(referencia: str) -> tuple[str, str]:
@@ -154,6 +157,10 @@ def revisar(con, id_operacion: str) -> dict:
         problemas.append("Se cobró en parte antes de emitirla (anticipo de la proforma): de momento no se pasa a "
                          "Facturae.")
     serie, numero = partir_referencia(op["referencia"])
+    # P23: la expidió CerenGEST (no hace falta el PDF de la AEAT: este archivo es el original)
+    expedida = con.execute("""SELECT f.id, r.huella FROM facturas_expedidas f JOIN registros_facturacion r
+                              ON r.factura_id = f.id AND r.tipo = 'alta' WHERE f.operacion_id = ?""",
+                           (op["id"],)).fetchone()
     if not numero:
         problemas.append(f"El número apuntado («{op['referencia'] or ''}») no acaba en cifras.")
 
@@ -206,7 +213,8 @@ def revisar(con, id_operacion: str) -> dict:
             "expediente_id": op["expediente_id"], "expediente": op["expediente"],
             "base_cent": base, "iva_pct": tipo_iva, "iva_cent": cuota, "ret_pct": tipo_ret, "ret_cent": retencion,
             "total_cent": op["importe_cent"], "lineas": lineas, "cliente": cliente, "centros": centros,
-            "emisor": emisor, "problemas": problemas}
+            "emisor": emisor, "problemas": problemas,
+            "expedida": expedida["id"] if expedida else None, "huella": expedida["huella"] if expedida else None}
 
 
 # --- El archivo ---------------------------------------------------------------------------------------------------
@@ -350,7 +358,8 @@ def construir(con, id_operacion: str, serie: str, numero: str) -> bytes:
     nodo(plazo, "InstallmentAmount", total)
     nodo(plazo, "PaymentMeans", "04")                       # transferencia
     nodo(nodo(plazo, "AccountToBeCredited"), "IBAN", f["emisor"]["iban"])
-    nodo(nodo(factura, "AdditionalData"), "InvoiceAdditionalInformation", LEYENDA)
+    leyenda = LEYENDA_ORIGINAL.format(f["huella"]) if f["expedida"] else LEYENDA
+    nodo(nodo(factura, "AdditionalData"), "InvoiceAdditionalInformation", leyenda)
 
     xml = etree.tostring(raiz, xml_declaration=True, encoding="UTF-8", pretty_print=True)
     validar(xml)
@@ -459,6 +468,8 @@ def generar(con, id_operacion: str, pdf: bytes, carpeta_expedientes, carpeta_exp
     factura = revisar(con, id_operacion)
     if factura["problemas"]:
         raise DatoInvalido(factura["problemas"][0])
+    if factura["expedida"]:
+        raise DatoInvalido("Esta factura la expidió CerenGEST: su Facturae se genera sin el PDF de la AEAT.")
     anterior = registro(con, id_operacion)
     if anterior is not None and anterior["estado"] != "generada":
         raise DatoInvalido("Esta factura ya está anotada como subida a FACe: no se vuelve a generar.")
@@ -491,6 +502,46 @@ def generar(con, id_operacion: str, pdf: bytes, carpeta_expedientes, carpeta_exp
             (id_fijo("facturae", id_operacion), id_operacion, serie, numero, factura["total_cent"], archivo_xml,
              archivo_pdf, hashlib.sha256(pdf).hexdigest(), usuario_id or usuario_actual.get(), momento, momento))
     return {"carpeta": destino, "archivo": archivo_xml, "pdf": archivo_pdf, "serie": serie, "numero": numero}
+
+
+def generar_original(con, id_operacion: str, carpeta_expedientes, carpeta_exportaciones,
+                     usuario_id: str | None = None) -> dict:
+    """P23: el Facturae de una factura expedida por CerenGEST, que es su factura electrónica original. Con la serie y
+    el número de lo expedido (F26_005: serie «F26_», número «005») y, en su texto adicional, la huella de su registro.
+    Queda junto a su documento original (PDF), que se adjunta en FACe. No firma ni envía nada."""
+    from .bd import id_fijo, usuario_actual
+
+    factura = revisar(con, id_operacion)
+    if factura["problemas"]:
+        raise DatoInvalido(factura["problemas"][0])
+    if not factura["expedida"]:
+        raise DatoInvalido("Esta factura no la expidió CerenGEST: hace falta el PDF de la AEAT.")
+    anterior = registro(con, id_operacion)
+    if anterior is not None and anterior["estado"] != "generada":
+        raise DatoInvalido("Esta factura ya está anotada como subida a FACe: no se vuelve a generar.")
+    serie, numero = factura["serie"], factura["numero"]
+    xml = construir(con, id_operacion, serie, numero)
+    destino = carpeta_de(con, factura, carpeta_expedientes, carpeta_exportaciones)
+    archivo_xml = "Facturae_" + re.sub(r"[^0-9A-Za-z_-]", "_", factura["referencia"]) + ".xml"
+    destino.mkdir(parents=True, exist_ok=True)
+    (destino / archivo_xml).write_bytes(xml)
+    original = con.execute("SELECT archivo, sha256 FROM facturas_documentos WHERE factura_id = ? AND clase = 'original'",
+                           (factura["expedida"],)).fetchone()
+    momento = ahora()
+    with transaccion(con):
+        con.execute(
+            """INSERT INTO facturae (id, operacion_id, serie, numero, total_cent, archivo, pdf, pdf_sha256, estado,
+                                     usuario_id, generado, modificado)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'generada', ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET serie = excluded.serie, numero = excluded.numero,
+                   total_cent = excluded.total_cent, archivo = excluded.archivo, pdf = excluded.pdf,
+                   pdf_sha256 = excluded.pdf_sha256, usuario_id = excluded.usuario_id, generado = excluded.generado,
+                   modificado = excluded.modificado""",
+            (id_fijo("facturae", id_operacion), id_operacion, serie, numero, factura["total_cent"], archivo_xml,
+             original["archivo"] if original else "", original["sha256"] if original else "",
+             usuario_id or usuario_actual.get(), momento, momento))
+    return {"carpeta": destino, "archivo": archivo_xml, "pdf": original["archivo"] if original else "",
+            "serie": serie, "numero": numero}
 
 
 # --- Seguimiento en FACe, anotado a mano ----------------------------------------------------------------------------

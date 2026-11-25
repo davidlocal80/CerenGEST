@@ -197,3 +197,47 @@ def test_claude_no_puede_expedir(web):
     for (id_prop,) in con.execute("SELECT id FROM claude_propuestas WHERE accion = 'proforma_hito'").fetchall():
         c.post(f"/claude/{id_prop}/confirmar", data={"_token": _token(c, "/claude")})
     assert not con.execute("SELECT 1 FROM facturas_expedidas").fetchone()
+
+
+def test_facturae_como_original_sin_pdf(web):
+    from cerengest import facturae
+
+    app, con, entrar, tmp = web
+    id_c = con.execute("SELECT cliente_id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
+    facturae.cambiar_administracion(con, id_c, True, {"dir3_contable": "L01234567", "dir3_gestor": "L01234567",
+                                                      "dir3_tramitadora": "L01234567"})
+    c = como(app, entrar, "david")
+    _iniciar(c)
+    c.post(f"/contabilidad/facturas/expedir/{proforma(con, ret=0)}", data={"_token": _token(c)})
+    f = con.execute("SELECT * FROM facturas_expedidas").fetchone()
+    url = f"/contabilidad/facturas/{f['operacion_id']}/facturae"
+    html = c.get(url).get_data(as_text=True)
+    assert "es\n  su factura electrónica original" in html or "su factura electrónica original" in html
+    assert 'type="file"' not in html
+    r = c.post(url, data={"_token": _token(c, url)})
+    assert r.status_code == 302
+    anotado = facturae.registro(con, f["operacion_id"])
+    assert (anotado["serie"], anotado["numero"], anotado["pdf"]) == ("F26_", "002", "F26_002.docx")
+    xml = next((tmp / "expedientes").rglob("Facturas/Facturae_F26_002.xml")).read_text(encoding="utf-8")
+    huella = con.execute("SELECT huella FROM registros_facturacion WHERE factura_id = ?", (f["id"],)).fetchone()[0]
+    assert "<InvoiceSeriesCode>F26_</InvoiceSeriesCode>" in xml and "<InvoiceNumber>002</InvoiceNumber>" in xml
+    assert huella in xml and "VERI*FACTU" not in xml
+    with pytest.raises(Exception, match="sin el PDF de la AEAT"):
+        facturae.generar(con, f["operacion_id"], b"%PDF-1.4", tmp / "expedientes", tmp / "exportaciones")
+
+
+def test_inicio_avisa_de_un_numero_repetido(web):
+    app, con, entrar, _ = web
+    c = como(app, entrar, "david")
+    _iniciar(c)
+    c.post(f"/contabilidad/facturas/expedir/{proforma(con)}", data={"_token": _token(c)})
+    assert "Facturas expedidas:" not in c.get("/").get_data(as_text=True)
+    # Como si otro equipo hubiera expedido la misma F26_002 sin conexión (llega por la sincronización).
+    f = dict(con.execute("SELECT * FROM facturas_expedidas").fetchone())
+    with con:
+        con.execute("UPDATE sync_control SET aplicando = 1 WHERE id = 1")
+        con.execute(f"INSERT INTO facturas_expedidas ({', '.join(f)}) VALUES ({', '.join('?' for _ in f)})",
+                    [*({**f, "id": "otra"}).values()])
+        con.execute("UPDATE sync_control SET aplicando = 0 WHERE id = 1")
+    html = c.get("/").get_data(as_text=True)
+    assert "Facturas expedidas:" in html and "La F26_002 está expedida 2 veces" in html

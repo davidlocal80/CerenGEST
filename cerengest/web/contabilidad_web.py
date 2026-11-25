@@ -567,6 +567,10 @@ def registrar(app, con, ejecutar, volver):
                      request.form.get("fecha_subida"), request.form.get("registro"), request.form.get("csv"),
                      request.form.get("nota"), ok="Seguimiento en FACe anotado.")
             return volver()
+        if request.method == "POST" and factura["expedida"]:          # P23: expedida aquí, es el original
+            ejecutar(facturae.generar_original, con, id_op, *_carpetas_facturae(),
+                     ok="Facturae generado junto al documento de la factura. Falta firmarlo y subirlo a FACe.")
+            return volver()
         if request.method == "POST":
             pdf = request.files.get("pdf")
             ejecutar(facturae.generar, con, id_op, pdf.read() if pdf and pdf.filename else b"",
