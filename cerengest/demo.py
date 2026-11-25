@@ -526,6 +526,34 @@ def completar_demo_seguimiento(con, carpeta_expedientes: Path | str | None = Non
     seg.guardar_rc(con, e, seg.propuesta_rc(con, e, hoy.year))
 
 
+FUENTE_DEMO = "Inventado para la demostración: no sale de ningún boletín"
+
+
+def completar_demo_p26(con) -> str | None:
+    """P26: la delineante, empleada con el convenio de oficinas de Salamanca (nivel ADM, a jornada completa), y precios
+    del convenio inventados para 2026, para probar la nómina por cantidades: recargo de la hora extra del 75 %,
+    0,30 €/km (pasa del exento: se ve la parte que tributa), media dieta de 20 €, dieta completa de 60 € y teletrabajo
+    a 3 € el día con un máximo de 25 € al mes. Aparte de `crear_demo`, como la de P23: la llaman el lanzador, la demo
+    aislada del navegador y la prueba de todas las pantallas. Devuelve el id del empleado."""
+    from . import nominas_precios as np_
+    from . import personal as pers
+
+    fila = con.execute("SELECT id FROM personas_equipo WHERE nombre LIKE 'Delineante%'").fetchone()
+    if fila is None:
+        return None
+    hecho = con.execute("SELECT id FROM empleados WHERE persona_id = ?", (fila[0],)).fetchone()
+    if hecho:
+        return hecho[0]
+    id_e = pers.guardar(con, fila[0], {
+        "clase": "empleado", "fecha_alta": "2026-01-01", "nif": "00000000T", "anio_nacimiento": "1994",
+        "situacion_familiar": "3", "jornada_horas_semana": "38", "grupo_cotizacion": "5", "contrato": "1",
+        "convenio_id": "oficinas_sa", "nivel": "ADM", "nss": "281234567840"})
+    for clave, valor in (("recargo_hora_extra_pct", "75"), ("km", "0,30"), ("dieta_media", "20"),
+                         ("dieta_completa", "60"), ("teletrabajo_dia", "3"), ("teletrabajo_mes", "25")):
+        np_.guardar(con, "oficinas_sa", 2026, clave, None, valor, FUENTE_DEMO, "revisar")
+    return id_e
+
+
 def completar_demo_p18(con) -> None:
     """P18: tareas en varios estados (una sale de un paso), un plan de la semana, una ausencia solicitada y un día de
     teletrabajo, el avance de dos meses de E26_004 y un subcontrato con una factura del colaborador.

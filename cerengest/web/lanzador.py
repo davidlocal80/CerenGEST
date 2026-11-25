@@ -45,7 +45,7 @@ class Lanzador:
 
     def abrir(self, id_entidad: str, con=None, recuperacion: str | None = None) -> None:
         """Abre la entidad (o usa la conexión ya abierta de una recién creada o importada) y monta su aplicación."""
-        from ..demo import ID_DEMO, completar_demo_fase2, completar_demo_p23, crear_demo
+        from ..demo import ID_DEMO, completar_demo_fase2, completar_demo_p23, completar_demo_p26, crear_demo
         from ..plantillas_ejemplo import crear_si_faltan
         from . import crear_app
 
@@ -60,6 +60,7 @@ class Lanzador:
             elif id_entidad == ID_DEMO:
                 con, recuperacion = crear_demo(self.carpeta_datos)
                 completar_demo_p23(con)       # P23: facturas expedidas, una rectificativa y una anulada
+                completar_demo_p26(con)       # P26: una empleada y precios del convenio para la nómina
             else:
                 raise entidad.ErrorEntidad(f"No existe la entidad «{id_entidad}» en {self.carpeta_datos}.")
         try:

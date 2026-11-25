@@ -46,6 +46,14 @@ TAREAS = [
           "umbral del 347 y gastos de difícil justificación. Están en el archivo de límites del año "
           "(referencias/limites_<año>.json), con la fuente de cada uno: se comprueba que siguen vigentes y, si "
           "cambian, se hace el archivo del año nuevo."),
+    Tarea("convenio", "Tablas y precios del convenio de {anio}",
+          "Cuando el boletín provincial publique la revisión salarial del año: deja el PDF en la carpeta «convenios» "
+          "del proyecto de CerenGEST y pide a una sesión de Claude Code que siga los pasos de convenios/LEEME.md. "
+          "Pasa a las tablas el salario, los pluses, la paga extra, la jornada anual, la hora extra, el kilometraje, "
+          "las dietas y el teletrabajo, cada dato con la página del boletín y «a revisar»; no se conecta a nada de "
+          "fuera. Llega con el siguiente instalador: en Tablas de nóminas, «Cargar las tablas que trae CerenGEST» "
+          "(no pisa lo cambiado a mano), coteja cada dato con el boletín y márcalo vigente. Si aún no hay tablas "
+          "nuevas, «Copiar la tabla» del año anterior (queda a revisar).", (("personal_tablas", "Tablas de nóminas"),)),
     Tarea("disenos_aeat", "Diseños de registro de los modelos de la AEAT",
           "Antes del primer trimestre: comprobar en la sede de la AEAT si han cambiado los diseños de los modelos "
           "que CerenGEST prepara (303, 111, 349, 390, 190, 184 y 347) y sus plazos.",

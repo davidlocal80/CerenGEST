@@ -81,9 +81,17 @@ def test_todas_las_pantallas(cliente):
     for (id_f,) in con.execute("SELECT id FROM operaciones WHERE tipo = 'factura_emitida' AND estado = 'activa'"):
         _get(c, f"/contabilidad/facturas/{id_f}/facturae")
         _get(c, f"/contabilidad/facturas/rectificar/{id_f}")               # P23
-    from cerengest.demo import completar_demo_p23
+    from cerengest.demo import completar_demo_p23, completar_demo_p26
 
     completar_demo_p23(con)
+    id_e = completar_demo_p26(con)                                        # P26: nómina por cantidades
+    _get(c, f"/personal/{id_e}")
+    _get(c, f"/personal/{id_e}/nomina?mes=2026-03&horas_extra_h=6&km=120&dietas_media=2&horas_compensadas_h=1"
+            "&dietas_completa=1&a_mano_teletrabajo=10&motivo_teletrabajo=acuerdo")
+    _get(c, "/personal/tablas?convenio=oficinas_sa&anio=2026")
+    _get(c, "/agenda/ausencias")
+    for (id_p,) in con.execute("SELECT id FROM personas_equipo"):
+        _get(c, f"/agenda/ausencias?persona={id_p}")
     for url in ("/contabilidad/facturas", "/contabilidad/facturas/registro",
                 "/contabilidad/facturas/registro?comprobar=1&anio=2025"):
         _get(c, url)

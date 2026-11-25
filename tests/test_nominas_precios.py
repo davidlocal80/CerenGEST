@@ -104,3 +104,26 @@ def test_pantalla_de_precios(con, entrar):
     assert np_.precio(con, "oficinas_sa", 2026, "teletrabajo_mes")["importe_cent"] == 2500
     texto = c.get("/personal/tablas?convenio=oficinas_sa&anio=2026").get_data(as_text=True)
     assert "BOP n.º 144, p. 14, art. 38" in texto and "Jornada anual" in texto
+
+
+def test_los_precios_que_trae_cerengest_llevan_su_pagina():
+    """Regla de P26: ningún precio sin su fuente (boletín y página), y todos nacen «a revisar» o «pendiente»."""
+    for c in nt._referencia()["convenios"]:
+        for anio, claves in (c.get("precios") or {}).items():
+            assert 2000 <= int(anio) <= 2100
+            for clave, dato in claves.items():
+                if clave.startswith("_"):
+                    continue
+                assert clave in np_.CLAVES, clave
+                filas = dato.values() if isinstance(dato, dict) else [dato]
+                assert not isinstance(dato, dict) or np_.CLAVES[clave][2], clave
+                for valor, fuente, estado in filas:
+                    assert estado in ("revisar", "pendiente") and re.search(r"\bp(ág)?\. ?\d", fuente), (clave, fuente)
+                    np_._valores(clave, valor)
+
+
+def test_tarea_del_anio_de_las_tablas_del_convenio(con):
+    from cerengest import tareas_anuales as ta
+
+    (t,) = [t for t in ta.lista(con, 2026) if t["codigo"] == "convenio"]
+    assert "convenios/LEEME.md" in t["detalle"] and t["donde"] == (("personal_tablas", "Tablas de nóminas"),)

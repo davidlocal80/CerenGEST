@@ -39,3 +39,8 @@ sincronizacion/
 
 # Capturas y pruebas a mano de David: pueden enseñar claves de recuperación. Nunca al historial.
 /prueba/
+
+# P26: boletines de los convenios que deja David para pasarlos a las tablas (son públicos; la fuente de cada dato
+# ya cita el boletín y la página). Solo se versiona el LEEME.
+convenios/*
+!convenios/LEEME.md

@@ -267,3 +267,46 @@ def test_pantalla_de_la_nomina_por_cantidades(base, entrar):
     assert "Kilometraje en las nóminas" in socio.get("/estudio?seccion=listas").get_data(as_text=True)
     socio.post("/estudio/km-nominas", data={"_token": token, "km_estudio": ""})
     assert nq.km_estudio(con) is None
+
+
+# --- Criterio de aceptación -------------------------------------------------------------------------------------------
+
+def test_nomina_de_la_demo_igual_que_a_mano(tmp_path, copia_demo):
+    """La delineante de la demo (oficinas de Salamanca, nivel ADM, 38 h, grupo 5, indefinida) en marzo de 2026 con 6 h
+    extra, 120 km y 2 medias dietas, con los precios inventados de la demo. Hecho a mano con las tablas:
+
+    - Año del convenio: salario base 1.406,20 × 12 + dos pagas de 1.406,20 + plus de convenio (7,5 % de 1.406,20 × 14,
+      123,0425 al mes) × 12 = 21.163,31 €. Hora ordinaria: 21.163,31 ÷ 1.735 h = 12,20 €; con el 75 %: 21,35 €.
+    - Devengos: base 1.406,20 + plus 123,04 + horas extra 6 × 21,35 = 128,10 + kilometraje exento 120 × 0,26 = 31,20
+      + que tributa 120 × 0,04 = 4,80 + dietas 2 × 20 = 40 (exentas, por debajo de 26,67) = 1.733,34 €.
+    - Bases: prorrata de pagas 1.406,20 × 2 ÷ 12 = 234,37; contingencias comunes 1.406,20 + 123,04 + 4,80 + 234,37 =
+      1.768,41; AT y desempleo, + 128,10 = 1.896,51.
+    - Trabajador: CC 4,70 % 83,12 + desempleo 1,55 % 29,40 + FP 0,10 % 1,90 + MEI 0,15 % 2,65 + horas extra 4,70 %
+      6,02 = 123,09. Empresa: CC 23,60 % 417,34 + AT 1,50 % 28,45 + desempleo 5,50 % 104,31 + FOGASA 0,20 % 3,79 +
+      FP 0,60 % 11,38 + MEI 0,75 % 13,26 + horas extra 23,60 % 30,23 = 608,76.
+    """
+    from cerengest.demo import completar_demo_p26
+
+    con, _ = copia_demo(tmp_path)
+    id_e = completar_demo_p26(con)
+    assert completar_demo_p26(con) == id_e                                # se puede llamar dos veces
+    n = nc.calcular(con, id_e, "2026-03", {"horas_extra_h": "6", "km": "120", "dietas_media": "2"})
+    assert {d["concepto"]: d["importe_cent"] for d in n["devengos"]} == {
+        "Salario base": 140620,
+        "Plus de convenio": 12304,
+        "Horas extraordinarias (6 h × 21,35 €; salario del convenio 21.163,31 € ÷ 1.735 h al año = 12,20 € + 75 %)":
+            12810,
+        "Kilometraje exento (120 km × 0,26 €; precio del convenio)": 3120,
+        "Kilometraje que tributa (120 km × 0,04 €)": 480,
+        "Media dieta en España (2 días × 20,00 €)": 4000}
+    assert (n["bruto_cent"], n["tributable_cent"]) == (173334, 166214)
+    assert (n["bases"]["prorrata_cent"], n["bases"]["cc_cent"], n["bases"]["at_cent"]) == (23437, 176841, 189651)
+    assert {c["concepto"]: c["importe_cent"] for c in n["cuotas_trabajador"]} == {
+        "Contingencias comunes": 8312, "Desempleo": 2940, "Formación profesional": 190,
+        "Mecanismo de equidad intergeneracional": 265, "Horas extraordinarias": 602}
+    assert {c["concepto"]: c["importe_cent"] for c in n["cuotas_empresa"]} == {
+        "Contingencias comunes": 41734, "Accidentes de trabajo y enfermedades profesionales": 2845, "Desempleo": 10431,
+        "FOGASA": 379, "Formación profesional": 1138, "Mecanismo de equidad intergeneracional": 1326,
+        "Horas extraordinarias": 3023}
+    assert (n["ss_trabajador_cent"], n["ss_empresa_cent"]) == (12309, 60876)
+    assert n["liquido_cent"] == 173334 - 12309 - n["irpf_cent"]
