@@ -172,8 +172,11 @@ de usuario; no hay una capa que diga qué módulos tiene cada entidad.
 - **Por qué salen:** el precio cerrado de un tipo es fijo más importe por unidad × unidades
   (`calculadora_inicial.PRECIOS`). Los dos certificados energéticos de una vivienda no tienen unidades, pero la
   pantalla enseña igual la casilla del importe por unidad, con el código del tipo en vez de un nombre.
-- **Arreglo:** no enseñar la casilla «por unidad» en los tipos sin unidades. En los que sí las tienen, rotularla con
-  lo que son (por ejemplo, «€ por vivienda o local»).
+- **Lo que dice David:** es el mismo precio que «Certificado energético de vivienda en bloque» y «de vivienda
+  unifamiliar», que ya tienen el suyo; tiene que haber uno u otro, no los dos.
+- **Arreglo:** cada tipo enseña un solo precio. La casilla «por unidad» desaparece en los tipos sin unidades, y en
+  los que sí las tienen se rotula con lo que son (por ejemplo, «€ por vivienda o local») junto al precio fijo, no
+  como un precio aparte con el código del tipo.
 
 ## Cómo se agruparía (propuesta, sin decidir)
 
