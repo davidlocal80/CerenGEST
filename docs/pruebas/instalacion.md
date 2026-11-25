@@ -49,9 +49,11 @@ Qué queda en el equipo:
 
 ## 4. Primera vez en ese equipo
 
-1. Se abre el navegador en la pantalla «CerenGEST · Entidades».
-2. Para las pruebas de dos equipos: **«Unirme a una entidad que ya existe»** (carpeta de sincronización de Dropbox,
-   identificador, tu usuario y la clave de recuperación). Para un colaborador: **«Pedir acceso»**.
+1. Se abre el navegador con solo «Crear una entidad» y «Unirme a una entidad» (desde P24; en un equipo que ya tenía
+   entidades, entra en la última y pide usuario y contraseña).
+2. Para las pruebas de dos equipos: **«Unirme a una entidad»** con la invitación que da el administrador (carpeta de
+   sincronización de Dropbox, código de la entidad, tu usuario y el código de invitación); un colaborador, con su
+   carpeta de intercambio. Unirse con la clave de recuperación queda en «Otras opciones», solo para recuperar.
 3. Ya dentro: **Configuración → Este equipo**. Arriba debe decir `CerenGEST <versión> · esquema M… · instalado en …`.
    Revisa las carpetas (sobre todo las de Dropbox: sincronización, recibidos y expedientes) y pulsa «Guardar».
    Si «Documentos» está dentro de OneDrive lo avisa, y las exportaciones y los documentos de personal quedan fuera.

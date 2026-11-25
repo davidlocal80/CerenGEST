@@ -19,6 +19,12 @@ Leer antes: `docs/decisiones.md` en «P2», «P5», «P6, parte A», «P6, parte
 `cerengest/sync_limitado.py`, `cerengest/equipo.py`, `cerengest/persona.py` (`endpoint_permitido`),
 `cerengest/web/permisos.py` y el menú de `cerengest/web/__init__.py`.
 
+## Estado (25/11/2026)
+
+**Hecha** en la rama `p24-entrada` (esquema M80–M82). Lo decidido y lo no verificado, en `docs/decisiones.md` («P24»);
+las pruebas a mano, en `docs/pruebas/entrada_entidades.md` y en el bloque «Entrar, entidades y módulos» de la hoja.
+La tarea 9 (proteger las claves) queda para después, por la respuesta 7.
+
 ## Estado de partida (25/11/2026, esquema M78)
 
 - **Al abrir**, el programa entra solo en la última entidad usada (`equipo.ultima_entidad`).

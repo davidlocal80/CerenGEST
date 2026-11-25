@@ -2748,3 +2748,77 @@ seis del plan, más: dietas solo la comida y el hotel con su factura; días de t
   mirado en el navegador con la demo aislada.
 - Pruebas: `test_nominas_precios.py`, `test_nominas_cantidades.py`, y cambios en `test_nominas_calculo`,
   `test_ausencias`, `test_personas`, `test_limites`, `test_lector_claude` y `test_web`.
+
+## P24: entrada, entidades y módulos por entidad (25/11/2026, rama `p24-entrada`, esquema M80–M82)
+
+Respuestas de David a la ronda de definición: en el archivo de la fase. Lo hecho:
+
+- **Entrar sin lista de nombres.** Usuario y contraseña escritos (`quien.html`, modos «entrar», «primera» y
+  «olvido»). Quien no tiene contraseña la elige al entrar, **solo en su propio equipo**
+  (`usuarios.puede_poner_la_primera`: es el usuario de la sincronización de este equipo, o nadie tiene contraseña
+  aún); así nadie le pone la contraseña a otro en el PC de un tercero. Con la clave de recuperación
+  (`entidad.es_su_recuperacion`, por la huella) se pone una nueva a cualquier usuario, sin entrar como él. Las
+  sesiones recordadas de usuarios sin contraseña dejan de valer. Solo la demo entra sola con su único usuario sin
+  contraseña; las pruebas, con `ENTRADA_DIRECTA` (fixture `entrar`) o `cambiar_a`. «Entrar en otra entidad» y
+  «Cambiar de entidad» olvidan el usuario.
+- **Nadie conoce la contraseña de otro.** El alta de usuario ya no lleva contraseña; un socio solo quita la de otro
+  (la pondrá él desde su equipo) o le pone una con la clave de recuperación.
+- **Módulos por entidad (M80, `entidad_modulos`, compartimento admin y paquete limitado).** Sin fila, activo. Un solo
+  filtro: `usuarios.permisos` devuelve los efectivos (0 en lo inactivo) y de ahí lo heredan menú, Inicio, agenda,
+  paneles, buscador, Claude y preguntas; `web.permisos.existe` da 404 a las rutas de un módulo inactivo (antes de
+  mirar los permisos) y esconde su ayuda. La sincronización usa los guardados (`efectivos=False`): esconder un módulo
+  no cambia ninguna clave. Dependencias (`modulos.DEPENDE`): facturación → contabilidad y clientes; impuestos y
+  personal → contabilidad; horas, obra, documentos y presupuestos → expedientes; expedientes → clientes. Listas de
+  partida (`modulos.CLASES`): estudio (todo); persona con actividad (facturación, contabilidad, impuestos, bancos,
+  economía, recibidas, agenda, presupuestos con expedientes y clientes, Claude y paneles); solo economía personal
+  (economía, bancos, recibidas, agenda, Claude y paneles). Configuración, siempre. Las entidades de persona de antes
+  lo tienen todo hasta que la persona guarda la lista una vez (la fila de «configuracion» es la marca). Pantallas de
+  paneles que piden además otro módulo: `permisos.REQUIERE`. La casilla «economía personal» de P15 pasa a ser el
+  módulo (M80 la traslada; `guardar_ajustes` ignora la clave vieja).
+- **Bancos y facturas recibidas con permiso propio** (módulos `bancos` y `recibidas`, sin expediente). M80 copia a
+  cada usuario el nivel que tenía en contabilidad; la asesoría los tiene de partida. Sus tablas siguen en el
+  compartimento de contabilidad: la sincronización y las épocas no cambian (consultado con David en la ronda).
+- **Crear con administrador** (`entidad.crear_con_administrador`): nombre, tipo, código, clase, «Es de prueba» y el
+  administrador (socio con contraseña). Todo se comprueba antes de crear nada; si algo falla después, se borra lo
+  creado. No se sigue hasta guardar la clave de recuperación (redirección en `proteger`). `asegurar_primero` queda
+  solo como red para una base sin usuarios (pruebas): en el uso normal no se llega.
+- **Marca de prueba**: metadato sincronizado `de_prueba` («1»/«0»; sin fila, sin marcar). Las de antes se marcan en
+  Inicio o en Módulos de la entidad (solo socios).
+- **Pantalla de entidades lineal**: sin entidades, solo «Crear» y «Unirme» (pasos con `?paso=`), «Otras opciones»
+  (unirse con la clave de recuperación, importar, abrir con la clave de recuperación tecleando el código, pedir acceso
+  a la antigua) y la demo aparte. Solo las entidades que este equipo abre; de las demás, solo cuántas hay.
+- **Invitaciones (M81, `sync_invitaciones`).** Código de 12 caracteres, un solo uso, 7 días; en la base solo su
+  verificador (clave HMAC derivada del código, la entidad y el usuario). El equipo nuevo pide con
+  `sync_limitado.pedir_acceso` y la solicitud de P6 B lleva además `invitacion_mac`. Un socio pide en la carpeta de la
+  entidad; un colaborador, en su carpeta de intercambio. Al aprobar (8 cifras, como siempre) la invitación queda
+  usada; **un socio recibe un paquete `invitacion` con la maestra**, cifrado para su clave de recepción y firmado por
+  el equipo que aprueba, con MAC del verificador, en el mismo sitio y con el mismo sobre que P6 B (no cambia ningún
+  formato del diario ni del sobre). Con él, `entidad.unirse_con_maestra` abre la foto y `vincular(dispositivo=…)` sigue
+  con las claves de firma y de recepción que pidió. Sin invitación válida no se aprueba a un socio. Los colaboradores
+  siguen con su paquete de siempre; su contraseña vale solo en su equipo (`aplicar_paquete` ya no la pisa).
+- **Quitar y eliminar (`quitar_entidad`, `quitar_web`).** Quitar (cualquier usuario, con su contraseña): sincroniza
+  antes y no sigue con cambios sin enviar sin confirmarlo; copia final opcional; borra la base, sus copias de antes de
+  migrar, sus claves del almacén por su nombre (entidad, local, local-nueva, maestra-nueva, sesión; firma, recepción e
+  invitación de cada equipo; Google de cada usuario) y sus entradas de este equipo; las copias de seguridad se
+  quedan. Una real sin sincronizar no se quita: se elimina. Eliminar para todos (socio, contraseña y clave de
+  recuperación; una real, con exportación cifrada y en Excel fuera de la carpeta de datos): en Dropbox queda solo
+  `ELIMINADA.json`, firmado por el equipo; también en las carpetas de intercambio. `sincronizar` la comprueba con la
+  clave de un equipo de socio conocido, no escribe nada, lo anota (`eliminada_para_todos`, local) e Inicio ofrece
+  quitarla. El último paso lo hace el lanzador (`/entidades/quitar`), que tiene la conexión. «Quitar» no abre por sí
+  solo el área de Configuración: quien no la ve llega desde «Mi contraseña».
+- **Bancos sin contabilidad**: sin contabilidad (en la entidad o para el usuario) solo se ofrecen los tipos de casa
+  (`persona.TIPOS_DE_CASA`) y se apunta por `economia_apuntar`, la misma pantalla con módulo economía.
+- **Movimientos de la otra entidad (M82, `movimientos_entre`)**, en los dos sentidos del vínculo de P15: el origen
+  apunta contra la cuenta entre las dos (en la comunidad, la corriente del socio con `socio_retira`/`socio_aporta`;
+  en la persona, la 5521 «Cuenta con la comunidad», tipo `es_de_la_comunidad`) y escribe un archivo cifrado con la
+  clave del vínculo en exportaciones, marcado con su origen. El destino lo trae a la bandeja una sola vez y lo
+  confirma (la persona, `de_la_comunidad` contra lo personal; la comunidad, con el formulario de siempre pagado o
+  cobrado por el socio) o lo rechaza. Aviso si se importa en una entidad un extracto de una cuenta de la otra.
+- **Proteger las claves**: nada nuevo (respuesta 7); siguen en el almacén de Windows.
+- **No verificado:** nada con dos equipos de verdad ni con Dropbox real (solo dos carpetas en el mismo PC); un equipo
+  con la versión anterior frente a la marca de eliminada; las entidades reales de David tras actualizar. Las
+  pantallas nuevas se han mirado en el navegador con la demo aislada `cerengest-p24` (puerto 8778). Las «Tareas del
+  año» siguen saliendo enteras en una entidad de solo economía personal (no se filtran por módulos).
+- Pruebas: `test_entrada_p24`, `test_modulos`, `test_invitaciones`, `test_quitar`, `test_movimientos_entre`, y
+  cambios en `test_sesion`, `test_permisos`, `test_lanzador`, `test_usuarios`, `test_persona`, `test_economia`,
+  `test_migracion_personal`, `test_sync_web` y `test_terceros`.

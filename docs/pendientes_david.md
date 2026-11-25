@@ -121,16 +121,20 @@ Actualizado: 25/11/2026.
   con CEREN. Pasos: `docs/pruebas/personas_fisicas.md`.
 - [ ] **Migración de tu Excel personal:** decidir las dudas que dejó (45 filas sin cuenta, 3 con fecha de otro año,
   2 facturas sin número).
+- [ ] **Tras instalar la versión que lleve P24:** al entrar en cada entidad ya se pide usuario y contraseña. Quien no
+  la tenía la elige al entrar, **cada uno en su propio equipo** (Miguel en el suyo). En Inicio di si cada entidad es de
+  prueba o real (las de prueba de tu PC se podrán quitar después, desde dentro, en Configuración → Quitar o eliminar
+  la entidad). En tu entidad personal, revisa una vez sus módulos (Configuración → Módulos de la entidad).
 - [ ] **Dropbox:** no compartir la carpeta `Dropbox\CerenGEST` entera. La de sincronización es solo de los socios;
   cada colaborador tiene su carpeta de intercambio. Esquema: `docs/carpetas.md`.
 
 ## 6. Pruebas
 
-El instalador nuevo ya está hecho (2026.11.3, 24/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (128 pruebas en 16 bloques,
+El instalador nuevo ya está hecho (2026.11.3, 24/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (137 pruebas en 17 bloques,
 para imprimir y marcar). Desde el repaso de noviembre varias ventanas van como pestañas de una entrada del menú: la
 hoja ya dice el camino nuevo.
 
-- [ ] 1. Instalar y actualizar (7)
+- [ ] 1. Instalar y actualizar (8) · con P24 ya no se entra sin contraseña
 - [ ] 2. Que no se pueda perder nada (9)
 - [ ] 3. Dos equipos a la vez (8)
 - [ ] 4. Un colaborador con acceso limitado (7)
@@ -148,8 +152,16 @@ hoja ya dice el camino nuevo.
   que lleve P23, aún sin hacer)
 - [ ] 16. Nóminas por cantidades, ausencias en un solo sitio y arreglos (7) · P26, con la demo del lanzador (va en el
   instalador que lleve P26, aún sin hacer; detalle en `docs/pruebas/personal_cantidades.md`)
+- [ ] 17. Entrar, entidades y módulos (8) · P24, con entidades de prueba; la última, **con Miguel y dos equipos de
+  verdad** (unirse con invitación sin clave de recuperación; sin probar aún fuera de un solo PC). Detalle en
+  `docs/pruebas/entrada_entidades.md` (va en el instalador que lleve P24, aún sin hacer)
 
 ## Hecho
+
+- 25/11/2026 · P24 (rama `p24-entrada`, M80–M82): se entra con usuario y contraseña escritos, sin lista; las entidades
+  se crean con su administrador y se unen con invitación (un socio, sin la clave de recuperación); se quitan de un
+  equipo o se eliminan para todos; cada entidad tiene sus módulos; bancos y recibidas tienen permiso propio; y un
+  movimiento del banco puede ser de la otra entidad vinculada, con su bandeja. Proteger las claves, para después.
 
 - 25/11/2026 · P26 (rama `p26-personal`, M79): la nómina se rellena con horas extra, kilómetros y días de dieta y de
   teletrabajo, y calcula los importes con los precios del convenio (con tus respuestas a la ronda: «sí a todo»); las

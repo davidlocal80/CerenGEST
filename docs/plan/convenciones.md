@@ -52,6 +52,11 @@ propia.
 - Demo aislada de P23: configuración «cerengest-p23» (puerto 8776, `.claude/pruebas/demo_p23.py`): la demo con sus
   facturas expedidas y una proforma por expedir; ahí sí se expide, se rectifica y se anula. Las pruebas que expiden
   ponen su propio `CERENGEST_EQUIPO` (el último número expedido se guarda en el archivo del equipo).
+- Demo aislada de P24: configuración «cerengest-p24» (puerto 8778, `.claude/pruebas/lanzador_p24.py`): el lanzador
+  con un equipo limpio (sin entidades) y el almacén de claves en memoria, para crear, entrar, invitar, quitar módulos
+  y quitar la entidad.
+- Desde P24 no se entra sin contraseña: en las pruebas web, la fixture `entrar` pone `ENTRADA_DIRECTA` (el único
+  usuario sin contraseña entra solo, como en la demo) y `cambiar_a(cliente, usuario)` deja dentro a otro usuario.
 - Demo aislada de P26: configuración «cerengest-p26» (puerto 8777, `.claude/pruebas/demo_p26.py`): la demo con la
   empleada y los precios del convenio inventados de `demo.completar_demo_p26` y un mes de fichajes con horas de más.
 - Demo de dos entidades vinculadas (P15): configuración «cerengest-p15» (puerto 8771, `.claude/pruebas/lanzador_p15.py`).
@@ -108,7 +113,7 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 ## Migraciones del esquema
 
 - Una migración publicada no se edita. Lo nuevo va al final: `_Mnn = """..."""`, función `_semillas_mnn(con)` si
-  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M80**.
+  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M83**.
 - Toda tabla nueva lleva clave primaria de texto y se sincroniza sola (cualquier tabla que no empiece por `sync_`).
   Lo que sea propio de un equipo va en `metadatos` con una clave que no esté en `METADATOS_SINCRONIZADOS`, o en
   `%APPDATA%\CerenGEST\equipo.json` (`equipo.guardar_seccion`).

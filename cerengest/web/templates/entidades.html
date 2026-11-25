@@ -180,9 +180,9 @@
     <p class="sub">Crear: una nueva, de la que serás el administrador. Unirme: una que ya existe en otro equipo, con
       la invitación que te ha dado su administrador.</p>
   </div>
-  <p class="sub"><a href="/entidades?paso=otras">Otras opciones</a> ·
+  <div class="sub"><a href="/entidades?paso=otras">Otras opciones</a> ·
     <form method="post" action="/entidades/abrir" style="display:inline"><input type="hidden" name="_token" value="{{ token }}">
-      <input type="hidden" name="entidad" value="{{ id_demo }}"><button class="enlace">Ver la demo (datos inventados)</button></form></p>
+      <input type="hidden" name="entidad" value="{{ id_demo }}"><button class="enlace">Ver la demo (datos inventados)</button></form></div>
   {% endif %}
 
   <form method="post" action="/entidades/apagar" style="margin-top:24px"><input type="hidden" name="_token" value="{{ token }}">

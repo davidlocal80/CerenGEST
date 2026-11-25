@@ -10,7 +10,8 @@
   <h2 style="margin-top:0">Esta entidad no está vinculada</h2>
   {% if hay_clave %}
   <p class="sub">Al vincularla, este equipo sube todo lo que tiene a la carpeta (cifrado) y hace la primera foto de la
-    entidad. Después, los demás socios se unen desde la pantalla de entidades con «Unirme a una entidad que ya existe».
+    entidad. Después, cada socio se une con una invitación (Usuarios y permisos → el socio → «Invitar»), sin que nadie
+    le dicte la clave de recuperación.
     Hazlo solo en <strong>un</strong> equipo.</p>
   <form method="post" action="{{ url_for('sincronizacion_vincular') }}" class="fila">
     <input type="hidden" name="_token" value="{{ token }}">

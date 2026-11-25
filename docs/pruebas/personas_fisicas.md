@@ -5,8 +5,8 @@ primero con una copia o con la demo; nada de esto sale del ordenador.
 
 ## 1. Crear tu entidad y vincularla con la comunidad
 
-1. En «Entidades» → «Crear una entidad nueva»: identificador (por ejemplo `david`), tu nombre y tipo **Persona
-   física**. Imprime y guarda su clave de recuperación.
+1. En «Entidades» → «Crear una entidad»: nombre, tipo **Persona física**, código (por ejemplo `david`), qué vas a
+   usar y tu usuario y contraseña de administrador. Imprime y guarda su clave de recuperación.
 2. En tu entidad, Configuración → Datos del estudio: tu **NIF** (sin él no se puede vincular ni preparar el 130).
 3. Configuración → Opciones de la persona: deja marcado lo que te corresponda (economía personal, modalidad
    simplificada, gastos ligados a la comunidad en tu 130).

@@ -216,7 +216,7 @@ def _pantallas(carpeta: Path) -> str:
     if cliente.get(f"/entrar?c={lanzador.codigo_entrada()}", headers=cabeceras).status_code != 302:
         raise RuntimeError("no se puede entrar")
     respuesta = cliente.get("/entidades", headers=cabeceras)
-    if respuesta.status_code != 200 or "Crear una entidad nueva" not in respuesta.get_data(as_text=True):
+    if respuesta.status_code != 200 or "Crear una entidad" not in respuesta.get_data(as_text=True):
         raise RuntimeError("la pantalla de entidades no se pinta")
     if cliente.get("/static/estilo.css", headers=cabeceras).status_code != 200:
         raise RuntimeError("no se sirven los archivos de estilo")

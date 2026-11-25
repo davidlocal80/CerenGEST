@@ -126,6 +126,11 @@ MODULO_DE_PREFIJO = {
 }
 
 
+# P24: pantallas de un módulo que solo tienen sentido si la entidad usa además otro (los paneles de presupuestos y de
+# rentabilidad sin presupuestos). Solo afecta a si existen, no a los permisos de cada usuario.
+REQUIERE = {"panel_comercial": ("honorarios",), "panel_rentabilidad": ("honorarios", "horas")}
+
+
 def existe(con, endpoint: str | None) -> bool:
     """P24: ¿existe esta pantalla en esta entidad? No, si su módulo no está activo (`modulos`) o si es propia de una
     persona y esto es la comunidad (`persona.endpoint_permitido`). Lo que no existe no sale en el menú ni en la ayuda
@@ -137,7 +142,10 @@ def existe(con, endpoint: str | None) -> bool:
     if libre(endpoint):
         return True
     modulo = modulo_de(endpoint)
-    return modulo is None or modulos.activo(con, modulo)
+    if modulo is not None and not modulos.activo(con, modulo):
+        return False
+    extra = next((m for p, m in REQUIERE.items() if (endpoint or "").startswith(p)), ())
+    return all(modulos.activo(con, m) for m in extra)
 
 
 def exigir(con, usuario: str | None, modulo: str, nivel: int = 1) -> None:

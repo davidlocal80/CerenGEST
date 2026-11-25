@@ -1,5 +1,5 @@
 {
- "version": "24/11/2026 · CerenGEST 2026.11.3 · esquema M77",
+ "version": "25/11/2026 · CerenGEST 2026.11.3 · esquema M82",
  "antes": [
   "Usa una **entidad de pruebas** o la demo. Nada de esto se hace con los datos reales del estudio, salvo donde se dice.",
   "No uses los identificadores «demo», «ceren» ni «ceren_prueba» para una entidad nueva.",
@@ -20,7 +20,7 @@
       "Si sale «Windows protegió su PC»: Más información → Ejecutar de todas formas.",
       "«Se va a instalar CerenGEST…» → Aceptar → «¿Abrirlo ahora?» → Sí."
      ],
-     "debe": "No pide administrador ni sale ninguna ventana negra. Quedan los accesos directos en el Escritorio y en el menú Inicio, y se abre la pantalla «CerenGEST · Entidades» en el navegador."
+     "debe": "No pide administrador ni sale ninguna ventana negra. Quedan los accesos directos en el Escritorio y en el menú Inicio, y se abre CerenGEST en el navegador con solo dos opciones, «Crear una entidad» y «Unirme a una entidad» (y la demo, aparte): ningún nombre de entidad ni de usuario."
     },
     {
      "titulo": "Comprobar las piezas en ese equipo",
@@ -44,7 +44,17 @@
       "En un equipo con la versión anterior y CerenGEST abierto, ejecuta el instalador nuevo.",
       "Abre CerenGEST desde el acceso directo y entra en tu entidad."
      ],
-     "debe": "Cierra el programa él solo, instala y, al abrir la entidad, hace antes una copia (carpeta «antes-de-migrar» de los datos). Tus datos, copias y carpetas siguen igual."
+     "debe": "Cierra el programa él solo, instala y, al abrir la entidad, hace antes una copia (carpeta «antes-de-migrar» de los datos). Tus datos, copias y carpetas siguen igual. **Ya no se entra sin contraseña**: se escribe el usuario y la contraseña; quien no la tenía la elige ahí, en su propio equipo. Inicio pregunta si la entidad es de prueba o real."
+    },
+    {
+     "titulo": "Entrar escribiendo usuario y contraseña",
+     "pasos": [
+      "Abre CerenGEST: entra solo en la última entidad que usaste y pide usuario y contraseña.",
+      "Escribe mal la contraseña cinco veces.",
+      "Pulsa «He olvidado la contraseña» y pon una nueva con la clave de recuperación de la entidad.",
+      "Pulsa «Entrar en otra entidad»."
+     ],
+     "debe": "No hay ninguna lista de nombres. Tras cinco fallos, espera de 30 segundos. Con la clave de recuperación queda puesta la contraseña nueva (no entra sola: hay que escribirla). «Entrar en otra entidad» lleva a la lista de las entidades de este equipo."
     },
     {
      "titulo": "Cerrar CerenGEST de verdad",
@@ -168,12 +178,14 @@
      "debe": "Sin avisos. En Dropbox aparece una carpeta «pruebas1» con archivos."
     },
     {
-     "titulo": "Unirse desde el segundo equipo (en B)",
+     "titulo": "Unirse desde el segundo equipo con una invitación (en A y en B)",
      "pasos": [
-      "Abre CerenGEST → pantalla de entidades → «Unirme a una entidad que ya existe».",
-      "Carpeta de sincronización, identificador pruebas1, tu usuario y la clave de recuperación → «Unirme»."
+      "En A: Configuración → Usuarios y permisos → el otro socio (o dale de alta como socio) → «Invitar». Apunta el código de invitación.",
+      "En B: CerenGEST → «Unirme a una entidad»: carpeta de sincronización, código de la entidad pruebas1, su usuario y el código de invitación → «Pedir unirme». Léele a A las 8 cifras que salen.",
+      "En A: Usuarios y permisos → Equipos: escribe las 8 cifras → «Aprobar este equipo».",
+      "En B: vuelve a cargar la pantalla → «Entrar en la entidad» → elige tu contraseña."
      ],
-     "debe": "Se abre la entidad en B con los mismos clientes, expediente y gasto que en A."
+     "debe": "Nadie escribe la clave de recuperación. La solicitud sale «con invitación válida»; en B se abre la entidad con los mismos clientes, expediente y gasto que en A. En la ficha del usuario, la invitación queda «usada»."
     },
     {
      "titulo": "De A a B",
@@ -212,8 +224,8 @@
     {
      "titulo": "Perder un equipo",
      "pasos": [
-      "En un equipo o usuario donde no esté la entidad: pantalla de entidades → «Abrir con la clave de recuperación».",
-      "Base: la copia más reciente. Escribe la clave de recuperación impresa."
+      "En un equipo o usuario donde no esté la entidad: pantalla de entidades → «Otras opciones» → «Abrir con la clave de recuperación».",
+      "Escribe el código de la entidad y la clave de recuperación impresa."
      ],
      "debe": "Se abre con todos los datos hasta esa copia."
     },
@@ -237,16 +249,17 @@
     {
      "titulo": "Dar de alta al colaborador (en A)",
      "pasos": [
-      "Configuración → Usuarios y permisos → «Dar de alta un usuario»: usuario colab1, perfil Colaborador externo.",
-      "En un expediente, bloque «Quién puede verlo»: añade a colab1."
+      "Configuración → Usuarios y permisos → «Dar de alta un usuario»: usuario colab1, perfil Colaborador externo (ya no se le pone contraseña).",
+      "En un expediente, bloque «Quién puede verlo»: añade a colab1.",
+      "En la ficha de colab1: «Invitar». Apunta el código."
      ],
      "debe": "El usuario queda con alcance «Solo los expedientes asignados»."
     },
     {
-     "titulo": "Pedir acceso (en C)",
+     "titulo": "Pedir unirse con la invitación (en C)",
      "pasos": [
-      "Abre CerenGEST → entidades → «Pedir acceso a una entidad».",
-      "Carpeta de intercambio (en su Dropbox), identificador pruebas1, usuario colab1 → «Pedir acceso»."
+      "Abre CerenGEST → «Unirme a una entidad».",
+      "Su carpeta de intercambio (en su Dropbox), código de la entidad pruebas1, usuario colab1 y el código de invitación → «Pedir unirme»."
      ],
      "debe": "Enseña un código de 8 cifras."
     },
@@ -262,11 +275,12 @@
     {
      "titulo": "Crear su copia (en C)",
      "pasos": [
-      "En la pantalla de entidades de C: «Crear mi copia».",
+      "En la pantalla de entidades de C: «Crear mi copia» y elige tu contraseña al entrar.",
       "Entra y mira el menú y la lista de expedientes.",
-      "Escribe a mano en la dirección: /contabilidad"
+      "Escribe a mano en la dirección: /contabilidad",
+      "Al día siguiente, sincroniza y vuelve a entrar con la misma contraseña."
      ],
-     "debe": "Solo ve su expediente. No hay Contabilidad, Clientes ni Configuración, y la dirección a mano no entra."
+     "debe": "Solo ve su expediente. No hay Contabilidad, Clientes ni Configuración, y la dirección a mano no entra. Su contraseña sigue valiendo tras sincronizar (vale solo en su equipo)."
     },
     {
      "titulo": "El colaborador escribe (en C)",
@@ -1144,6 +1158,79 @@
       "Configuración → Tareas del año."
      ],
      "debe": "Un solo precio por certificado energético, sin «CEE_PISO: € por unidad»; el lector dice qué Claude Code usará y de dónde sale (o las tres salidas si no lo encuentra); la tarea «Tablas y precios del convenio de 2026»."
+    }
+   ]
+  },
+  {
+   "titulo": "Entrar, entidades y módulos",
+   "con": "Tú solo, con entidades de prueba · una hora (la parte de dos equipos, con Miguel)",
+   "nota": "Crea entidades **de prueba** con identificadores nuevos (nunca «demo», «ceren» ni «ceren_prueba»). Detalle en `docs/pruebas/entrada_entidades.md`.",
+   "pruebas": [
+    {
+     "titulo": "Crear una entidad con su administrador",
+     "pasos": [
+      "Pantalla de entidades → «Crear una entidad»: nombre, tipo persona física, código, «Solo economía personal», «Es de prueba», tu nombre, usuario y contraseña dos veces.",
+      "Prueba antes con las contraseñas distintas."
+     ],
+     "debe": "Con las contraseñas distintas no crea nada. Después enseña la clave de recuperación y no deja ir a ninguna otra pantalla hasta «Ya la he guardado»; entonces estás dentro como administrador."
+    },
+    {
+     "titulo": "Una entidad de solo economía personal",
+     "pasos": [
+      "Mira el menú.",
+      "Escribe a mano en la dirección: /expedientes y /modelos.",
+      "Contabilidad → Bancos: importa un extracto y apunta un movimiento."
+     ],
+     "debe": "No salen Expedientes, Encargos, Personal ni Modelos, y las direcciones dan «no encontrado». En el banco solo se ofrecen gasto o ingreso personal, gasto compartido, traspaso y «Es de la comunidad»."
+    },
+    {
+     "titulo": "Módulos y sus dependencias",
+     "pasos": [
+      "Configuración → Módulos de la entidad: marca «Honorarios y presupuestos» → «Guardar».",
+      "Ahora quita «Expedientes» dejando presupuestos → «Guardar»."
+     ],
+     "debe": "Al poner presupuestos se ponen también expedientes y clientes (lo avisa). Al quitar expedientes se quitan también presupuestos. Nada se borra: al volver a ponerlos, todo está igual."
+    },
+    {
+     "titulo": "Marcar las entidades de antes",
+     "pasos": [
+      "Abre cada entidad que ya tenías (con sus datos de verdad no cambia nada).",
+      "En Inicio, di si es de prueba o real."
+     ],
+     "debe": "La lista de entidades dice «(de prueba)» o nada; las de antes, «sin marcar» hasta que lo digas. Tu entidad personal te pide además revisar sus módulos (salen todos hasta entonces)."
+    },
+    {
+     "titulo": "«Es de la comunidad» y su bandeja",
+     "pasos": [
+      "En tu entidad personal de prueba vinculada con una comunidad de prueba: un movimiento del banco → «Es de (la comunidad)».",
+      "En la comunidad: Bancos → «Movimientos que llegan de la otra entidad» → «Traerlos» → «Confirmar».",
+      "Al revés: un movimiento de la comunidad → «Es de (el socio)»; tráelo y confírmalo en la persona."
+     ],
+     "debe": "En el origen queda como deuda entre las dos; en el destino se apunta una sola vez (traer otra vez no lo repite). Si importas en una entidad un extracto de una cuenta de la otra, lo avisa."
+    },
+    {
+     "titulo": "Quitar de este equipo",
+     "pasos": [
+      "En una entidad de prueba: Configuración → Quitar o eliminar la entidad → tu contraseña → «Seguir» → «Quitar de este equipo ahora»."
+     ],
+     "debe": "Vuelve a la pantalla de entidades y ya no sale. La copia final y las copias de seguridad siguen en la carpeta de copias. Una entidad real que no se sincroniza no se deja quitar (hay que eliminarla, con exportación)."
+    },
+    {
+     "titulo": "Eliminar para todos (con dos equipos de prueba)",
+     "pasos": [
+      "Una entidad de prueba sincronizada en A y en B. En A: «Eliminar la entidad para todos» con tu contraseña y la clave de recuperación.",
+      "Mira la carpeta de la entidad en Dropbox.",
+      "En B: «Sincronizar ahora»."
+     ],
+     "debe": "En Dropbox queda solo «ELIMINADA.json». B no sincroniza más, lo dice en Inicio y ofrece quitarla. Con una real, antes deja la exportación cifrada y la de Excel en la carpeta de exportaciones."
+    },
+    {
+     "titulo": "Un socio se une de verdad con una invitación (dos equipos de verdad)",
+     "pasos": [
+      "Con Miguel, en su PC y con una entidad de prueba: el recorrido de «Dos equipos a la vez → Unirse… con una invitación».",
+      "Sincronizad los dos en los dos sentidos."
+     ],
+     "debe": "Se une sin la clave de recuperación y los cambios van y vienen. **Sin probar todavía con dos equipos de verdad** (solo con dos carpetas en el mismo PC)."
     }
    ]
   }
