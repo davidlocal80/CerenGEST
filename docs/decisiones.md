@@ -2583,3 +2583,24 @@ David contestó «Empieza con todo» a las propuestas (todas menos V8 y F8, que 
   el arrastre del ratón y los PDF de Word, como antes; M2 con dos equipos de verdad. Las pantallas cambiadas se han
   mirado en el navegador con una demo aislada (`.claude/pruebas/demo_repaso.py`, puerto 8775). No se ha rehecho el
   instalador ni subido la versión.
+
+## Expedir las facturas desde CerenGEST: decisión y fase P23 (25/11/2026, pendiente de hacer)
+
+- **Decisión de David (25/11/2026):** CerenGEST va a expedir las facturas, «al menos 2026 y 2027». No hay por qué
+  cumplir VERI\*FACTU, pero se acerca al estándar en lo posible. Cambia la regla fija de que el programa no emite;
+  el cambio se escribe en `CLAUDE.md`, en las convenciones y en la ayuda al empezar la fase, no antes.
+- **Por qué ahora:** el Real Decreto-ley 43/2026 (BOE del 25/11/2026) lleva la obligación de VERI\*FACTU a la fecha
+  de la factura electrónica obligatoria (`docs/consultas/rdl_43_2026.md`). Está pendiente de convalidación.
+- **Numeración:** una sola serie correlativa por año para todo el estudio (F27_001…), como expedientes y proformas.
+  David descarta la serie por equipo, que solo era una exigencia de VERI\*FACTU. Con unas 65 facturas al año, el
+  riesgo de que dos equipos sin conexión cojan el mismo número se cubre sincronizando antes de numerar, avisando de
+  cuánto hace que no llega nada del otro equipo y detectando el repetido al sincronizar. Una factura expedida no se
+  renumera: se anula la segunda y se expide de nuevo.
+- **Qué se conserva del estándar:** la huella encadenada (ya hecha en el prototipo de P21) y que nada expedido se
+  pueda alterar. **Qué no:** el envío a la AEAT, el código QR y la declaración responsable.
+- **Sigue igual:** Claude (P22) puede proponer una proforma, nunca expedir. La lista `PROHIBIDOS` de la extensión no
+  se toca mientras exista.
+- **Pendiente con la asesoría:** el artículo 29.2.j de la Ley General Tributaria ya exige integridad e
+  inalterabilidad desde 2021; qué sanciones se aplican antes de la fecha de VERI\*FACTU no se ha podido contrastar.
+  Y si en 2026 se ha expedido algo en la aplicación de la AEAT, desde cuándo se puede dejar.
+- El alcance, las reglas y la ronda de definición están en `docs/plan/P23_emision_facturas.md`.
