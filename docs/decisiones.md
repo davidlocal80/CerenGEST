@@ -2822,3 +2822,67 @@ Respuestas de David a la ronda de definición: en el archivo de la fase. Lo hech
 - Pruebas: `test_entrada_p24`, `test_modulos`, `test_invitaciones`, `test_quitar`, `test_movimientos_entre`, y
   cambios en `test_sesion`, `test_permisos`, `test_lanzador`, `test_usuarios`, `test_persona`, `test_economia`,
   `test_migracion_personal`, `test_sync_web` y `test_terceros`.
+
+## P25: parejas y familias, vínculos con varias entidades, proyectos e inversiones (25/11/2026, rama `p25-vinculos`, esquema M83–M85)
+
+Rama desde `main` (`ddcd893`, P24 fusionada), sin subir ni fusionar. Siguiente migración libre: **M86**.
+
+- **Ronda de definición (David, 25/11/2026):** «quita sociedades civiles y herencias, matrimonio cámbialo a pareja» y
+  después «Sí a todo». Fuera, con las herencias, toda la clase «sin actividad, con rentas que se reparten» y el 184
+  sin actividad. Quedan dos clases: con actividad y solo para organizarse (pareja, familia o grupo, sin NIF); la
+  persona física puede ser sin actividad (la «solo economía personal» de P24). Proyectos con tabla propia (no los
+  expedientes); la reforma con sus partidas; inversiones que se apuntan (la ganancia o la pérdida la escribe la
+  persona con el dato del banco); reparto por porcentajes fijos, cambiables por proyecto; intereses y dividendos de
+  las cuentas comunes a la renta de cada miembro por su porcentaje (a confirmar con la asesoría); motivos de un
+  vínculo: empresa, pareja, familia u otro.
+- **Lo que P24 cambió del plan:** la clase al crear ya existía (P24, `modulos.CLASES`): se añade «organizarse». Los
+  movimientos «es de la otra entidad» de P24 iban todos a la 5521: ahora cada vínculo tiene su cuenta.
+- **Tarea 1 · Pareja o familia** (`grupo.py`). Tipo de entidad «grupo»: miembros como bolsas de socio (porcentaje y
+  551x), lo común por la 550 («Lo común»), fondo «Patrimonio común», categorías de la economía y un **identificador**
+  `G-` + 10 letras (metadato sincronizado `identificador_grupo`) que hace de NIF en los vínculos. Ningún modelo
+  (`modelos_de` vacío y las pantallas de modelos no existen). Tipos de operación: gasto e ingreso de casa (los puede
+  pagar o cobrar un miembro de su bolsillo; sin «mi parte»), traspaso, aportación de un miembro y lo que se lleva
+  (siempre a su cuenta), y las de inversiones. Clase de módulos «organizarse».
+- **Tarea 2 · Vínculos generales** (M83). `vinculos_entidad` gana `motivo` (de partida «empresa») y `cuenta` (sin dato,
+  la 5521): la tabla no se rehace, los vínculos de P15 siguen y sus archivos se siguen abriendo. Una persona se
+  vincula con su comunidad y con su pareja o familia; cada una con su cuenta (la primera, la 5521; las demás,
+  subcuentas; volver a vincular la misma entidad conserva la suya). Pantalla «Vínculos con otras entidades» en
+  Configuración (persona y grupo; en la comunidad sigue la de P15). En los gastos e ingresos «es de otra entidad
+  vinculada» se elige con cuál.
+- **Tarea 3 · De qué tipo es lo que viaja.** Cada imputación lleva `tipo`: «actividad» (la de la comunidad; las de
+  antes, sin el dato, también) o «capital_mobiliario» (la de una pareja o familia). El 130 y su cálculo solo suman lo
+  de actividad.
+- **Tarea 4 · Reparto de la pareja** (`grupo_reparto.py`). Lo común (550) por el porcentaje de cada miembro (o el del
+  proyecto, si tiene reparto propio), al céntimo con el redondeo al último; frente a lo que ha puesto cada uno (su
+  551x). Pantalla «Reparto entre los miembros». Lo de la renta (íntegro y retención de los intereses y dividendos, y
+  ganancias y pérdidas de lo vendido) se reparte igual y se publica a cada miembro una vez al año.
+- **Tarea 5 · Movimientos por vínculo.** Los de P24 con cualquier vínculo: en la persona, contra la cuenta de esa
+  entidad; en la pareja, al confirmar se abre el gasto o el ingreso de casa pagado o cobrado por el miembro. Sin
+  contabilidad se apunta por la economía (`endpoint_apuntar`), también los botones del panel personal, que en P24 no
+  salían sin contabilidad. Arreglo: el panel personal contaba la 5521 como gastos compartidos.
+- **Tarea 6 · Resumen para la renta** con lo de la comunidad y lo de cada pareja o familia por separado, con su origen
+  y su aviso para la asesoría; también desde Economía personal para la persona sin el módulo de impuestos.
+- **Tarea 7 · Proyectos** (M84, `proyectos.py`, módulo «proyectos», que pide la economía). Código PR26_…, tipos (viaje,
+  reforma, inversión, otro), partidas con lo previsto, lo gastado (gastos e ingresos de casa con el proyecto; en la
+  persona, su parte de un gasto compartido), quién paga qué y reparto propio en la pareja, tareas (en la agenda, clase
+  «Proyecto», J) y documentos en `Proyectos/<código>/` de la carpeta de documentos. No existe en la comunidad.
+- **Tarea 8 · Inversiones** (M85, `inversiones.py`). Inversión (depósito, fondo, acciones, plan de pensiones, otra) y
+  sus valores; «Meto dinero» y «Saco dinero» son operaciones de casa contra la 250 (bolsa «Inversiones», solo en la
+  persona y el grupo); al sacar, lo que sale de lo invertido es lo que entra más la retención menos la ganancia
+  escrita. Los rendimientos son ingresos de casa que pueden llevar su inversión. Al resumen para la renta (y a lo que
+  publica una pareja) van las ganancias y pérdidas; lo aportado a planes de pensiones, con aviso.
+- **Comprobado a mano (criterio de aceptación):** comunidad que factura 1.000 € con 15 % de retención y socia al
+  100 %: rendimiento previo 1.000, difícil justificación 50, rendimiento 950, retenciones 150; pareja con 100 € íntegros
+  de dividendos y 19 € de retención y la socia al 50 %: 50 € y 9,50 €. Las dos cosas salen en su resumen, cada una con
+  su origen, y lo de la pareja no entra en el 130. Una cena de 90 € que paga la socia y es de la pareja: en su entidad,
+  la pareja le debe 90 € y su panel no la cuenta; en la pareja, 90 € de lo común puestos por ella (45 € de saldo a su
+  favor).
+- **Pendiente de confirmar:** con la asesoría, el reparto en la renta de los intereses, dividendos y ganancias de las
+  cuentas e inversiones comunes de una pareja (casada en gananciales o no) y los límites de los planes de pensiones;
+  con David, si «Proyectos» viene de partida también en la persona.
+- **No verificado:** nada con entidades reales ni con dos equipos de verdad; los documentos de un proyecto en la
+  carpeta de documentos real; el archivo de la pareja llevado a mano entre dos ordenadores. Las pantallas se han mirado
+  en el navegador con la demo aislada `cerengest-p25` (puerto 8779).
+- Pruebas: `test_grupo.py`, `test_vinculos.py`, `test_proyectos.py` y `test_inversiones.py` (40), y la fixture
+  `con_grupo` en `conftest.py`. Las pruebas de antes pasan sin tocar ninguna. Suite completa: **1556 en verde** (1516 al
+  empezar).

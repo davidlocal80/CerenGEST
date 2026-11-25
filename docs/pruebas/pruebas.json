@@ -1,5 +1,5 @@
 {
- "version": "25/11/2026 · CerenGEST 2026.11.3 · esquema M82",
+ "version": "25/11/2026 · CerenGEST 2026.11.3 · esquema M85",
  "antes": [
   "Usa una **entidad de pruebas** o la demo. Nada de esto se hace con los datos reales del estudio, salvo donde se dice.",
   "No uses los identificadores «demo», «ceren» ni «ceren_prueba» para una entidad nueva.",
@@ -1231,6 +1231,82 @@
       "Sincronizad los dos en los dos sentidos."
      ],
      "debe": "Se une sin la clave de recuperación y los cambios van y vienen. **Sin probar todavía con dos equipos de verdad** (solo con dos carpetas en el mismo PC)."
+    }
+   ]
+  },
+  {
+   "titulo": "Parejas y familias, vínculos con varias entidades, proyectos e inversiones",
+   "con": "Tú solo, con entidades de prueba · una hora y media",
+   "nota": "Crea entidades **de prueba** con identificadores nuevos (nunca «demo», «ceren» ni «ceren_prueba»). Detalle en `docs/pruebas/parejas_y_proyectos.md`. Cómo se reparten en la renta los intereses de una cuenta común de una pareja está **pendiente de la asesoría**.",
+   "pruebas": [
+    {
+     "titulo": "Crear una pareja o familia",
+     "pasos": [
+      "Entidades → «Crear una entidad»: tipo «Pareja, familia o grupo (sin NIF)», «Es de prueba».",
+      "Configuración → Plan de cuentas: los dos miembros con su porcentaje y su NIF.",
+      "Escribe a mano en la dirección: /contabilidad/modelos."
+     ],
+     "debe": "Sale «Pareja o familia: organizarse» de partida, sin modelos ni facturas; la dirección da «no encontrado»."
+    },
+    {
+     "titulo": "Lo común y el reparto",
+     "pasos": [
+      "Una aportación de cada miembro, un gasto con el banco común y otro pagado por un miembro («Quién paga»).",
+      "Economía personal → «Reparto entre los miembros»."
+     ],
+     "debe": "Lo común repartido por el porcentaje de cada uno, al céntimo; «Ha puesto» y el saldo dicen quién debe a quién."
+    },
+    {
+     "titulo": "Una persona con su comunidad y su pareja",
+     "pasos": [
+      "En la pareja: Configuración → «Vínculos con los miembros» → «Vincular con su entidad» en tu fila. Apunta el identificador (G-…) y el código.",
+      "En tu entidad de prueba: Configuración → «Vínculos con otras entidades» → «Vincular con otra entidad» con el identificador y el código.",
+      "Vincula también la comunidad de prueba (como en «Tu entidad personal»)."
+     ],
+     "debe": "Tu entidad ve las dos, cada una con su motivo y su cuenta (5521 y una subcuenta)."
+    },
+    {
+     "titulo": "Lo que te toca para la renta, con su origen",
+     "pasos": [
+      "En la pareja: un ingreso «Dividendos e intereses» con retención; «Publicar» el año completo en tu fila.",
+      "En la comunidad de prueba: publica la imputación del año.",
+      "En tu entidad: «Vínculos con otras entidades» → «Traer» las dos; después «Resumen para la renta»."
+     ],
+     "debe": "Lo de la comunidad y lo de la pareja salen por separado, cada uno con su origen, y lo de la pareja no entra en el 130. Cuadra con la cuenta hecha a mano."
+    },
+    {
+     "titulo": "Un pago que no se cuenta dos veces",
+     "pasos": [
+      "En tu entidad: importa un extracto y marca una cena como «Es de (la pareja)».",
+      "En la pareja: Bancos → «De la otra entidad» → «Traerlos a la bandeja» → «Confirmar»: elige la categoría y apunta.",
+      "Vuelve a traer."
+     ],
+     "debe": "En tu entidad no es gasto tuyo (la pareja te lo debe); en la pareja es un gasto común que pusiste tú. Traerlo otra vez no lo duplica."
+    },
+    {
+     "titulo": "Un viaje como proyecto",
+     "pasos": [
+      "Economía personal → «Proyectos» → un viaje con fechas; partidas con lo previsto, una tarea con fecha y un documento.",
+      "«Apuntar un gasto del proyecto» con su partida.",
+      "En la pareja: «Reparto propio del proyecto» al 100 % para uno."
+     ],
+     "debe": "Gastado frente a previsto por partida; «Quién paga qué»; la tarea y las fechas en la agenda; el documento en Proyectos/<código>/. Con el reparto propio, lo del viaje le toca entero a ese miembro."
+    },
+    {
+     "titulo": "Una inversión",
+     "pasos": [
+      "Economía personal → «Inversiones» → una nueva.",
+      "«Meto dinero…»; después «Saco dinero…» con la ganancia que diga el banco; «Anotar lo que vale»."
+     ],
+     "debe": "Meter dinero no es un gasto; la ganancia sale en el resumen para la renta (y, en una pareja, en lo que se publica a cada miembro). CerenGEST no recomienda nada."
+    },
+    {
+     "titulo": "CEREN no cambia",
+     "pasos": [
+      "Abre CEREN (o la demo) y mira el menú.",
+      "Modelos de impuestos → imputación de cada socio."
+     ],
+     "debe": "No hay «Vínculos con otras entidades», «Proyectos», «Inversiones» ni «Reparto entre los miembros»; la imputación de P15 funciona igual."
     }
    ]
   }

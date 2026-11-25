@@ -109,8 +109,36 @@ cámbialo a pareja»; después, «Sí a todo»)
   actividad. Serían una fase propia si llegan a hacer falta.
 - Consejo de inversión, calcular la renta y la ganancia o pérdida de una venta.
 
+## Hecho (25/11/2026, rama `p25-vinculos`, M83–M85)
+
+Detalle en `docs/decisiones.md` («P25»). Pruebas a mano en `docs/pruebas/parejas_y_proyectos.md`.
+
+**Decidido al hacerlo (se cambia fácil):**
+- La pareja o familia lleva de partida economía, bancos, agenda, paneles, proyectos y configuración; las listas de
+  partida de P24 (persona con actividad, solo economía) no cambian: en la persona, «Proyectos» se activa en Módulos.
+  Las entidades de persona que ya existían lo tienen activo (sin fila, activo).
+- «Proyectos» pide la economía personal (lo gastado son gastos de casa) y va dentro de su área del menú.
+- Un miembro puede pagar un gasto o cobrar un ingreso de lo común de su bolsillo; en un grupo, lo que se lleva un
+  miembro va siempre a su cuenta corriente (no hay beneficio que repartir).
+- Lo de una pareja o familia para la renta se publica una vez al año (año completo) y su archivo lleva el
+  identificador del grupo en el nombre.
+- Las inversiones van en la cuenta 250 (una sola), con la inversión en los datos de cada operación; su valor se anota
+  a mano y no mueve la contabilidad.
+- El resumen para la renta sale también en Economía personal, para la persona sin el módulo de impuestos.
+- En la comunidad nada cambia: sus vínculos siguen en Modelos de impuestos (P15).
+
+**Pendiente de confirmar (valor puesto):**
+- Con la asesoría: que los intereses, dividendos y ganancias de las cuentas e inversiones comunes de una pareja (casada
+  en gananciales o no) se repartan por el porcentaje de cada miembro.
+- Con la asesoría: los límites de lo aportado a planes de pensiones (el resumen solo avisa).
+- Con David: si «Proyectos» debe venir de partida también en la persona.
+
 ## Ideas para después
 
+- Las «Tareas del año» (series de la AEAT, límites…) salen también en una pareja o familia, que no tiene modelos
+  (pasaba ya en la entidad de solo economía, P24).
+- Los nombres de la bolsa «Lo común» en el «así queda» de una operación usan las palabras de lo personal («entra de
+  lo personal»).
 - **UTE** (observaciones, apartado 4). Entidad con actividad, NIF propio (letra U), IVA propio e Impuesto sobre
   Sociedades con imputación a sus miembros. Los miembros serían David y Miguel como personas físicas, porque una
   comunidad de bienes no puede contratar con la Administración. Solo cuando haya una UTE en marcha o en perspectiva.

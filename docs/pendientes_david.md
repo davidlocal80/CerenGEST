@@ -35,6 +35,8 @@ Actualizado: 25/11/2026.
     anterior. Si se renuncia después, la renuncia dura tres años como mínimo.
   - **Pago fraccionado del IRPF de cada socio:** en 2027 baja al 19 % sin pedir nada. Aparte, se puede optar por
     pagarlo con el tipo medio del año anterior, domiciliado.
+- [ ] **«Proyectos» de partida también en tu entidad personal (P25).** Hoy viene de partida solo en una pareja o
+  familia; en la persona se activa en Configuración → Módulos de la entidad (las listas de P24 no se han tocado).
 - [ ] **Subir el código a algún sitio fuera** (si quieres copia fuera del equipo). Las ramas ya están fusionadas en
   `main` (24/11/2026); no hay ningún remoto.
 - [ ] **Carpeta de exportaciones dentro de Dropbox, sí o no.** Hace falta para ver en el móvil la hoja del día y los
@@ -88,6 +90,11 @@ Actualizado: 25/11/2026.
   - si los gastos tuyos ligados a la comunidad (vivienda, colegio, responsabilidad civil) restan en tu 130;
   - en qué actividad resta la vivienda afecta;
   - los topes de la mutualidad y del seguro de salud (el programa hoy no los aplica: solo avisa).
+- [ ] **Dos preguntas de las parejas y familias (P25):**
+  - cómo se reparten en la renta los intereses, dividendos y ganancias de las cuentas e inversiones comunes de una
+    pareja (casada en gananciales o no), y si hace falta algo más que lo que ya declara cada uno (el programa los
+    reparte por el porcentaje de cada miembro);
+  - los límites de lo aportado a planes de pensiones (el resumen para la renta solo avisa).
 - [ ] **Una pregunta del repaso de noviembre:** los gastos de difícil justificación de cada socio en el 184 (y en los
   datos del 130) se calculan sobre el rendimiento de la comunidad por su participación. Si un socio tiene gastos a su
   nombre que paga la comunidad, ¿se calculan sobre lo que le queda a él después de esos gastos? Cambia el reparto entre
@@ -130,7 +137,7 @@ Actualizado: 25/11/2026.
 
 ## 6. Pruebas
 
-El instalador nuevo ya está hecho (2026.11.3, 24/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (137 pruebas en 17 bloques,
+El instalador nuevo ya está hecho (2026.11.3, 24/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (145 pruebas en 18 bloques,
 para imprimir y marcar). Desde el repaso de noviembre varias ventanas van como pestañas de una entrada del menú: la
 hoja ya dice el camino nuevo.
 
@@ -155,6 +162,9 @@ hoja ya dice el camino nuevo.
 - [ ] 17. Entrar, entidades y módulos (8) · P24, con entidades de prueba; la última, **con Miguel y dos equipos de
   verdad** (unirse con invitación sin clave de recuperación; sin probar aún fuera de un solo PC). Detalle en
   `docs/pruebas/entrada_entidades.md` (va en el instalador que lleve P24, aún sin hacer)
+- [ ] 18. Parejas y familias, vínculos con varias entidades, proyectos e inversiones (8) · P25, con entidades de prueba
+  o la demo `cerengest-p25`. Detalle en `docs/pruebas/parejas_y_proyectos.md` (va en el instalador que lleve P25, aún
+  sin hacer)
 
 ## Hecho
 

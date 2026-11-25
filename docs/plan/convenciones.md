@@ -55,6 +55,9 @@ propia.
 - Demo aislada de P24: configuración «cerengest-p24» (puerto 8778, `.claude/pruebas/lanzador_p24.py`): el lanzador
   con un equipo limpio (sin entidades) y el almacén de claves en memoria, para crear, entrar, invitar, quitar módulos
   y quitar la entidad.
+- Demo aislada de P25: configuración «cerengest-p25» (puerto 8779, `.claude/pruebas/lanzador_p25.py`): la comunidad de
+  la demo, la entidad de una socia y su pareja, ya vinculadas (con un viaje, una reforma y un fondo), con su propio
+  `equipo.json` y el almacén de claves en memoria. Usuario «socia»; la contraseña de prueba está en el guion.
 - Desde P24 no se entra sin contraseña: en las pruebas web, la fixture `entrar` pone `ENTRADA_DIRECTA` (el único
   usuario sin contraseña entra solo, como en la demo) y `cambiar_a(cliente, usuario)` deja dentro a otro usuario.
 - Demo aislada de P26: configuración «cerengest-p26» (puerto 8777, `.claude/pruebas/demo_p26.py`): la demo con la
@@ -113,7 +116,7 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 ## Migraciones del esquema
 
 - Una migración publicada no se edita. Lo nuevo va al final: `_Mnn = """..."""`, función `_semillas_mnn(con)` si
-  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M83**.
+  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M86**.
 - Toda tabla nueva lleva clave primaria de texto y se sincroniza sola (cualquier tabla que no empiece por `sync_`).
   Lo que sea propio de un equipo va en `metadatos` con una clave que no esté en `METADATOS_SINCRONIZADOS`, o en
   `%APPDATA%\CerenGEST\equipo.json` (`equipo.guardar_seccion`).
@@ -146,12 +149,22 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
   (P16):** va en `cerengest/referencias/limites_<año>.json`, con su fuente, y se lee con `limites.de_fecha(fecha)`
   o `limites.del_anio(ejercicio)`; en las plantillas, `{{ LIMITE('clave') }}`. Uno nuevo se añade a `limites.py`
   (`CLAVES` y `Limites`) y a `test_ningun_limite_fiscal_escrito_en_el_codigo`.
-- **Dos clases de entidad (P15): la comunidad y la persona física.** Lo que solo tiene sentido en una se declara
-  en `persona.py` (tipos de operación, casillas de un formulario y pantallas), no con condiciones sueltas. En la
-  web se usan `persona.tipos_operacion(con)`, `op.tipos_gasto(con)` y `modelos.modelos_de(con)`, nunca las listas
-  enteras. Una ruta que solo existe en la entidad de una persona se llama `titular_…` o `economia_…`: en la
-  comunidad da 404 sola (`persona.endpoint_permitido`) y no sale en el menú ni en la ayuda. En las pruebas, la
-  fixture `con_persona`.
+- **Tres tipos de entidad: la comunidad, la persona física (P15) y la pareja, familia o grupo sin NIF (P25).** Lo
+  que solo tiene sentido en una se declara en `persona.py` (tipos de operación, casillas de un formulario y
+  pantallas), no con condiciones sueltas. En la web se usan `persona.tipos_operacion(con)`, `op.tipos_gasto(con)` y
+  `modelos.modelos_de(con)`, nunca las listas enteras. Una ruta que solo existe en la entidad de una persona se llama
+  `titular_…` o `economia_…`: en la comunidad da 404 sola (`persona.endpoint_permitido`) y no sale en el menú ni en
+  la ayuda. Las de P25 (`vinculos_…`, `proyecto…`, `economia_inversion…`, `economia_reparto`) existen en la persona y
+  en el grupo, no en la comunidad. En las pruebas, las fixtures `con_persona` y `con_grupo`.
+- **Pareja o familia (P25, `grupo.py`):** sus miembros son bolsas de la clase «socio» (porcentaje y cuenta 551x); lo
+  común pasa por la 550, como lo personal. No tiene ningún modelo. Su **identificador** (`G-…`, en `metadatos`) hace
+  de NIF en la clave de sus vínculos.
+- **Vínculos con varias entidades (P25):** cada vínculo tiene motivo y, en la entidad de la persona, su propia cuenta
+  (la 5521 y sus subcuentas, `imputaciones.cuenta_de`). Cada imputación dice su tipo (`imputaciones.tipo_de`): solo lo
+  de actividad va al 130; lo de una pareja o familia, solo a la renta.
+- **Sin contabilidad, lo de casa se apunta por la economía (P24, P25):** en las plantillas, `url_for(endpoint_apuntar(),
+  tipo=…)`, nunca `contabilidad_operacion` a secas, en todo lo que se apunte desde la economía, los proyectos o las
+  inversiones.
 - **Lo personal no toca la actividad (P15):** una operación personal lleva `Plan(ambito="personal")` y pasa por la
   cuenta del titular (550); nunca por cuentas de gasto o ingreso (6 y 7), que son las que van a los modelos.
 - **Entre entidades no se mezclan datos (P15):** lo único que pasa de una a otra es un archivo que una persona
