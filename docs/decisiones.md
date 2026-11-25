@@ -2668,3 +2668,19 @@ y reutilizar un número.
   8776), expedir con el PDF de Word, la ficha, el Registro de facturación y la comprobación de la cadena.
 - **Pendiente con la asesoría:** ver `docs/verifactu/opciones.md` («Para la asesoría»).
 - Pruebas: `test_expedicion.py`, `test_expedicion_equipos.py` y `test_expedicion_web.py`.
+
+## Fases P24, P25 y P26 (25/11/2026, pendientes de hacer)
+
+- Salen de las observaciones de David al probar la versión 2026.11.3, recogidas en
+  `docs/plan/observaciones_david_2026-11.md`.
+- **P24:** entrada y entidades en un recorrido lineal, invitaciones (un socio se une sin la clave de recuperación),
+  quitar y eliminar entidades, módulos por entidad y bancos como módulo propio.
+- **P25:** entidades sin actividad y grupos sin NIF, vínculos de una persona con varias entidades, proyectos e
+  inversiones. La UTE, como idea.
+- **P26:** nóminas por cantidades con los precios del convenio, ausencias en un solo sitio, tablas del convenio cada
+  año, un precio por tipo en la calculadora y el aviso del lector con Claude.
+- **Orden:** P26, P24 y P25, una detrás de otra desde `main`.
+- **Sin decidir:** cómo proteger las claves más allá del almacén de Windows (P24, pregunta 7). Los equipos de
+  respaldo de CEREN no tienen chip TPM.
+- **Decidido de paso:** el escritorio sigue en Python y la aplicación del móvil irá en JavaScript sin librerías; lo
+  común (formato del diario y cifrado) se comparte como especificación y casos de prueba, no como código.

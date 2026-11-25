@@ -213,10 +213,10 @@ de usuario; no hay una capa que diga qué módulos tiene cada entidad.
 - **Independiente de lo que se elija:** cifrado del disco («Cifrado del dispositivo» en Windows 11 Home), contraseña
   de Windows fuerte y bloquear la sesión al levantarse.
 
-## Cómo se agruparía (propuesta, sin decidir)
+## Cómo quedan en el plan (25/11/2026)
 
-- **P24 · Entrada, entidades y módulos:** apartados 1 y 2.
-- **P25 · Clases de entidad, vínculos y proyectos:** apartado 3. Se apoya en P24.
-- **Ajustes de personal:** apartados 5 y 6, en una fase pequeña que puede ir antes o en paralelo, porque no toca lo
-  mismo.
-- **UTE:** apartado 4, solo cuando haga falta.
+- **P24 · Entrada, entidades y módulos** (`P24_entrada_entidades_modulos.md`): apartados 1, 2 y 10.
+- **P25 · Clases de entidad, vínculos y proyectos** (`P25_clases_vinculos_proyectos.md`): apartado 3; la UTE
+  (apartado 4), en sus ideas para después.
+- **P26 · Personal por cantidades y arreglos** (`P26_personal_y_arreglos.md`): apartados 5 a 9.
+- Orden de trabajo: P26, P24 y P25.

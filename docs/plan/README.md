@@ -69,6 +69,9 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P21 | `P21_emision_verifactu.md` | Prototipo para saber si CerenGEST puede expedir las facturas cumpliendo VERI*FACTU; acaba en un informe para que David decida (añadida el 23/11/2026) | P10, P14 | hecha (23/11/2026): informe en `docs/verifactu/informe.md`; envío al entorno de pruebas correcto con el certificado de CEREN (`docs/verifactu/prueba_envio.md`) |
 | P22 | `P22_entrada_claude.md` | Una entrada para Claude: lo que se le pide con palabras (una visita de obra, unas horas, una proforma) llega como propuesta que una persona confirma en pantalla (añadida el 23/11/2026) | P2, P3, P9, P10, P17 | hecha (23/11/2026); falta conectarla y probarla con la aplicación de Claude de verdad (`docs/pruebas/entrada_claude.md`) |
 | P23 | `P23_emision_facturas.md` | Expedir las facturas desde CerenGEST a partir de la proforma, con numeración única, huella encadenada y sin VERI*FACTU (decisión de David del 25/11/2026) | P10, P14, P21 | hecha (25/11/2026, rama `p23-emision`, M78); falta probarla a mano (`docs/pruebas/emision_facturas.md`) y la consulta a la asesoría antes de la primera factura real |
+| P24 | `P24_entrada_entidades_modulos.md` | Entrada y entidades en un recorrido lineal (crear o unirse con invitación, administrador con contraseña, sin lista de nombres, quitar y eliminar), módulos por entidad y bancos como módulo propio (observaciones de David del 25/11/2026) | P5, P6, P15, P23 | pendiente (ronda de definición) |
+| P25 | `P25_clases_vinculos_proyectos.md` | Entidades sin actividad (herencias, matrimonios, familias), vínculos de una persona con varias entidades y proyectos (viajes, reformas, inversiones) | P15, P24 | pendiente (ronda de definición; empieza después de P24) |
+| P26 | `P26_personal_y_arreglos.md` | Nóminas por cantidades con los precios del convenio, ausencias en un solo sitio, tablas del convenio cada año, un precio por tipo en la calculadora y aviso claro del lector con Claude | P3, P13, P13B, P18 | pendiente (ronda de definición) |
 
 P21 sale de una pregunta de David del 23/11/2026. **No cambia la regla de que CerenGEST no emite facturas**: es un
 prototipo aparte, que no toca las pantallas ni usa el entorno real de la AEAT, y termina en un informe. Emitir de
@@ -85,6 +88,11 @@ se envía nada a la AEAT. Una sola numeración para todo el estudio, no una seri
 `CLAUDE.md` y en `convenciones.md` («Reglas fijas»), con lo que sigue prohibido. La AEAT, en su nota del 25/11/2026,
 da como nueva fecha para tener los programas adaptados el 6/10/2028: lo que hace P23 vale hasta entonces (a confirmar
 con la asesoría); después habrá que elegir VERI*FACTU o «no verificable» (`docs/verifactu/opciones.md`).
+
+P24, P25 y P26 salen de lo que David vio al probar la versión 2026.11.3 (25/11/2026), recogido en
+`observaciones_david_2026-11.md`. **Orden de trabajo: P26, P24 y P25.** P26 es pequeña y no toca lo mismo que las
+otras; P25 se apoya en lo que haga P24. Las tres comparten esta carpeta, así que se hacen una detrás de otra, y
+cada una empieza desde `main` cuando la anterior está fusionada. La UTE queda como idea en P25.
 
 P3B y P3C se añadieron el 17/11/2026 tras la revisión de P3 por David (expedientes, calculadora y PEM «algo
 caóticos»): van después de P3 y antes de P4, que se ha aligerado (sus tareas de ficha e hitos pasan a ellas).
