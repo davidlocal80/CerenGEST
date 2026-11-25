@@ -140,5 +140,13 @@
 <p class="sub">{% if ficha_jornada %}Ficha la jornada{% if e.fecha_baja %} hasta el {{ e.fecha_baja | fecha }}{% endif %}: su registro está en
   <a href="{{ url_for('horas_jornada', persona=e.persona_id) }}">Horas → Registro de jornada</a>, con las horas (así ficha desde su
   equipo sin la clave de personal).{% else %}No ficha la jornada: se marca arriba, en la ficha.{% endif %}</p>
+
+{% if saldo %}
+<h2 id="vacaciones">Vacaciones de {{ anio }}</h2>
+<p>Le tocan {{ saldo.tocan }} días laborables: {{ saldo.disfrutados }} disfrutados, {{ saldo.aprobados }} aprobados que vienen{% if saldo.solicitados %}
+  y {{ saldo.solicitados }} solicitados{% endif %}. <strong>Le quedan {{ saldo.quedan }}.</strong></p>
+<p class="sub">Se apuntan, se aprueban y se cambian los días en
+  <a href="{{ url_for('agenda_ausencias', persona=e.persona_id, anio=anio) }}">Gestión → Ausencias y vacaciones</a>.</p>
+{% endif %}
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='personal_ficha.js') }}"></script>{% endblock %}

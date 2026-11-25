@@ -38,6 +38,8 @@ SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "activid
                "vivienda_traspasar",
                # P18: dar el visto bueno a una ausencia y encender o apagar que haga falta
                "agenda_ausencia_resolver", "estudio_ausencias",
+               # P26: los días de vacaciones de cada persona
+               "agenda_ausencias_vacaciones",
                # P26: el precio del kilómetro del estudio para las nóminas
                "estudio_km_nominas",
                # P19: la lista para boletines lleva nombres y correos y sale sin cifrar

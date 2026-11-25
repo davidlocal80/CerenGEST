@@ -186,7 +186,65 @@ def test_pantallas_e_interruptor(web, entrar):
     assert con.execute("SELECT estado FROM ausencias WHERE id = ?", (id_a,)).fetchone()[0] == "aprobada"
     assert "está aprobada" in ca.get("/").get_data(as_text=True)
     assert c.get("/personas").status_code == 200
-    r = c.post(f"/personas/{ana}/vacaciones", data={"_token": t, "dias_vacaciones": "23"})
+    # P26: los días de vacaciones, en Ausencias y vacaciones (solo socios)
+    assert c.post(f"/personas/{ana}/vacaciones", data={"_token": t, "dias_vacaciones": "23"}).status_code in (404, 405)
+    assert ca.post(f"/agenda/ausencias/{ana}/vacaciones", data={"_token": ta, "dias_vacaciones": "30"}
+                   ).status_code == 403
+    r = c.post(f"/agenda/ausencias/{ana}/vacaciones", data={"_token": t, "dias_vacaciones": "23"})
     assert r.status_code == 302 and ausencias.dias_que_tocan(con, ana) == 23
     assert c.post("/estudio/ausencias", data={"_token": t}).status_code == 302
     assert not ausencias.visto_bueno_activo(con)
+
+
+def test_ausencias_en_un_solo_sitio(con, estudio, entrar):
+    """P26: en Gestión → Ausencias y vacaciones un empleado pide sus vacaciones y un socio las aprueba sin salir de
+    ella; el socio apunta las de cualquiera, cambia los días de vacaciones y ve las de una persona; cada uno quita las
+    suyas. Personas del estudio ya no tiene formulario de ausencias, y la ficha de Personal enseña el saldo."""
+    import re
+
+    from test_permisos import como
+
+    from cerengest import personal as pers
+    from cerengest.web import crear_app
+
+    ana, david = estudio["ana"], estudio["david"]
+    ausencias.guardar_visto_bueno(con, True)
+    app = crear_app(con)
+    ca, cd = como(app, entrar, "ana"), como(app, entrar, "david")
+
+    def token(cliente):
+        return re.search(r'name="_token" value="([^"]+)"', cliente.get("/agenda/ausencias").get_data(as_text=True)
+                         ).group(1)
+
+    ta, td = token(ca), token(cd)
+    html = ca.get("/agenda/ausencias").get_data(as_text=True)
+    assert "Pedir vacaciones o una ausencia" in html and 'name="persona_id" value="' + ana + '"' in html
+    # el empleado pide las suyas; las de otro, no
+    ca.post("/agenda/ausencia", data={"_token": ta, "persona_id": ana, "desde": "2026-12-14", "hasta": "2026-12-18",
+                                      "motivo": "vacaciones"})
+    ca.post("/agenda/ausencia", data={"_token": ta, "persona_id": david, "desde": "2026-12-14",
+                                      "hasta": "2026-12-14", "motivo": "vacaciones"})
+    (a,) = con.execute("SELECT * FROM ausencias").fetchall()
+    assert (a["persona_id"], a["estado"]) == (ana, "solicitada")
+    # el socio la aprueba en la misma pantalla y apunta una de David
+    html = cd.get("/agenda/ausencias?anio=2026").get_data(as_text=True)
+    assert "Aprobar" in html and "Apuntar una ausencia" in html
+    cd.post(f"/agenda/ausencia/{a['id']}/resolver", data={"_token": td, "accion": "aprobar"})
+    assert con.execute("SELECT estado FROM ausencias WHERE id = ?", (a["id"],)).fetchone()[0] == "aprobada"
+    cd.post("/agenda/ausencia", data={"_token": td, "persona_id": david, "desde": "2026-12-21", "hasta": "2026-12-21",
+                                      "motivo": "formacion", "nota": "Curso de BIM"})
+    # el socio ve solo las de una persona
+    html = cd.get(f"/agenda/ausencias?anio=2026&persona={david}").get_data(as_text=True)
+    assert "Curso de BIM" in html and "Ana" not in html.split("Todas las de 2026")[1]
+    # el empleado no ve las de David ni puede quitarlas; las suyas, sí
+    id_d = con.execute("SELECT id FROM ausencias WHERE persona_id = ?", (david,)).fetchone()[0]
+    html = ca.get("/agenda/ausencias?anio=2026").get_data(as_text=True)
+    assert "Curso de BIM" not in html and "Quitar la ausencia de Ana" in html
+    ca.post("/agenda/fecha", data={"_token": ta, "origen": "ausencia", "origen_id": id_d, "fecha": "2026-12-21",
+                                   "quitar": "1"})
+    assert con.execute("SELECT 1 FROM ausencias WHERE id = ?", (id_d,)).fetchone()
+    # la ficha de Personal enseña el saldo de vacaciones (5 de 22)
+    id_e = pers.guardar(con, ana, {"clase": "empleado", "fecha_alta": "2026-01-01", "nif": "12345678Z",
+                                   "jornada_horas_semana": "40"})
+    html = cd.get(f"/personal/{id_e}?anio=2026").get_data(as_text=True)
+    assert "Vacaciones de 2026" in html and "Le quedan 17." in html

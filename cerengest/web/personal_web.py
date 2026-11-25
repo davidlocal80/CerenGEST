@@ -7,6 +7,7 @@ from datetime import date
 
 from flask import abort, flash, redirect, render_template, request, url_for
 
+from .. import ausencias
 from .. import nominas_calculo as nc
 from .. import nominas_cantidades as nq
 from .. import nominas_documentos as nd
@@ -84,7 +85,8 @@ def registrar(app, con, ejecutar, volver):
         propuesta = pers.propuesta_convenio(con, e["convenio_id"], e["nivel"], e["jornada_horas_semana"],
                                             bool(e["por_dias"]))
         mejora = nc.mejora_sobre_convenio(con, e, propuesta["anio"]) if propuesta else None
-        return render_template("personal_ficha.html", e=e, mes=mes, anio=anio, ficha_jornada=ficha,
+        saldo = ausencias.saldo(con, e["persona_id"], anio) if e["persona_id"] else None     # P26: para leer
+        return render_template("personal_ficha.html", e=e, mes=mes, anio=anio, ficha_jornada=ficha, saldo=saldo,
                                nominas=pers.nominas(con, id_e), coste=pers.coste_real(con, id_e, anio),
                                CLASES=pers.CLASES, SITUACIONES=pers.SITUACIONES, CONTRATOS=pers.CONTRATOS,
                                CONVENIO=pers.CONVENIO, convenios=_convenios_para_la_ficha(hoy.year),

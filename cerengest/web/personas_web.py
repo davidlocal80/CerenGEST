@@ -1,12 +1,15 @@
-"""Configuración → Personas del estudio (P3, C4): sustituye a «Técnicos» y a «Equipo y coste hora»."""
+"""Configuración → Personas del estudio (P3, C4): sustituye a «Técnicos» y a «Equipo y coste hora».
+
+P26: las ausencias y los días de vacaciones se llevan solo en Gestión → Ausencias y vacaciones (`ausencias_web`); aquí
+queda el enlace «Ausencias de esta persona»."""
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 
 from flask import redirect, render_template, request, url_for
 
-from .. import ausencias, personas
+from .. import personas
 
 
 def registrar(app, con, ejecutar, volver):
@@ -24,12 +27,10 @@ def registrar(app, con, ejecutar, volver):
     @app.get("/personas")
     def personas_estudio():
         anio = _anio()
-        hace_un_mes = (date.today() - timedelta(days=30)).isoformat()
         return render_template(
             "personas.html", anio=anio, equipo=personas.del_estudio(con),
             sin_enlazar=personas.tecnicos_sin_persona(con), externos=personas.colaboradores_externos(con),
-            festivos=personas.festivos(con, anio), ausencias=personas.ausencias(con, desde=hace_un_mes),
-            saldos=ausencias.saldos(con, anio))
+            festivos=personas.festivos(con, anio))
 
     # Las direcciones antiguas llevan a la pantalla nueva.
     @app.get("/tecnicos")
@@ -91,27 +92,4 @@ def registrar(app, con, ejecutar, volver):
             from flask import flash
 
             flash(f"Copiados {n} festivos de {anio - 1}. Corrige los que cambian de fecha (Semana Santa…).", "ok")
-        return volver()
-
-    @app.post("/personas/ausencias")
-    def personas_ausencia():
-        f = request.form
-        from .. import bd
-
-        usuario = bd.usuario_actual.get()
-        estado = ausencias.estado_al_apuntar(con, usuario)        # P18: con visto bueno, la de quien no es socio
-        ejecutar(personas.anadir_ausencia, con, f.get("persona_id", ""), f.get("desde", ""), f.get("hasta", ""),
-                 f.get("motivo", ""), f.get("nota"), estado=estado, pedida_por=usuario,
-                 ok="Ausencia apuntada." if estado == "aprobada" else "Ausencia solicitada: falta el visto bueno de un socio.")
-        return volver()
-
-    @app.post("/personas/<id_persona>/vacaciones")
-    def personas_vacaciones(id_persona):
-        ejecutar(ausencias.guardar_dias, con, id_persona, request.form.get("dias_vacaciones", ""),
-                 ok="Días de vacaciones guardados.")
-        return volver()
-
-    @app.post("/personas/ausencias/<id_ausencia>/quitar")
-    def personas_ausencia_quitar(id_ausencia):
-        ejecutar(personas.quitar_ausencia, con, id_ausencia, ok="Ausencia quitada.")
         return volver()

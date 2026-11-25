@@ -3,7 +3,8 @@
 {% block contenido %}
 <h1>Personal</h1>
 <p class="sub">Empleados y becarios del estudio. Solo lo ven los socios, y estos datos no llegan nunca a la copia de un
-  colaborador. Las vacaciones y ausencias son las de «Personas del estudio». Las nóminas se calculan en la ficha de cada persona
+  colaborador. Las vacaciones y ausencias se llevan en
+  <a href="{{ url_for('agenda_ausencias') }}">Gestión → Ausencias y vacaciones</a>. Las nóminas se calculan en la ficha de cada persona
   (con las <a href="{{ url_for('personal_tablas') }}">tablas de nóminas</a>) o se apuntan a mano en Contabilidad
   («Nómina del mes»).</p>
 

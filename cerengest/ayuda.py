@@ -124,9 +124,10 @@ PANTALLAS = {
                          "trámite por revisar y última visita. Arriba, los que tienen algo vencido.",
     "encargos_plazos": "Los plazos pendientes y vencidos y los trámites abiertos de todos los encargos. También "
                        "salen en la agenda.",
-    "agenda_ausencias": "Las ausencias del año con su estado, las que esperan el visto bueno de un socio (si está "
-                        "encendido en Datos del estudio) y el saldo de vacaciones de cada persona en días laborables. "
-                        "Quien no es socio ve las suyas.",
+    "agenda_ausencias": "El único sitio de las vacaciones y ausencias: apuntarlas o pedirlas (cada uno las suyas; los "
+                        "socios, las de cualquiera), quitarlas, el visto bueno de un socio (si está encendido en Datos "
+                        "del estudio), las del año con su estado y el saldo de vacaciones en días laborables, con los "
+                        "días que le tocan a cada persona (los cambia un socio). Quien no es socio ve las suyas.",
     "encargos_tareas_tablero": "Lo que hay que hacer, en cuatro columnas (pendiente, en curso, en espera y hecha), "
                                "con filtros por persona y expediente. Se mueven con los botones de cada tarjeta o "
                                "arrastrándolas. Las tareas se anulan, no se borran. Las que tienen día salen en la "
@@ -227,8 +228,8 @@ PANTALLAS = {
     "titular_opciones": "Solo en la entidad de una persona física: si lleva también la economía de su casa, si su "
                         "actividad va en estimación directa simplificada y cómo cuentan sus gastos ligados a la "
                         "comunidad.",
-    "personas_estudio": "Quién trabaja en el estudio y apunta horas, quién firma y los colaboradores externos, "
-                        "con sus vacaciones y ausencias.",
+    "personas_estudio": "Quién trabaja en el estudio y apunta horas, quién firma, los colaboradores externos y los "
+                        "festivos. Sus vacaciones y ausencias, en Gestión → Ausencias y vacaciones.",
     "costes_obras": "Lo que han costado de verdad vuestras obras (ofertas, adjudicaciones, liquidaciones). Cada "
                     "una mejora la estimación del presupuesto de obra de los expedientes nuevos.",
     "este_equipo": "La versión del programa y las carpetas de este ordenador (datos, Dropbox, plantillas, "
@@ -243,10 +244,12 @@ PANTALLAS = {
                          "sus expedientes. También los equipos dados de alta. Solo socios.",
     "actividad": "El historial de todos los cambios guardados, con quién y cuándo. No se puede borrar ni "
                  "modificar. Solo socios.",
-    "personal_pantalla": "Los empleados y becarios, sus contratos y sus nóminas. Solo lo ven los socios y nunca "
-                         "llega al equipo de un colaborador.",
-    "personal_tablas": "Las tablas con las que se calculan las nóminas cada año: cotización, retención y "
-                       "convenios, cada dato con su fuente.",
+    "personal_pantalla": "Los empleados y becarios, sus contratos y sus nóminas. La nómina del mes se rellena con "
+                         "horas extra, kilómetros y días de dieta y de teletrabajo, y enseña la cuenta de cada importe "
+                         "con los precios del convenio; un importe cambiado a mano pide el motivo. Solo lo ven los "
+                         "socios y nunca llega al equipo de un colaborador.",
+    "personal_tablas": "Las tablas con las que se calculan las nóminas cada año: cotización, retención, convenios "
+                       "y sus precios (hora extra, kilómetro, dietas y teletrabajo), cada dato con su fuente.",
     "proteccion_datos": "Lo que pide la protección de datos: la cláusula informativa, los consentimientos, los "
                         "plazos de conservación y los derechos de acceso y supresión de cada persona.",
 }
