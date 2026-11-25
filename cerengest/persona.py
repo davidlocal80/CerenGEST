@@ -39,13 +39,15 @@ AJUSTES = {
 TIPOS_SOLO_COMUNIDAD = ("socio_retira", "socio_aporta")
 TIPOS_SOLO_PERSONA = ("impuesto_130", "es_de_la_comunidad", "de_la_comunidad")
 # Los de la economía personal: solo si la persona la lleva en esta entidad.
-TIPOS_ECONOMIA = ("gasto_personal", "ingreso_personal", "gasto_compartido_cobro")
+TIPOS_ECONOMIA = ("gasto_personal", "ingreso_personal", "gasto_compartido_cobro",
+                  "inversion_aporta", "inversion_retira")                     # P25: inversiones
 # P24: lo que se apunta en una entidad sin contabilidad (bancos con palabras de casa). Por dentro es la misma
 # contabilidad; solo cambia lo que se ofrece.
 TIPOS_DE_CASA = TIPOS_ECONOMIA + ("traspaso", "es_de_la_comunidad")
 # P25: lo que se apunta en una pareja o familia: lo de casa (sin «me deben»: lo que pone cada miembro ya es su
 # cuenta) y lo que mete o se lleva cada miembro.
-TIPOS_GRUPO = ("gasto_personal", "ingreso_personal", "traspaso", "socio_aporta", "socio_retira")
+TIPOS_GRUPO = ("gasto_personal", "ingreso_personal", "traspaso", "socio_aporta", "socio_retira",
+               "inversion_aporta", "inversion_retira")
 # Casillas de un formulario que hablan de socios (en la entidad de una persona no salen) y al revés.
 CAMPOS_SOLO_COMUNIDAD = ("asume_socio", "socio_imputado")
 CAMPOS_SOLO_PERSONA = ("ligado_comunidad",)
@@ -124,6 +126,9 @@ def preparar(con) -> None:
     from . import economia
 
     economia.sembrar(con)       # las categorías de la economía personal, por si la lleva
+    from . import inversiones
+
+    inversiones.preparar(con)   # P25: la cuenta y la bolsa de las inversiones
 
 
 # --- Tipos de operación y menú según la entidad -----------------------------------------------------------------
@@ -155,7 +160,22 @@ def _dinamico(con, campo):
         return _con_proyectos(con, campo)
     if campo.nombre == "vinculo":
         return _con_vinculos(con, campo)
+    if campo.nombre == "inversion":
+        return _con_inversiones(con, campo)
     return campo
+
+
+def _con_inversiones(con, campo):
+    """P25: las inversiones abiertas. En un ingreso (opcional) no sale si no hay ninguna."""
+    from dataclasses import replace
+
+    from . import inversiones
+
+    abiertas = {i["id"]: i["nombre"] for i in inversiones.abiertas(con)}
+    if campo.opcional and not abiertas:
+        return None
+    vacio = "Ninguna" if campo.opcional else ("Elige…" if abiertas else "Crea antes la inversión en Economía → Inversiones")
+    return replace(campo, opciones={"": vacio, **abiertas})
 
 
 def _con_proyectos(con, campo):
@@ -220,6 +240,8 @@ def endpoint_permitido(con, endpoint: str | None) -> bool:
     """Las pantallas propias de una persona no existen en la comunidad (y las de la economía personal, solo si la
     lleva)."""
     endpoint = endpoint or ""
+    if endpoint.startswith("economia_inversion"):          # P25: en la persona y en una pareja o familia
+        return con_economia(con)
     if endpoint.startswith("economia_reparto"):            # P25: solo en una pareja o familia
         return op.es_grupo(con) and con_economia(con)
     if endpoint.startswith("economia_renta"):              # P25: el resumen para la renta es de una persona

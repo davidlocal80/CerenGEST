@@ -54,6 +54,7 @@ def preparar(con) -> None:
         if identificador(con) is None:
             codigo = "".join(secrets.choice(_ALFABETO) for _ in range(10))
             con.execute("INSERT INTO metadatos (clave, valor) VALUES (?, ?)", (IDENTIFICADOR, PREFIJO + codigo))
-    from . import economia
+    from . import economia, inversiones
 
     economia.sembrar(con)
+    inversiones.preparar(con)

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 
-from . import imputaciones, limites
+from . import imputaciones, inversiones, limites
 from . import operaciones as op
 from .modelos import modelo_130
 from .terceros import DatoInvalido
@@ -69,6 +69,9 @@ def resumen(con, ejercicio: int) -> dict:
     from . import economia_fiscal
 
     de_otras = de_parejas_y_familias(con, ejercicio)
+    if inversiones.ganancias_del_anio(con, ejercicio)["planes_pensiones"]:
+        avisos.append("Lo aportado a planes de pensiones reduce la base imponible con sus propios límites: "
+                      "confírmalo con la asesoría (CerenGEST no los aplica).")
     if de_otras:
         avisos.append("Cómo se reparten en la renta los intereses y dividendos de una cuenta común de una pareja o "
                       "familia está pendiente de confirmar con la asesoría.")
@@ -92,6 +95,7 @@ def resumen(con, ejercicio: int) -> dict:
         "pagos_fraccionados": pagos, "total_fraccionado": sum(p["ingresado"] for p in pagos),
         "personales": economia_fiscal.para_la_renta(con, ejercicio),
         "de_otras": de_otras,
+        "inversiones": inversiones.ganancias_del_anio(con, ejercicio),
         "capital_total": {c: sum(int(f[c]) for f in de_otras) for c in ("integro", "retenciones", "ganancias",
                                                                           "perdidas")},
     }

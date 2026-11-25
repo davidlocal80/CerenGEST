@@ -225,6 +225,10 @@ PANTALLAS = {
                           "previsto. Un gasto es del proyecto si al apuntarlo se elige en «Proyecto». En una pareja o "
                           "familia, quién paga qué y el reparto propio del proyecto. Tareas con fecha (salen en la "
                           "agenda) y documentos. No son los expedientes del estudio.",
+    "economia_inversiones": "Un depósito, un fondo, acciones, un plan de pensiones… Lo que metes y lo que sacas se "
+                            "apunta como cualquier movimiento del banco; la ganancia o la pérdida de lo que sacas la "
+                            "escribes tú con el dato del banco. El valor se anota cuando quieras. CerenGEST no "
+                            "recomienda nada.",
     "economia_reparto": "Solo en una pareja o familia: lo que ha puesto cada miembro (en el banco común o de su "
                         "bolsillo) frente a lo que le toca de lo común por su porcentaje, y quién debe a quién.",
     # Configuración

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}Inversiones{% endblock %}
+{% block contenido %}
+<h1>Inversiones</h1>
+<p class="sub">Lo que tienes invertido: depósitos, fondos, acciones, planes de pensiones… Lo que metes y lo que sacas pasa
+  por el banco y se apunta como cualquier movimiento; la ganancia o la pérdida de lo que sacas la escribes tú con el
+  dato del banco. CerenGEST apunta; no recomienda nada.</p>
+<p><a href="{{ url_for('contabilidad_operacion', tipo='inversion_aporta', _volver=url_for('economia_inversiones')) }}">Meto dinero en una inversión</a> ·
+  <a href="{{ url_for('contabilidad_operacion', tipo='inversion_retira', _volver=url_for('economia_inversiones')) }}">Saco dinero de una inversión</a> ·
+  <a href="{{ url_for('contabilidad_operacion', tipo='ingreso_personal', _volver=url_for('economia_inversiones')) }}">Cobro un dividendo o unos intereses</a></p>
+<div class="dos">
+  <div>
+    <div class="tabla"><table>
+      <tr><th>Inversión</th><th>Clase</th><th class="num">Invertido</th><th class="num">Último valor</th><th class="num">Rendimientos</th><th class="num">Ganancias</th></tr>
+      {% for x in inversiones %}
+      <tr><td><a href="{{ url_for('economia_inversion', id_i=x.inversion.id) }}">{{ x.inversion.nombre }}</a>
+          {% if x.inversion.estado == 'cerrada' %}<span class="sub">(cerrada)</span>{% endif %}</td>
+        <td>{{ CLASES[x.inversion.clase] }}</td><td class="num">{{ x.invertido | euros }}</td>
+        <td class="num">{% if x.valor is not none %}{{ x.valor | euros }} <span class="sub">{{ x.valor_fecha | fecha }}</span>{% endif %}</td>
+        <td class="num">{{ x.rendimientos | euros }}</td><td class="num">{{ x.ganancias | euros }}</td></tr>
+      {% else %}<tr><td colspan="6" class="sub">Ninguna inversión apuntada.</td></tr>{% endfor %}
+    </table></div>
+    <p class="sub">{% if todas %}<a href="{{ url_for('economia_inversiones') }}">Sin las cerradas</a>{% else %}<a href="{{ url_for('economia_inversiones', todas=1) }}">Ver también las cerradas</a>{% endif %}</p>
+  </div>
+  <form method="post" action="{{ url_for('economia_inversiones') }}" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h3 style="margin-top:0">Inversión nueva</h3>
+    <div class="campos">
+      <label>Nombre<input name="nombre" value="{{ previo.get('nombre', '') }}" required placeholder="p. ej. Fondo indexado"></label>
+      <label>Clase<select name="clase">{% for k, n in CLASES.items() %}<option value="{{ k }}" {{ 'selected' if previo.get('clase') == k }}>{{ n }}</option>{% endfor %}</select></label>
+      <label>Banco o gestora<input name="entidad" value="{{ previo.get('entidad', '') }}"></label>
+      {% if proyectos %}<label>Proyecto<select name="proyecto"><option value="">Ninguno</option>
+        {% for p in proyectos %}<option value="{{ p.id }}">{{ p.codigo }} · {{ p.nombre }}</option>{% endfor %}</select></label>{% endif %}
+      <label class="ancho">Notas<input name="notas" value="{{ previo.get('notas', '') }}"></label>
+    </div>
+    <p><button class="primario">Añadir</button></p>
+  </form>
+</div>
+{% endblock %}

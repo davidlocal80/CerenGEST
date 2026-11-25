@@ -134,6 +134,8 @@ MAPA: dict[str, Sitio] = {
     # P25: proyectos de una persona o de una pareja o familia
     "proyectos": Sitio("proyectos"), "proyecto_partidas": Sitio("proyectos"), "proyecto_tareas": Sitio("proyectos"),
     "proyecto_documentos": Sitio("proyectos"),
+    # P25: inversiones (con la economía personal)
+    "inversiones": Sitio("economia"), "inversion_valores": Sitio("economia"),
     # P18: tareas, como los partes de horas: con expediente, en el de su expediente; sin él, en el del módulo, que
     # no llega a los equipos con acceso limitado (`sync_accesos.SOLO_POR_EXPEDIENTE`). Los comentarios, con su tarea.
     "tareas": Sitio("obra", _EXP, opcional=True),

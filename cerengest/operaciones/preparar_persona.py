@@ -25,6 +25,10 @@ _VINCULO = Campo("vinculo", "Con qué entidad", "lista", True, defecto="", opcio
 # P25: un gasto o un ingreso de casa puede ser de un proyecto (y de una de sus partidas); las opciones las pone
 # `persona.tipos_operacion` y sin proyectos abiertos el campo no sale.
 _PROYECTO = Campo("proyecto", "Proyecto", "lista", True, defecto="", opciones={"": "Ninguno"})
+# P25: la inversión de un movimiento (obligatoria al meter o sacar dinero; en un ingreso, de cuál sale)
+_INVERSION = Campo("inversion", "Inversión", "lista", defecto="", opciones={"": "Elige…"})
+_DE_LA_INVERSION = Campo("inversion", "De qué inversión", "lista", True, defecto="", opciones={"": "Ninguna"})
+CUENTA_INVERSIONES = "250"
 GRUPO_PERSONAL = "Economía personal"
 
 TIPOS.update({
@@ -56,7 +60,25 @@ TIPOS.update({
                       opciones={"": "Lo que propone la categoría", **_TRATAMIENTOS}),
                 Campo("retencion", "Retención que te han practicado", "importe", True,
                       ayuda="dividendos e intereses: lo retenido, que no llega al banco"),
-                Campo("coste", "Lo que te costó (venta de un objeto)", "importe", True), _PROYECTO]),
+                Campo("coste", "Lo que te costó (venta de un objeto)", "importe", True), _PROYECTO,
+                _DE_LA_INVERSION]),
+    # P25: inversiones (el programa apunta; no recomienda nada)
+    "inversion_aporta": dict(
+        nombre="Meto dinero en una inversión", grupo=GRUPO_PERSONAL,
+        ayuda="Dinero que pasa del banco a una inversión (un depósito, un fondo, acciones, un plan de pensiones…). No "
+              "es un gasto: sigue siendo tuyo, invertido.",
+        campos=[FECHA, _INVERSION, Campo("importe", "Importe", "importe"), Campo("banco", "De dónde sale", "banco"),
+                Campo("concepto", "Concepto", "texto", True)]),
+    "inversion_retira": dict(
+        nombre="Saco dinero de una inversión", grupo=GRUPO_PERSONAL,
+        ayuda="Vendes o rescatas una parte o toda una inversión. La ganancia o la pérdida la dice el banco en la "
+              "información de la venta: escríbela tal cual (CerenGEST no la calcula).",
+        campos=[FECHA, _INVERSION, Campo("importe", "Lo que entra en el banco", "importe"),
+                Campo("banco", "Dónde entra", "banco"),
+                Campo("ganancia", "Ganancia (según el banco)", "importe", True),
+                Campo("perdida", "Pérdida (según el banco)", "importe", True),
+                Campo("retencion", "Retención que te han practicado", "importe", True),
+                Campo("concepto", "Concepto", "texto", True)]),
     # P24: un movimiento de mi banco que es de la comunidad (o uno de la comunidad que es mío, al confirmarlo)
     "es_de_la_comunidad": dict(
         nombre="Es de otra entidad vinculada", grupo="Bancos",
@@ -153,7 +175,67 @@ class _PrepararPersona:
                     detalle=detalle, ambito="personal", avisos=avisos,
                     datos_extra={"tratamiento": tratamiento, "integro_cent": importe + retencion,
                                  "retencion_cent": retencion, "coste_cent": coste,
-                                 **_PrepararPersona._proyecto(con, d)})
+                                 **_PrepararPersona._proyecto(con, d), **_PrepararPersona._de_inversion(con, d)})
+
+    @staticmethod
+    def _de_inversion(con, d) -> dict:
+        if "inversion" not in d:
+            return {}
+        from .. import inversiones
+
+        return {"inversion": inversiones.leer(con, d.get("inversion"), obligatoria=False)}
+
+    @staticmethod
+    def inversion_aporta(con, fecha, concepto, d) -> Plan:
+        from .. import inversiones
+
+        id_i = inversiones.leer(con, d.get("inversion"), obligatoria=True)
+        nombre = inversiones.obtener(con, id_i)["nombre"]
+        importe = _importe(d.get("importe"), "El importe")
+        banco = _banco(con, d.get("banco"), "De dónde sale", ("banco", "socio") if es_grupo(con) else ("banco",))
+        return Plan("inversion_aporta", fecha, concepto or f"Aportación a {nombre}", importe,
+                    [Linea(CUENTA_INVERSIONES, debe_cent=importe), Linea(_cuenta_de(banco), haber_cent=importe)],
+                    detalle=[("Invertido", importe)], ambito="personal",
+                    datos_extra={"inversion": id_i, "invertido_cent": importe})
+
+    @staticmethod
+    def inversion_retira(con, fecha, concepto, d) -> Plan:
+        from .. import inversiones
+
+        id_i = inversiones.leer(con, d.get("inversion"), obligatoria=True)
+        nombre = inversiones.obtener(con, id_i)["nombre"]
+        importe = _importe(d.get("importe"), "Lo que entra en el banco")
+        banco = _banco(con, d.get("banco"), "Dónde entra", ("banco", "socio") if es_grupo(con) else ("banco",))
+        ganancia = _importe(d.get("ganancia"), "La ganancia", opcional=True) or 0
+        perdida = _importe(d.get("perdida"), "La pérdida", opcional=True) or 0
+        if ganancia and perdida:
+            raise DatoInvalido("O ganancia o pérdida: no las dos.", campo="perdida")
+        retencion = _importe(d.get("retencion"), "La retención", opcional=True) or 0
+        resultado = ganancia - perdida
+        # Lo que sale de lo invertido (al coste): lo que entra, más lo retenido, menos la ganancia
+        invertido = importe + retencion - resultado
+        queda = inversiones.resumen(con, id_i)["invertido"]
+        if invertido <= 0:
+            raise DatoInvalido("Con esa ganancia no saldría nada de lo invertido: revisa los importes.",
+                               campo="ganancia")
+        avisos = []
+        if invertido > queda:
+            avisos.append(f"Sacas {_eur(invertido)} € de lo invertido y en «{nombre}» solo constan {_eur(queda)} € "
+                          "aportados: revisa la ganancia o apunta antes lo que falte por aportar.")
+        lineas = [Linea(_cuenta_de(banco), debe_cent=importe), Linea(CUENTA_INVERSIONES, haber_cent=invertido)]
+        neto = importe - invertido                        # = ganancia − retención: lo que gana (o pierde) lo personal
+        if neto > 0:
+            lineas.append(Linea(CUENTA_PERSONAL, haber_cent=neto))
+        elif neto < 0:
+            lineas.append(Linea(CUENTA_PERSONAL, debe_cent=-neto))
+        detalle = [("Entra en el banco", importe), ("Sale de lo invertido", invertido)]
+        if retencion:
+            detalle.append(("Retención practicada", retencion))
+        detalle.append(("Ganancia" if resultado >= 0 else "Pérdida", abs(resultado)))
+        return Plan("inversion_retira", fecha, concepto or f"Retirada de {nombre}", importe, lineas, detalle=detalle,
+                    ambito="personal", avisos=avisos,
+                    datos_extra={"inversion": id_i, "invertido_cent": invertido, "ganancia_cent": resultado,
+                                 "retencion_cent": retencion})
 
     @staticmethod
     def _proyecto(con, d) -> dict:

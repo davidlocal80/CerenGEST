@@ -2884,6 +2884,38 @@ CREATE TABLE proyecto_documentos (
 CREATE INDEX proyecto_documentos_proyecto ON proyecto_documentos(proyecto_id);
 """
 
+# P25: inversiones de una persona o de una pareja o familia. Lo que se mete y se saca son operaciones (cuenta 250, con
+# la inversión en sus datos); aquí, cada inversión y los valores que se anotan a mano. La cuenta y la bolsa, solo en
+# las entidades de una persona o de un grupo (la comunidad no cambia).
+_M85 = """
+CREATE TABLE inversiones (
+    id           TEXT PRIMARY KEY,
+    nombre       TEXT NOT NULL,
+    clase        TEXT NOT NULL CHECK (clase IN ('deposito', 'fondo', 'acciones', 'plan_pensiones', 'otra')),
+    entidad      TEXT,
+    proyecto_id  TEXT REFERENCES proyectos(id),
+    estado       TEXT NOT NULL DEFAULT 'abierta' CHECK (estado IN ('abierta', 'cerrada')),
+    notas        TEXT,
+    creado       TEXT NOT NULL
+);
+CREATE TABLE inversion_valores (
+    id            TEXT PRIMARY KEY,
+    inversion_id  TEXT NOT NULL REFERENCES inversiones(id),
+    fecha         TEXT NOT NULL,
+    valor_cent    INTEGER NOT NULL CHECK (valor_cent >= 0),
+    nota          TEXT,
+    creado        TEXT NOT NULL
+);
+CREATE INDEX inversion_valores_inversion ON inversion_valores(inversion_id, fecha);
+INSERT OR IGNORE INTO cuentas (codigo, nombre, tipo)
+    SELECT '250', 'Inversiones financieras', 'activo' FROM metadatos
+    WHERE clave = 'tipo' AND valor IN ('persona_fisica', 'grupo');
+INSERT OR IGNORE INTO bolsas (codigo, nombre, clase, cuentas, orden)
+    SELECT 'inversiones', 'Inversiones', 'otros', '250', 57 FROM metadatos
+    WHERE clave = 'tipo' AND valor IN ('persona_fisica', 'grupo');
+"""
+
+
 def _semillas_m79(con) -> None:
     from .nominas_precios import cargar_referencia
 
@@ -2994,6 +3026,7 @@ MIGRACIONES = [
     (_M82, None),
     (_M83, None),
     (_M84, None),
+    (_M85, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

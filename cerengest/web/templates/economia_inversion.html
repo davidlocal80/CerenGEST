@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block titulo %}{{ r.inversion.nombre }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('economia_inversiones') }}">← Inversiones</a></p>
+<h1>{{ r.inversion.nombre }}</h1>
+<p class="sub">{{ CLASES[r.inversion.clase] }}{% if r.inversion.entidad %} · {{ r.inversion.entidad }}{% endif %} · {{ ESTADOS[r.inversion.estado] }}</p>
+<div class="dos">
+  <div class="panel">
+    <p style="margin-top:0"><strong>Aportado</strong> {{ r.aportado | euros }} € · <strong>Sacado</strong> {{ r.retirado | euros }} €</p>
+    <p><strong>Invertido (al coste)</strong> {{ r.invertido | euros }} €
+      {% if r.valor is not none %} · <strong>Valía</strong> {{ r.valor | euros }} € el {{ r.valor_fecha | fecha }}{% endif %}</p>
+    <p><strong>Rendimientos cobrados</strong> (íntegros) {{ r.rendimientos | euros }} € · <strong>Ganancias de lo sacado</strong> {{ r.ganancias | euros }} €</p>
+    <p class="sub">{% if r.inversion.estado == 'abierta' %}<a href="{{ url_for('contabilidad_operacion', tipo='inversion_aporta', inversion=r.inversion.id, _volver=url_for('economia_inversion', id_i=r.inversion.id)) }}">Meter dinero</a> ·
+      <a href="{{ url_for('contabilidad_operacion', tipo='inversion_retira', inversion=r.inversion.id, _volver=url_for('economia_inversion', id_i=r.inversion.id)) }}">Sacar dinero</a> ·
+      <a href="{{ url_for('contabilidad_operacion', tipo='ingreso_personal', inversion=r.inversion.id, _volver=url_for('economia_inversion', id_i=r.inversion.id)) }}">Cobrar un dividendo o unos intereses</a>{% endif %}</p>
+  </div>
+  <form method="post" action="{{ url_for('economia_inversion', id_i=r.inversion.id) }}" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="valor">
+    <h3 style="margin-top:0">Anotar lo que vale</h3>
+    <p class="sub">El valor que da el banco a una fecha. Solo se anota: no mueve la contabilidad.</p>
+    <div class="campos">
+      <label>Fecha<input type="date" name="fecha" value="{{ previo.get('fecha', '') }}"></label>
+      <label>Vale (€)<input name="valor" inputmode="decimal" placeholder="0,00" required></label>
+      <label class="ancho">Nota<input name="nota"></label>
+    </div>
+    <p><button>Anotar</button></p>
+  </form>
+</div>
+
+<h2>Movimientos</h2>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Qué</th><th class="num">Importe</th><th class="num">Ganancia o pérdida</th><th class="num">Retención</th></tr>
+  {% for m in r.movimientos %}
+  <tr><td>{{ m.fecha | fecha }}</td><td>{{ m.concepto }}</td><td class="num">{{ m.importe | euros }}</td>
+    <td class="num">{{ (m.ganancia | euros) if m.tipo == 'inversion_retira' }}</td><td class="num">{{ (m.retencion | euros) if m.retencion }}</td></tr>
+  {% else %}<tr><td colspan="5" class="sub">Nada apuntado en esta inversión.</td></tr>{% endfor %}
+</table></div>
+
+{% if valores %}
+<h2>Valores anotados</h2>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th class="num">Valía</th><th>Nota</th></tr>
+  {% for v in valores %}<tr><td>{{ v.fecha | fecha }}</td><td class="num">{{ v.valor_cent | euros }}</td><td>{{ v.nota or '' }}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+
+<form method="post" action="{{ url_for('economia_inversion', id_i=r.inversion.id) }}">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="{{ 'reabrir' if r.inversion.estado == 'cerrada' else 'cerrar' }}">
+  <button class="enlace">{{ 'Volver a abrirla' if r.inversion.estado == 'cerrada' else 'Cerrarla (ya no queda nada invertido)' }}</button>
+</form>
+{% endblock %}

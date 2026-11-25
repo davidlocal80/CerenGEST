@@ -84,6 +84,19 @@
     <td class="num">{{ p.ingresado | euros }}</td></tr>{% endfor %}
 </table></div>
 
+{% if r.inversiones and (r.inversiones.detalle or r.inversiones.planes_pensiones) %}
+<h2>Tus inversiones</h2>
+<div class="tabla"><table>
+  <tr><th>Lo sacado de las inversiones</th><th class="num">Entra en el banco</th><th class="num">Ganancia o pérdida (según el banco)</th></tr>
+  {% for v in r.inversiones.detalle %}<tr><td>{{ v.fecha | fecha }} · {{ v.inversion }}</td><td class="num">{{ v.importe | euros }}</td>
+    <td class="num">{{ v.ganancia | euros }}</td></tr>{% endfor %}
+  <tr><td>Ganancias patrimoniales</td><td></td><td class="num">{{ r.inversiones.ganancias | euros }}</td></tr>
+  <tr><td>Pérdidas patrimoniales</td><td></td><td class="num">{{ r.inversiones.perdidas | euros }}</td></tr>
+  {% if r.inversiones.planes_pensiones %}<tr><td>Aportado a planes de pensiones</td><td class="num">{{ r.inversiones.planes_pensiones | euros }}</td><td></td></tr>{% endif %}
+</table></div>
+<p class="sub">Los dividendos e intereses de tus inversiones salen abajo, con los ingresos personales.</p>
+{% endif %}
+
 {% if r.personales %}
 <h2>Ingresos personales que pueden ir a la renta</h2>
 <div class="tabla"><table>

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from flask import abort, render_template, request
+from flask import abort, redirect, render_template, request, url_for
 
 from .. import contabilidad as cont
 from .. import economia as eco
@@ -111,3 +111,41 @@ def registrar(app, con, ejecutar, volver):
             abort(404)
         return render_template("renta.html", r=renta.resumen(con, anio), anios=range(hoy.year, hoy.year - 6, -1),
                                PERIODOS=imputaciones.NOMBRE_PERIODO, desde_economia=True)
+
+    # P25: inversiones (en la entidad de una persona y en una pareja o familia)
+    @app.route("/economia/inversiones", methods=["GET", "POST"])
+    def economia_inversiones():
+        from .. import inversiones as inv
+        from .. import proyectos
+
+        if request.method == "POST":
+            f = request.form
+            id_i, ok = ejecutar(inv.crear, con, f.get("nombre", ""), f.get("clase", ""), f.get("entidad"),
+                                f.get("proyecto"), f.get("notas"), ok="Inversión añadida.")
+            if ok:
+                return redirect(url_for("economia_inversion", id_i=id_i))
+            return volver()
+        todas = request.args.get("todas") == "1"
+        return render_template("economia_inversiones.html", inversiones=inv.lista(con, todas=todas), todas=todas,
+                               CLASES=inv.CLASES, proyectos=proyectos.abiertos(con))
+
+    @app.route("/economia/inversiones/<id_i>", methods=["GET", "POST"])
+    def economia_inversion(id_i):
+        from .. import inversiones as inv
+
+        try:
+            inv.obtener(con, id_i)
+        except DatoInvalido:
+            abort(404)
+        if request.method == "POST":
+            f = request.form
+            accion = f.get("accion")
+            if accion == "valor":
+                ejecutar(inv.anotar_valor, con, id_i, f.get("fecha", ""), f.get("valor", ""), f.get("nota"),
+                         ok="Valor anotado.")
+            elif accion in ("cerrar", "reabrir"):
+                ejecutar(inv.cerrar, con, id_i, accion == "cerrar",
+                         ok="Inversión cerrada." if accion == "cerrar" else "Inversión abierta otra vez.")
+            return volver()
+        return render_template("economia_inversion.html", r=inv.resumen(con, id_i), valores=inv.valores(con, id_i),
+                               CLASES=inv.CLASES, ESTADOS=inv.ESTADOS)

@@ -122,7 +122,11 @@ def para_la_renta(con, ejercicio: int) -> dict:
         if (d.get("tratamiento") or "") == "capital_mobiliario":
             integro += int(d.get("integro_cent") or 0)
             retenciones += int(d.get("retencion_cent") or 0)
-    return {"integro": integro, "retenciones": retenciones}
+    from . import inversiones
+
+    ventas = inversiones.ganancias_del_anio(con, ejercicio)
+    return {"integro": integro, "retenciones": retenciones, "ganancias": ventas["ganancias"],
+            "perdidas": ventas["perdidas"]}
 
 
 def datos_imputacion(con, socio: str, ejercicio: int, periodo: str) -> dict:

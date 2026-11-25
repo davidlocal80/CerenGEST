@@ -33,6 +33,7 @@ FRASES_OTRAS = {
     "fondo": ("pérdidas acumuladas", "patrimonio de los socios"),
     "equipos": ("valor de los equipos", "—"),
     "otras": ("pendiente de aclarar", "pendiente de aclarar"),
+    "inversiones": ("lo invertido", "—"),          # P25
 }
 CLASES = {"banco": "Bancos y caja", "clientes": "Clientes", "suplidos": "Tasas de clientes",
           "proveedores": "Proveedores", "socio": "Socios", "hacienda": "Hacienda", "gastos": "Gastos",

@@ -202,6 +202,7 @@ AREAS = [
         ("Reparto entre los miembros", "economia_reparto", ("economia_reparto",), ""),
         # P25: viajes, reformas e inversiones (módulo «proyectos», que pide la economía; no en la comunidad)
         ("Proyectos", "proyectos_pantalla", ("proyecto",), ""),
+        ("Inversiones", "economia_inversiones", ("economia_inversion",), ""),
         # P25: solo en la entidad de una persona (lo mismo que Modelos de impuestos → Resumen para la renta)
         ("Resumen para la renta", "economia_renta", ("economia_renta",), ""),
         ("Movimientos personales", "economia_movimientos", ("economia_movimientos",), ""),
