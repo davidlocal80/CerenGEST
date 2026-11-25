@@ -155,6 +155,26 @@ de usuario; no hay una capa que diga qué módulos tiene cada entidad.
   normales, 12 % y 2 % de fuerza mayor, Orden PJC/297/2026): esos dicen cuánto cotiza el importe, no cuánto se paga
   la hora.
 
+## 7. Tablas del convenio, una vez al año
+
+- No hay ninguna fuente oficial con las tablas de los convenios en formato normalizado:
+  - REGCON (Ministerio de Trabajo) tiene el texto y las revisiones, pero en PDF;
+  - la API de datos abiertos del BOE solo cubre los convenios estatales, y el de CEREN es provincial.
+- **Propuesta:** cuando salga la revisión en el boletín provincial, David deja el PDF en una carpeta del proyecto.
+  Una sesión de Claude lo pasa a las tablas (salario, pluses, paga extra, jornada anual, hora extra, kilometraje y
+  dietas) con la página de la que sale cada dato y marcado «a revisar». David lo coteja y lo marca vigente.
+- Se añade como una tarea más de «Tareas del año».
+
+## 8. Calculadora: precio por unidad que no tiene sentido
+
+- En la configuración de precios de la calculadora salen «CEE_PISO: € por unidad» y «CEE_UNIFAM: € por unidad»
+  (captura de David del 25/11/2026). Sobran.
+- **Por qué salen:** el precio cerrado de un tipo es fijo más importe por unidad × unidades
+  (`calculadora_inicial.PRECIOS`). Los dos certificados energéticos de una vivienda no tienen unidades, pero la
+  pantalla enseña igual la casilla del importe por unidad, con el código del tipo en vez de un nombre.
+- **Arreglo:** no enseñar la casilla «por unidad» en los tipos sin unidades. En los que sí las tienen, rotularla con
+  lo que son (por ejemplo, «€ por vivienda o local»).
+
 ## Cómo se agruparía (propuesta, sin decidir)
 
 - **P24 · Entrada, entidades y módulos:** apartados 1 y 2.
