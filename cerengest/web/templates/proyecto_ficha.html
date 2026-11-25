@@ -7,12 +7,12 @@
 
 <div class="dos">
   <div class="panel">
-    <p style="margin-top:0"><strong>Previsto</strong> {{ r.previsto | euros }} € · <strong>Gastado</strong> {{ r.gastado | euros }} € ·
-      <strong>Queda</strong> <span class="{{ 'negativo' if r.queda < 0 }}">{{ r.queda | euros }} €</span></p>
+    <p style="margin-top:0"><strong>Previsto</strong> {{ r.previsto | euros }} · <strong>Gastado</strong> {{ r.gastado | euros }} ·
+      <strong>Queda</strong> <span class="{{ 'negativo' if r.queda < 0 }}">{{ r.queda | euros }}</span></p>
     <p class="sub">Lo gastado son los gastos de casa apuntados con este proyecto, menos los ingresos (una devolución, una
       subvención…).{% if not es_grupo %} En un gasto compartido cuenta tu parte.{% endif %}</p>
-    <p><a href="{{ url_for('contabilidad_operacion', tipo='gasto_personal', proyecto=p.id, _volver=url_for('proyecto_ficha', id_p=p.id)) }}">Apuntar un gasto del proyecto</a> ·
-      <a href="{{ url_for('contabilidad_operacion', tipo='ingreso_personal', proyecto=p.id, _volver=url_for('proyecto_ficha', id_p=p.id)) }}">Apuntar un ingreso</a></p>
+    <p><a href="{{ url_for(endpoint_apuntar(), tipo='gasto_personal', proyecto=p.id, _volver=url_for('proyecto_ficha', id_p=p.id)) }}">Apuntar un gasto del proyecto</a> ·
+      <a href="{{ url_for(endpoint_apuntar(), tipo='ingreso_personal', proyecto=p.id, _volver=url_for('proyecto_ficha', id_p=p.id)) }}">Apuntar un ingreso</a></p>
   </div>
   <form method="post" action="{{ url_for('proyecto_datos', id_p=p.id) }}" class="panel">
     <input type="hidden" name="_token" value="{{ token }}">

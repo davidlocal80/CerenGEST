@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from flask import abort, flash, redirect, render_template, request, url_for
 
-from .. import bancos, bd, modulos, movimientos_entre, persona
+from .. import bancos, bd, movimientos_entre, persona
 from .. import operaciones as op
-from .. import usuarios as us
 from ..terceros import DatoInvalido
 
 
@@ -16,11 +15,11 @@ def registrar(app, con, ejecutar, volver):
     def de_casa() -> bool:
         """P24: sin contabilidad (en la entidad o para este usuario) se apunta con palabras de casa: solo gastos e
         ingresos personales, compartidos y traspasos, por la pantalla de la economía personal."""
-        return not (modulos.activo(con, "contabilidad") and us.puede(con, bd.usuario_actual.get(), "contabilidad", 2))
+        return not persona.puede_contabilidad(con, bd.usuario_actual.get())
 
     def tipos_ofrecidos() -> dict:
         tipos = {k: t for k, t in persona.tipos_operacion(con).items() if k != "factura_emitida"}
-        return {k: t for k, t in tipos.items() if k in persona.TIPOS_DE_CASA} if de_casa() else tipos
+        return {k: t for k, t in tipos.items() if k in persona.tipos_de_casa(con)} if de_casa() else tipos
 
     def destino_apuntar() -> str:
         return "economia_apuntar" if de_casa() else "contabilidad_operacion"
@@ -80,7 +79,7 @@ def registrar(app, con, ejecutar, volver):
         carpeta = app.config.get("CARPETA_EXPORTACIONES")
         return render_template("bancos_otra_entidad.html", bandeja=movimientos_entre.bandeja(con, todos=True),
                                en_carpeta=movimientos_entre.en_carpeta(con, carpeta),
-                               es_persona=persona.es_persona(con))
+                               es_persona=persona.es_persona(con), es_grupo=op.es_grupo(con))
 
     @app.post("/contabilidad/bancos/de-otra-entidad/traer")
     def bancos_otra_entidad_traer():
@@ -101,7 +100,7 @@ def registrar(app, con, ejecutar, volver):
             ejecutar(movimientos_entre.confirmar_persona, con, id_e, ok="Confirmado y apuntado.")
         else:
             tipo, datos = movimientos_entre.formulario_comunidad(con, id_e)
-            return redirect(url_for("contabilidad_operacion", tipo=tipo, entre=id_e, **datos))
+            return redirect(url_for(destino_apuntar(), tipo=tipo, entre=id_e, **datos))
         return redirect(url_for("bancos_otra_entidad"))
 
     @app.post("/contabilidad/bancos/<id_m>")

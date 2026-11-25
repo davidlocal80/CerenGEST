@@ -6,13 +6,13 @@
 <p class="sub">{{ CLASES[r.inversion.clase] }}{% if r.inversion.entidad %} · {{ r.inversion.entidad }}{% endif %} · {{ ESTADOS[r.inversion.estado] }}</p>
 <div class="dos">
   <div class="panel">
-    <p style="margin-top:0"><strong>Aportado</strong> {{ r.aportado | euros }} € · <strong>Sacado</strong> {{ r.retirado | euros }} €</p>
-    <p><strong>Invertido (al coste)</strong> {{ r.invertido | euros }} €
-      {% if r.valor is not none %} · <strong>Valía</strong> {{ r.valor | euros }} € el {{ r.valor_fecha | fecha }}{% endif %}</p>
-    <p><strong>Rendimientos cobrados</strong> (íntegros) {{ r.rendimientos | euros }} € · <strong>Ganancias de lo sacado</strong> {{ r.ganancias | euros }} €</p>
-    <p class="sub">{% if r.inversion.estado == 'abierta' %}<a href="{{ url_for('contabilidad_operacion', tipo='inversion_aporta', inversion=r.inversion.id, _volver=url_for('economia_inversion', id_i=r.inversion.id)) }}">Meter dinero</a> ·
-      <a href="{{ url_for('contabilidad_operacion', tipo='inversion_retira', inversion=r.inversion.id, _volver=url_for('economia_inversion', id_i=r.inversion.id)) }}">Sacar dinero</a> ·
-      <a href="{{ url_for('contabilidad_operacion', tipo='ingreso_personal', inversion=r.inversion.id, _volver=url_for('economia_inversion', id_i=r.inversion.id)) }}">Cobrar un dividendo o unos intereses</a>{% endif %}</p>
+    <p style="margin-top:0"><strong>Aportado</strong> {{ r.aportado | euros }} · <strong>Sacado</strong> {{ r.retirado | euros }}</p>
+    <p><strong>Invertido (al coste)</strong> {{ r.invertido | euros }}
+      {% if r.valor is not none %} · <strong>Valía</strong> {{ r.valor | euros }} el {{ r.valor_fecha | fecha }}{% endif %}</p>
+    <p><strong>Rendimientos cobrados</strong> (íntegros) {{ r.rendimientos | euros }} · <strong>Ganancias de lo sacado</strong> {{ r.ganancias | euros }}</p>
+    <p class="sub">{% if r.inversion.estado == 'abierta' %}<a href="{{ url_for(endpoint_apuntar(), tipo='inversion_aporta', inversion=r.inversion.id, _volver=url_for('economia_inversion', id_i=r.inversion.id)) }}">Meter dinero</a> ·
+      <a href="{{ url_for(endpoint_apuntar(), tipo='inversion_retira', inversion=r.inversion.id, _volver=url_for('economia_inversion', id_i=r.inversion.id)) }}">Sacar dinero</a> ·
+      <a href="{{ url_for(endpoint_apuntar(), tipo='ingreso_personal', inversion=r.inversion.id, _volver=url_for('economia_inversion', id_i=r.inversion.id)) }}">Cobrar un dividendo o unos intereses</a>{% endif %}</p>
   </div>
   <form method="post" action="{{ url_for('economia_inversion', id_i=r.inversion.id) }}" class="panel">
     <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="valor">

@@ -8,11 +8,11 @@
 <div class="fila">
   <form method="get" class="fila" style="margin:0"><strong>Año</strong>
     <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>
-  {% if puede('contabilidad') %}
-  <a href="{{ url_for('contabilidad_operacion', tipo='gasto_personal', _volver=url_for('economia_panel', anio=anio)) }}"><button class="primario">Apuntar un gasto personal</button></a>
-  <a href="{{ url_for('contabilidad_operacion', tipo='ingreso_personal', _volver=url_for('economia_panel', anio=anio)) }}"><button>Apuntar un ingreso personal</button></a>
-  <a href="{{ url_for('contabilidad_operacion', tipo='gasto_compartido_cobro', _volver=url_for('economia_panel', anio=anio)) }}"><button>Me pagan un gasto compartido</button></a>
-  <a href="{{ url_for('contabilidad_operacion', tipo='traspaso') }}"><button>Traspaso entre cuentas propias</button></a>
+  {% if puede('contabilidad') or puede('economia') %}{# P25: sin contabilidad, por la economía (P24) #}
+  <a href="{{ url_for(endpoint_apuntar(), tipo='gasto_personal', _volver=url_for('economia_panel', anio=anio)) }}"><button class="primario">Apuntar un gasto personal</button></a>
+  <a href="{{ url_for(endpoint_apuntar(), tipo='ingreso_personal', _volver=url_for('economia_panel', anio=anio)) }}"><button>Apuntar un ingreso personal</button></a>
+  {% if es_persona %}<a href="{{ url_for(endpoint_apuntar(), tipo='gasto_compartido_cobro', _volver=url_for('economia_panel', anio=anio)) }}"><button>Me pagan un gasto compartido</button></a>{% endif %}
+  <a href="{{ url_for(endpoint_apuntar(), tipo='traspaso') }}"><button>Traspaso entre cuentas propias</button></a>
   {% endif %}
 </div>
 

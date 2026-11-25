@@ -356,7 +356,15 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
     app.jinja_env.filters.update(euros=euros, importe=importe, numero=numero, fecha=fecha, opcion=opcion, momento=momento,
                                  hora=hora)
+    def endpoint_apuntar() -> str:
+        """P24/P25: dónde se apunta lo de casa (un gasto personal, una inversión…): por Contabilidad o, si la entidad
+        no la usa o quien mira no tiene permiso, por la economía personal."""
+        from .. import bd
+
+        return "contabilidad_operacion" if persona.puede_contabilidad(con, bd.usuario_actual.get()) else "economia_apuntar"
+
     app.jinja_env.globals.update(
+        endpoint_apuntar=endpoint_apuntar,
         ETIQUETAS_ESTADO=ETIQUETAS_ESTADO, ETIQUETAS_PAPEL=ETIQUETAS_PAPEL,
         CATEGORIAS=lambda todas=False: cat.lista(con, todas=todas),
         ETIQUETAS_FASE=ETIQUETAS_FASE, ETIQUETAS_BLOQUE=ETIQUETAS_BLOQUE,

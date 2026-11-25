@@ -4,7 +4,8 @@
 <h1>Movimientos que llegan de la otra entidad</h1>
 <p class="sub">Movimientos del banco de la entidad vinculada que esa entidad ha marcado como de aquí. Allí ya están
   apuntados como deuda entre las dos; aquí se confirman (y se apuntan) o se rechazan, una sola vez.
-  {% if es_persona %}Al confirmar, queda como algo tuyo: lo que le debes a la comunidad o lo que te debe.{% else %}Al
+  {% if es_persona %}Al confirmar, queda como algo tuyo: lo que le debes a la comunidad o lo que te debe.{% elif es_grupo %}Al
+  confirmar se abre el gasto o el ingreso de casa, pagado o cobrado por el miembro: elige su categoría.{% else %}Al
   confirmar se abre el formulario de siempre, pagado o cobrado por el socio: apúntalo con su factura si la tiene.{% endif %}
   <a href="{{ url_for('bancos_pantalla') }}">Volver a los movimientos del banco</a></p>
 

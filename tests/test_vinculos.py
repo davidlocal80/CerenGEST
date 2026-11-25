@@ -323,3 +323,28 @@ def test_resumen_para_la_renta_desde_la_economia(ana, pareja, entrar):
     html = c.get("/economia/renta?anio=2026").get_data(as_text=True)
     assert "Resumen para la renta · 2026" in html and "Modelos de impuestos</a>" not in html
     assert entrar(crear_app(pareja)).get("/economia/renta").status_code == 404
+
+
+def test_una_pareja_sin_contabilidad_confirma_por_la_economia(comunidad, pareja, ana, tmp_path, entrar):
+    """En una pareja sin el módulo de contabilidad, confirmar un movimiento que llega de un miembro lleva al gasto de
+    casa por la economía (no a Contabilidad, que no existe), y ahí se apunta."""
+    from cerengest import modulos
+    from cerengest import movimientos_entre as entre
+    from test_movimientos_entre import _movimiento
+
+    modulos.guardar(pareja, modulos.de_partida("organizarse"))
+    _, v_pareja = _vincular_las_dos(comunidad, pareja, ana)
+    carpeta = tmp_path / "exportaciones"
+    mov = _movimiento(ana, op.nuevo_banco(ana, "Mi banco"), -9000, "CENA")
+    entre.marcar(ana, mov["id"], v_pareja, carpeta)
+    c = entrar(crear_app(pareja, carpeta_exportaciones=carpeta, carpeta_recibidos=tmp_path / "r"))
+    html = c.get("/contabilidad/bancos/de-otra-entidad").get_data(as_text=True)
+    assert "pagado o cobrado por el miembro" in html
+    c.post("/contabilidad/bancos/de-otra-entidad/traer", data={"_token": _token(html)})
+    [m] = entre.bandeja(pareja)
+    r = c.post(f"/contabilidad/bancos/de-otra-entidad/{m['id']}", data={"_token": _token(html), "accion": "confirmar"})
+    assert r.status_code == 302 and r.headers["Location"].startswith("/economia/apuntar/gasto_personal")
+    html = c.get(r.headers["Location"]).get_data(as_text=True)
+    assert "Quién paga" in html and "socio_ana" in html
+    assert c.get("/economia/apuntar/socio_aporta").status_code == 200           # lo de los miembros, también
+    assert "/economia/apuntar/gasto_personal" in c.get("/economia").get_data(as_text=True)

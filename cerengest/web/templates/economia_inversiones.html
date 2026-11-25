@@ -5,9 +5,9 @@
 <p class="sub">Lo que tienes invertido: depósitos, fondos, acciones, planes de pensiones… Lo que metes y lo que sacas pasa
   por el banco y se apunta como cualquier movimiento; la ganancia o la pérdida de lo que sacas la escribes tú con el
   dato del banco. CerenGEST apunta; no recomienda nada.</p>
-<p><a href="{{ url_for('contabilidad_operacion', tipo='inversion_aporta', _volver=url_for('economia_inversiones')) }}">Meto dinero en una inversión</a> ·
-  <a href="{{ url_for('contabilidad_operacion', tipo='inversion_retira', _volver=url_for('economia_inversiones')) }}">Saco dinero de una inversión</a> ·
-  <a href="{{ url_for('contabilidad_operacion', tipo='ingreso_personal', _volver=url_for('economia_inversiones')) }}">Cobro un dividendo o unos intereses</a></p>
+<p><a href="{{ url_for(endpoint_apuntar(), tipo='inversion_aporta', _volver=url_for('economia_inversiones')) }}">Meto dinero en una inversión</a> ·
+  <a href="{{ url_for(endpoint_apuntar(), tipo='inversion_retira', _volver=url_for('economia_inversiones')) }}">Saco dinero de una inversión</a> ·
+  <a href="{{ url_for(endpoint_apuntar(), tipo='ingreso_personal', _volver=url_for('economia_inversiones')) }}">Cobro un dividendo o unos intereses</a></p>
 <div class="dos">
   <div>
     <div class="tabla"><table>

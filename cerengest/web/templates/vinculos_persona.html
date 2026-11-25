@@ -12,7 +12,7 @@
     {% for v in vinculos %}
     <div class="fila"><strong>{{ v.nombre }}</strong>
       <span class="sub">{{ MOTIVOS.get(v.motivo, v.motivo) }} · {{ v.nif_comunidad }} · desde el {{ v.creado | fecha }}</span>
-      <span class="sub">Cuenta {{ v.cuenta }}: {% if v.saldo > 0 %}te debe {{ v.saldo | euros }} €{% elif v.saldo < 0 %}le debes {{ (-v.saldo) | euros }} €{% else %}en paz{% endif %}</span>
+      <span class="sub">Cuenta {{ v.cuenta }}: {% if v.saldo > 0 %}te debe {{ v.saldo | euros }}{% elif v.saldo < 0 %}le debes {{ (-v.saldo) | euros }}{% else %}en paz{% endif %}</span>
       <form method="post" action="{{ url_for('vinculos_anular') }}" data-confirmar="¿Anular el vínculo con {{ v.nombre }}? Lo ya traído se conserva.">
         <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="vinculo" value="{{ v.id }}">
         <button class="enlace">Anular</button></form></div>

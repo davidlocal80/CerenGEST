@@ -48,6 +48,21 @@ TIPOS_DE_CASA = TIPOS_ECONOMIA + ("traspaso", "es_de_la_comunidad")
 # cuenta) y lo que mete o se lleva cada miembro.
 TIPOS_GRUPO = ("gasto_personal", "ingreso_personal", "traspaso", "socio_aporta", "socio_retira",
                "inversion_aporta", "inversion_retira")
+def tipos_de_casa(con) -> tuple[str, ...]:
+    """Lo que se apunta sin contabilidad (P24). En una pareja o familia (P25), además, lo que mete o se lleva cada
+    miembro."""
+    return TIPOS_DE_CASA + (("socio_aporta", "socio_retira") if op.es_grupo(con) else ())
+
+
+def puede_contabilidad(con, usuario: str | None) -> bool:
+    """¿Se apunta por Contabilidad? Si no (la entidad no la usa o quien apunta no tiene permiso), por la economía
+    personal, con los tipos de casa (P24)."""
+    from . import usuarios as us
+    from .modulos import activo as modulo_activo
+
+    return modulo_activo(con, "contabilidad") and us.puede(con, usuario, "contabilidad", 2)
+
+
 # Casillas de un formulario que hablan de socios (en la entidad de una persona no salen) y al revés.
 CAMPOS_SOLO_COMUNIDAD = ("asume_socio", "socio_imputado")
 CAMPOS_SOLO_PERSONA = ("ligado_comunidad",)
