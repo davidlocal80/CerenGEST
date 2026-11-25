@@ -35,8 +35,6 @@ Actualizado: 25/11/2026.
     anterior. Si se renuncia después, la renuncia dura tres años como mínimo.
   - **Pago fraccionado del IRPF de cada socio:** en 2027 baja al 19 % sin pedir nada. Aparte, se puede optar por
     pagarlo con el tipo medio del año anterior, domiciliado.
-- [ ] **«Proyectos» de partida también en tu entidad personal (P25).** Hoy viene de partida solo en una pareja o
-  familia; en la persona se activa en Configuración → Módulos de la entidad (las listas de P24 no se han tocado).
 - [ ] **Subir el código a algún sitio fuera** (si quieres copia fuera del equipo). Las ramas ya están fusionadas en
   `main` (24/11/2026); no hay ningún remoto.
 - [ ] **Carpeta de exportaciones dentro de Dropbox, sí o no.** Hace falta para ver en el móvil la hoja del día y los
@@ -167,6 +165,10 @@ hoja ya dice el camino nuevo.
   sin hacer)
 
 ## Hecho
+
+- 25/11/2026 · P25 (rama `p25-vinculos`, M83–M85): parejas y familias sin NIF con su reparto entre miembros, una
+  persona vinculada con varias entidades (cada una con su cuenta y lo suyo en la renta por separado), proyectos e
+  inversiones. Decidido después: «Proyectos» viene de partida también en tu entidad personal.
 
 - 25/11/2026 · P24 (rama `p24-entrada`, M80–M82): se entra con usuario y contraseña escritos, sin lista; las entidades
   se crean con su administrador y se unen con invitación (un socio, sin la clave de recuperación); se quitan de un

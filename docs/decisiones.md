@@ -2877,9 +2877,10 @@ Rama desde `main` (`ddcd893`, P24 fusionada), sin subir ni fusionar. Siguiente m
   su origen, y lo de la pareja no entra en el 130. Una cena de 90 € que paga la socia y es de la pareja: en su entidad,
   la pareja le debe 90 € y su panel no la cuenta; en la pareja, 90 € de lo común puestos por ella (45 € de saldo a su
   favor).
+- **Proyectos de partida también en la persona** (David, 25/11/2026, tras el cierre): en las clases «persona con
+  actividad» y «solo economía personal» de P24.
 - **Pendiente de confirmar:** con la asesoría, el reparto en la renta de los intereses, dividendos y ganancias de las
-  cuentas e inversiones comunes de una pareja (casada en gananciales o no) y los límites de los planes de pensiones;
-  con David, si «Proyectos» viene de partida también en la persona.
+  cuentas e inversiones comunes de una pareja (casada en gananciales o no) y los límites de los planes de pensiones.
 - **No verificado:** nada con entidades reales ni con dos equipos de verdad; los documentos de un proyecto en la
   carpeta de documentos real; el archivo de la pareja llevado a mano entre dos ordenadores. Las pantallas se han mirado
   en el navegador con la demo aislada `cerengest-p25` (puerto 8779).

@@ -40,7 +40,9 @@ def test_listas_de_partida():
     assert {"facturacion", "agenda", "honorarios", "expedientes", "clientes", "claude", "paneles"} <= actividad
     assert not {"obra", "personal", "horas", "documentos"} & actividad
     economia = modulos.de_partida("economia")
-    assert economia == {"economia", "bancos", "recibidas", "agenda", "claude", "paneles", "configuracion"}
+    # P25 (David, 25/11/2026): los proyectos, de partida también en la persona
+    assert economia == {"economia", "bancos", "recibidas", "agenda", "claude", "paneles", "configuracion", "proyectos"}
+    assert "proyectos" in actividad
     # las listas de partida ya cumplen sus dependencias
     for clase in modulos.CLASES:
         assert modulos.resolver(set(), modulos.de_partida(clase))[1] == [], clase

@@ -47,10 +47,10 @@ CLASES = {
     "organizarse": "Pareja o familia: organizarse",       # P25
 }
 _ACTIVIDAD = ("facturacion", "contabilidad", "impuestos", "bancos", "economia", "recibidas", "agenda",
-              "honorarios", "expedientes", "clientes", "claude", "paneles", "configuracion")
-_ECONOMIA = ("economia", "bancos", "recibidas", "agenda", "claude", "paneles", "configuracion")
+              "honorarios", "expedientes", "clientes", "claude", "paneles", "configuracion", "proyectos")
+_ECONOMIA = ("economia", "bancos", "recibidas", "agenda", "claude", "paneles", "configuracion", "proyectos")
 # P25: una pareja o familia lleva sus cuentas comunes, su presupuesto, su agenda y sus proyectos; sin facturas ni
-# modelos. (En la persona, las listas de P24 no cambian: los proyectos se activan en Módulos de la entidad.)
+# modelos. Los proyectos vienen de partida también en la persona (David, 25/11/2026).
 _ORGANIZARSE = ("economia", "bancos", "agenda", "paneles", "configuracion", "proyectos")
 
 

@@ -114,9 +114,9 @@ cámbialo a pareja»; después, «Sí a todo»)
 Detalle en `docs/decisiones.md` («P25»). Pruebas a mano en `docs/pruebas/parejas_y_proyectos.md`.
 
 **Decidido al hacerlo (se cambia fácil):**
-- La pareja o familia lleva de partida economía, bancos, agenda, paneles, proyectos y configuración; las listas de
-  partida de P24 (persona con actividad, solo economía) no cambian: en la persona, «Proyectos» se activa en Módulos.
-  Las entidades de persona que ya existían lo tienen activo (sin fila, activo).
+- La pareja o familia lleva de partida economía, bancos, agenda, paneles, proyectos y configuración. «Proyectos»
+  viene de partida también en la persona, con actividad o de solo economía (David, 25/11/2026, tras el cierre). Las
+  entidades de persona que ya existían lo tienen activo (sin fila, activo).
 - «Proyectos» pide la economía personal (lo gastado son gastos de casa) y va dentro de su área del menú.
 - Un miembro puede pagar un gasto o cobrar un ingreso de lo común de su bolsillo; en un grupo, lo que se lleva un
   miembro va siempre a su cuenta corriente (no hay beneficio que repartir).
@@ -131,7 +131,6 @@ Detalle en `docs/decisiones.md` («P25»). Pruebas a mano en `docs/pruebas/parej
 - Con la asesoría: que los intereses, dividendos y ganancias de las cuentas e inversiones comunes de una pareja (casada
   en gananciales o no) se repartan por el porcentaje de cada miembro.
 - Con la asesoría: los límites de lo aportado a planes de pensiones (el resumen solo avisa).
-- Con David: si «Proyectos» debe venir de partida también en la persona.
 
 ## Ideas para después
 
