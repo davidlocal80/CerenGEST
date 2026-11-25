@@ -1,33 +1,43 @@
-# P25 · Clases de entidad, vínculos entre entidades y proyectos
+# P25 · Parejas y familias, vínculos entre entidades y proyectos
 
-**Objetivo:** que CerenGEST sirva también a entidades sin actividad económica (una herencia con un piso, un
-matrimonio, una familia) para llevar sus cuentas, su presupuesto y sus proyectos (viajes, reformas, inversiones), y
-que una persona pueda estar ligada a varias entidades, cada una con su porcentaje, sin apuntar nada dos veces.
+**Objetivo:** que CerenGEST sirva también para organizarse en pareja o en familia (cuentas comunes, presupuesto y
+proyectos como viajes, reformas o inversiones), y que una persona pueda estar ligada a varias entidades, cada una
+con su porcentaje, sin apuntar nada dos veces.
 
 **Origen:** observaciones de David del 25/11/2026 (`docs/plan/observaciones_david_2026-11.md`, apartados 3 y 4).
+**Alcance recortado por David el 25/11/2026** en la ronda de definición: fuera las sociedades civiles y las herencias
+(con ellas, toda la clase «sin actividad, con rentas que se reparten» y el 184 sin actividad), y «matrimonio» pasa a
+ser «pareja».
 
-**Depende de:** P24 (lo que se elige al crear una entidad, módulos por entidad, bancos como módulo propio y
-movimientos que pasan a otra entidad) y P15 (vínculo, imputación y economía personal).
+**Depende de:** P24 (clase al crear, módulos por entidad, bancos como módulo propio y movimientos que pasan a otra
+entidad) y P15 (vínculo, imputación y economía personal).
 **Desbloquea:** la UTE, si llega a hacer falta.
 
 Leer antes: `docs/decisiones.md` en «P15», «P24» y «Respuestas de la asesoría»; `cerengest/persona.py`,
-`cerengest/imputaciones.py`, `cerengest/economia.py`, `cerengest/economia_fiscal.py`, `cerengest/renta.py`,
-`cerengest/modelos/modelo_184.py`, `cerengest/expedientes.py` y el esquema de `vinculos_entidad` e `imputaciones`.
+`cerengest/imputaciones.py`, `cerengest/movimientos_entre.py`, `cerengest/modulos.py`, `cerengest/economia.py`,
+`cerengest/economia_fiscal.py`, `cerengest/renta.py`, `cerengest/modelos/modelo_130.py` y el esquema de
+`vinculos_entidad`, `imputaciones` y `movimientos_entre`.
 
-## Estado de partida (25/11/2026)
+## Estado de partida (25/11/2026, esquema M82, tras P24)
 
 - **Tipos de entidad:** comunidad de bienes y persona física (`entidad.TIPOS_ENTIDAD`). Toda comunidad se trata
   como con actividad: IVA, 184 con actividad, datos del 130 de cada socio.
-- **Vínculo (P15):** entre una persona y una comunidad, para la imputación del 130 y la renta y para traspasar la
-  vivienda. La tabla `vinculos_entidad` admite varias filas, pero la pantalla y el cálculo piensan en una sola
-  comunidad por persona.
-- **Economía personal (P15):** categorías, gastos compartidos al 50 %, presupuesto y panel anual, solo en la entidad
-  de una persona.
-- **Expedientes:** pensados para encargos de arquitectura (código E26_…, tipos de encargo, honorarios).
+- **Clase al crear (P24, `modulos.CLASES`):** estudio, persona con actividad propia y solo economía personal. Solo
+  decide los módulos de partida. Una persona sin actividad ya existe: es la de «solo economía personal» (sin el
+  módulo de impuestos no hay 130).
+- **Vínculo (P15):** entre una persona y una comunidad (`vinculos_entidad`, papeles «comunidad» y «socio»). La
+  clave del archivo cifrado sale del código acordado y de los dos NIF. La tabla admite varias filas; el cálculo
+  (`imputaciones.del_periodo`) suma todas las imputaciones traídas como rendimiento de actividad, y las lleva al 130.
+- **Movimientos entre entidades (P24, `movimientos_entre`):** en la entidad de la persona todos van a una sola
+  cuenta, la 5521 «Cuenta con la comunidad», sea cual sea el vínculo.
+- **Economía personal (P15):** categorías, gastos compartidos, presupuesto y panel anual, solo en la entidad de una
+  persona.
+- **Expedientes:** pensados para encargos de arquitectura (código E26_…, tipos de encargo, honorarios). Los leen unos
+  140 archivos del programa.
 
 ## Reglas de esta fase (no se discuten)
 
-1. La contabilidad por dentro es la misma en todas las clases; lo que cambia es qué pantallas salen y qué
+1. La contabilidad por dentro es la misma en todas las entidades; lo que cambia es qué pantallas salen y qué
    obligaciones fiscales se preparan.
 2. Cada cuenta de banco vive en una sola entidad. Lo que pasa de una entidad a otra es una aportación o una deuda
    entre ellas, nunca un gasto contado dos veces.
@@ -36,67 +46,53 @@ Leer antes: `docs/decisiones.md` en «P15», «P24» y «Respuestas de la asesor
    que hay que preguntar.
 5. Nada de lo que hoy hace CEREN cambia.
 
-## Ronda de definición con David (antes de empezar)
+## Ronda de definición (respuestas de David del 25/11/2026: «quita sociedades civiles y herencias, matrimonio
+cámbialo a pareja»; después, «Sí a todo»)
 
-1. **Las tres clases**, al crear la entidad:
-   - con actividad económica (como CEREN);
-   - sin actividad, con rentas que se reparten (herencia con un piso alquilado, local entre hermanos);
-   - solo para organizarse (matrimonio, familia, grupo).
+1. **Clases:** con actividad (CEREN, o una persona con actividad) y solo para organizarse (pareja, familia o grupo,
+   sin NIF). La persona física puede ser con o sin actividad (sin actividad, sin 130). Sin sociedades civiles ni
+   herencias.
+2. **Proyectos:** módulo propio con su tabla, no los expedientes por dentro. Usa la agenda, las tareas y la carpeta
+   de documentos de siempre. **Sí.**
+3. **Reforma:** con sus propias partidas de presupuesto, no con los presupuestos de honorarios del estudio. Si la hace
+   CEREN, su expediente sigue en CEREN. **Sí.**
+4. **Inversiones:** se apuntan aportaciones, retiradas, valor y rendimientos. La ganancia o pérdida al vender la
+   escribe la persona con el dato del banco; el programa no la calcula. **Sí.**
+5. **Reparto en una pareja o familia:** por porcentajes fijos de cada miembro, cambiables por proyecto. **Sí.**
+6. **Intereses y dividendos de las cuentas comunes:** van al resumen para la renta de cada miembro según su
+   porcentaje, a confirmar con la asesoría. **Sí.**
+7. **Motivo de un vínculo:** empresa, pareja, familia u otro. **Sí.**
 
-   (Propuesta: estas tres.)
-2. **Formas:** persona física, comunidad de bienes, sociedad civil y «grupo sin NIF» (matrimonio o familia).
-   (Propuesta: estas; la sociedad limitada queda fuera, ver «Fuera de alcance».)
-3. **Sociedad civil:** ¿preguntar al crearla si su objeto es mercantil (paga Impuesto sobre Sociedades desde 2016) o
-   profesional? (Propuesta: sí; la mercantil queda fuera como la limitada.)
-4. **Proyectos:** ¿un módulo propio «Proyectos» con el motor del expediente (presupuesto, gastado frente a previsto,
-   documentos, agenda, tareas, quién paga qué), en vez de reutilizar el nombre «expediente»? (Propuesta: sí.)
-5. **Inversiones:** ¿solo apuntar aportaciones, valor y rendimientos, con lo que pide la renta? (Propuesta: sí.)
-6. **Reparto en un grupo sin NIF:** ¿por porcentajes fijos de cada miembro, cambiables por proyecto?
-   (Propuesta: sí.)
+## Tareas
 
-## Tareas (alcance por defecto)
-
-1. **Clase y forma de la entidad.**
-   - Al crear, clase y forma (preguntas 1 a 3). Proponen los módulos de partida de P24.
-   - Las entidades existentes: CEREN, comunidad con actividad; las personas, persona física con o sin actividad
-     según sus opciones de P15.
-2. **Comunidad sin actividad con rentas.**
-   - Ingresos y gastos de cada inmueble.
-   - Reparto entre comuneros por su participación.
-   - 184 sin actividad (rendimientos del capital inmobiliario atribuidos).
-   - Lo atribuido a cada comunero para su renta, enviado por el vínculo.
-   - Sin IVA si es alquiler de vivienda; con IVA si es de local, como hoy.
-3. **Grupo sin NIF (solo para organizarse).**
-   - Miembros y sus porcentajes.
-   - Bancos, presupuesto, gastos compartidos y panel.
-   - Ninguna obligación fiscal.
-   - Aportaciones de cada miembro y lo que le corresponde.
-4. **Vínculos generales.**
-   - Una persona participa en varias entidades, cada una con su porcentaje y su motivo (empresa, herencia,
-     matrimonio, otro).
-   - Por cada vínculo viaja lo que toque: imputación del 130 y la renta, reparto de rentas, movimientos «es de la
-     otra entidad» (P24) y aportaciones.
-   - Se generaliza `vinculos_entidad` sin perder los vínculos de P15 (migración).
-5. **Resumen para la renta de la persona:** suma lo de todos sus vínculos, separado por origen.
-6. **Proyectos.**
-   - Módulo «Proyectos» con el motor del expediente: código propio, tipos (viaje, reforma, inversión, otro),
-     presupuesto, gastado frente a previsto, documentos y fotos, agenda, tareas y quién paga qué.
-   - En una reforma, opción de usar los presupuestos y la planificación.
-7. **Inversiones.**
-   - Registro de cada inversión: aportaciones, retiradas, valor a una fecha y rendimientos.
-   - Lo que pide la renta (dividendos, intereses, ganancias y pérdidas), para el resumen de la persona.
-8. **Demo, ayuda y pruebas.**
-   - Una herencia con un piso, un matrimonio con un viaje y una reforma, y una persona ligada a CEREN y a la
-     herencia.
-   - Pruebas de: reparto al céntimo, 184 sin actividad, la renta de una persona con dos vínculos, un movimiento que
-     no se cuenta dos veces y un proyecto con su presupuesto.
+1. **Pareja o familia al crear.** Forma nueva «pareja, familia o grupo» (sin NIF) y su clase de módulos de partida.
+   CEREN y las entidades de antes no cambian.
+2. **Vínculos generales.** Una persona se vincula con varias entidades (comunidad o grupo), cada una con su motivo.
+   La migración amplía `vinculos_entidad` sin rehacerla: los vínculos de P15 siguen valiendo y sus archivos se siguen
+   abriendo. Un grupo sin NIF tiene un identificador propio que hace las veces de NIF en la clave del vínculo.
+3. **De qué tipo es lo que viaja.** Cada imputación dice si es rendimiento de actividad o de capital mobiliario. Las
+   de P15 se leen como actividad. El 130 solo suma las de actividad.
+4. **Pareja o familia.** Miembros y sus porcentajes, bancos, presupuesto, gastos comunes y panel, sin ningún modelo.
+   Aportaciones de cada miembro y lo que le corresponde. Los intereses y dividendos de las cuentas comunes se
+   reparten y se publican a cada miembro por el vínculo.
+5. **Movimientos por vínculo.** Lo de P24 («es de la otra entidad») con cualquier vínculo, con una cuenta por
+   vínculo en la entidad de la persona. Prueba de que un movimiento no se cuenta en dos entidades.
+6. **Resumen para la renta** de la persona: suma lo de todos sus vínculos, separado por origen.
+7. **Proyectos.** Módulo «Proyectos»: código propio, tipos (viaje, reforma, inversión, otro), presupuesto por
+   partidas, gastado frente a previsto, documentos, agenda, tareas y quién paga qué.
+8. **Inversiones.** Registro de cada inversión: aportaciones, retiradas, valor a una fecha y rendimientos; lo que
+   pide la renta (dividendos, intereses, ganancias y pérdidas escritas por la persona), para su resumen.
+9. **Demo, ayuda y pruebas.**
+   - Una pareja con un viaje y una reforma, y una persona ligada a CEREN y a la pareja.
+   - Pruebas de: reparto al céntimo, la renta de una persona con dos vínculos, un movimiento que no se cuenta dos
+     veces y un proyecto con su presupuesto.
    - Bloque nuevo en `docs/pruebas/pruebas.json`.
 
 ## Criterios de aceptación
 
-- Una persona ligada a CEREN y a una herencia ve en su resumen para la renta lo atribuido por las dos, cada cosa con
+- Una persona ligada a CEREN y a una pareja ve en su resumen para la renta lo atribuido por las dos, cada cosa con
   su origen, y lo coteja con el cálculo hecho a mano.
-- Un matrimonio sin NIF lleva un viaje como proyecto con presupuesto y gastos, sin que salga ningún modelo de
+- Una pareja sin NIF lleva un viaje como proyecto con presupuesto y gastos, sin que salga ningún modelo de
   impuestos.
 - Ningún movimiento queda contado en dos entidades.
 - CEREN no cambia: la suite de antes pasa sin tocar sus pruebas.
@@ -104,14 +100,14 @@ Leer antes: `docs/decisiones.md` en «P15», «P24» y «Respuestas de la asesor
 
 ## Para la asesoría
 
-- Cómo declara cada comunero lo atribuido por una herencia con un inmueble alquilado (y quién presenta el 184).
-- Si un matrimonio en gananciales con cuentas comunes necesita algo más que lo que ya declara cada uno.
+- Cómo se reparten en la renta los intereses y dividendos de una cuenta común de una pareja (casada o no) y si hace
+  falta algo más.
 
 ## Fuera de alcance
 
-- Sociedad limitada y sociedad civil mercantil: llevan Impuesto sobre Sociedades, cuentas anuales y Registro
-  Mercantil. Se estudió el 24/11/2026: sería una fase propia si llega a hacer falta.
-- Consejo de inversión.
+- Sociedades (civiles o limitadas) y herencias: decisión de David del 25/11/2026. Con ellas sale el 184 sin
+  actividad. Serían una fase propia si llegan a hacer falta.
+- Consejo de inversión, calcular la renta y la ganancia o pérdida de una venta.
 
 ## Ideas para después
 
