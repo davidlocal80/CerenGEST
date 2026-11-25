@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Proyectos{% endblock %}
+{% block contenido %}
+<h1>Proyectos</h1>
+<p class="sub">Un viaje, una reforma, una inversión… con su presupuesto por partidas y lo gastado frente a lo previsto.
+  Un gasto o un ingreso es del proyecto si al apuntarlo eliges el proyecto en «Proyecto».</p>
+<div class="dos">
+  <div>
+    <div class="tabla"><table>
+      <tr><th>Proyecto</th><th>Tipo</th><th>Fechas</th><th class="num">Previsto</th><th class="num">Gastado</th><th class="num">Queda</th><th>Estado</th></tr>
+      {% for p in proyectos %}
+      <tr><td><a href="{{ url_for('proyecto_ficha', id_p=p.id) }}">{{ p.codigo }} · {{ p.nombre }}</a></td>
+        <td>{{ TIPOS[p.tipo] }}</td>
+        <td>{{ (p.desde | fecha) if p.desde }}{% if p.hasta and p.hasta != p.desde %} – {{ p.hasta | fecha }}{% endif %}</td>
+        <td class="num">{{ p.previsto | euros }}</td><td class="num">{{ p.gastado | euros }}</td>
+        <td class="num {{ 'negativo' if p.queda < 0 }}">{{ p.queda | euros }}</td><td>{{ ESTADOS[p.estado] }}</td></tr>
+      {% else %}<tr><td colspan="7" class="sub">Aún no hay ningún proyecto.</td></tr>{% endfor %}
+    </table></div>
+    <p class="sub">{% if todos %}<a href="{{ url_for('proyectos_pantalla') }}">Sin los anulados</a>{% else %}<a href="{{ url_for('proyectos_pantalla', todos=1) }}">Ver también los anulados</a>{% endif %}</p>
+  </div>
+  <form method="post" action="{{ url_for('proyectos_crear') }}" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h3 style="margin-top:0">Proyecto nuevo</h3>
+    <div class="campos">
+      <label>Nombre<input name="nombre" value="{{ previo.get('nombre', '') }}" required placeholder="p. ej. Viaje a Roma"></label>
+      <label>Tipo<select name="tipo">{% for k, n in TIPOS.items() %}<option value="{{ k }}" {{ 'selected' if previo.get('tipo') == k }}>{{ n }}</option>{% endfor %}</select></label>
+      <label>Desde<input type="date" name="desde" value="{{ previo.get('desde', '') }}"></label>
+      <label>Hasta<input type="date" name="hasta" value="{{ previo.get('hasta', '') }}"></label>
+      <label class="ancho">Notas<input name="notas" value="{{ previo.get('notas', '') }}"></label>
+    </div>
+    <p><button class="primario">Crear el proyecto</button></p>
+  </form>
+</div>
+{% endblock %}

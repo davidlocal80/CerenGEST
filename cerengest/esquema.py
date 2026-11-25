@@ -2834,6 +2834,56 @@ ALTER TABLE vinculos_entidad ADD COLUMN cuenta TEXT;
 """
 
 
+# P25: proyectos de una persona o de una pareja o familia (un viaje, una reforma, una inversión). No son expedientes.
+# - `reparto`: en una pareja o familia, los porcentajes propios del proyecto (JSON código del miembro → %); sin dato,
+#   los de los miembros.
+# - Lo gastado no se guarda aquí: son los gastos e ingresos de casa que llevan el proyecto en sus datos.
+# - Los documentos van en la carpeta de documentos de la entidad, en `Proyectos/<código>/`, con el nombre que pone el
+#   programa; aquí solo su nombre.
+_M84 = """
+CREATE TABLE proyectos (
+    id          TEXT PRIMARY KEY,
+    codigo      TEXT NOT NULL UNIQUE,
+    nombre      TEXT NOT NULL,
+    tipo        TEXT NOT NULL CHECK (tipo IN ('viaje', 'reforma', 'inversion', 'otro')),
+    estado      TEXT NOT NULL DEFAULT 'abierto' CHECK (estado IN ('abierto', 'terminado', 'anulado')),
+    desde       TEXT,
+    hasta       TEXT,
+    reparto     TEXT,
+    notas       TEXT,
+    creado      TEXT NOT NULL,
+    modificado  TEXT NOT NULL
+);
+CREATE TABLE proyecto_partidas (
+    id             TEXT PRIMARY KEY,
+    proyecto_id    TEXT NOT NULL REFERENCES proyectos(id),
+    nombre         TEXT NOT NULL,
+    previsto_cent  INTEGER NOT NULL DEFAULT 0 CHECK (previsto_cent >= 0),
+    orden          INTEGER NOT NULL DEFAULT 0,
+    creado         TEXT NOT NULL
+);
+CREATE INDEX proyecto_partidas_proyecto ON proyecto_partidas(proyecto_id);
+CREATE TABLE proyecto_tareas (
+    id           TEXT PRIMARY KEY,
+    proyecto_id  TEXT NOT NULL REFERENCES proyectos(id),
+    texto        TEXT NOT NULL,
+    fecha        TEXT,
+    hecha        TEXT,
+    creado       TEXT NOT NULL
+);
+CREATE INDEX proyecto_tareas_proyecto ON proyecto_tareas(proyecto_id);
+CREATE TABLE proyecto_documentos (
+    id           TEXT PRIMARY KEY,
+    proyecto_id  TEXT NOT NULL REFERENCES proyectos(id),
+    nombre       TEXT NOT NULL,
+    archivo      TEXT NOT NULL,
+    tamano       INTEGER,
+    subido       TEXT NOT NULL,
+    subido_por   TEXT
+);
+CREATE INDEX proyecto_documentos_proyecto ON proyecto_documentos(proyecto_id);
+"""
+
 def _semillas_m79(con) -> None:
     from .nominas_precios import cargar_referencia
 
@@ -2943,6 +2993,7 @@ MIGRACIONES = [
     (_M81, None),
     (_M82, None),
     (_M83, None),
+    (_M84, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

@@ -221,6 +221,10 @@ PANTALLAS = {
     "economia_renta": "Solo en la entidad de una persona: lo que hace falta para su renta, con lo de su actividad, lo "
                       "que le atribuye su comunidad y lo que le atribuyen su pareja o su familia, cada cosa con su "
                       "origen. Es la misma página que en Modelos de impuestos, para quien no lleva ese módulo.",
+    "proyectos_pantalla": "Viajes, reformas, inversiones… con su presupuesto por partidas y lo gastado frente a lo "
+                          "previsto. Un gasto es del proyecto si al apuntarlo se elige en «Proyecto». En una pareja o "
+                          "familia, quién paga qué y el reparto propio del proyecto. Tareas con fecha (salen en la "
+                          "agenda) y documentos. No son los expedientes del estudio.",
     "economia_reparto": "Solo en una pareja o familia: lo que ha puesto cada miembro (en el banco común o de su "
                         "bolsillo) frente a lo que le toca de lo común por su porcentaje, y quién debe a quién.",
     # Configuración

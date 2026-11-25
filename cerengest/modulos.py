@@ -34,6 +34,8 @@ DEPENDE = {
     "documentos": ("expedientes",),
     "honorarios": ("expedientes",),
     "expedientes": ("clientes",),
+    # P25: lo gastado en un proyecto son los gastos de casa (economía personal)
+    "proyectos": ("economia",),
 }
 
 # Módulos de partida de cada clase de entidad (pregunta 5 de P24, respuesta de David del 25/11/2026). La guía
@@ -47,8 +49,9 @@ CLASES = {
 _ACTIVIDAD = ("facturacion", "contabilidad", "impuestos", "bancos", "economia", "recibidas", "agenda",
               "honorarios", "expedientes", "clientes", "claude", "paneles", "configuracion")
 _ECONOMIA = ("economia", "bancos", "recibidas", "agenda", "claude", "paneles", "configuracion")
-# P25: una pareja o familia lleva sus cuentas comunes, su presupuesto y su agenda; sin facturas ni modelos.
-_ORGANIZARSE = ("economia", "bancos", "agenda", "paneles", "configuracion")
+# P25: una pareja o familia lleva sus cuentas comunes, su presupuesto, su agenda y sus proyectos; sin facturas ni
+# modelos. (En la persona, las listas de P24 no cambian: los proyectos se activan en Módulos de la entidad.)
+_ORGANIZARSE = ("economia", "bancos", "agenda", "paneles", "configuracion", "proyectos")
 
 
 def _todos() -> tuple[str, ...]:

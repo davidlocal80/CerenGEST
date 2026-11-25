@@ -22,6 +22,9 @@ CUENTA_COMUNIDAD = "5521"     # P24: lo que me debe la comunidad (o le debo), po
 # P25: cada entidad vinculada tiene su cuenta (la 5521 y sus subcuentas, `imputaciones.cuenta_de`); en el formulario
 # se elige con cuál (las opciones las pone `persona.tipos_operacion`).
 _VINCULO = Campo("vinculo", "Con qué entidad", "lista", True, defecto="", opciones={"": "La única vinculada"})
+# P25: un gasto o un ingreso de casa puede ser de un proyecto (y de una de sus partidas); las opciones las pone
+# `persona.tipos_operacion` y sin proyectos abiertos el campo no sale.
+_PROYECTO = Campo("proyecto", "Proyecto", "lista", True, defecto="", opciones={"": "Ninguno"})
 GRUPO_PERSONAL = "Economía personal"
 
 TIPOS.update({
@@ -39,7 +42,7 @@ TIPOS.update({
                 Campo("importe", "Importe pagado", "importe"), Campo("banco", "De dónde sale", "banco"),
                 Campo("concepto", "Concepto", "texto", True, ayuda="si no, el nombre de la categoría"),
                 Campo("mi_parte_pct", "Mi parte %", "pct", True, defecto="100",
-                      ayuda="en un gasto compartido: 50 si vais a medias")]),
+                      ayuda="en un gasto compartido: 50 si vais a medias"), _PROYECTO]),
     "ingreso_personal": dict(
         nombre="Ingreso personal (sin factura)", grupo=GRUPO_PERSONAL,
         ayuda="Dinero que entra y no es de tu actividad: lo que cobras de la comunidad a cuenta, dividendos e "
@@ -53,7 +56,7 @@ TIPOS.update({
                       opciones={"": "Lo que propone la categoría", **_TRATAMIENTOS}),
                 Campo("retencion", "Retención que te han practicado", "importe", True,
                       ayuda="dividendos e intereses: lo retenido, que no llega al banco"),
-                Campo("coste", "Lo que te costó (venta de un objeto)", "importe", True)]),
+                Campo("coste", "Lo que te costó (venta de un objeto)", "importe", True), _PROYECTO]),
     # P24: un movimiento de mi banco que es de la comunidad (o uno de la comunidad que es mío, al confirmarlo)
     "es_de_la_comunidad": dict(
         nombre="Es de otra entidad vinculada", grupo="Bancos",
@@ -118,7 +121,8 @@ class _PrepararPersona:
             detalle.append(("Me lo deben", resto))
         lineas.append(Linea(_cuenta_de(banco), haber_cent=importe))
         return Plan("gasto_personal", fecha, concepto or categoria["nombre"], importe, lineas, detalle=detalle,
-                    ambito="personal", datos_extra={"mi_parte_cent": mia, "resto_cent": resto})
+                    ambito="personal", datos_extra={"mi_parte_cent": mia, "resto_cent": resto,
+                                                    **_PrepararPersona._proyecto(con, d)})
 
     @staticmethod
     def ingreso_personal(con, fecha, concepto, d) -> Plan:
@@ -148,7 +152,17 @@ class _PrepararPersona:
                     [Linea(_cuenta_de(banco), debe_cent=importe), Linea(CUENTA_PERSONAL, haber_cent=importe)],
                     detalle=detalle, ambito="personal", avisos=avisos,
                     datos_extra={"tratamiento": tratamiento, "integro_cent": importe + retencion,
-                                 "retencion_cent": retencion, "coste_cent": coste})
+                                 "retencion_cent": retencion, "coste_cent": coste,
+                                 **_PrepararPersona._proyecto(con, d)})
+
+    @staticmethod
+    def _proyecto(con, d) -> dict:
+        """P25: {"proyecto", "partida"} del campo «Proyecto» («proyecto» o «proyecto|partida»); vacío si no lleva."""
+        if not (d.get("proyecto") or "").strip():
+            return {"proyecto": None, "partida": None} if "proyecto" in d else {}
+        from .. import proyectos
+
+        return proyectos.leer_destino(con, d.get("proyecto"))
 
     @staticmethod
     def _con_quien(con, d) -> tuple[str, str]:

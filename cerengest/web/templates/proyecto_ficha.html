@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block titulo %}{{ p.codigo }} · {{ p.nombre }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('proyectos_pantalla') }}">← Proyectos</a></p>
+<h1>{{ p.codigo }} · {{ p.nombre }}</h1>
+<p class="sub">{{ TIPOS[p.tipo] }} · {{ ESTADOS[p.estado] }}{% if p.desde %} · {{ p.desde | fecha }}{% if p.hasta and p.hasta != p.desde %} – {{ p.hasta | fecha }}{% endif %}{% endif %}</p>
+
+<div class="dos">
+  <div class="panel">
+    <p style="margin-top:0"><strong>Previsto</strong> {{ r.previsto | euros }} € · <strong>Gastado</strong> {{ r.gastado | euros }} € ·
+      <strong>Queda</strong> <span class="{{ 'negativo' if r.queda < 0 }}">{{ r.queda | euros }} €</span></p>
+    <p class="sub">Lo gastado son los gastos de casa apuntados con este proyecto, menos los ingresos (una devolución, una
+      subvención…).{% if not es_grupo %} En un gasto compartido cuenta tu parte.{% endif %}</p>
+    <p><a href="{{ url_for('contabilidad_operacion', tipo='gasto_personal', proyecto=p.id, _volver=url_for('proyecto_ficha', id_p=p.id)) }}">Apuntar un gasto del proyecto</a> ·
+      <a href="{{ url_for('contabilidad_operacion', tipo='ingreso_personal', proyecto=p.id, _volver=url_for('proyecto_ficha', id_p=p.id)) }}">Apuntar un ingreso</a></p>
+  </div>
+  <form method="post" action="{{ url_for('proyecto_datos', id_p=p.id) }}" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h3 style="margin-top:0">Datos</h3>
+    <div class="campos">
+      <label>Nombre<input name="nombre" value="{{ p.nombre }}" required></label>
+      <label>Tipo<select name="tipo">{% for k, n in TIPOS.items() %}<option value="{{ k }}" {{ 'selected' if p.tipo == k }}>{{ n }}</option>{% endfor %}</select></label>
+      <label>Desde<input type="date" name="desde" value="{{ p.desde or '' }}"></label>
+      <label>Hasta<input type="date" name="hasta" value="{{ p.hasta or '' }}"></label>
+      <label>Estado<select name="estado">{% for k, n in ESTADOS.items() %}<option value="{{ k }}" {{ 'selected' if p.estado == k }}>{{ n }}</option>{% endfor %}</select></label>
+      <label class="ancho">Notas<input name="notas" value="{{ p.notas or '' }}"></label>
+    </div>
+    <p><button>Guardar</button></p>
+  </form>
+</div>
+
+<h2>Presupuesto por partidas</h2>
+<form method="post" action="{{ url_for('proyecto_previsto', id_p=p.id) }}">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="tabla"><table>
+    <tr><th>Partida</th><th class="num">Previsto (€)</th><th class="num">Gastado</th><th class="num">Queda</th></tr>
+    {% for x in r.partidas %}
+    <tr><td>{{ x.partida.nombre }}</td>
+      <td class="num"><input name="previsto:{{ x.partida.id }}" value="{{ (x.previsto | importe) if x.previsto else '' }}" inputmode="decimal" placeholder="0,00" size="10"></td>
+      <td class="num">{{ x.gastado | euros }}</td><td class="num {{ 'negativo' if x.queda < 0 }}">{{ x.queda | euros }}</td></tr>
+    {% endfor %}
+    {% if r.sin_partida or not r.partidas %}<tr><td class="sub">Sin partida</td><td></td><td class="num">{{ r.sin_partida | euros }}</td><td></td></tr>{% endif %}
+    <tr><th>Total</th><th class="num">{{ r.previsto | euros }}</th><th class="num">{{ r.gastado | euros }}</th><th class="num">{{ r.queda | euros }}</th></tr>
+  </table></div>
+  {% if r.partidas %}<p><button>Guardar lo previsto</button></p>{% endif %}
+</form>
+<form method="post" action="{{ url_for('proyecto_partida', id_p=p.id) }}" class="fila">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Partida nueva<input name="partida" placeholder="p. ej. Alojamiento" required></label>
+  <label>Previsto (€)<input name="previsto" inputmode="decimal" placeholder="0,00" size="10"></label>
+  <button>Añadir</button>
+</form>
+
+{% if es_grupo %}
+<h2>Quién paga qué</h2>
+<p class="sub">Lo pagado de su bolsillo por cada miembro y lo que le toca del proyecto por
+  {{ 'los porcentajes propios del proyecto' if r.reparto_propio else 'su porcentaje en la pareja o familia' }}. Lo pagado
+  con el banco común lo han puesto todos con sus aportaciones. Las cuentas de todo, en Economía → Reparto entre los
+  miembros.</p>
+<div class="tabla"><table>
+  <tr><th>Quién</th><th class="num">%</th><th class="num">Ha pagado</th><th class="num">Le toca</th></tr>
+  {% for q in r.quien_paga %}
+  <tr><td>{{ q.miembro.nombre if q.miembro else 'Banco común' }}</td><td class="num">{{ q.pct if q.pct is not none }}</td>
+    <td class="num">{{ q.pagado | euros }}</td><td class="num">{{ (q.toca | euros) if q.toca is not none }}</td></tr>
+  {% endfor %}
+</table></div>
+<form method="post" action="{{ url_for('proyecto_reparto', id_p=p.id) }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <h3 style="margin-top:0">Reparto propio del proyecto</h3>
+  <p class="sub">Si este proyecto no se reparte como todo lo demás (por ejemplo, un viaje que paga uno solo), pon aquí
+    los porcentajes. Vacío o 0: no le toca nada.</p>
+  <div class="campos">
+    {% for m in miembros %}<label>{{ m.nombre }} %<input name="pct:{{ m.codigo }}" inputmode="decimal" size="6"
+      value="{{ r.reparto_propio.get(m.codigo, '') if r.reparto_propio else '' }}" placeholder="{{ m.participacion or '' }}"></label>{% endfor %}
+  </div>
+  <p><button>Guardar el reparto</button>
+    {% if r.reparto_propio %}<button name="accion" value="quitar" class="enlace">Volver al de los miembros</button>{% endif %}</p>
+</form>
+{% endif %}
+
+<h2>Gastos e ingresos</h2>
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>Concepto</th><th>Partida</th>{% if es_grupo %}<th>Pagado por</th>{% endif %}<th class="num">Importe</th></tr>
+  {% for m in r.movimientos %}
+  <tr><td>{{ m.fecha | fecha }}</td><td>{{ m.concepto }}</td>
+    <td>{{ nombres_partida.get(m.partida, '') }}</td>{% if es_grupo %}<td>{{ bolsas.get(m.pagador, '') }}</td>{% endif %}
+    <td class="num">{{ m.importe | euros }}</td></tr>
+  {% else %}<tr><td colspan="5" class="sub">Nada apuntado con este proyecto.</td></tr>{% endfor %}
+</table></div>
+
+<div class="dos">
+  <div>
+    <h2>Tareas</h2>
+    <p class="sub">Las que tienen fecha salen en la agenda.</p>
+    {% for t in tareas %}
+    <form method="post" action="{{ url_for('proyecto_tarea_marcar', id_tarea=t.id) }}" class="fila" style="margin:0">
+      <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="hecha" value="{{ '0' if t.hecha else '1' }}">
+      <button class="enlace">{{ '☑' if t.hecha else '☐' }}</button>
+      <span{% if t.hecha %} class="sub"{% endif %}>{{ t.texto }}{% if t.fecha %} · {{ t.fecha | fecha }}{% endif %}</span></form>
+    {% else %}<p class="sub">Ninguna tarea.</p>{% endfor %}
+    <form method="post" action="{{ url_for('proyecto_tarea', id_p=p.id) }}" class="fila">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <label>Tarea<input name="texto" required placeholder="p. ej. Reservar el hotel"></label>
+      <label>Fecha<input type="date" name="fecha"></label><button>Añadir</button>
+    </form>
+  </div>
+  <div>
+    <h2>Documentos</h2>
+    {% for d in documentos %}
+    <p style="margin:0"><a href="{{ url_for('proyecto_documento', id_documento=d.id) }}">{{ d.nombre }}</a> <span class="sub">{{ d.subido | momento }}</span></p>
+    {% else %}<p class="sub">Ningún documento.</p>{% endfor %}
+    {% if carpeta %}
+    <form method="post" action="{{ url_for('proyecto_documento_subir', id_p=p.id) }}" enctype="multipart/form-data" class="fila">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <label>Archivo<input type="file" name="archivo" accept=".jpg,.jpeg,.png,.webp,.heic,.pdf,.docx,.xlsx,.txt" required></label>
+      <button>Guardar</button>
+    </form>
+    <p class="sub">Van a la carpeta de documentos, en Proyectos/{{ p.codigo }}.</p>
+    {% else %}<p class="sub">Este equipo no tiene carpeta de documentos: no se pueden guardar archivos.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

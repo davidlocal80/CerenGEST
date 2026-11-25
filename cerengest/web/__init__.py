@@ -200,6 +200,8 @@ AREAS = [
         ("Panel anual", "economia_panel", ("economia_panel",), ""),
         # P25: solo en una pareja o familia
         ("Reparto entre los miembros", "economia_reparto", ("economia_reparto",), ""),
+        # P25: viajes, reformas e inversiones (módulo «proyectos», que pide la economía; no en la comunidad)
+        ("Proyectos", "proyectos_pantalla", ("proyecto",), ""),
         # P25: solo en la entidad de una persona (lo mismo que Modelos de impuestos → Resumen para la renta)
         ("Resumen para la renta", "economia_renta", ("economia_renta",), ""),
         ("Movimientos personales", "economia_movimientos", ("economia_movimientos",), ""),
@@ -1419,6 +1421,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import vinculos_web          # P25: vínculos de una persona con varias entidades y de un grupo
 
     vinculos_web.registrar(app, con, ejecutar, volver)
+    from . import proyectos_web         # P25: proyectos de una persona o de una pareja o familia
+
+    proyectos_web.registrar(app, con, ejecutar, volver)
 
     from . import copias_web
 

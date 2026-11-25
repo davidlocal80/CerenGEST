@@ -41,10 +41,12 @@ MODULOS = {
     # siguen en el compartimento de contabilidad: la sincronización no cambia.
     "bancos": "Bancos",
     "recibidas": "Facturas recibidas",
+    # P25: viajes, reformas e inversiones de una persona o de una pareja o familia (en la comunidad no existe)
+    "proyectos": "Proyectos",
 }
 # Módulos cuyos datos no cuelgan de un expediente: quien solo ve sus expedientes asignados no puede tenerlos.
 MODULOS_SIN_EXPEDIENTE = ("clientes", "contabilidad", "impuestos", "personal", "paneles", "configuracion",
-                          "claude", "economia", "facturacion", "bancos", "recibidas")
+                          "claude", "economia", "facturacion", "bancos", "recibidas", "proyectos")
 
 NIVELES = {0: "Sin acceso", 1: "Consulta", 2: "Edición"}
 ALCANCES = {"todos": "Todos los expedientes", "asignados": "Solo los expedientes asignados"}

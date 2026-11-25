@@ -142,15 +142,38 @@ def tipos_operacion(con) -> dict:
     for codigo, t in op.TIPOS.items():
         if codigo in TIPOS_SOLO_COMUNIDAD or (codigo in TIPOS_ECONOMIA and not personal):
             continue
-        campos = [_con_vinculos(con, c) for c in t["campos"] if c.nombre not in CAMPOS_SOLO_COMUNIDAD]
+        campos = [_dinamico(con, c) for c in t["campos"] if c.nombre not in CAMPOS_SOLO_COMUNIDAD]
+        campos = [c for c in campos if c is not None]
         tipos[codigo] = {**t, "campos": campos, "grupo": "Bancos" if t["grupo"] == "Bancos y socios" else t["grupo"]}
     return tipos
 
 
+def _dinamico(con, campo):
+    """P25: los desplegables que dependen de los datos de la entidad («Con qué entidad», «Proyecto»). None: el campo
+    no sale (sin proyectos abiertos o sin el módulo)."""
+    if campo.nombre == "proyecto":
+        return _con_proyectos(con, campo)
+    if campo.nombre == "vinculo":
+        return _con_vinculos(con, campo)
+    return campo
+
+
+def _con_proyectos(con, campo):
+    from dataclasses import replace
+
+    from . import proyectos
+    from .modulos import activo as modulo_activo
+
+    if not modulo_activo(con, "proyectos"):
+        return None
+    opciones = proyectos.opciones(con)
+    if not opciones:
+        return None
+    return replace(campo, opciones={"": "Ninguno", **opciones})
+
+
 def _con_vinculos(con, campo):
     """P25: el desplegable «Con qué entidad», con las entidades vinculadas de esta persona."""
-    if campo.nombre != "vinculo":
-        return campo
     from dataclasses import replace
 
     from . import imputaciones
@@ -175,6 +198,9 @@ def _tipos_grupo(con) -> dict:
         campos = []
         for c in t["campos"]:
             if c.nombre in ("mi_parte_pct", "corriente"):      # en un grupo, todo va a la cuenta del miembro
+                continue
+            c = _dinamico(con, c)
+            if c is None:
                 continue
             if codigo == "gasto_personal" and c.nombre == "banco":
                 c = replace(c, etiqueta="Quién paga", clase="pagador")
@@ -204,6 +230,8 @@ def endpoint_permitido(con, endpoint: str | None) -> bool:
         return es_persona(con) or op.es_grupo(con)
     if endpoint.startswith("modelo") and op.es_grupo(con):   # P25: una pareja o familia no tiene ningún modelo
         return False
+    if endpoint.startswith("proyecto"):                    # P25: no son los expedientes del estudio
+        return con_economia(con)
     if endpoint.startswith(ENDPOINTS_SOLO_PERSONA):
         return es_persona(con)
     return True

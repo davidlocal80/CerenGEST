@@ -31,6 +31,8 @@ CLASES = {
     "cobro": ("Cobro que vence", "B"), "pago": ("Pago previsto", "D"),
     # P18: ausencia pendiente del visto bueno de un socio, y teletrabajo (no es una ausencia: no resta capacidad)
     "solicitada": ("Ausencia solicitada", "Q"), "teletrabajo": ("Teletrabajo", "W"),
+    # P25: las fechas de un proyecto (viaje, reforma…) de una persona o de una pareja o familia, y sus tareas
+    "proyecto": ("Proyecto", "J"),
 }
 CLASES_PROPIAS = ("reunion", "visita", "llamada", "tarea", "recordatorio", "formacion", "otro")
 MOTIVOS = {"vacaciones": "vacaciones", "baja": "baja", "formacion": "formación", "teletrabajo": "teletrabajo",
@@ -462,6 +464,29 @@ def _tareas(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
     return eventos_
 
 
+def _proyectos(con, desde: date, hasta: date, ctx: Contexto) -> list[Evento]:
+    """P25: cada proyecto con fechas, de su principio a su final, y cada tarea suya con fecha."""
+    from . import proyectos
+
+    if not proyectos.existe_en(con):
+        return []
+    a, b = _iso(desde), _iso(hasta)
+    eventos_ = []
+    for p in con.execute("SELECT * FROM proyectos WHERE estado <> 'anulado' AND desde IS NOT NULL"
+                         " AND desde <= ? AND COALESCE(hasta, desde) >= ?", (b, a)):
+        eventos_.append(Evento(p["desde"], f"{p['codigo']} · {p['nombre']}", "proyecto", "proyecto", p["id"],
+                               "proyectos", fecha_fin=p["hasta"] if p["hasta"] != p["desde"] else None,
+                               estado="hecha" if p["estado"] == "terminado" else "pendiente",
+                               destino=("proyecto_ficha", {"id_p": p["id"]}), detalle=proyectos.TIPOS[p["tipo"]]))
+    for t in con.execute("SELECT t.*, p.codigo FROM proyecto_tareas t JOIN proyectos p ON p.id = t.proyecto_id"
+                         " WHERE p.estado <> 'anulado' AND t.fecha BETWEEN ? AND ?", (a, b)):
+        eventos_.append(Evento(t["fecha"], f"{t['codigo']} · {t['texto']}", "proyecto", "proyecto_tarea", t["id"],
+                               "proyectos", estado="hecha" if t["hecha"] else "pendiente",
+                               destino=("proyecto_ficha", {"id_p": t["proyecto_id"]}),
+                               atrasado=not t["hecha"] and t["fecha"] < _iso(ctx.hoy)))
+    return eventos_
+
+
 # (módulo del origen, función). Las fases P8–P16 añaden aquí las suyas (entregas, plazos, trámites, visitas de
 # obra, cobros, pagos, tareas de enero).
 FUENTES = [
@@ -481,6 +506,7 @@ FUENTES = [
     ("contabilidad", _pagos),
     ("configuracion", _tareas_del_anio),
     ("obra", _tareas),
+    ("proyectos", _proyectos),
 ]
 
 

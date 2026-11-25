@@ -75,12 +75,16 @@ def _comun_por_reparto(con, desde: str, hasta: str) -> dict[str | None, int]:
 
 
 def _con_reparto_propio(con) -> set[str]:
-    """Proyectos con su propio reparto entre los miembros (P25, tarea 7)."""
-    return set()
+    """Proyectos con su propio reparto entre los miembros."""
+    from . import proyectos
+
+    return proyectos.con_reparto_propio(con)
 
 
 def _porcentajes_de(con, proyecto: str | None) -> dict[str, Decimal]:
-    return porcentajes(con)
+    from . import proyectos
+
+    return proyectos.porcentajes(con, proyecto)
 
 
 def reparto(con, desde: str, hasta: str) -> dict:

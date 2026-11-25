@@ -125,6 +125,8 @@ MODULO_DE_PREFIJO = {
     "economia": "economia",
     # P25: vínculos con otras entidades (en la de una persona y en una pareja o familia)
     "vinculos": "configuracion",
+    # P25: proyectos (viajes, reformas, inversiones) de una persona o de una pareja o familia
+    "proyecto": "proyectos",
     # P24: eliminar la entidad para todos (solo socios)
     "eliminar_entidad": "configuracion",
 }
