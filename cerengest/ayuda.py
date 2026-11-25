@@ -19,8 +19,10 @@ class Area:
 
 # Lo que CerenGEST no hace en ningún sitio (decisiones de partida del proyecto).
 NO_HACE = (
-    "No emite facturas. Las facturas se emiten en la aplicación VERI*FACTU de la AEAT; CerenGEST hace la proforma, "
-    "ayuda a rellenar la factura allí (extensión de Chrome) y después la apunta.",
+    "No expide facturas por su cuenta ni las manda a Hacienda. Una factura la expide una persona con permiso, desde "
+    "la proforma y en pantalla; Claude no puede. No envía nada a la AEAT, no lleva código QR ni la leyenda "
+    "VERI*FACTU y no firma. Una factura expedida no se cambia ni se borra: se corrige con una rectificativa o se "
+    "anula, y su número no se vuelve a usar.",
     "No presenta impuestos. Prepara el borrador y el fichero de cada modelo; lo presentas tú en la sede de la AEAT y "
     "anotas aquí el justificante.",
     "No paga ni cobra, y no se conecta al banco. Prepara los archivos de transferencias y de recibos para que los "
@@ -156,11 +158,13 @@ PANTALLAS = {
                            "modifican ni se borran.",
     "contabilidad_libros": "El mayor de cada cuenta y el balance de sumas y saldos, para la asesoría. Se pueden "
                            "llevar a Excel.",
-    "contabilidad_facturas": "Las facturas emitidas ya apuntadas, lo cobrado de cada una y las proformas que "
-                             "faltan por facturar. Las facturas se emiten en la aplicación de la AEAT, no aquí. "
-                             "Si el cliente es una administración que exige factura electrónica, la factura ya "
-                             "emitida se puede pasar a formato Facturae (enlace «Facturae» de su fila): el archivo se "
-                             "firma con AutoFirma y se sube a FACe a mano.",
+    "contabilidad_facturas": "Las facturas del año, lo cobrado de cada una y las proformas que faltan por "
+                             "facturar. Desde el número que fije un socio, la factura se expide aquí desde su "
+                             "proforma («Expedir»): CerenGEST pone el número y la fecha del día, la apunta y guarda "
+                             "su documento. Las anteriores se expidieron en la aplicación de la AEAT y se apuntaron "
+                             "a mano. Si el cliente es una administración que exige factura electrónica, se puede "
+                             "pasar a formato Facturae (enlace «Facturae» de su fila): el archivo se firma con "
+                             "AutoFirma y se sube a FACe a mano.",
     "contabilidad_cobros": "Lo que deben los clientes, por antigüedad. Las reclamaciones se preparan como un "
                            "borrador de correo en Outlook: nunca se envían solas.",
     "recibidos": "La bandeja de facturas y tickets de proveedores: se suben o se dejan en la carpeta de entrada, "

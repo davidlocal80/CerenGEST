@@ -74,6 +74,28 @@ Leer antes: `docs/verifactu/informe.md` y `docs/verifactu/requisitos.md` (lo que
    pendiente del IVA de los anticipos en el trimestre del cobro.)
 9. **Varios destinatarios en una factura.** (Propuesta: no en esta fase.)
 
+### Respuestas de David (25/11/2026)
+
+1. En 2026 no se ha expedido nada en la aplicación de la AEAT. **Un socio fija la serie y el número de la primera
+   factura del programa** (puede ser en 2026, detrás de la última apuntada a mano); desde ahí la serie es solo del
+   programa. El ajuste no se cambia cuando sale la primera.
+2. En la comunidad expiden **solo los socios**; en las demás entidades, quien autorice el titular (permiso «Expedir
+   facturas», que exige además el de contabilidad).
+3. Series F y R por año, reservadas al programa desde ese número: no se teclean a mano. Sí.
+4. PDF desde plantilla Word en `Facturas` del expediente y borrador de correo; nunca se envía. Sí.
+5. **Rectificativas de las dos formas** (por diferencias y por sustitución); se elige en cada una. La contabilidad
+   apunta siempre la diferencia.
+6. Anular solo si no se ha entregado y su trimestre no está presentado. Conserva número y registro.
+7. La extensión deja de recibir datos desde la primera factura del programa, con un interruptor para volver. Sí.
+8. Proforma cobrada antes: la factura lleva la fecha del cobro; el IVA, en el trimestre de la factura, con aviso. Sí.
+9. **Huella: el estándar oficial de la AEAT tal cual, sin inventar nada.** Cada factura guarda su registro de alta en
+   el formato oficial (validado con los esquemas) y la huella encadenada de su especificación; del PDF, su SHA-256.
+10. Sincronizar antes y después de expedir; si hace más de 3 días que no llega nada de otro equipo, aviso con casilla
+    de confirmación, sin bloquear.
+
+Lo que permite la norma (anulación, rectificativas, VERI\*FACTU y «no verificable") está en
+`docs/verifactu/opciones.md`.
+
 ## Tareas (alcance por defecto)
 
 1. **Cambiar la regla donde está escrita.** `CLAUDE.md`, `docs/plan/convenciones.md`, `cerengest/ayuda.py`, el

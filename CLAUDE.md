@@ -18,7 +18,12 @@ Resumen de decisiones: docs/decisiones.md
 - Base de datos: SQLite cifrada (SQLCipher). Una base por entidad (CEREN, David, familiares…), cada una con su clave.
 - Sincronización: Dropbox. En Dropbox solo hay diarios de cambios cifrados: una carpeta por usuario y un archivo por dispositivo; nunca se modifican apuntes, solo se añaden. Cada PC reconstruye su copia local.
 - Entidades autocontenidas y portables; exportación cifrada, copias automáticas y clave de recuperación.
-- Facturas emitidas: aplicación Verifactu de la AEAT; el sistema solo las importa (servicio web de consulta). El sistema NO emite facturas.
+- Facturas emitidas (cambiado por David el 25/11/2026, fase P23): CerenGEST expide las facturas desde la proforma,
+  sin VERI*FACTU, a partir del número que fije un socio; antes de ese número se expedían en la aplicación de la AEAT y
+  se apuntaban a mano. Sigue prohibido: enviar nada a la AEAT; poner el código QR o la leyenda VERI*FACTU; firmar
+  las facturas; que expida el programa solo, una tarea al arrancar o Claude (solo una persona, en pantalla); cambiar
+  o borrar una factura expedida (se corrige con una rectificativa o se anula con un registro de anulación) y volver
+  a usar un número.
 - Facturas recibidas: cadena de fuentes (XML, consulta AEAT como destinatario, QR, lector local, Claude API como último recurso, intercambiable y con tope de gasto).
 - Contabilidad de partida doble desde el inicio (PGC activable en el futuro).
 

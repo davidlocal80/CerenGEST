@@ -11,7 +11,12 @@ propia.
   lenguaje llano, sin jerga contable ni informática («bolsa», «entra / sale», «apuntar», «deshacer»).
 - **Ningún nombre de herramienta de terceros de la que salieron las estimaciones de horas**, ni en el programa ni en
   comentarios, pruebas o documentos: se dice «estimación baja», «estimación alta» y «urbanismo».
-- CerenGEST **no emite facturas**. Nada que numere, firme o envíe una factura. Las proformas sí (sin validez fiscal).
+- **CerenGEST expide las facturas desde la proforma (P23, decisión de David del 25/11/2026), sin VERI*FACTU.** Solo
+  lo hace `expedicion.py`, a petición de una persona con permiso en pantalla. Sigue prohibido: enviar nada a la AEAT,
+  el código QR y la leyenda VERI*FACTU, firmar facturas, que expida el programa solo, una tarea al arrancar o Claude,
+  cambiar o borrar una factura expedida (base y sincronización lo impiden: se corrige con una rectificativa o se
+  anula con un registro de anulación) y volver a usar un número. La huella y el registro siguen el estándar oficial de
+  la AEAT tal cual (`registros_aeat/`); no se inventa ningún formato. Las proformas siguen sin validez fiscal.
 - Lo automático es siempre una propuesta que valida una persona (lecturas, conciliación, asientos, textos de Claude).
 - Nada sale del ordenador sin que la persona lo pida en ese momento y vea el aviso (lector con Claude, VIES,
   transcripción de audio).
@@ -69,7 +74,9 @@ propia.
 | `extension_chrome/` | Extensión que rellena la factura en la aplicación de la AEAT. Solo lee de CerenGEST. |
 | `empaquetado/` | Hacer el instalador de Windows (`construir.py`) y probar un programa instalado (`probar_instalado.py`). |
 | `cerengest/claude_*.py` | La entrada para Claude (P22): `claude_herramientas` (la lista cerrada, solo datos), `claude_entrada` (encender, lecturas y propuestas; es lo único que atiende al puente), `claude_bandeja` (ver, confirmar y descartar: lo único que apunta) y `claude_puente` (el programa que arranca Claude; no importa nada más del programa). |
-| `cerengest/verifactu/` | Prototipo de P21 (emisión con VERI*FACTU). **No lo importa nada del programa** (lo vigila `test_nada_del_programa_usa_el_prototipo`) y el instalador lo deja fuera. |
+| `cerengest/registros_aeat/` | Desde P23: registro de alta y de anulación en el formato oficial de la AEAT, su huella encadenada y los esquemas oficiales (salen del prototipo de P21). Lo usa `expedicion.py`; va en el instalador. |
+| `cerengest/expedicion.py` y `facturas_expedidas.py` | P23: expedir, rectificar y anular (lo único que numera una factura) y lo que se lee de lo expedido (cadena, avisos, libro). |
+| `cerengest/verifactu/` | Prototipo de P21: lo que solo sirve para VERI*FACTU (QR y envío a la AEAT). **No lo importa nada del programa** (lo vigila `test_nada_del_programa_usa_el_prototipo`) y el instalador lo deja fuera. |
 
 Módulos de más de ~800 líneas (`operaciones.py`, `modelos.py`, `migracion_contable.py`, `calculadora.py`): no
 crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tarea de P7, no algo que se haga de paso.

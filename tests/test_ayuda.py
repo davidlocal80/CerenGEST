@@ -24,7 +24,7 @@ def test_cada_opcion_del_menu_tiene_su_ayuda():
 
 def test_dice_lo_que_el_programa_no_hace():
     todo = " ".join(ayuda.NO_HACE)
-    assert "No emite facturas" in todo and "No presenta impuestos" in todo and "No paga" in todo
+    assert "No expide facturas por su cuenta" in todo and "No presenta impuestos" in todo and "No paga" in todo
     datos = ayuda.de_area("Contabilidad", dict(AREAS)["Contabilidad"])
     assert datos["no_hace"] == ayuda.NO_HACE and datos["no_hace_aqui"]
     etiquetas = [p["etiqueta"] for p in datos["pantallas"]]
@@ -48,7 +48,7 @@ def test_paginas_de_ayuda(web):
             continue
         html = c.get(f"/ayuda/{ayuda.slug_de(area)}").get_data(as_text=True)
         assert f"Ayuda · {area}" in html and "Qué hace cada pantalla" in html and "Lo que CerenGEST no hace" in html
-        assert "No emite facturas" in html and "No presenta impuestos" in html and "No paga ni cobra" in html
+        assert "No expide facturas por su cuenta" in html and "No presenta impuestos" in html and "No paga ni cobra" in html
     html = c.get("/ayuda/contabilidad").get_data(as_text=True)
     assert "Bancos: importar y apuntar" in html and "propone qué es cada movimiento" in html
     assert 'class="activo">Ayuda</a>' in html.replace("\n", "")     # marcada en el menú, dentro de su área

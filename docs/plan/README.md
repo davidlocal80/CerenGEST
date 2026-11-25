@@ -68,7 +68,7 @@ Carril funcional (lo que David pidió, en su orden: calculadora → gestión →
 | P20 | `P20_movil.md` | Acceso desde el móvil (estaba en el esquema inicial): carpetas e informes, y aplicación que funciona sin conexión como un equipo limitado más | P2, P6 | parte 1 hecha (19/11/2026); parte 2 pendiente (empieza por su prototipo) |
 | P21 | `P21_emision_verifactu.md` | Prototipo para saber si CerenGEST puede expedir las facturas cumpliendo VERI*FACTU; acaba en un informe para que David decida (añadida el 23/11/2026) | P10, P14 | hecha (23/11/2026): informe en `docs/verifactu/informe.md`; envío al entorno de pruebas correcto con el certificado de CEREN (`docs/verifactu/prueba_envio.md`) |
 | P22 | `P22_entrada_claude.md` | Una entrada para Claude: lo que se le pide con palabras (una visita de obra, unas horas, una proforma) llega como propuesta que una persona confirma en pantalla (añadida el 23/11/2026) | P2, P3, P9, P10, P17 | hecha (23/11/2026); falta conectarla y probarla con la aplicación de Claude de verdad (`docs/pruebas/entrada_claude.md`) |
-| P23 | `P23_emision_facturas.md` | Expedir las facturas desde CerenGEST a partir de la proforma, con numeración única, huella encadenada y sin VERI*FACTU (decisión de David del 25/11/2026) | P10, P14, P21 | pendiente (empieza por su ronda de definición) |
+| P23 | `P23_emision_facturas.md` | Expedir las facturas desde CerenGEST a partir de la proforma, con numeración única, huella encadenada y sin VERI*FACTU (decisión de David del 25/11/2026) | P10, P14, P21 | en curso (rama `p23-emision`, desde el 25/11/2026; ronda de definición contestada) |
 
 P21 sale de una pregunta de David del 23/11/2026. **No cambia la regla de que CerenGEST no emite facturas**: es un
 prototipo aparte, que no toca las pantallas ni usa el entorno real de la AEAT, y termina en un informe. Emitir de
@@ -81,8 +81,10 @@ y con lo que puede leer tasado. Hecha el 23/11/2026 (rama `p22-claude`, M66): la
 P23 **cambia la regla de que CerenGEST no emite facturas**. La decide David el 25/11/2026, cuando el Real
 Decreto-ley 43/2026 retrasa la obligación de VERI*FACTU: quiere expedir desde el programa al menos en 2026 y 2027,
 sin obligarse a cumplir VERI*FACTU pero acercándose al estándar (huella encadenada, nada expedido se altera). No
-se envía nada a la AEAT. Una sola numeración para todo el estudio, no una serie por equipo. Mientras la fase no
-esté hecha, el programa sigue sin emitir y la regla antigua vale para todo lo demás.
+se envía nada a la AEAT. Una sola numeración para todo el estudio, no una serie por equipo. La regla nueva está en
+`CLAUDE.md` y en `convenciones.md` («Reglas fijas»), con lo que sigue prohibido. La AEAT, en su nota del 25/11/2026,
+da como nueva fecha para tener los programas adaptados el 6/10/2028: lo que hace P23 vale hasta entonces (a confirmar
+con la asesoría); después habrá que elegir VERI*FACTU o «no verificable» (`docs/verifactu/opciones.md`).
 
 P3B y P3C se añadieron el 17/11/2026 tras la revisión de P3 por David (expedientes, calculadora y PEM «algo
 caóticos»): van después de P3 y antes de P4, que se ha aligerado (sus tareas de ficha e hitos pasan a ellas).
