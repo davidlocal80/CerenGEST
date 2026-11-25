@@ -178,6 +178,19 @@ de usuario; no hay una capa que diga qué módulos tiene cada entidad.
   los que sí las tienen se rotula con lo que son (por ejemplo, «€ por vivienda o local») junto al precio fijo, no
   como un precio aparte con el código del tipo.
 
+## 9. Lector con Claude: «No se encuentra Claude Code»
+
+- Sale al guardar «Claude Code instalado en este equipo» con la ruta vacía (captura de David del 25/11/2026).
+  `lector_claude.ejecutable_claude` busca `claude` en el PATH, en `%USERPROFILE%\.local\bin\claude.exe` y en npm.
+- En el equipo de David, Claude Code solo existe dentro de la aplicación de escritorio, en una carpeta que lleva la
+  versión en el nombre y cambia con cada actualización
+  (`%LOCALAPPDATA%\Claude-Data\claude_…\claude-code\<versión>\…\claude.exe`). No sirve como ruta fija.
+- **Arreglo propuesto:**
+  - el mensaje dice qué hacer: instalar Claude Code aparte con la orden de la documentación oficial, iniciar sesión
+    una vez en una terminal, o usar la API;
+  - la pantalla dice cuál ha encontrado y con qué ruta;
+  - no buscar el de la aplicación de escritorio: cambia de sitio y no está claro que funcione fuera de ella.
+
 ## Cómo se agruparía (propuesta, sin decidir)
 
 - **P24 · Entrada, entidades y módulos:** apartados 1 y 2.
