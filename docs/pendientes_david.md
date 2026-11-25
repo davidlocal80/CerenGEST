@@ -83,6 +83,10 @@ Actualizado: 25/11/2026.
   datos del 130) se calculan sobre el rendimiento de la comunidad por su participación. Si un socio tiene gastos a su
   nombre que paga la comunidad, ¿se calculan sobre lo que le queda a él después de esos gastos? Cambia el reparto entre
   los dos socios, no la suma (`docs/repaso_codigo_2026-11.md`, duda d1).
+- [ ] **Encargos con administraciones:** una comunidad de bienes no puede contratar con la Administración (artículo
+  65 de la Ley de Contratos del Sector Público). ¿A nombre de quién están los encargos que se facturan a
+  ayuntamientos u otros organismos, y a nombre de quién debe ir la factura y su Facturae?
+  (`docs/plan/observaciones_david_2026-11.md`, apartado 4).
 - [ ] **Saber de dónde salen las respuestas del 23/11/2026** y si van firmadas: son un análisis sin firma y se han
   tratado como orientativas.
 - [ ] **Repasar con ellos los límites fiscales de 2026** (Configuración → Tareas del año): las fuentes se escribieron
