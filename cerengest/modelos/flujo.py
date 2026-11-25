@@ -51,7 +51,10 @@ def _modelo(modelo: str):
 
 
 def modelos_de(con) -> dict:
-    """Los modelos de esta entidad (P15): el 184 es de la comunidad y el 130, de cada persona."""
+    """Los modelos de esta entidad (P15): el 184 es de la comunidad y el 130, de cada persona. Una pareja o familia
+    (P25) no tiene ninguno."""
+    if op.es_grupo(con):
+        return {}
     clase = "persona" if op.es_persona(con) else "comunidad"
     return {k: m for k, m in MODELOS.items() if m.get("solo", clase) == clase}
 

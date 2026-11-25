@@ -22,7 +22,7 @@ from . import claves, esquema
 from .bd import ahora, transaccion
 
 EXTENSION = ".cgdb"
-TIPOS_ENTIDAD = ("comunidad_bienes", "persona_fisica")
+TIPOS_ENTIDAD = ("comunidad_bienes", "persona_fisica", "grupo")     # P25: pareja, familia o grupo sin NIF
 _ID_VALIDO = re.compile(r"^[a-z0-9][a-z0-9_-]{1,39}$")
 
 
@@ -91,6 +91,10 @@ def crear_entidad(
         from . import persona       # P15: sus bolsas de partida (lo personal, sin socios)
 
         persona.preparar(con)
+    elif tipo == "grupo":
+        from . import grupo         # P25: lo común, sus categorías y el identificador que hace de NIF
+
+        grupo.preparar(con)
     claves.guardar_en_almacen(id_entidad, maestra)
     return con, claves.a_recuperacion(maestra)
 

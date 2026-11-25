@@ -18,7 +18,8 @@ from .terceros import DatoInvalido
 
 TIPO = op.TIPO_PERSONA
 NOMBRES_TIPO = {"comunidad_bienes": "Comunidad de bienes",
-                TIPO: "Persona física (su actividad y su economía personal)"}
+                TIPO: "Persona física (su actividad y su economía personal)",
+                op.TIPO_GRUPO: "Pareja, familia o grupo (sin NIF)"}
 
 CUENTA_PERSONAL = "550"          # PGC: «Titular de la explotación»
 CUENTA_COMPARTIDOS = "552"       # PGC: «Cuenta corriente con otras personas»: lo que me deben de gastos compartidos
@@ -42,6 +43,9 @@ TIPOS_ECONOMIA = ("gasto_personal", "ingreso_personal", "gasto_compartido_cobro"
 # P24: lo que se apunta en una entidad sin contabilidad (bancos con palabras de casa). Por dentro es la misma
 # contabilidad; solo cambia lo que se ofrece.
 TIPOS_DE_CASA = TIPOS_ECONOMIA + ("traspaso", "es_de_la_comunidad")
+# P25: lo que se apunta en una pareja o familia: lo de casa (sin «me deben»: lo que pone cada miembro ya es su
+# cuenta) y lo que mete o se lleva cada miembro.
+TIPOS_GRUPO = ("gasto_personal", "ingreso_personal", "traspaso", "socio_aporta", "socio_retira")
 # Casillas de un formulario que hablan de socios (en la entidad de una persona no salen) y al revés.
 CAMPOS_SOLO_COMUNIDAD = ("asume_socio", "socio_imputado")
 CAMPOS_SOLO_PERSONA = ("ligado_comunidad",)
@@ -95,11 +99,12 @@ def guardar_ajustes(con, marcados) -> None:
 
 
 def con_economia(con) -> bool:
-    """La entidad es de una persona y lleva también su economía personal (P24: el módulo «economia» activo; antes,
-    la casilla «economia_personal» de las opciones, que M80 pasó al módulo)."""
+    """La entidad es de una persona (o, desde P25, de una pareja o familia) y lleva también su economía personal
+    (P24: el módulo «economia» activo; antes, la casilla «economia_personal» de las opciones, que M80 pasó al
+    módulo)."""
     from .modulos import activo as modulo_activo
 
-    return es_persona(con) and modulo_activo(con, "economia")
+    return (es_persona(con) or op.es_grupo(con)) and modulo_activo(con, "economia")
 
 
 # --- Al crear la entidad -------------------------------------------------------------------------------------------------
@@ -125,7 +130,10 @@ def preparar(con) -> None:
 
 def tipos_operacion(con) -> dict:
     """`operaciones.TIPOS` tal como se ofrece en esta entidad: una persona no tiene operaciones de socios ni las
-    casillas que hablan de ellos; la comunidad no tiene las personales."""
+    casillas que hablan de ellos; la comunidad no tiene las personales. Una pareja o familia (P25), solo lo de casa
+    y lo de sus miembros."""
+    if op.es_grupo(con):
+        return _tipos_grupo(con)
     if not es_persona(con):
         return {k: {**t, "campos": [c for c in t["campos"] if c.nombre not in CAMPOS_SOLO_PERSONA]}
                 for k, t in op.TIPOS.items() if k not in TIPOS_SOLO_PERSONA + TIPOS_ECONOMIA}
@@ -136,6 +144,34 @@ def tipos_operacion(con) -> dict:
             continue
         tipos[codigo] = {**t, "campos": [c for c in t["campos"] if c.nombre not in CAMPOS_SOLO_COMUNIDAD],
                          "grupo": "Bancos" if t["grupo"] == "Bancos y socios" else t["grupo"]}
+    return tipos
+
+
+def _tipos_grupo(con) -> dict:
+    """P25: en una pareja o familia, los socios son sus miembros, un gasto o un ingreso lo puede pagar o cobrar un
+    miembro de su bolsillo y no hay «mi parte» (el reparto sale de los porcentajes de cada miembro)."""
+    from dataclasses import replace
+
+    if not con_economia(con):
+        return {k: op.TIPOS[k] for k in ("traspaso", "socio_aporta", "socio_retira")}
+    tipos = {}
+    for codigo in TIPOS_GRUPO:
+        t = op.TIPOS[codigo]
+        campos = []
+        for c in t["campos"]:
+            if c.nombre in ("mi_parte_pct", "corriente"):      # en un grupo, todo va a la cuenta del miembro
+                continue
+            if codigo == "gasto_personal" and c.nombre == "banco":
+                c = replace(c, etiqueta="Quién paga", clase="pagador")
+            elif codigo == "ingreso_personal" and c.nombre == "banco":
+                c = replace(c, etiqueta="Dónde entra", clase="cobrador")
+            elif c.clase == "socio":
+                c = replace(c, etiqueta="Miembro")
+            campos.append(c)
+        nombre = {"socio_aporta": "Aportación de un miembro",
+                  "socio_retira": "Un miembro se lleva dinero de lo común"}.get(codigo, t["nombre"])
+        grupo = "Bancos y miembros" if t["grupo"] == "Bancos y socios" else t["grupo"]
+        tipos[codigo] = {**t, "nombre": nombre, "grupo": grupo, "campos": campos}
     return tipos
 
 

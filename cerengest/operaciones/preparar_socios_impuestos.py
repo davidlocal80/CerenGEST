@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..contabilidad import Linea
 from ..terceros import DatoInvalido
-from .bolsas import _cuenta_de, cuenta_resultado
+from .bolsas import _cuenta_de, cuenta_resultado, es_grupo
 from .calculo import _eur, _importe
 from .comun import Plan, _banco, _movimiento, pendiente_compensar, trimestre_fechas
 
@@ -18,7 +18,8 @@ class _PrepararSociosImpuestos:
         importe = _importe(d.get("importe"), "El importe")
         # Retirada a cuenta del beneficio → cuenta de resultado (557x); préstamos, devoluciones y
         # aportaciones → cuenta corriente (551x).
-        cs = cuenta_resultado(s) if retira and not d.get("corriente") else _cuenta_de(s)
+        # P25: en una pareja o familia no hay beneficio que repartir: todo va a la cuenta del miembro.
+        cs = cuenta_resultado(s) if retira and not d.get("corriente") and not es_grupo(con) else _cuenta_de(s)
         cb = _cuenta_de(b)
         lineas = ([Linea(cs, debe_cent=importe), Linea(cb, haber_cent=importe)] if retira
                   else [Linea(cb, debe_cent=importe), Linea(cs, haber_cent=importe)])

@@ -52,7 +52,9 @@ METADATOS_SINCRONIZADOS = ("id", "nombre", "tipo", "creada", "ejercicio_cerrado_
                            # P26: precio del kilómetro del estudio en las nóminas (si el convenio no lo fija)
                            "km_estudio_cent",
                            # P24: la entidad es de prueba (se elimina sin exportación) o real
-                           "de_prueba")
+                           "de_prueba",
+                           # P25: lo que hace de NIF de una pareja o familia en la clave de sus vínculos
+                           "identificador_grupo")
 _NOMBRE_VALIDO = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
 

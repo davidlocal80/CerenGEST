@@ -25,7 +25,7 @@
       <label>Tipo <select name="tipo">{% for t in tipos %}<option value="{{ t }}" {{ 'selected' if previo.tipo == t }}>{{ nombre_tipo(t) }}</option>{% endfor %}</select></label>
       <label>Código (minúsculas, sin espacios) <input name="id" value="{{ previo.id or '' }}" required pattern="[a-z0-9][a-z0-9_-]{1,39}" placeholder="p. ej. ceren, david"></label>
       <label>¿Qué vas a usar? <select name="clase">
-        <option value="">Según el tipo: todo en una comunidad; actividad en una persona</option>
+        <option value="">Según el tipo: todo en una comunidad; actividad en una persona; organizarse en una pareja o familia</option>
         {% for k, v in clases.items() %}<option value="{{ k }}" {{ 'selected' if previo.clase == k }}>{{ v }}</option>{% endfor %}
       </select></label>
     </div>

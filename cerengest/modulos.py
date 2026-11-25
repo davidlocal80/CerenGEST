@@ -42,10 +42,13 @@ CLASES = {
     "estudio": "Estudio (todo)",
     "actividad": "Persona con actividad propia",
     "economia": "Solo economía personal",
+    "organizarse": "Pareja o familia: organizarse",       # P25
 }
 _ACTIVIDAD = ("facturacion", "contabilidad", "impuestos", "bancos", "economia", "recibidas", "agenda",
               "honorarios", "expedientes", "clientes", "claude", "paneles", "configuracion")
 _ECONOMIA = ("economia", "bancos", "recibidas", "agenda", "claude", "paneles", "configuracion")
+# P25: una pareja o familia lleva sus cuentas comunes, su presupuesto y su agenda; sin facturas ni modelos.
+_ORGANIZARSE = ("economia", "bancos", "agenda", "paneles", "configuracion")
 
 
 def _todos() -> tuple[str, ...]:
@@ -55,19 +58,21 @@ def _todos() -> tuple[str, ...]:
 
 
 def de_partida(clase: str) -> set[str]:
-    """Módulos de partida de una clase de entidad («estudio», «actividad» o «economia»)."""
+    """Módulos de partida de una clase de entidad («estudio», «actividad», «economia» u «organizarse»)."""
     if clase == "estudio":
         return set(_todos())
     if clase == "actividad":
         return set(_ACTIVIDAD)
     if clase == "economia":
         return set(_ECONOMIA)
+    if clase == "organizarse":
+        return set(_ORGANIZARSE)
     raise DatoInvalido("Elige qué vas a usar.", campo="clase")
 
 
 def clase_de_partida(tipo: str | None) -> str:
     """La clase que se propone al crear según el tipo de entidad (la persona la cambia antes de crear)."""
-    return "actividad" if tipo == "persona_fisica" else "estudio"
+    return {"persona_fisica": "actividad", "grupo": "organizarse"}.get(tipo or "", "estudio")
 
 
 def activos(con) -> set[str]:

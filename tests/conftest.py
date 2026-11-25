@@ -139,7 +139,15 @@ def _plantillas(tmp_path_factory, _escrituras_sin_esperar_al_disco):
             carpeta / "persona", "prueba_persona", "Persona de prueba", "persona_fisica"
         )
         conexion.close()
+        # P25: una pareja o familia sin NIF (lo común, sin socios ni modelos)
+        conexion, recuperacion_grupo = entidad.crear_entidad(
+            carpeta / "grupo", "prueba_grupo", "Pareja de prueba", "grupo"
+        )
+        conexion.close()
         return {
+            "prueba_grupo": (entidad.ruta_entidad(carpeta / "grupo", "prueba_grupo"),
+                             claves.leer_de_almacen("prueba_grupo"), claves.leer_local("prueba_grupo"),
+                             recuperacion_grupo),
             "prueba_persona": (entidad.ruta_entidad(carpeta / "persona", "prueba_persona"),
                                claves.leer_de_almacen("prueba_persona"), claves.leer_local("prueba_persona"),
                                recuperacion_persona),
@@ -178,6 +186,14 @@ def con(tmp_path, _plantillas, almacen_memoria):
 def con_persona(tmp_path, _plantillas, almacen_memoria):
     """Entidad vacía de una persona física (P15), copia de la plantilla de la sesión."""
     conexion, _ = _abrir_copia(_plantillas, "prueba_persona", tmp_path / "persona")
+    yield conexion
+    conexion.close()
+
+
+@pytest.fixture
+def con_grupo(tmp_path, _plantillas, almacen_memoria):
+    """Entidad vacía de una pareja o familia sin NIF (P25), copia de la plantilla de la sesión."""
+    conexion, _ = _abrir_copia(_plantillas, "prueba_grupo", tmp_path / "grupo")
     yield conexion
     conexion.close()
 

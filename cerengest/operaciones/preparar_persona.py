@@ -8,7 +8,7 @@ from __future__ import annotations
 from ..contabilidad import Linea
 from ..economia_fiscal import TRATAMIENTOS as _FISCALES
 from ..terceros import DatoInvalido
-from .bolsas import _cuenta_de
+from .bolsas import _cuenta_de, es_grupo
 from .calculo import D, _eur, _importe, _pct, _r
 from .comun import Plan, _banco, _movimiento, trimestre_fechas
 from .tipos import FECHA, TIPOS, Campo
@@ -100,7 +100,8 @@ class _PrepararPersona:
 
         categoria = economia.categoria(con, d.get("categoria"), "gasto")
         importe = _importe(d.get("importe"), "El importe")
-        banco = _banco(con, d.get("banco"), "De dónde sale")
+        # P25: en una pareja o familia lo puede pagar un miembro de su bolsillo (queda en su cuenta)
+        banco = _banco(con, d.get("banco"), "De dónde sale", ("banco", "socio") if es_grupo(con) else ("banco",))
         parte = _pct(d.get("mi_parte_pct") if (d.get("mi_parte_pct") or "").strip() else "100", "Mi parte")
         if not parte > 0:            # `_pct` devuelve el tanto por uno y ya comprueba que no pase de 100
             raise DatoInvalido("Tu parte va de más de 0 a 100 %.", campo="mi_parte_pct")
@@ -123,7 +124,7 @@ class _PrepararPersona:
 
         categoria = economia.categoria(con, d.get("categoria"), "ingreso")
         importe = _importe(d.get("importe"), "El importe")
-        banco = _banco(con, d.get("banco"), "Dónde entra")
+        banco = _banco(con, d.get("banco"), "Dónde entra", ("banco", "socio") if es_grupo(con) else ("banco",))
         tratamiento = (d.get("tratamiento") or "").strip() or categoria["tratamiento"]
         if tratamiento not in _FISCALES:
             raise DatoInvalido("Elige cómo va en la renta.", campo="tratamiento")

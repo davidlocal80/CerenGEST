@@ -40,16 +40,34 @@ CLASES = {"banco": "Bancos y caja", "clientes": "Clientes", "suplidos": "Tasas d
 # En la entidad de una persona física no hay socios: el fondo es su patrimonio (P15).
 FRASES_PERSONA = {"fondo": ("pérdidas acumuladas", "patrimonio y resultados acumulados")}
 TIPO_PERSONA = "persona_fisica"
+# P25: pareja, familia o grupo sin NIF, solo para organizarse. Sus miembros son bolsas de la clase «socio» (con su
+# porcentaje y su cuenta corriente); lo común pasa por la 550, como lo personal de una persona.
+TIPO_GRUPO = "grupo"
+FRASES_GRUPO = {"fondo": ("pérdidas acumuladas", "patrimonio común")}
+
+
+def _tipo(con) -> str | None:
+    fila = con.execute("SELECT valor FROM metadatos WHERE clave = 'tipo'").fetchone()
+    return fila[0] if fila else None
 
 
 def es_persona(con) -> bool:
     """La entidad es de una persona física (su actividad y su casa), no de la comunidad."""
-    fila = con.execute("SELECT valor FROM metadatos WHERE clave = 'tipo'").fetchone()
-    return bool(fila and fila[0] == TIPO_PERSONA)
+    return _tipo(con) == TIPO_PERSONA
+
+
+def es_grupo(con) -> bool:
+    """P25: la entidad es de una pareja, una familia o un grupo sin NIF (sin actividad ni modelos)."""
+    return _tipo(con) == TIPO_GRUPO
 
 
 def frases_otras(con) -> dict:
-    return {**FRASES_OTRAS, **FRASES_PERSONA} if es_persona(con) else FRASES_OTRAS
+    tipo = _tipo(con)
+    if tipo == TIPO_PERSONA:
+        return {**FRASES_OTRAS, **FRASES_PERSONA}
+    if tipo == TIPO_GRUPO:
+        return {**FRASES_OTRAS, **FRASES_GRUPO}
+    return FRASES_OTRAS
 
 BOLSAS_INICIALES = [
     # codigo, nombre, clase, cuentas
