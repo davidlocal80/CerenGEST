@@ -10,9 +10,10 @@ Actualizado: 25/11/2026.
 - [ ] **Currículum de proyectos (P19):** dejar un ejemplo real del currículum que usáis hoy en
   `C:\CerenGEST1\datos_prueba\curriculum\`, para ajustar a él la plantilla `curriculum.docx` (hoy tiene un formato
   de partida: ficha por proyecto con fotos o listado en tabla).
-- [ ] **Instalar la versión 2026.11.3** en tu equipo (instalar encima de la anterior: no toca datos) con
-  `C:\CerenGEST1\dist\CerenGEST-instalar-2026.11.3.exe`, y en el otro equipo el mismo día. Es la prueba 1.1 de la
-  hoja. Lleva el esquema M77: al abrir cada entidad hace antes una copia.
+- [ ] **Instalar la versión 2026.11.4** en tu equipo (instalar encima de la anterior: no toca datos) con
+  `C:\CerenGEST1\dist\CerenGEST-instalar-2026.11.4.exe`, y en el otro equipo el mismo día. Es la prueba 1.1 de la
+  hoja. Lleva P26, P24 y P25 y el esquema M85: al abrir cada entidad hace antes una copia. Desde P24 ya no se entra
+  sin contraseña: la primera vez cada uno se pone la suya.
 - [ ] **Preguntar a la asesoría antes de la primera factura real con el programa (P23).** Las cinco preguntas están
   en `docs/verifactu/opciones.md` («Para la asesoría»): si este programa propio vale hasta el 6/10/2028 y qué
   sanciones hay antes; si una factura ya entregada se puede anular; en qué trimestre va el IVA de una proforma
@@ -135,7 +136,7 @@ Actualizado: 25/11/2026.
 
 ## 6. Pruebas
 
-El instalador nuevo ya está hecho (2026.11.3, 24/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (145 pruebas en 18 bloques,
+El instalador nuevo ya está hecho (2026.11.4, 25/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (145 pruebas en 18 bloques,
 para imprimir y marcar). Desde el repaso de noviembre varias ventanas van como pestañas de una entrada del menú: la
 hoja ya dice el camino nuevo.
 
@@ -166,6 +167,9 @@ hoja ya dice el camino nuevo.
 
 ## Hecho
 
+- 25/11/2026 · Instalador 2026.11.4 con P26, P24 y P25 (`dist\CerenGEST-instalar-2026.11.4.exe`). Todo fusionado
+  en `main` (1556 pruebas). Probado en una carpeta aparte de `build`: piezas, puente para Claude, entidad nueva con
+  su administrador, PDF con Word, QR y cerrar. La prueba del instalado se ha puesto al día con la entrada de P24.
 - 25/11/2026 · P25 (rama `p25-vinculos`, M83–M85): parejas y familias sin NIF con su reparto entre miembros, una
   persona vinculada con varias entidades (cada una con su cuenta y lo suyo en la renta por separado), proyectos e
   inversiones. Decidido después: «Proyectos» viene de partida también en tu entidad personal.

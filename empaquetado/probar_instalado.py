@@ -171,15 +171,26 @@ def probar(programa: Path, trabajo: Path, puerto: int, con_word: bool) -> None:
         else:
             raise Fallo("El programa no responde en su puerto.")
         html, _ = nav.ver(f"/entrar?c={entrada}")
-        if "Crear una entidad nueva" not in html:
+        if "Crear una entidad" not in html or "Unirme a una entidad" not in html:
             raise Fallo("No sale la pantalla de entidades.")
         paso("arranca sin consola y abre la pantalla de entidades")
 
-        html, url = nav.enviar("/entidades/crear", {"id": id_entidad, "nombre": "Prueba del instalador",
-                                                    "tipo": "comunidad_bienes"})
-        if "Prueba del instalador" not in html or not (Path(carpetas["datos"]) / f"{id_entidad}.cgdb").exists():
+        # P24: la entidad nace con su administrador (usuario y contraseña) y se marca de prueba; después se
+        # enseña la clave de recuperación y no se sigue hasta decir que está guardada. La contraseña es de un
+        # solo uso y no se guarda en ningún sitio.
+        nav.ver("/entidades?paso=crear")
+        contrasena = secrets.token_urlsafe(18)
+        html, url = nav.enviar("/entidades/crear", {
+            "id": id_entidad, "nombre": "Prueba del instalador", "tipo": "comunidad_bienes", "prueba": "1",
+            "nombre_usuario": "Administrador de prueba", "usuario": "admin",
+            "contrasena": contrasena, "repetida": contrasena})
+        if ("Clave de recuperación" not in html
+                or not (Path(carpetas["datos"]) / f"{id_entidad}.cgdb").exists()):
             raise Fallo("No se ha creado la entidad.")
-        paso("crea una entidad (base cifrada y claves en el almacén de Windows)")
+        html, _ = nav.enviar("/clave-de-recuperacion", {})
+        if "Prueba del instalador" not in html:
+            raise Fallo("Tras guardar la clave de recuperación no se entra en la entidad.")
+        paso("crea una entidad con su administrador (base cifrada y claves en el almacén de Windows)")
 
         html, _ = nav.ver("/este-equipo")
         if "instalado en" not in html or str(programa) not in html:
