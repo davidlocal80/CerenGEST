@@ -191,6 +191,28 @@ de usuario; no hay una capa que diga qué módulos tiene cada entidad.
   - la pantalla dice cuál ha encontrado y con qué ruta;
   - no buscar el de la aplicación de escritorio: cambia de sitio y no está claro que funcione fuera de ella.
 
+## 10. Proteger las claves más que con el almacén de Windows (David lo está pensando)
+
+- **Hoy:** las claves de cada entidad (y la de la entrada para Claude, la de la API y las sesiones recordadas) van en
+  el almacén de credenciales de Windows.
+  - Lo cifra con la contraseña de Windows del usuario: otro usuario del PC no lo lee y, con el disco cifrado, un
+    disco robado tampoco.
+  - Punto débil: cualquier programa que se ejecute con la sesión del usuario lo lee sin pedir nada.
+- **Opciones para la fase de entrada:**
+  1. **Windows Hello con el chip TPM:** la clave de la entidad queda cifrada con una clave que no sale del chip y
+     Hello la pide al abrir. Es la mejora real y no cuesta nada. El PC de David tiene TPM 2.0 de Intel (comprobado
+     el 25/11/2026 con `tpmtool getdeviceinformation`).
+  2. **Sin chip** (Windows 10 o equipos antiguos), Hello solo es una confirmación: la clave sigue en el disco. El
+     programa lo detecta, lo dice y ofrece otra opción.
+  3. **Contraseña al abrir la entidad:** protege lo guardado, no lo que se teclea mientras se trabaja.
+  4. **Llave de seguridad FIDO2 con «hmac-secret»** (25–60 €, dos por persona): sin la llave no se abre. Necesita
+     una librería nueva. Un pendrive normal solo vale como archivo con la clave: protege si roban el portátil sin
+     él, no si roban el pendrive.
+- **Lo que pesa en la decisión:** CEREN tiene ordenadores de respaldo antiguos **sin chip**. Habría que elegir por
+  equipo (Hello donde hay chip, otra opción en los antiguos) o una sola para todos (la llave o la contraseña).
+- **Independiente de lo que se elija:** cifrado del disco («Cifrado del dispositivo» en Windows 11 Home), contraseña
+  de Windows fuerte y bloquear la sesión al levantarse.
+
 ## Cómo se agruparía (propuesta, sin decidir)
 
 - **P24 · Entrada, entidades y módulos:** apartados 1 y 2.

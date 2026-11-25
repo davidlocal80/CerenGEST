@@ -47,6 +47,10 @@ Actualizado: 25/11/2026.
   la nómina como total fijo del año (lo que pase del convenio va como «mejora voluntaria»; el complemento fijo cuenta
   dentro). Antes se guardaba y no lo usaba nada. Si alguna ficha lo tiene escrito, ábrela y comprueba la línea
   «Mejora sobre el convenio» antes de calcular la próxima nómina.
+- [ ] **Cómo proteger las claves de las entidades** más allá del almacén de Windows: Windows Hello con el chip
+  TPM, contraseña al abrir o llave de seguridad FIDO2. Los ordenadores de respaldo antiguos no tienen chip
+  (`docs/plan/observaciones_david_2026-11.md`, apartado 10). Mientras tanto: cifrado del disco, contraseña de Windows
+  fuerte y bloquear la sesión.
 - [ ] **Valores puestos por defecto que esperan tu sí** (están en `docs/decisiones.md`, al final de cada fase, como
   «Pendiente de confirmar»):
   - móvil (P20): los partes del archivo entran siempre como trabajo «técnico»; una sola línea de jornada por día;
