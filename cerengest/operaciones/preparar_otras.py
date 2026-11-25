@@ -131,6 +131,9 @@ class _PrepararOtras:
         numero = (d.get("numero") or "").strip()
         if not numero:
             raise DatoInvalido("Falta el número de la rectificativa.", campo="numero")
+        from .comun import numero_a_mano
+
+        numero_a_mano(con, numero, "la rectificativa")
         if con.execute("SELECT 1 FROM operaciones WHERE tipo IN ('factura_emitida', 'rectificativa_emitida')"
                        " AND referencia = ? AND estado = 'activa'", (numero,)).fetchone():
             raise DatoInvalido(f"La {numero} ya está apuntada.", campo="numero")

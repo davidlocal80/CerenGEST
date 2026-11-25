@@ -2,5 +2,5 @@
 *.xlsx binary
 *.xlsm binary
 *.pdf binary
-cerengest/verifactu/esquemas/*.xsd -text
-cerengest/verifactu/esquemas/*.wsdl -text
+cerengest/registros_aeat/esquemas/*.xsd -text
+cerengest/registros_aeat/esquemas/*.wsdl -text

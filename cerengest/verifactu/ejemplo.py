@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from .registro import Factura, LineaIva, Sistema
+from ..registros_aeat.registro import Factura, LineaIva, Sistema
 
 NIF_EMISOR = "89890001K"
 NIF_CLIENTE = "89890002E"

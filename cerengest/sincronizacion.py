@@ -36,6 +36,9 @@ from .version import PROGRAMA
 
 EXTENSION_DIARIO = ".cglog"
 TABLAS_SOLO_ANADIR = {"asientos", "apuntes", "obra_diario", "obra_adjuntos"}
+# P23: lo expedido. Como las de solo añadir, pero un cambio o un borrado que llegue de otro equipo no detiene su
+# diario: se ignora y queda aviso (lo demás de ese equipo se sigue aplicando).
+TABLAS_INALTERABLES = {"facturas_expedidas", "registros_facturacion", "facturas_documentos", "facturas_entregas"}
 # Datos de `metadatos` que son de la entidad (se sincronizan). El resto es
 # configuración local de cada equipo (carpeta, dispositivo, versión...).
 METADATOS_SINCRONIZADOS = ("id", "nombre", "tipo", "creada", "ejercicio_cerrado_hasta",
@@ -459,6 +462,9 @@ def _aplicar(con, ev: dict, columnas_por_tabla: dict, pks: dict, propio: str | N
     lapida = versiones.get("*", "")
     hlc = ev["hlc"]
 
+    if tabla in TABLAS_INALTERABLES:
+        return _aplicar_inalterable(con, ev, tabla, pk_cols, columnas_por_tabla[tabla])
+
     if ev["op"] == "borrar":
         if hlc <= max(versiones.values(), default=""):
             return False
@@ -523,6 +529,43 @@ def _aplicar(con, ev: dict, columnas_por_tabla: dict, pks: dict, propio: str | N
             ) from exc
     _guardar_version(con, tabla, pk_txt, ganan.keys(), hlc)
     _anotar_recibido(con, ev, tabla, pk, antes, _fila_json(con, tabla, columnas_por_tabla[tabla], pk_cols, pk))
+    return True
+
+
+def _aplicar_inalterable(con, ev: dict, tabla: str, pk_cols: list[str], columnas: list[str]) -> bool:
+    """Lo expedido (P23): se da de alta si no está; un cambio o un borrado se ignora con aviso."""
+    from .sync_recepcion import avisar
+
+    pk = ev["pk"]
+    where = " AND ".join(f"{c} = ?" for c in pk_cols)
+    actual = con.execute(f"SELECT * FROM {tabla} WHERE {where}", [pk[c] for c in pk_cols]).fetchone()
+    quien = f"{ev.get('usr')} (equipo {ev.get('disp')})"
+    if ev["op"] == "borrar":
+        if actual is not None:
+            avisar(con, "inalterable", f"{quien} ha intentado borrar algo de lo expedido ({tabla}, "
+                   f"{describir_fila(con, tabla, pk)}). No se ha borrado.", tabla=tabla, pk=_pk_texto(pk),
+                   usuario=ev.get("usr"), dispositivo=ev.get("disp"), hlc=ev["hlc"])
+        return False
+    valores = ev["valores"]
+    desconocidas = set(valores) - set(columnas)
+    if desconocidas:
+        raise ErrorSincronizacion(
+            f"El diario trae columnas nuevas en {tabla} ({', '.join(sorted(desconocidas))}): actualiza CerenGEST.")
+    if actual is not None:
+        if any(actual[c] != v for c, v in valores.items()):
+            avisar(con, "inalterable", f"{quien} ha intentado cambiar algo de lo expedido ({tabla}, "
+                   f"{describir_fila(con, tabla, pk)}). No se ha cambiado.", tabla=tabla, pk=_pk_texto(pk),
+                   usuario=ev.get("usr"), dispositivo=ev.get("disp"), hlc=ev["hlc"])
+        return False
+    datos = {**pk, **valores}
+    cols = list(datos)
+    try:
+        con.execute(f"INSERT INTO {tabla} ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
+                    [datos[c] for c in cols])
+    except Exception as exc:
+        raise ErrorSincronizacion(f"No se pudo aplicar un alta de {tabla} de {ev.get('usr')}: {exc}") from exc
+    _guardar_version(con, tabla, _pk_texto(pk), valores.keys(), ev["hlc"])
+    _anotar_recibido(con, ev, tabla, pk, None, _fila_json(con, tabla, columnas, pk_cols, pk))
     return True
 
 

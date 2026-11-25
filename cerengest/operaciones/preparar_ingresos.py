@@ -7,7 +7,7 @@ from ..contabilidad import Linea
 from ..terceros import DatoInvalido
 from .bolsas import _cuenta_de
 from .calculo import _importe, _linea_iva, _p, _pct, _r
-from .comun import Plan, _banco, _expediente, _tercero, pendiente_de
+from .comun import Plan, _banco, _expediente, _tercero, numero_a_mano, pendiente_de
 
 
 class _PrepararIngresos:
@@ -16,6 +16,7 @@ class _PrepararIngresos:
         numero = (d.get("numero") or "").strip()
         if not numero:
             raise DatoInvalido("Falta el número de factura.")
+        numero_a_mano(con, numero, "la factura")
         dup = con.execute("SELECT 1 FROM operaciones WHERE tipo = 'factura_emitida' AND referencia = ? AND estado = 'activa'",
                           (numero,)).fetchone()
         if dup:

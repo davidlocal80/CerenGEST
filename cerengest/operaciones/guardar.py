@@ -96,6 +96,12 @@ def deshacer(con, id_op: str, motivo: str = "", usuario_id: str | None = None, *
         raise DatoInvalido("Esa operación ya está deshecha.")
     if op["tipo"] == "aplicar_anticipo":
         raise DatoInvalido("Se deshace junto con su factura.")
+    from .comun import NUMERA_EL_PROGRAMA, es_expedida
+
+    expedida = es_expedida(con, id_op)
+    if expedida and not NUMERA_EL_PROGRAMA.get():
+        raise DatoInvalido(f"Es la factura expedida {expedida}: no se deshace. Se corrige con una rectificativa o, si "
+                           "no se ha entregado, se anula desde su ficha (Facturas emitidas).")
     if op["tipo"] == "importacion" and con.execute(
             "SELECT 1 FROM operaciones WHERE tipo = 'despacho_aduana' AND estado = 'activa'"
             " AND json_extract(datos, '$.importacion') = ?", (id_op,)).fetchone():

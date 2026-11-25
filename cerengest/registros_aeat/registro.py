@@ -1,4 +1,7 @@
-"""Registros de facturación de alta y de anulación, y el mensaje que los lleva a la AEAT (prototipo P21).
+"""Registros de facturación de alta y de anulación, y el mensaje que los lleva a la AEAT.
+
+Hecho en el prototipo de P21 y pasado al programa en P23: CerenGEST guarda con cada factura que expide su registro en
+este formato oficial (sin enviarlo; el mensaje de envío solo lo usa el prototipo, `cerengest/verifactu`).
 
 Sigue el diseño de registro de la Orden HAC/1177/2024 tal como lo concretan los esquemas oficiales de la AEAT
 (versión 1.0, en `esquemas/`, con su origen en `esquemas/LEEME.md`). Todo se comprueba contra esos esquemas antes
@@ -47,10 +50,12 @@ class Sistema:
 
 @dataclass(frozen=True)
 class LineaIva:
-    """Una línea del desglose: base, tipo de IVA (en %) y cuota, en céntimos. Operación sujeta y no exenta."""
+    """Una línea del desglose: base, tipo de IVA (en %) y cuota, en céntimos. Sujeta y no exenta (S1) o, con
+    `exenta` (E1: art. 20 de la Ley del IVA…), exenta: sin tipo ni cuota."""
     base_cent: int
     tipo: Decimal
     cuota_cent: int
+    exenta: str | None = None
 
 
 @dataclass(frozen=True)
@@ -66,6 +71,12 @@ class Factura:
     destinatario_nif: str
     lineas: tuple[LineaIva, ...] = field(default_factory=tuple)
     tipo: str = "F1"
+    # Rectificativas (P23): «I» por diferencias o «S» por sustitución; las facturas que rectifica, como
+    # (NIF del emisor, serie y número, fecha); y, por sustitución, la base y la cuota de la factura rectificada.
+    tipo_rectificativa: str | None = None
+    rectificadas: tuple[tuple[str, str, date], ...] = ()
+    importe_rectificacion: tuple[int, int] | None = None
+    fecha_operacion: date | None = None        # si no es la de expedición (p. ej., el día del cobro anticipado)
 
     @property
     def num_serie(self) -> str:
@@ -120,6 +131,13 @@ def comprobar(f: Factura) -> None:
         raise ValueError(f"Tipo de factura desconocido: {f.tipo}.")
     if not f.lineas or len(f.lineas) > 12:
         raise ValueError("La factura tiene que llevar entre 1 y 12 líneas de IVA.")
+    rectificativa = f.tipo.startswith("R")
+    if rectificativa != bool(f.tipo_rectificativa) or (f.tipo_rectificativa or "I") not in ("I", "S"):
+        raise ValueError("Una rectificativa lleva su forma (I o S); una factura ordinaria, no.")
+    if rectificativa and not f.rectificadas:
+        raise ValueError("La rectificativa tiene que decir qué factura rectifica.")
+    if (f.tipo_rectificativa == "S") != (f.importe_rectificacion is not None):
+        raise ValueError("Por sustitución, la rectificativa lleva la base y la cuota de la factura rectificada.")
     if not f.numero.isdigit():
         raise ValueError("El número de factura son solo cifras; lo demás va en la serie.")
     if len(f.num_serie) > 60:
@@ -128,8 +146,13 @@ def comprobar(f: Factura) -> None:
         if len(nif) != 9:
             raise ValueError(f"El NIF «{nif}» no tiene 9 caracteres.")
     for l in f.lineas:
+        if l.exenta:
+            if l.cuota_cent:
+                raise ValueError("Una línea exenta no lleva cuota.")
+            continue
         esperada = int((Decimal(l.base_cent) * Decimal(l.tipo) / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-        if l.cuota_cent != esperada:
+        # Un céntimo de margen: la cuota abonada en una rectificativa se reparte en proporción a la de la factura.
+        if abs(l.cuota_cent - esperada) > (1 if f.tipo_rectificativa else 0):
             raise ValueError(f"La cuota de {importe(l.cuota_cent)} no es el {tipo(l.tipo)} % de "
                              f"{importe(l.base_cent)}.")
 
@@ -190,6 +213,20 @@ def alta(f: Factura, sistema: Sistema, anterior: Anterior | None, momento: datet
     _nodo(idf, "FechaExpedicionFactura", fecha(f.fecha))
     _nodo(raiz, "NombreRazonEmisor", f.emisor_nombre[:120])
     _nodo(raiz, "TipoFactura", f.tipo)
+    if f.tipo_rectificativa:
+        _nodo(raiz, "TipoRectificativa", f.tipo_rectificativa)
+        rect = _nodo(raiz, "FacturasRectificadas")
+        for nif, num_serie, dia in f.rectificadas:
+            r = _nodo(rect, "IDFacturaRectificada")
+            _nodo(r, "IDEmisorFactura", nif)
+            _nodo(r, "NumSerieFactura", num_serie)
+            _nodo(r, "FechaExpedicionFactura", fecha(dia))
+        if f.importe_rectificacion is not None:
+            imp = _nodo(raiz, "ImporteRectificacion")
+            _nodo(imp, "BaseRectificada", importe(f.importe_rectificacion[0]))
+            _nodo(imp, "CuotaRectificada", importe(f.importe_rectificacion[1]))
+    if f.fecha_operacion and f.fecha_operacion != f.fecha:
+        _nodo(raiz, "FechaOperacion", fecha(f.fecha_operacion))
     _nodo(raiz, "DescripcionOperacion", f.descripcion[:500])
     dest = _nodo(_nodo(raiz, "Destinatarios"), "IDDestinatario")
     _nodo(dest, "NombreRazon", f.destinatario_nombre[:120])
@@ -199,6 +236,10 @@ def alta(f: Factura, sistema: Sistema, anterior: Anterior | None, momento: datet
         d = _nodo(desglose, "DetalleDesglose")
         _nodo(d, "Impuesto", "01")                          # IVA
         _nodo(d, "ClaveRegimen", "01")                      # régimen general
+        if l.exenta:
+            _nodo(d, "OperacionExenta", l.exenta)
+            _nodo(d, "BaseImponibleOimporteNoSujeto", importe(l.base_cent))
+            continue
         _nodo(d, "CalificacionOperacion", "S1")             # sujeta y no exenta, sin inversión del sujeto pasivo
         _nodo(d, "TipoImpositivo", tipo(l.tipo))
         _nodo(d, "BaseImponibleOimporteNoSujeto", importe(l.base_cent))
@@ -283,3 +324,10 @@ def validar(xml: bytes, nombre: str = "SuministroLR.xsd") -> None:
     doc = etree.fromstring(xml, parser=etree.XMLParser(resolve_entities=False, no_network=True))
     if not e.validate(doc):
         raise ValueError(f"El XML no cumple el esquema oficial ({nombre}): {e.error_log.last_error}")
+
+
+def validar_registro(registro) -> None:
+    """Un registro de alta o de anulación suelto, contra el esquema oficial (`SuministroInformacion.xsd`)."""
+    from lxml import etree
+
+    validar(etree.tostring(registro), "SuministroInformacion.xsd")

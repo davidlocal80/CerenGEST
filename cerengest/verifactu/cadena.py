@@ -13,8 +13,8 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
-from . import huella
-from .registro import NS_SF, Anterior, Factura, Sistema, alta, anulacion, fecha
+from ..registros_aeat import huella
+from ..registros_aeat.registro import NS_SF, Anterior, Factura, Sistema, alta, anulacion, fecha
 
 _NS = {"sf": NS_SF}
 _SIN_HUELLA = "0" * 64              # se sustituye por la de verdad nada más escribir el registro

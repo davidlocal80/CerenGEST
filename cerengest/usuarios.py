@@ -35,10 +35,12 @@ MODULOS = {
     "configuracion": "Configuración",
     "claude": "Claude (propuestas)",          # P22: de partida solo los socios (lo tienen todo)
     "economia": "Economía personal",          # P15: solo en la entidad de una persona física
+    # P23: expedir, rectificar y anular facturas (exige además contabilidad). En la comunidad, solo los socios.
+    "facturacion": "Expedir facturas",
 }
 # Módulos cuyos datos no cuelgan de un expediente: quien solo ve sus expedientes asignados no puede tenerlos.
 MODULOS_SIN_EXPEDIENTE = ("clientes", "contabilidad", "impuestos", "personal", "paneles", "configuracion",
-                          "claude", "economia")
+                          "claude", "economia", "facturacion")
 
 NIVELES = {0: "Sin acceso", 1: "Consulta", 2: "Edición"}
 ALCANCES = {"todos": "Todos los expedientes", "asignados": "Solo los expedientes asignados"}

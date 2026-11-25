@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 from lxml import etree
 
-from cerengest.verifactu import ejemplo, registro as rg
+from cerengest.registros_aeat import registro as rg
+from cerengest.verifactu import ejemplo
 
 RAIZ = Path(__file__).resolve().parents[1]
 HUSO = timezone(timedelta(hours=1))
@@ -25,7 +26,7 @@ def _sf(elemento, ruta: str) -> str:
 # --- El prototipo vive aparte ----------------------------------------------------------------------------------
 
 def test_nada_del_programa_usa_el_prototipo():
-    """CerenGEST no emite facturas: ningún módulo fuera de `cerengest/verifactu` lo importa."""
+    """El QR y el envío a la AEAT siguen fuera: ningún módulo fuera de `cerengest/verifactu` lo importa (P23)."""
     usos = [str(p.relative_to(RAIZ)) for p in (RAIZ / "cerengest").rglob("*.py")
             if "verifactu" not in p.relative_to(RAIZ / "cerengest").parts
             and re.search(r"(from\s+\S*verifactu\s+import|import\s+\S*verifactu|from\s+\.+\s+import\s+verifactu)",
@@ -118,7 +119,7 @@ H3 = "177547C0D57AC74748561D054A9CEC14B4C4EA23D1BEFD6F2E69E3A388F90C68"
 
 
 def test_huella_de_los_ejemplos_oficiales():
-    from cerengest.verifactu import huella as hu
+    from cerengest.registros_aeat import huella as hu
 
     c1 = hu.cadena([("IDEmisorFactura", "89890001K"), ("NumSerieFactura", "12345678/G33"),
                     ("FechaExpedicionFactura", "01-01-2024"), ("TipoFactura", "F1"), ("CuotaTotal", "12.35"),
@@ -141,7 +142,7 @@ def test_huella_de_los_ejemplos_oficiales():
 
 def test_huella_leida_del_xml_coincide_con_los_ejemplos_oficiales():
     """La huella se calcula leyendo el registro escrito: se reescriben en él los datos del ejemplo 1 y el 3."""
-    from cerengest.verifactu import huella as hu
+    from cerengest.registros_aeat import huella as hu
 
     ns = {"sf": rg.NS_SF}
     alta = rg.alta(ejemplo.factura(dia=MOMENTO.date()), ejemplo.SISTEMA, None, MOMENTO, HUELLA_FALSA)

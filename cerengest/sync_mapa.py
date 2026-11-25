@@ -93,6 +93,11 @@ MAPA: dict[str, Sitio] = {
     "prestamos": Sitio("contabilidad"), "remesas": Sitio("contabilidad"), "remesa_lineas": Sitio("contabilidad"),
     "reclamaciones": Sitio("contabilidad"), "reclamacion_plantillas": Sitio("contabilidad"),
     "facturae": Sitio("contabilidad"),                 # P14: Facturae generado desde una factura emitida
+    # P23: facturas expedidas por CerenGEST, su cadena de registros, sus documentos y entregas, y desde qué número
+    # numera el programa. Con la contabilidad: no llegan a un equipo sin ese módulo.
+    "facturas_expedidas": Sitio("contabilidad"), "registros_facturacion": Sitio("contabilidad"),
+    "facturas_documentos": Sitio("contabilidad"), "facturas_entregas": Sitio("contabilidad"),
+    "facturacion_ajustes": Sitio("contabilidad"),
     "tesoreria_ajustes": Sitio("contabilidad"), "presupuesto_anual": Sitio("contabilidad"),
     # personal (P13): compartimento propio, que nunca llega a un usuario sin el módulo «personal»
     "empleados": Sitio("personal"), "practicas_dias": Sitio("personal"),

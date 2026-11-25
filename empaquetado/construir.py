@@ -24,7 +24,7 @@ SALIDA = RAIZ / "dist"
 FUERA_DEL_INSTALADOR = ["cerengest.terceros", "cerengest.esquema", "cerengest.web", "cerengest.comprobacion",
                         "cerengest.bd", "cerengest.entidad"]
 FUERA_SIEMPRE = ["pytest", "_pytest", "tkinter", "pip", "setuptools",
-                 "cerengest.verifactu"]      # prototipo de P21: CerenGEST no emite facturas
+                 "cerengest.verifactu"]      # prototipo de P21: QR y envío a la AEAT (P23: no se usan)
 
 
 def _pyinstaller(argumentos: list[str]) -> None:
@@ -50,7 +50,7 @@ def programa() -> Path:
         str(RAIZ / "empaquetado" / "arranque.py"),
     ])
     carpeta = OBRA / "dist" / "CerenGEST"
-    shutil.rmtree(carpeta / "_internal" / "cerengest" / "verifactu", ignore_errors=True)   # sus esquemas (datos)
+    shutil.rmtree(carpeta / "_internal" / "cerengest" / "verifactu", ignore_errors=True)   # sus datos
     (carpeta / "version.txt").write_text(__version__ + "\n", encoding="utf-8")
     return carpeta
 

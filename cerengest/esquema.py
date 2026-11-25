@@ -2603,6 +2603,143 @@ ALTER TABLE convenio_tablas ADD COLUMN categorias TEXT;
 """
 
 
+# P23: facturas expedidas por CerenGEST (decisión de David del 25/11/2026), módulo de contabilidad. Lo expedido no se
+# cambia ni se borra: ni desde el programa, ni desde la base (estos disparadores), ni desde otro equipo
+# (`sincronizacion.TABLAS_INALTERABLES`). Sin índices únicos: si dos equipos sin conexión expiden el mismo número, al
+# sincronizar se conservan las dos y se avisa. Sin claves ajenas, por lo mismo (lo roto se avisa al sincronizar).
+_M78 = """
+CREATE TABLE facturas_expedidas (
+    id                     TEXT PRIMARY KEY,
+    clase                  TEXT NOT NULL CHECK (clase IN ('factura', 'rectificativa')),
+    serie                  TEXT NOT NULL,          -- «F27_», «R27_»
+    numero                 INTEGER NOT NULL CHECK (numero > 0),
+    referencia             TEXT NOT NULL,          -- «F27_001»
+    fecha                  TEXT NOT NULL,          -- de expedición: la del día
+    tipo_factura           TEXT NOT NULL CHECK (tipo_factura IN ('F1', 'R1', 'R2', 'R3', 'R4')),
+    tipo_rectificativa     TEXT CHECK (tipo_rectificativa IS NULL OR tipo_rectificativa IN ('I', 'S')),
+    rectifica_operacion_id TEXT,                   -- el apunte de la factura que rectifica
+    rectifica_id           TEXT,                   -- esa factura, si se expidió aquí
+    proforma_id            TEXT,
+    expediente_id          TEXT,
+    tercero_id             TEXT,
+    operacion_id           TEXT,                   -- su apunte (una rectificativa que solo corrige datos no tiene)
+    base_cent              INTEGER NOT NULL,
+    cuota_cent             INTEGER NOT NULL,
+    retencion_cent         INTEGER NOT NULL DEFAULT 0,
+    suplidos_cent          INTEGER NOT NULL DEFAULT 0,
+    total_factura_cent     INTEGER NOT NULL,       -- base + IVA (el del registro)
+    total_pagar_cent       INTEGER NOT NULL,       -- con la retención y los suplidos
+    datos                  TEXT NOT NULL,          -- la foto completa de lo expedido (JSON)
+    usuario_id             TEXT,
+    dispositivo            TEXT,
+    creado                 TEXT NOT NULL
+);
+CREATE INDEX facturas_expedidas_serie ON facturas_expedidas(serie, numero);
+CREATE INDEX facturas_expedidas_operacion ON facturas_expedidas(operacion_id);
+
+-- La cadena: registros de alta y de anulación en el formato oficial de la AEAT, con su huella encadenada.
+CREATE TABLE registros_facturacion (
+    id              TEXT PRIMARY KEY,
+    tipo            TEXT NOT NULL CHECK (tipo IN ('alta', 'anulacion')),
+    factura_id      TEXT NOT NULL,
+    anterior_id     TEXT,                          -- NULL: el primero de la cadena
+    huella_anterior TEXT,
+    huella          TEXT NOT NULL,
+    momento         TEXT NOT NULL,                 -- FechaHoraHusoGenRegistro
+    xml             TEXT NOT NULL,
+    motivo          TEXT,                          -- de una anulación
+    usuario_id      TEXT,
+    dispositivo     TEXT,
+    creado          TEXT NOT NULL
+);
+CREATE INDEX registros_facturacion_factura ON registros_facturacion(factura_id);
+CREATE INDEX registros_facturacion_anterior ON registros_facturacion(anterior_id);
+
+-- Cada documento sacado de una factura: el primero es el original; los demás, copias. Con su SHA-256.
+CREATE TABLE facturas_documentos (
+    id          TEXT PRIMARY KEY,
+    factura_id  TEXT NOT NULL,
+    clase       TEXT NOT NULL CHECK (clase IN ('original', 'copia')),
+    archivo     TEXT NOT NULL,
+    sha256      TEXT NOT NULL,
+    usuario_id  TEXT,
+    creado      TEXT NOT NULL
+);
+CREATE INDEX facturas_documentos_factura ON facturas_documentos(factura_id);
+
+-- Cuándo se entregó una factura al cliente (una entregada ya no se anula: se rectifica).
+CREATE TABLE facturas_entregas (
+    id          TEXT PRIMARY KEY,
+    factura_id  TEXT NOT NULL,
+    medio       TEXT NOT NULL CHECK (medio IN ('correo', 'otro')),
+    nota        TEXT,
+    usuario_id  TEXT,
+    creado      TEXT NOT NULL
+);
+CREATE INDEX facturas_entregas_factura ON facturas_entregas(factura_id);
+
+-- Desde qué número numera el programa (lo fija un socio) y el interruptor de la extensión de Chrome.
+CREATE TABLE facturacion_ajustes (
+    id                  TEXT PRIMARY KEY CHECK (id = 'unico'),
+    primera_serie       TEXT,
+    primera_numero      INTEGER,
+    primera_rect_numero INTEGER,
+    fijado_por          TEXT,
+    fijado              TEXT,
+    extension_aeat      INTEGER NOT NULL DEFAULT 0,
+    modificado          TEXT
+);
+
+CREATE TRIGGER facturas_expedidas_no_modificar BEFORE UPDATE ON facturas_expedidas
+BEGIN SELECT RAISE(ABORT, 'Una factura expedida no se modifica: se corrige con una rectificativa.'); END;
+CREATE TRIGGER facturas_expedidas_no_borrar BEFORE DELETE ON facturas_expedidas
+BEGIN SELECT RAISE(ABORT, 'Una factura expedida no se borra: se anula con un registro de anulación.'); END;
+CREATE TRIGGER registros_facturacion_no_modificar BEFORE UPDATE ON registros_facturacion
+BEGIN SELECT RAISE(ABORT, 'Los registros de facturación no se modifican.'); END;
+CREATE TRIGGER registros_facturacion_no_borrar BEFORE DELETE ON registros_facturacion
+BEGIN SELECT RAISE(ABORT, 'Los registros de facturación no se borran.'); END;
+CREATE TRIGGER facturas_documentos_no_modificar BEFORE UPDATE ON facturas_documentos
+BEGIN SELECT RAISE(ABORT, 'Lo anotado de los documentos de una factura no se modifica.'); END;
+CREATE TRIGGER facturas_documentos_no_borrar BEFORE DELETE ON facturas_documentos
+BEGIN SELECT RAISE(ABORT, 'Lo anotado de los documentos de una factura no se borra.'); END;
+CREATE TRIGGER facturas_entregas_no_modificar BEFORE UPDATE ON facturas_entregas
+BEGIN SELECT RAISE(ABORT, 'Las entregas de una factura no se modifican.'); END;
+CREATE TRIGGER facturas_entregas_no_borrar BEFORE DELETE ON facturas_entregas
+BEGIN SELECT RAISE(ABORT, 'Las entregas de una factura no se borran.'); END;
+-- La primera factura del programa no cambia cuando ya hay alguna expedida (lo que llega de otro equipo se aplica: el
+-- programa lo vigila).
+CREATE TRIGGER facturacion_primera_fija BEFORE UPDATE OF primera_serie, primera_numero, primera_rect_numero
+ON facturacion_ajustes
+WHEN (SELECT aplicando FROM sync_control WHERE id = 1) = 0 AND EXISTS (SELECT 1 FROM facturas_expedidas)
+     AND (NEW.primera_serie IS NOT OLD.primera_serie OR NEW.primera_numero IS NOT OLD.primera_numero
+          OR NEW.primera_rect_numero IS NOT OLD.primera_rect_numero)
+BEGIN SELECT RAISE(ABORT, 'Ya hay facturas expedidas: la primera factura del programa ya no se cambia.'); END;
+
+-- Aviso nuevo de la sincronización: otro equipo ha intentado cambiar o borrar algo de lo expedido.
+CREATE TABLE sync_avisos_nueva (
+    id              INTEGER PRIMARY KEY,
+    momento         TEXT NOT NULL,
+    clase           TEXT NOT NULL CHECK (clase IN ('archivo', 'reloj', 'referencias', 'cruzado', 'ilegible',
+                                                   'acceso', 'inalterable')),
+    texto           TEXT NOT NULL,
+    archivo         TEXT,
+    tabla           TEXT,
+    pk              TEXT,
+    campo           TEXT,
+    valor_aqui      TEXT,
+    valor_ganador   TEXT,
+    usuario         TEXT,
+    dispositivo     TEXT,
+    hlc             TEXT,
+    revisado        TEXT
+);
+INSERT INTO sync_avisos_nueva SELECT * FROM sync_avisos;
+DROP TABLE sync_avisos;
+ALTER TABLE sync_avisos_nueva RENAME TO sync_avisos;
+CREATE INDEX sync_avisos_pendientes ON sync_avisos(revisado, clase);
+"""
+
+
 def _semillas_m77(con) -> None:
     from .nominas_tablas import proponer_grupos
 
@@ -2700,6 +2837,7 @@ MIGRACIONES = [
     (_M75, None),
     (_M76, None),
     (_M77, _semillas_m77),
+    (_M78, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

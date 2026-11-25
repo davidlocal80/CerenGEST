@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from urllib.parse import quote_plus
 
-from .registro import Factura, fecha, importe
+from ..registros_aeat.registro import Factura, fecha, importe
 
 URL_PRUEBAS = "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR"
 URL_PRODUCCION = "https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR"   # solo para el informe

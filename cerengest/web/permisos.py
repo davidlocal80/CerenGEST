@@ -84,6 +84,8 @@ MODULO_DE_PREFIJO = {
     "contabilidad_bolsas": "configuracion",
     # P18: la producción del mes es de los honorarios, aunque esté en el área de Contabilidad
     "contabilidad_produccion": "honorarios",
+    # P23: expedir, rectificar y anular facturas, sus documentos y sus ajustes (ver lo expedido es de contabilidad)
+    "contabilidad_expedir": "facturacion",
     # personal y protección de datos (P13)
     "personal": "personal",
     "proteccion_datos": "configuracion",

@@ -3,12 +3,38 @@
 from __future__ import annotations
 
 import json
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import date
 from ..contabilidad import Linea
 from ..terceros import DatoInvalido
 from .bolsas import _bolsa
 from .tipos import TIPOS_A_PAGAR
+
+
+# P23: True mientras `expedicion` expide, rectifica o anula. Solo entonces se apunta un número de las series que
+# numera el programa y se deshace el apunte de una factura expedida.
+NUMERA_EL_PROGRAMA: ContextVar[bool] = ContextVar("numera_el_programa", default=False)
+
+
+def numero_a_mano(con, numero: str | None, que: str) -> None:
+    """Un número de las series que numera el programa no se apunta a mano: se expide (P23)."""
+    if NUMERA_EL_PROGRAMA.get():
+        return
+    from ..expedicion import reservado
+
+    if reservado(con, numero):
+        raise DatoInvalido(f"La {numero} es de las que numera CerenGEST: {que} se expide desde Facturas emitidas, "
+                           "no se apunta a mano.", campo="numero")
+
+
+def es_expedida(con, id_op: str) -> str | None:
+    """La referencia de la factura expedida cuyo apunte es esta operación (None si no lo es)."""
+    try:
+        fila = con.execute("SELECT referencia FROM facturas_expedidas WHERE operacion_id = ?", (id_op,)).fetchone()
+    except Exception:            # bases anteriores a M78 (migraciones en curso)
+        return None
+    return fila[0] if fila else None
 
 
 def pendiente_compensar(con, trimestre: str) -> int:

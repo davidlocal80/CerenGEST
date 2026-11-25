@@ -26,7 +26,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import cadena, ejemplo
-from .registro import Factura, mensaje, validar
+from ..registros_aeat.registro import Factura, mensaje, validar
 
 DIRECCION_PRUEBAS = "https://prewww1.aeat.es/wlpl/TIKE-CONT/ws/SistemaFacturacion/VerifactuSOAP"
 NS_SOAP = "http://schemas.xmlsoap.org/soap/envelope/"
