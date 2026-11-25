@@ -18,6 +18,8 @@ def test_limites_de_2026_con_su_fuente():
     lim = limites.del_anio(2026)
     assert (lim.anio, lim.anio_archivo) == (2026, 2026)
     assert (lim.manutencion(False), lim.manutencion(True)) == (2667, 5334)
+    assert (lim.manutencion(False, extranjero=True), lim.manutencion(True, extranjero=True)) == (4808, 9135)
+    assert lim.kilometraje_exento_km_cent == 26
     assert lim.representacion_pct == Decimal("1") and lim.suministros_vivienda_pct == Decimal("30")
     assert (lim.escaso_valor_cent, lim.escaso_valor_total_anual_cent) == (30000, 2500000)
     assert (lim.umbral_347_cent, lim.umbral_347_metalico_cent) == (300506, 600000)
@@ -97,7 +99,8 @@ def test_ningun_limite_fiscal_escrito_en_el_codigo():
         r"26,67|53,34|3\.005,06|\b2667\b|\b5334\b|\b300506\b|\b2500000\b"
         r"|LIMITE_MANUTENCION|LIMITE_REPRESENTACION|ESCASO_VALOR_CENT|UMBRAL_347|UMBRAL_METALICO_347"
         r"|LIMITE_DIFICIL_JUSTIFICACION|hasta 300 €|25\.000 €|2\.000 €|el 30 % de la parte|\b5 % de gastos"
-        r"|660,14|\b66014\b|\b20 % de la casilla|12\.000 €")       # P15: pago fraccionado (modelo 130)
+        r"|660,14|\b66014\b|\b20 % de la casilla|12\.000 €"       # P15: pago fraccionado (modelo 130)
+        r"|48,08|91,35|\b4808\b|\b9135\b|0,26 €")                # P26: dietas en el extranjero y kilometraje
     encontrados = []
     for ruta in sorted(raiz.rglob("*")):
         if ruta.suffix not in (".py", ".html", ".js") or ruta.name == "limites.py":

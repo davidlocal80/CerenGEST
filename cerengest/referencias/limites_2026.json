@@ -13,6 +13,21 @@
       "que": "Comida en viaje de trabajo durmiendo fuera: máximo deducible por persona y día en España (53,34 €)",
       "fuente": "Ley 35/2006 del IRPF, art. 30.2.5.ª c), y Reglamento del IRPF, art. 9.A.3.a)"
     },
+    "manutencion_dia_extranjero_cent": {
+      "valor": 4808,
+      "que": "Dieta de un empleado en el extranjero sin dormir fuera: exenta hasta este importe por día (48,08 €); lo que pasa tributa y cotiza",
+      "fuente": "Reglamento del IRPF (RD 439/2007), art. 9.A.3.a), segundo párrafo; Ley General de la Seguridad Social, art. 147.2.a)"
+    },
+    "manutencion_dia_pernoctando_extranjero_cent": {
+      "valor": 9135,
+      "que": "Dieta de un empleado en el extranjero durmiendo fuera: exenta hasta este importe por día de manutención (91,35 €); el hotel, con su factura, aparte",
+      "fuente": "Reglamento del IRPF (RD 439/2007), art. 9.A.3.a), primer párrafo; Ley General de la Seguridad Social, art. 147.2.a)"
+    },
+    "kilometraje_exento_km_cent": {
+      "valor": 26,
+      "que": "Kilometraje de un empleado con su coche: exento hasta este importe por kilómetro (0,26 €), más peajes y aparcamiento justificados; lo que pasa tributa y cotiza",
+      "fuente": "Reglamento del IRPF (RD 439/2007), art. 9.A.2.b), en la redacción de la Orden HFP/792/2023; Ley General de la Seguridad Social, art. 147.2.a)"
+    },
     "representacion_pct": {
       "valor": "1",
       "que": "Atenciones a clientes: deducibles hasta este porcentaje de la cifra de negocios del año",

@@ -28,7 +28,10 @@ IMPORTES = ("manutencion_dia_cent", "manutencion_dia_pernoctando_cent", "escaso_
             "escaso_valor_total_anual_cent", "umbral_347_cent", "umbral_347_metalico_cent",
             "dificil_justificacion_maximo_cent",
             # P15: pago fraccionado del IRPF (modelo 130) de una persona física
-            "pago_fraccionado_vivienda_maximo_cent")
+            "pago_fraccionado_vivienda_maximo_cent",
+            # P26: lo exento de las dietas y el kilometraje en la nómina
+            "manutencion_dia_extranjero_cent", "manutencion_dia_pernoctando_extranjero_cent",
+            "kilometraje_exento_km_cent")
 PORCENTAJES = ("representacion_pct", "dificil_justificacion_pct", "suministros_vivienda_pct",
                "pago_fraccionado_pct", "pago_fraccionado_vivienda_pct", "pago_fraccionado_sin_obligacion_pct")
 TABLAS = ("amortizacion_pct_maximo",)
@@ -60,9 +63,15 @@ class Limites:
     pago_fraccionado_vivienda_pct: Decimal        # modelo 130, casilla 16
     pago_fraccionado_vivienda_maximo_cent: int
     pago_fraccionado_sin_obligacion_pct: Decimal  # ingresos con retención del año anterior que eximen del 130
+    manutencion_dia_extranjero_cent: int          # P26: dietas exentas en el extranjero, sin y con pernocta
+    manutencion_dia_pernoctando_extranjero_cent: int
+    kilometraje_exento_km_cent: int               # P26: kilometraje exento por km
     detalle: MappingProxyType                     # clave → {"que", "fuente"}
 
-    def manutencion(self, pernoctando: bool) -> int:
+    def manutencion(self, pernoctando: bool, extranjero: bool = False) -> int:
+        if extranjero:
+            return (self.manutencion_dia_pernoctando_extranjero_cent if pernoctando
+                    else self.manutencion_dia_extranjero_cent)
         return self.manutencion_dia_pernoctando_cent if pernoctando else self.manutencion_dia_cent
 
     def amortizacion(self, cuenta: str, si_falta: str = "100") -> str:

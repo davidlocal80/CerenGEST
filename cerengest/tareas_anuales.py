@@ -42,7 +42,7 @@ TAREAS = [
           "Festivos nacionales, autonómicos y locales del año, y lo que cuesta cada persona y el estudio: de ahí "
           "sale el coste por hora.", (("personas_estudio", "Personas del estudio"),)),
     Tarea("limites", "Límites fiscales de {anio}",
-          "Manutención diaria, 1 % de gastos de representación, bienes de escaso valor, tabla de amortización, "
+          "Manutención diaria (también en el extranjero), kilometraje exento, 1 % de gastos de representación, bienes de escaso valor, tabla de amortización, "
           "umbral del 347 y gastos de difícil justificación. Están en el archivo de límites del año "
           "(referencias/limites_<año>.json), con la fuente de cada uno: se comprueba que siguen vigentes y, si "
           "cambian, se hace el archivo del año nuevo."),
