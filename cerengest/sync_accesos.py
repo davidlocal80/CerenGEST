@@ -53,7 +53,7 @@ def compartimentos_de(con, usuario: str) -> set[str]:
     """Compartimentos que puede leer un usuario que no es socio (vacío si está desactivado)."""
     from . import usuarios
 
-    niveles = usuarios.permisos(con, usuario)
+    niveles = usuarios.permisos(con, usuario, efectivos=False)     # P24: sin esconder módulos
     visibles = usuarios.expedientes_visibles(con, usuario)
     if visibles is None:
         visibles = {f[0] for f in con.execute("SELECT id FROM expedientes")}

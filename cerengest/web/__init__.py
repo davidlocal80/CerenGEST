@@ -205,6 +205,8 @@ AREAS = [
     ]),
     ("Configuración", [
         ("Datos del estudio", "estudio", ("estudio", "categorias", "procedencias"), ""),
+        # P24: qué módulos usa esta entidad
+        ("Módulos de la entidad", "estudio_modulos", ("estudio_modulos",), ""),
         ("Calculadora y tarifas anuales", "calculadora_config", ("calculadora",), ""),
         # P7: la vivienda de los socios no es de CEREN; se llega desde cada socio del plan de cuentas (hasta P15)
         ("Plan de cuentas", "contabilidad_bolsas", ("contabilidad_bolsas", "vivienda"), ""),
@@ -286,13 +288,13 @@ def opcion_activa(endpoint: str | None) -> str | None:
 
 def menu_para(niveles: dict[str, int], con=None) -> list:
     """AREAS con solo las opciones que el usuario puede ver (nivel ≥ 1); sin las áreas que se quedan vacías.
-    Con `con`, tampoco salen las pantallas que no son de esta clase de entidad (P15: las de una persona física)."""
-    from .. import persona
-    from .permisos import libre, modulo_de
+    Con `con`, tampoco salen las pantallas que no existen en esta entidad (P15: las de una persona física; P24: las
+    de un módulo que la entidad no usa)."""
+    from .permisos import existe, libre, modulo_de
 
     def puede_ver(ep):
         return (ep is None or libre(ep) or niveles.get(modulo_de(ep) or "", 0) >= 1) and (
-            con is None or persona.endpoint_permitido(con, ep))
+            con is None or existe(con, ep))
 
     menu = []
     for area, opciones in AREAS:
@@ -367,12 +369,17 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             return fuera
         # Permisos por módulo (cerrado por defecto). Una ruta que no existe sigue su camino (404).
         usuario = bd.usuario_actual.get()
+        # P24: con la clave de recuperación de una entidad recién creada sin guardar, no se sigue hasta confirmarlo.
+        if (estado.get("recuperacion") and usuario and us.es_socio(con, usuario) and request.method == "GET"
+                and entidad.info(con).id != ID_DEMO and request.endpoint not in (
+                    "clave_de_recuperacion", "static", "ayuda_configuracion")):
+            return redirect(url_for("clave_de_recuperacion"))
+        # P15: las pantallas de una persona física no existen en la comunidad; P24: ni las de un módulo que la
+        # entidad no usa (para todos los usuarios, antes de mirar los permisos de cada uno).
+        if request.endpoint and not permisos.existe(con, request.endpoint):
+            abort(404)
         if request.endpoint and not permisos.permitido(con, usuario, request.endpoint, request.method):
             abort(403)
-        # P15: las pantallas de una persona física no existen en la comunidad (ni las de la economía personal, si
-        # la persona no la lleva).
-        if request.endpoint and not persona.endpoint_permitido(con, request.endpoint):
-            abort(404)
         # Alcance por expediente: lo no asignado no existe para quien solo ve lo suyo.
         if usuario and request.endpoint and not permisos.libre(request.endpoint):
             visibles = us.expedientes_visibles(con, usuario)
@@ -427,7 +434,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             return []
         activa = pestana_activa(grupo, request.endpoint)
         lista = [(etiqueta, ep, ep == activa) for etiqueta, ep, _ in PESTANAS[grupo]
-                 if permisos.permitido(con, usuario, ep, "GET") and persona.endpoint_permitido(con, ep)]
+                 if permisos.permitido(con, usuario, ep, "GET") and permisos.existe(con, ep)]
         return lista if len(lista) > 1 else []
 
     @app.after_request
@@ -538,9 +545,13 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                                avisos_copias=copias.avisos(con, carpeta_copias, carpeta_copias2) if socio else [],
                                avisos_salud=salud.avisos(con) if socio else [],
                                aviso_tareas=tareas_anuales.aviso(con) if socio else None,
+                               modulos_por_revisar=socio and modulos.por_revisar(con),
+                               sin_marcar_prueba=socio and entidad.de_prueba(con) is None
+                               and entidad.info(con).id != ID_DEMO,
                                sync_cruzados=len(sync_recepcion.avisos(con, clase="cruzado")) if socio else 0,
                                sync_repetidos=len(sync_codigos.repetidos(con)) if socio else 0)
 
+    from .. import modulos
     from ..cobros import historial as cobros_historial
 
     # --- Terceros ---
@@ -1072,14 +1083,14 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     @app.get("/usuarios")
     def usuarios_pantalla():
         activos = us.lista(con, activos=True)
-        sin_contrasena = [u for u in activos if not u["contrasena"]] if len(activos) > 1 else []
+        sin_contrasena = [u for u in activos if not u["contrasena"]]
         return render_template("usuarios.html", usuarios=us.lista(con), sin_contrasena=sin_contrasena,
                                recordado=us.usuario_recordado(con),
                                personas=horas_mod.equipo(con, solo_activos=False))
 
     @app.post("/usuarios/nuevo")
     def usuario_nuevo():
-        f = form("usuario", "nombre", "perfil", "email", "persona_id", "contrasena")
+        f = form("usuario", "nombre", "perfil", "email", "persona_id")
 
         def crear():
             with transaccion(con):
@@ -1087,9 +1098,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                                  email=f["email"], quien=bd.usuario_actual.get())
                 if f["persona_id"]:
                     us.ligar_persona(con, nuevo, f["persona_id"], quien=bd.usuario_actual.get())
-                if f["contrasena"]:
-                    us.fijar_contrasena(con, nuevo, f["contrasena"])
-                return nuevo
+                return nuevo   # P24: la contraseña la elige la persona al entrar (nadie conoce la de otro)
 
         nuevo, ok = ejecutar(crear, ok="Usuario dado de alta. Revisa sus permisos.")
         if ok:
@@ -1110,7 +1119,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
             sin_asignar=con.execute(f"SELECT id, codigo, titulo FROM expedientes WHERE id NOT IN ({sql_ya})"
                                     " AND estado <> 'archivado' ORDER BY codigo DESC", (id_usuario,)).fetchall(),
             persona=us.persona_de(con, id_usuario), personas=horas_mod.equipo(con, solo_activos=False),
-            sin_expediente=us.MODULOS_SIN_EXPEDIENTE, recordado=us.usuario_recordado(con) == id_usuario)
+            sin_expediente=us.MODULOS_SIN_EXPEDIENTE, recordado=us.usuario_recordado(con) == id_usuario,
+            es_yo=id_usuario == bd.usuario_actual.get())
 
     @app.post("/usuarios/<id_usuario>")
     def usuario_guardar(id_usuario):
@@ -1140,10 +1150,17 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
     @app.post("/usuarios/<id_usuario>/contrasena")
     def usuario_contrasena(id_usuario):
+        """P24: nadie conoce la contraseña de otro. Un socio quita la de otro (la pondrá él al entrar desde su
+        equipo) o le pone una nueva con la clave de recuperación de la entidad. La propia, en «Mi contraseña»."""
         us.obtener(con, id_usuario) or abort(404)
+        if id_usuario == bd.usuario_actual.get():
+            return redirect(url_for("mi_contrasena"))
         nueva = request.form.get("contrasena", "")
         if request.form.get("quitar"):
-            ejecutar(us.fijar_contrasena, con, id_usuario, None, ok="Contraseña quitada.")
+            ejecutar(us.fijar_contrasena, con, id_usuario, None,
+                     ok="Contraseña quitada: pondrá una nueva al entrar desde su equipo.")
+        elif not entidad.es_su_recuperacion(con, request.form.get("recuperacion", "")):
+            flash("Esa no es la clave de recuperación de esta entidad.", "error")
         elif nueva != request.form.get("repetida", ""):
             flash("Las dos contraseñas no coinciden.", "error")
         else:
@@ -1351,6 +1368,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import economia_web
 
     economia_web.registrar(app, con, ejecutar, volver)
+    from . import modulos_web            # P24: módulos de la entidad
+
+    modulos_web.registrar(app, con, ejecutar, volver)
     contabilidad_web.registrar(app, con, ejecutar, volver)
     from . import paneles_web
 
@@ -1361,7 +1381,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     tareas_web.registrar(app, con, ejecutar, volver)
     from . import ayuda_web
 
-    ayuda_web.registrar(app, opciones_para_ayuda(), lambda ruta: persona.endpoint_permitido(con, ruta))
+    ayuda_web.registrar(app, opciones_para_ayuda(), lambda ruta: permisos.existe(con, ruta))
     from . import recibidos_web
 
     recibidos_web.registrar(app, con, ejecutar, volver, carpeta_recibidos)

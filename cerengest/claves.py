@@ -191,6 +191,22 @@ def borrar_recepcion(id_entidad: str, dispositivo: str) -> None:
     _borrar(f"recepcion:{id_entidad}:{dispositivo}")
 
 
+# --- Verificador de una invitación pedida desde este equipo (P24) ------------------------------------------------
+# Sale del código de invitación (que no se guarda): con él se comprueba que el paquete que llega es de quien dio la
+# invitación. Se borra al entrar en la entidad o al anular la solicitud.
+
+def guardar_invitacion(id_entidad: str, dispositivo: str, clave: bytes) -> None:
+    keyring.set_password(SERVICIO, f"invitacion:{id_entidad}:{dispositivo}", clave.hex())
+
+
+def leer_invitacion(id_entidad: str, dispositivo: str) -> bytes | None:
+    return _leer(f"invitacion:{id_entidad}:{dispositivo}")
+
+
+def borrar_invitacion(id_entidad: str, dispositivo: str) -> None:
+    _borrar(f"invitacion:{id_entidad}:{dispositivo}")
+
+
 # --- Maestra nueva mientras se cambia (P6 · B5) ------------------------------------------------------------------
 
 def guardar_maestra_nueva(id_entidad: str, clave: bytes) -> None:

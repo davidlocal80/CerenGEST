@@ -172,7 +172,9 @@ def test_pantallas_de_la_economia_personal(yo, entrar):
 
 
 def test_sin_economia_personal_no_hay_pantallas_ni_operaciones(yo, entrar):
-    persona.guardar_ajustes(yo, ["simplificada", "ligados_en_130"])       # la persona no la lleva aquí
+    from cerengest import modulos
+
+    modulos.guardar(yo, modulos.activos(yo) - {"economia"})       # P24: la persona no la lleva aquí (módulo)
     c = entrar(crear_app(yo))
     assert c.get("/economia").status_code == 404 and c.get("/ayuda/economia").status_code == 404
     assert c.get("/contabilidad/operacion/gasto_personal").status_code == 404

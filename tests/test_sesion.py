@@ -91,11 +91,15 @@ def test_sesion_caduca_por_inactividad(app, entrar, monkeypatch):
     assert r.status_code == 302 and r.headers["Location"].endswith("/quien")
     assert "inactividad" in c.get("/quien").get_data(as_text=True)
     assert c.get("/").status_code == 302    # no se vuelve a entrar solo, aunque haya un único usuario
-    assert c.post("/quien", data={"_token": _token(c), "usuario": "david"}).status_code == 302
+    # P24: sin contraseña ya no se entra con el nombre: se pide elegir una
+    r = c.post("/quien", data={"_token": _token(c), "usuario": "david"})
+    assert r.status_code == 200 and "Elige tu contraseña" in r.get_data(as_text=True)
+    r = c.post("/quien", data={"_token": _token(c), "modo": "primera", "usuario": "david",
+                               "nueva": "contraseña de david", "repetida": "contraseña de david"})
+    assert r.status_code == 302
     assert c.get("/").status_code == 200
     # 0 = no caduca nunca.
     equipo.guardar_seccion("web", {"minutos_inactividad": 0})
-    c = entrar_de_nuevo(app)
     reloj[0] += 10 * 24 * 3600
     assert c.get("/").status_code == 200
 
@@ -185,7 +189,8 @@ def test_varios_usuarios_piden_quien_eres(app_usuarios, entrar):
     r = c.get("/terceros")
     assert r.status_code == 302 and r.headers["Location"].endswith("/quien")
     html = c.get("/quien").get_data(as_text=True)
-    assert "¿Quién eres?" in html and "Ana (sin contraseña)" in html and "María" not in html
+    # P24: usuario y contraseña escritos; ningún nombre de usuario en la pantalla
+    assert 'name="usuario"' in html and "<select" not in html and "Ana" not in html and "David" not in html
     t = _token(c)
     assert c.post("/quien", data={"_token": t, "usuario": "david", "contrasena": "mala de verdad"}).status_code == 403
     assert c.post("/quien", data={"_token": t, "usuario": "nadie", "contrasena": "x"}).status_code == 403
@@ -195,9 +200,72 @@ def test_varios_usuarios_piden_quien_eres(app_usuarios, entrar):
     # Salir vuelve a «¿Quién eres?»
     assert c.post("/salir", data={"_token": t}).status_code == 302
     assert c.get("/").status_code == 302
-    # sin contraseña puesta se entra eligiendo el nombre
-    assert c.post("/quien", data={"_token": t, "usuario": "ana"}).status_code == 302
+    # P24: Ana no tiene contraseña y este no es su equipo (David ya tiene la suya): no puede ponérsela aquí
+    r = c.post("/quien", data={"_token": t, "usuario": "ana"})
+    assert r.status_code == 403 and "desde su propio equipo" in r.get_data(as_text=True)
+    primera = {"_token": t, "modo": "primera", "usuario": "ana", "nueva": "contraseña de ana",
+               "repetida": "contraseña de ana"}
+    assert c.post("/quien", data=primera).status_code == 403
+    # en su propio equipo (el usuario de la sincronización es ella) sí
+    con = _con(app_usuarios)
+    con.execute("INSERT OR REPLACE INTO metadatos (clave, valor) VALUES ('sync_usuario', 'ana')")
+    r = c.post("/quien", data={"_token": t, "usuario": "ana"})
+    assert r.status_code == 200 and "Elige tu contraseña" in r.get_data(as_text=True)
+    r = c.post("/quien", data={**primera, "repetida": "no coincide nada"})
+    assert r.status_code == 400 and "no coinciden" in r.get_data(as_text=True)
+    r = c.post("/quien", data={**primera, "nueva": "corta", "repetida": "corta"})
+    assert r.status_code == 400 and "al menos" in r.get_data(as_text=True)
+    assert c.post("/quien", data=primera).status_code == 302
     assert "Ana" in c.get("/").get_data(as_text=True)
+    from cerengest import usuarios as us
+    assert us.comprobar_contrasena(con, "ana", "contraseña de ana")
+
+
+def test_con_la_clave_de_recuperacion_se_pone_otra(tmp_path, copia_demo, entrar):
+    """P24: el administrador que olvidó la suya (o la de otro) pone una nueva con la clave de recuperación."""
+    from cerengest import usuarios as us
+
+    con, recuperacion = copia_demo(tmp_path / "datos")
+    app = crear_app(con, carpeta_recibidos=tmp_path / "recibidos")
+    us.fijar_contrasena(con, "david", "contraseña olvidada")
+    c = entrar(app)
+    assert c.get("/").status_code == 302
+    html = c.get("/quien?olvido=1").get_data(as_text=True)
+    assert "clave de recuperación" in html
+    t = _token(c)
+    datos = {"_token": t, "modo": "olvido", "usuario": "david", "recuperacion": "A" * 56,
+             "nueva": "contraseña nueva de david", "repetida": "contraseña nueva de david"}
+    assert c.post("/quien", data=datos).status_code == 403
+    assert c.post("/quien", data={**datos, "recuperacion": recuperacion, "usuario": "nadie"}).status_code == 403
+    r = c.post("/quien", data={**datos, "recuperacion": recuperacion.lower()})
+    assert r.status_code == 302 and us.comprobar_contrasena(con, "david", "contraseña nueva de david")
+    assert c.get("/").status_code == 302      # no entra como él: solo la deja puesta
+    assert c.post("/quien", data={"_token": t, "usuario": "david",
+                                  "contrasena": "contraseña nueva de david"}).status_code == 302
+    con.close()
+
+
+def test_sesion_recordada_sin_contrasena_no_vale(con):
+    """P24: una sesión recordada de antes, de un usuario sin contraseña, ya no deja entrar sola."""
+    from cerengest import usuarios as us
+
+    us.crear(con, "ana", "Ana", "empleado")
+    us.recordar_sesion(con, "ana")
+    assert us.sesion_recordada(con) is None
+    assert sesion.usuario_automatico(con) is None
+    us.fijar_contrasena(con, "ana", "contraseña de ana")
+    us.recordar_sesion(con, "ana")
+    assert us.sesion_recordada(con) == "ana" == sesion.usuario_automatico(con)
+
+
+def test_solo_entra_sola_la_demo(con):
+    """P24: el único usuario sin contraseña entra solo únicamente con `directa` (la demo y las pruebas)."""
+    from cerengest import usuarios as us
+
+    us.asegurar_primero(con)
+    assert sesion.usuario_automatico(con) is None
+    assert sesion.usuario_automatico(con, directa=True) == "david"
+    assert us.puede_poner_la_primera(con, "david")      # nadie tiene contraseña: la pone el primero
 
 
 def test_cinco_fallos_obligan_a_esperar(app_usuarios, entrar, monkeypatch):
@@ -244,7 +312,8 @@ def test_un_usuario_desactivado_sale(app_usuarios, entrar):
     from cerengest import usuarios as us
 
     c = entrar(app_usuarios)
-    c.post("/quien", data={"_token": _token(c), "usuario": "ana"})
+    us.fijar_contrasena(_con(app_usuarios), "ana", "contraseña de ana")
+    c.post("/quien", data={"_token": _token(c), "usuario": "ana", "contrasena": "contraseña de ana"})
     assert c.get("/").status_code == 200
     us.desactivar(_con(app_usuarios), "ana")
     assert c.get("/").status_code == 302

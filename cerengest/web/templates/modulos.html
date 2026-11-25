@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block titulo %}Módulos de la entidad{% endblock %}
+{% block contenido %}
+<h1>Módulos de la entidad</h1>
+<p class="sub">Lo que usa esta entidad. Un módulo quitado no sale en el menú ni en la ayuda, para nadie, y sus pantallas
+  no se abren. <strong>Quitar un módulo no borra nada</strong>: al volver a ponerlo, todo está como estaba. Los permisos
+  de cada usuario se siguen aplicando dentro de lo que está puesto.</p>
+{% if por_revisar %}
+<div class="aviso importante">Esta entidad viene de antes y tiene todos los módulos puestos. Quita los que no uses y
+  guarda: así el menú enseña solo lo tuyo.</div>
+{% endif %}
+<form method="post" class="panel" id="form-modulos">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <div class="tabla"><table>
+    <tr><th></th><th>Módulo</th><th>Necesita</th></tr>
+    {% for codigo, nombre in MODULOS.items() %}
+    <tr>
+      <td><input type="checkbox" name="modulo" value="{{ codigo }}" id="modulo-{{ codigo }}"
+        {{ 'checked' if codigo in usados }} {{ 'disabled' if codigo in SIEMPRE }}>
+        {% if codigo in SIEMPRE %}<input type="hidden" name="modulo" value="{{ codigo }}">{% endif %}</td>
+      <td><label for="modulo-{{ codigo }}">{{ nombre }}</label>{% if codigo in SIEMPRE %} <span class="sub">(siempre)</span>{% endif %}</td>
+      <td class="sub">{{ necesita[codigo] | join(", ") }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <p class="sub">Si quitas uno que otro necesita, se quitan los dos; si pones uno que necesita otro, se pone también.</p>
+  <p><button class="primario">Guardar</button></p>
+</form>
+
+<h2>¿Es una entidad de prueba?</h2>
+<form method="post" action="{{ url_for('estudio_de_prueba') }}" class="fila" id="form-de-prueba">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <span>{% if de_prueba is none %}Sin marcar.{% elif de_prueba %}Es de prueba: se puede eliminar sin exportarla antes.{% else %}Es real: para eliminarla hay que exportarla antes.{% endif %}</span>
+  <button name="prueba" value="1">Es de prueba</button>
+  <button name="prueba" value="0">Es real</button>
+</form>
+
+<h2>Empezar de una lista de partida</h2>
+<form method="post" class="fila">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <select name="clase">
+    {% for k, v in CLASES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+  </select>
+  <button data-confirmar="¿Poner los módulos de esa lista? Los que no estén en ella se esconden (no se borra nada).">Poner esta lista</button>
+</form>
+{% endblock %}

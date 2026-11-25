@@ -6,9 +6,12 @@
   configuración del usuario, con el puerto y una clave de reentrada. Un segundo arranque pide a la instancia viva un
   código nuevo (`POST /entrar/nuevo` con la cabecera `X-CerenGEST-Reentrada`) en lugar de levantar otra.
 - La sesión caduca tras `minutos_inactividad` sin peticiones (sección «web» de `equipo.json`; 0 = nunca).
-- Usuario (P2): con la sesión abierta, si la entidad tiene un solo usuario activo y sin contraseña se entra como él;
-  si este equipo recuerda a un usuario («Recordarme en este equipo»), como ese; si no, pantalla «¿Quién eres?».
-  Al caducar por inactividad o al «Salir» se vuelve a esa pantalla. Cinco fallos seguidos → espera de 30 s.
+- Usuario (P2, cambiado en P24): con la sesión abierta, si este equipo recuerda a un usuario con contraseña
+  («Recordarme en este equipo»), se entra como él; si no, pantalla de entrada con usuario y contraseña escritos (sin
+  lista de nombres). Quien aún no tiene contraseña la pone ahí, y solo desde su propio equipo
+  (`usuarios.puede_poner_la_primera`); con la clave de recuperación se pone otra a cualquier usuario. Solo la demo
+  (y las pruebas, con `ENTRADA_DIRECTA`) entra sola con su único usuario sin contraseña. Al caducar por inactividad
+  o al «Salir» se vuelve a esa pantalla. Cinco fallos seguidos → espera de 30 s.
 
 - P5: lo que vale para todo el proceso (clave de las cookies, códigos de entrada, clave de reentrada y testigo de
   los formularios) va en una `Puerta`, que comparten la pantalla de entidades y la aplicación de la entidad abierta:
@@ -110,62 +113,49 @@ def _fuera(motivo: str):
     return make_response(render_template("fuera.html", motivo=motivo), 403)
 
 
-def usuario_automatico(con) -> str | None:
-    """Usuario con el que se entra sin elegir: el recordado en este equipo o el único activo sin contraseña."""
+def usuario_automatico(con, directa: bool = False) -> str | None:
+    """Usuario con el que se entra sin escribir nada: el recordado en este equipo (si tiene contraseña).
+
+    P24: con `directa` (solo la demo y las pruebas) también el único usuario activo sin contraseña."""
     recordado = us.sesion_recordada(con)
     if recordado:
         return recordado
-    activos = us.lista(con, activos=True)
-    if len(activos) == 1 and not activos[0]["contrasena"]:
-        return activos[0]["id"]
+    if directa:
+        activos = us.lista(con, activos=True)
+        if len(activos) == 1 and not activos[0]["contrasena"]:
+            return activos[0]["id"]
     return None
-
-
-def usuario_propuesto(con) -> str | None:
-    """El que aparece elegido en «¿Quién eres?»: el recordado o el de la sincronización de este equipo."""
-    fila = con.execute("SELECT valor FROM metadatos WHERE clave = 'sync_usuario'").fetchone()
-    return us.usuario_recordado(con) or (fila[0] if fila else None)
 
 
 def instalar(app: Flask, exigir: bool, con, puerta: Puerta | None = None) -> Puerta:
     """Añade la entrada, la reentrada, «¿Quién eres?» y la comprobación de sesión a la aplicación de la entidad.
     Sin `puerta`, una propia (una sola entidad en el proceso, como en las pruebas)."""
     from .. import entidad
+    from ..demo import ID_DEMO
 
     puerta = puerta or Puerta()
     puerta.configurar(app, exigir)
     instalar_entrada(app, puerta, "inicio")
     id_entidad = entidad.info(con).id
+    app.config["ID_ENTIDAD"] = id_entidad
     fallos = {"seguidos": 0, "hasta": 0.0}
 
-    def pantalla_quien(estado: int = 200):
+    def pantalla_quien(estado: int = 200, modo: str = "entrar", usuario: str = ""):
+        """P24: usuario y contraseña escritos, sin ninguna lista de nombres. `modo`: «entrar», «primera» (quien
+        aún no tiene contraseña la pone) u «olvido» (poner otra con la clave de recuperación)."""
         return make_response(render_template(
-            "quien.html", usuarios=us.lista(con, activos=True),
-            propuesto=request.form.get("usuario") or usuario_propuesto(con),
+            "quien.html", modo=modo, usuario=usuario, minimo=us.LARGO_MINIMO_CONTRASENA,
+            con_lanzador=app.config.get("CON_LANZADOR"),
             espera=max(0, int(fallos["hasta"] - time.time()))), estado)
 
-    @app.route("/quien", methods=["GET", "POST"])
-    def quien():
-        if request.method == "GET":
-            return pantalla_quien()
-        if time.time() < fallos["hasta"]:
-            flash(f"Demasiados intentos fallidos. Espera {SEGUNDOS_DE_ESPERA} segundos.", "error")
-            return pantalla_quien(429)
-        usuario = request.form.get("usuario", "")
-        fila = us.obtener(con, usuario)
-        if fila is None or not fila["activo"]:
-            acierto = False
-            us.comprobar_contrasena(con, usuario, request.form.get("contrasena", ""))   # mismo tiempo
-        elif fila["contrasena"]:
-            acierto = us.comprobar_contrasena(con, usuario, request.form.get("contrasena", ""))
-        else:
-            acierto = True      # usuario sin contraseña (lo avisa la pantalla de usuarios)
-        if not acierto:
-            fallos["seguidos"] += 1
-            if fallos["seguidos"] >= FALLOS_MAXIMOS:
-                fallos.update(seguidos=0, hasta=time.time() + SEGUNDOS_DE_ESPERA)
-            flash("Usuario o contraseña incorrectos.", "error")
-            return pantalla_quien(403)
+    def fallo(mensaje: str = "Usuario o contraseña incorrectos.", modo: str = "entrar", usuario: str = ""):
+        fallos["seguidos"] += 1
+        if fallos["seguidos"] >= FALLOS_MAXIMOS:
+            fallos.update(seguidos=0, hasta=time.time() + SEGUNDOS_DE_ESPERA)
+        flash(mensaje, "error")
+        return pantalla_quien(403, modo, usuario)
+
+    def dentro(usuario: str):
         fallos.update(seguidos=0, hasta=0.0)
         session["usuario"] = usuario
         session.pop("elegir", None)
@@ -173,6 +163,60 @@ def instalar(app: Flask, exigir: bool, con, puerta: Puerta | None = None) -> Pue
         if request.form.get("recordar"):
             us.recordar_sesion(con, usuario)
         return redirect(url_for("inicio"))
+
+    def nueva_valida(usuario: str, modo: str):
+        """La contraseña nueva escrita dos veces; None si vale, o la respuesta con el error."""
+        nueva = request.form.get("nueva", "")
+        if nueva != request.form.get("repetida", ""):
+            flash("Las dos contraseñas no coinciden.", "error")
+            return pantalla_quien(400, modo, usuario)
+        if len(nueva) < us.LARGO_MINIMO_CONTRASENA:
+            flash(f"La contraseña debe tener al menos {us.LARGO_MINIMO_CONTRASENA} caracteres.", "error")
+            return pantalla_quien(400, modo, usuario)
+        return None
+
+    @app.route("/quien", methods=["GET", "POST"])
+    def quien():
+        if request.method == "GET":
+            return pantalla_quien(modo="olvido" if request.args.get("olvido") else "entrar")
+        if time.time() < fallos["hasta"]:
+            flash(f"Demasiados intentos fallidos. Espera {SEGUNDOS_DE_ESPERA} segundos.", "error")
+            return pantalla_quien(429)
+        usuario = request.form.get("usuario", "").strip().lower()
+        modo = request.form.get("modo", "entrar")
+        if modo == "olvido":
+            # Con la clave de recuperación se pone contraseña nueva a cualquier usuario (la del administrador
+            # olvidada, o la de otro). No entra como él: solo la deja puesta.
+            fila = us.obtener(con, usuario)
+            if fila is None or not fila["activo"] or not entidad.es_su_recuperacion(
+                    con, request.form.get("recuperacion", "")):
+                return fallo("Usuario o clave de recuperación incorrectos.", "olvido", usuario)
+            error = nueva_valida(usuario, "olvido")
+            if error:
+                return error
+            fallos.update(seguidos=0, hasta=0.0)
+            us.fijar_contrasena(con, usuario, request.form["nueva"])
+            flash("Contraseña nueva puesta. Ya se puede entrar con ella.", "ok")
+            return redirect(url_for("quien"))
+        if modo == "primera":
+            if not us.puede_poner_la_primera(con, usuario):
+                return fallo()
+            error = nueva_valida(usuario, "primera")
+            if error:
+                return error
+            us.fijar_contrasena(con, usuario, request.form["nueva"])
+            return dentro(usuario)
+        if us.comprobar_contrasena(con, usuario, request.form.get("contrasena", "")):
+            return dentro(usuario)
+        fila = us.obtener(con, usuario)
+        if fila is not None and fila["activo"] and not fila["contrasena"]:
+            # De antes de P24: quien no tiene contraseña tiene que ponérsela, y solo desde su propio equipo.
+            if us.puede_poner_la_primera(con, usuario):
+                flash("Todavía no tienes contraseña: elige una para entrar.", "importante")
+                return pantalla_quien(200, "primera", usuario)
+            return fallo("Ese usuario todavía no tiene contraseña: tiene que ponerla desde su propio equipo, o un "
+                         "administrador le pone una con la clave de recuperación.")
+        return fallo()
 
     @app.post("/salir")
     def salir():
@@ -212,7 +256,7 @@ def instalar(app: Flask, exigir: bool, con, puerta: Puerta | None = None) -> Pue
                 session.pop("usuario", None)
                 usuario = None
         if not usuario and not session.get("elegir"):
-            usuario = usuario_automatico(con)
+            usuario = usuario_automatico(con, directa=id_entidad == ID_DEMO or app.config.get("ENTRADA_DIRECTA"))
             if usuario:
                 session["usuario"] = usuario
         if not usuario:

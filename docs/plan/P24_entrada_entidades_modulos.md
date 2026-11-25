@@ -69,6 +69,23 @@ Leer antes: `docs/decisiones.md` en «P2», «P5», «P6, parte A», «P6, parte
    (Propuesta: dejar preparada la elección por equipo y hacer en esta fase solo lo que David decida; si no ha
    decidido al llegar a esa tarea, se deja para después.)
 
+### Respuestas de David (25/11/2026)
+
+1. Sí: la última entidad, con usuario y contraseña, y «Entrar en otra entidad» debajo.
+2. Sí: «administrador» es el socio de siempre; en CEREN, los dos.
+3. Sí: las de prueba que ya hay se listan para que David marque cuáles.
+4. Sí: solo un administrador, con su contraseña y la clave de recuperación.
+5. Cambia: persona con actividad: facturación (siempre), contabilidad, impuestos, bancos, economía, facturas
+   recibidas, agenda (con las vacaciones), presupuestos (que arrastran expedientes), clientes y proveedores, Claude y
+   paneles. Solo economía personal: economía, bancos, facturas recibidas, agenda, Claude y paneles. Los paneles
+   enseñan solo lo de los módulos activos; la guía «Desde el móvil» no es un módulo.
+6. Sí, y en los dos sentidos: un movimiento de la comunidad que es de un socio llega a la entidad del socio igual.
+7. De momento nada nuevo: las claves siguen en el almacén de Windows (la tarea 9 queda para después).
+
+Además: bancos y facturas recibidas con permiso propio (quien tiene contabilidad conserva lo mismo); las copias de
+seguridad se quedan al quitar o eliminar, salvo las de una entidad de prueba eliminada; la contraseña de un
+colaborador vale solo en su equipo.
+
 ## Tareas (alcance por defecto)
 
 1. **Pantalla de entidades nueva.**
@@ -103,7 +120,7 @@ Leer antes: `docs/decisiones.md` en «P2», «P5», «P6, parte A», «P6, parte
      Dropbox; los demás equipos lo ven al sincronizar y se les ofrece quitarla.
    - Una entidad real exige antes la exportación completa (regla 4); una de prueba, no.
 6. **Módulos por entidad.**
-   - Tabla de los módulos activos de la entidad (migración M79), con su módulo de configuración.
+   - Tabla de los módulos activos de la entidad (migración M80), con su módulo de configuración.
    - Al crear: lista «¿Qué vas a usar?» marcada según el tipo (pregunta 5). Se cambia en Configuración.
    - Las dependencias se respetan: facturación e impuestos piden contabilidad; horas, obra y documentos piden
      expedientes. Quitar uno que otro necesita avisa y quita los dos.
@@ -145,7 +162,7 @@ Leer antes: `docs/decisiones.md` en «P2», «P5», «P6, parte A», «P6, parte
 
 ## Esquema
 
-Migraciones desde **M79**: módulos activos de la entidad, invitaciones (sin la clave: solo su resumen y su estado),
+Migraciones desde **M80** (P26 usó la M79): módulos activos de la entidad, invitaciones (sin la clave: solo su resumen y su estado),
 marca «de prueba» en los metadatos, y la bandeja de movimientos llegados de otra entidad. Todas las tablas, en
 `sync_mapa.py`; todas las rutas, con su módulo.
 

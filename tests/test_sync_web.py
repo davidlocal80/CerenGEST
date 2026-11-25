@@ -113,8 +113,8 @@ def test_unirse_desde_la_pantalla_de_entidades_y_el_hilo(tmp_path, lanzador):
     equipo_nuevo()
     c = Client(lanzador)
     assert c.get(f"/entrar?c={lanzador.codigo_entrada()}", headers=H).status_code == 302
-    html = c.get("/entidades", headers=H).get_data(as_text=True)
-    assert "Unirme a una entidad que ya existe" in html and str(dropbox) in html
+    html = c.get("/entidades?paso=otras", headers=H).get_data(as_text=True)      # P24: es solo para recuperar
+    assert "Unirme con la clave de recuperación" in html and str(dropbox) in html
     r = c.post("/entidades/unirse", headers=H, data={
         "_token": lanzador.puerta.token, "carpeta": str(dropbox), "id": "ceren", "usuario": "socio",
         "equipo": "Portátil", "recuperacion": recuperacion})

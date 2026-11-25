@@ -14,10 +14,12 @@ def _token(cliente, url="/quien"):
 
 @pytest.fixture
 def demo(tmp_path, copia_demo):
-    con, _ = copia_demo(tmp_path / "datos")
+    con, recuperacion = copia_demo(tmp_path / "datos")
     app = crear_app(con, carpeta_recibidos=tmp_path / "recibidos", carpeta_documentos=tmp_path / "expedientes",
                     carpeta_plantillas=tmp_path / "plantillas")   # crea «david» (socio)
     app.testing = True
+    app.config["CON_PERMISOS"] = con
+    app.config["RECUPERACION_PERMISOS"] = recuperacion
     yield app, con
     con.close()
 
@@ -28,8 +30,10 @@ def como(app, entrar, usuario):
     app.config["SERVER_NAME"] = "127.0.0.1"
     c = app.test_client()
     assert c.get(f"/entrar?c={app.config['NUEVO_CODIGO']()}").status_code == 302
-    r = c.post("/quien", data={"_token": _token(c), "usuario": usuario})
-    assert r.status_code == 302, r.status_code
+    # P24: la pantalla de entrada pide la contraseña (se prueba en test_sesion); aquí se entra ya como `usuario`
+    with c.session_transaction() as s:
+        s["usuario"] = usuario
+        s["entidad"] = app.config["ID_ENTIDAD"]
     return c
 
 
@@ -157,8 +161,7 @@ def test_colaborador_solo_sus_horas(colaborador, entrar):
 
 def test_quien_puede_verlo_desde_la_ficha(colaborador, entrar):
     app, con, d = colaborador
-    c = entrar(app)     # David, el único socio
-    c.post("/quien", data={"_token": _token(c), "usuario": "david"})
+    c = como(app, entrar, "david")     # David, el único socio
     ficha = c.get(f"/expedientes/{d['e2']}?bloque=planificacion").get_data(as_text=True)
     assert "Quién puede verlo" in ficha and "Dar acceso" in ficha
     t = _token(c, "/expedientes")
@@ -193,7 +196,8 @@ def test_alta_permisos_y_asignaciones_desde_la_pantalla(demo, entrar):
     r = c.post("/usuarios/nuevo", data={"_token": t, "usuario": "colab", "nombre": "Colaborador",
                                         "perfil": "colaborador", "contrasena": "contraseña de colab"})
     assert r.status_code == 302 and r.headers["Location"].endswith("/usuarios/colab")
-    assert us.comprobar_contrasena(con, "colab", "contraseña de colab")
+    # P24: nadie conoce la contraseña de otro; la elige la persona al entrar
+    assert us.obtener(con, "colab")["contrasena"] is None
     # error en llano y se conserva lo escrito
     r = c.post("/usuarios/nuevo", data={"_token": t, "usuario": "Mal Nombre", "nombre": "Pepe", "perfil": "empleado"})
     assert r.status_code == 200 and "minúsculas" in r.get_data(as_text=True) and 'value="Pepe"' in r.get_data(as_text=True)
@@ -222,13 +226,22 @@ def test_alta_permisos_y_asignaciones_desde_la_pantalla(demo, entrar):
     assert not us.obtener(con, "colab")["activo"]
     c.post("/usuarios/colab/activo", data={"_token": t, "activar": "1"})
     assert us.obtener(con, "colab")["activo"]
-    # contraseña que no coincide
-    c.post("/usuarios/colab/contrasena", data={"_token": t, "contrasena": "otra contraseña", "repetida": "distinta"})
+    # P24: un socio no escribe la contraseña de otro sin la clave de recuperación
+    us.fijar_contrasena(con, "colab", "contraseña de colab")
+    assert "Poner la contraseña con la clave de recuperación" in c.get("/usuarios/colab").get_data(as_text=True)
+    c.post("/usuarios/colab/contrasena", data={"_token": t, "contrasena": "otra contraseña", "repetida": "otra contraseña"})
     assert us.comprobar_contrasena(con, "colab", "contraseña de colab")
+    recuperacion = app.config["RECUPERACION_PERMISOS"]
+    c.post("/usuarios/colab/contrasena", data={"_token": t, "recuperacion": recuperacion,
+                                               "contrasena": "otra contraseña", "repetida": "distinta"})
+    assert us.comprobar_contrasena(con, "colab", "contraseña de colab")
+    c.post("/usuarios/colab/contrasena", data={"_token": t, "recuperacion": recuperacion,
+                                               "contrasena": "otra contraseña", "repetida": "otra contraseña"})
+    assert us.comprobar_contrasena(con, "colab", "otra contraseña")
     c.post("/usuarios/colab/contrasena", data={"_token": t, "quitar": "1"})
     assert us.obtener(con, "colab")["contrasena"] is None
     # la lista avisa de quien no tiene contraseña
-    assert "Sin contraseña" in c.get("/usuarios").get_data(as_text=True)
+    assert "Todavía sin contraseña" in c.get("/usuarios").get_data(as_text=True)
 
 
 def test_mi_contrasena(demo, entrar):
@@ -247,8 +260,8 @@ def test_mi_contrasena(demo, entrar):
 
 def test_olvidar_la_sesion_recordada(demo, entrar):
     app, con = demo
-    us.recordar_sesion(con, "david")
     c = como(app, entrar, "david")
+    us.recordar_sesion(con, "david")
     assert "recuerda la sesión" in c.get("/usuarios").get_data(as_text=True)
     c.post("/usuarios/sesion-recordada", data={"_token": _token(c, "/usuarios")})
     assert us.sesion_recordada(con) is None
@@ -260,7 +273,7 @@ ESPERADO = {     # módulo → nivel por perfil
     "socio": {m: 2 for m in us.MODULOS},
     "empleado": {"expedientes": 2, "horas": 2, "obra": 2, "agenda": 2},
     "colaborador": {"obra": 2, "expedientes": 1, "horas": 2, "agenda": 1},
-    "asesoria": {"contabilidad": 1, "impuestos": 1},
+    "asesoria": {"contabilidad": 1, "impuestos": 1, "bancos": 1, "recibidas": 1},     # P24: bancos y recibidas
 }
 
 
@@ -309,7 +322,9 @@ def test_cada_perfil_en_cada_pantalla(cuatro, entrar, perfil, usuario):
         if permitido:
             assert r.status_code != 403, (perfil, url)
         else:
-            assert r.status_code == 403, (perfil, url, r.status_code)
+            # P24: lo que no existe en esta entidad da 404 a todos, antes de mirar los permisos
+            esperado = 403 if permisos.existe(con, endpoint) else 404
+            assert r.status_code == esperado, (perfil, url, r.status_code)
 
 
 POST_POR_MODULO = {

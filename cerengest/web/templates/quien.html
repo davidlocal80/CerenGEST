@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>¿Quién eres? · CerenGEST</title>
+<title>Entrar · CerenGEST</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
 </head>
 <body>
@@ -14,28 +14,71 @@
     {% if categoria != 'campo' %}<div class="aviso {{ categoria }}">{{ mensaje }}</div>{% endif %}
   {% endfor %}
   <div class="panel">
-    <h2>¿Quién eres?</h2>
     {% if espera %}<div class="aviso error">Demasiados intentos fallidos: espera {{ espera }} segundos.</div>{% endif %}
-    <form method="post" action="{{ url_for('quien') }}">
+    {% if modo == 'primera' %}
+    <h2>Elige tu contraseña</h2>
+    <form method="post" action="{{ url_for('quien') }}" id="form-primera">
       <input type="hidden" name="_token" value="{{ token }}">
+      <input type="hidden" name="modo" value="primera">
+      <input type="hidden" name="usuario" value="{{ usuario }}">
+      <p>Usuario: <strong>{{ usuario }}</strong></p>
+      <div class="campos">
+        <label>Contraseña nueva (al menos {{ minimo }} caracteres)
+          <input type="password" name="nueva" autocomplete="new-password" minlength="{{ minimo }}" required autofocus></label>
+        <label>Repítela
+          <input type="password" name="repetida" autocomplete="new-password" minlength="{{ minimo }}" required></label>
+      </div>
+      <p class="sub">Solo la sabes tú: nadie más puede verla ni recuperarla. Si la olvidas, un administrador te pone
+        otra con la clave de recuperación de la entidad.</p>
+      <p><label><input type="checkbox" name="recordar" value="1"> Recordarme en este equipo</label></p>
+      <button type="submit" class="primario">Guardar y entrar</button>
+    </form>
+    {% elif modo == 'olvido' %}
+    <h2>Poner una contraseña nueva</h2>
+    <form method="post" action="{{ url_for('quien') }}" id="form-olvido">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <input type="hidden" name="modo" value="olvido">
+      <p class="sub">Para un administrador: con la clave de recuperación de la entidad se pone una contraseña nueva a
+        cualquier usuario, también a uno mismo. Después hay que entrar con ella.</p>
       <div class="campos">
         <label>Usuario
-          <select name="usuario" required>
-            {% for u in usuarios %}
-            <option value="{{ u.id }}" {{ 'selected' if u.id == propuesto }}>{{ u.nombre }}{% if not u.contrasena %} (sin contraseña){% endif %}</option>
-            {% endfor %}
-          </select>
-        </label>
+          <input name="usuario" value="{{ usuario }}" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+        <label>Clave de recuperación de la entidad
+          <input name="recuperacion" autocomplete="off" spellcheck="false" required></label>
+        <label>Contraseña nueva (al menos {{ minimo }} caracteres)
+          <input type="password" name="nueva" autocomplete="new-password" minlength="{{ minimo }}" required></label>
+        <label>Repítela
+          <input type="password" name="repetida" autocomplete="new-password" minlength="{{ minimo }}" required></label>
+      </div>
+      <button type="submit" class="primario">Poner la contraseña</button>
+      <p><a href="{{ url_for('quien') }}">Volver</a></p>
+    </form>
+    {% else %}
+    <h2>Entrar</h2>
+    <form method="post" action="{{ url_for('quien') }}" id="form-entrar">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <input type="hidden" name="modo" value="entrar">
+      <div class="campos">
+        <label>Usuario
+          <input name="usuario" value="{{ usuario }}" autocomplete="username" autocapitalize="none" spellcheck="false"
+            required autofocus></label>
         <label>Contraseña
-          <input type="password" name="contrasena" autocomplete="current-password" autofocus>
-        </label>
+          <input type="password" name="contrasena" autocomplete="current-password"></label>
       </div>
       <p><label><input type="checkbox" name="recordar" value="1"> Recordarme en este equipo</label>
         <br><small class="sub">La próxima vez entrarás sin contraseña desde este ordenador. Úsalo solo en tu propio
         equipo.</small></p>
       <button type="submit" class="primario">Entrar</button>
     </form>
+    <p class="sub"><a href="{{ url_for('quien', olvido=1) }}">He olvidado la contraseña</a></p>
+    {% endif %}
   </div>
+  {% if con_lanzador %}
+  <form method="post" action="/entidades/cerrar">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <button class="enlace">Entrar en otra entidad</button>
+  </form>
+  {% endif %}
 </main>
 </body>
 </html>

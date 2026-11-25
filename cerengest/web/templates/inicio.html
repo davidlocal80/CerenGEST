@@ -19,6 +19,17 @@
   <div class="cifra"><div class="et">Pendiente de cobro</div><div class="val">{{ resumen.pendiente_cobro | euros }}</div></div>{% endif %}
 </div>
 
+{% if sin_marcar_prueba %}
+<form method="post" action="{{ url_for('estudio_de_prueba') }}" class="aviso importante" id="marcar-prueba">
+  <input type="hidden" name="_token" value="{{ token }}">
+  Esta entidad viene de antes: ¿es de prueba o real? Una de prueba se puede eliminar sin exportarla; una real, no.
+  <button name="prueba" value="1">Es de prueba</button> <button name="prueba" value="0">Es real</button>
+</form>
+{% endif %}
+{% if modulos_por_revisar %}
+<div class="aviso importante" id="modulos-por-revisar">Revisa qué módulos usas en esta entidad: viene de antes y los tiene
+  todos. <a href="{{ url_for('estudio_modulos') }}">Módulos de la entidad</a></div>
+{% endif %}
 {% if resumen.avisos_expedidas %}
 <div class="aviso error" style="margin-top:12px"><strong>Facturas expedidas:</strong>
   {% for t in resumen.avisos_expedidas %}<br>· {{ t }}{% endfor %}

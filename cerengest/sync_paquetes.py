@@ -247,8 +247,9 @@ COMUNES = {
     "categorias_encargo": (), "campos_ficha": (), "tipos_encargo": (), "fases_facturacion": (), "actividades": (),
     "personas_equipo": ("coste_hora_cent",),
     "festivos": (),     # P17: la agenda los sombrea; las ausencias no viajan (llevan el motivo)
+    "entidad_modulos": (),      # P24: el equipo limitado esconde los mismos módulos que los demás
 }
-METADATOS_DEL_PAQUETE = ("id", "nombre", "tipo", "creada")
+METADATOS_DEL_PAQUETE = ("id", "nombre", "tipo", "creada", "de_prueba")
 
 
 def _filas(con, sql: str, args=()) -> list[dict]:

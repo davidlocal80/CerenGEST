@@ -28,7 +28,6 @@ _FONDO_DE_PARTIDA = "Fondo de la comunidad y resultados"
 
 # Opciones de la persona: clave → (valor de partida, lo que se lee en pantalla). Todas son sí («1») o no («0»).
 AJUSTES = {
-    "economia_personal": ("1", "Llevar aquí también la economía personal: gastos de casa, presupuesto y ahorro"),
     "simplificada": ("1", "Mi actividad va en estimación directa simplificada (aplica los gastos de difícil "
                           "justificación)"),
     "ligados_en_130": ("1", "Los gastos míos ligados a la comunidad (vivienda, colegio, responsabilidad civil) "
@@ -78,7 +77,8 @@ def ajustes(con) -> list[dict]:
 
 def guardar_ajustes(con, marcados) -> None:
     """Deja activas las opciones de `marcados` y apagadas las demás."""
-    marcados = set(marcados or ())
+    # «economia_personal» era una opción hasta P24; ahora es el módulo «economia» (se ignora si llega de antes)
+    marcados = set(marcados or ()) - {"economia_personal"}
     desconocidas = marcados - set(AJUSTES)
     if desconocidas:
         raise DatoInvalido("Opción desconocida: " + ", ".join(sorted(desconocidas)) + ".")
@@ -92,8 +92,11 @@ def guardar_ajustes(con, marcados) -> None:
 
 
 def con_economia(con) -> bool:
-    """La entidad es de una persona y lleva también su economía personal."""
-    return es_persona(con) and activo(con, "economia_personal")
+    """La entidad es de una persona y lleva también su economía personal (P24: el módulo «economia» activo; antes,
+    la casilla «economia_personal» de las opciones, que M80 pasó al módulo)."""
+    from .modulos import activo as modulo_activo
+
+    return es_persona(con) and modulo_activo(con, "economia")
 
 
 # --- Al crear la entidad -------------------------------------------------------------------------------------------------

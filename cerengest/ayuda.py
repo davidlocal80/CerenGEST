@@ -225,9 +225,12 @@ PANTALLAS = {
                           "la calculadora de honorarios. Los presupuestos ya enviados conservan su cálculo.",
     "contabilidad_bolsas": "Las cuentas de la contabilidad: bancos y caja, socios y el resto. Los bancos y los "
                            "socios son las «bolsas» entre las que se mueve el dinero.",
-    "titular_opciones": "Solo en la entidad de una persona física: si lleva también la economía de su casa, si su "
-                        "actividad va en estimación directa simplificada y cómo cuentan sus gastos ligados a la "
-                        "comunidad.",
+    "estudio_modulos": "Qué módulos usa esta entidad. Uno quitado no sale en el menú ni en la ayuda, para nadie, y "
+                       "sus pantallas no se abren; sus datos no se borran. Si uno necesita otro (facturación necesita "
+                       "contabilidad; presupuestos, horas, obra y documentos necesitan expedientes), van juntos.",
+    "titular_opciones": "Solo en la entidad de una persona física: si su actividad va en estimación directa "
+                        "simplificada y cómo cuentan sus gastos ligados a la comunidad. La economía de su casa es "
+                        "el módulo «Economía personal», en Módulos de la entidad.",
     "personas_estudio": "Quién trabaja en el estudio y apunta horas, quién firma, los colaboradores externos y los "
                         "festivos. Sus vacaciones y ausencias, en Gestión → Ausencias y vacaciones.",
     "costes_obras": "Lo que han costado de verdad vuestras obras (ofertas, adjudicaciones, liquidaciones). Cada "

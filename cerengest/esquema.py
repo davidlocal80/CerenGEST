@@ -2762,6 +2762,24 @@ CREATE INDEX convenio_precios_anio ON convenio_precios(convenio_id, anio);
 """
 
 
+# P24: módulos activos de cada entidad (sin fila, activo), y bancos y facturas recibidas con permiso propio: quien
+# tenía contabilidad conserva el mismo nivel en los tres. La casilla «economía personal» de una persona (P15) pasa a
+# ser el módulo «economia».
+_M80 = """
+CREATE TABLE entidad_modulos (
+    modulo      TEXT PRIMARY KEY,
+    activo      INTEGER NOT NULL CHECK (activo IN (0, 1)),
+    modificado  TEXT NOT NULL
+);
+INSERT OR IGNORE INTO usuario_permisos (usuario_id, modulo, nivel)
+    SELECT usuario_id, 'bancos', nivel FROM usuario_permisos WHERE modulo = 'contabilidad';
+INSERT OR IGNORE INTO usuario_permisos (usuario_id, modulo, nivel)
+    SELECT usuario_id, 'recibidas', nivel FROM usuario_permisos WHERE modulo = 'contabilidad';
+INSERT OR IGNORE INTO entidad_modulos (modulo, activo, modificado)
+    SELECT 'economia', 0, modificado FROM persona_ajustes WHERE clave = 'economia_personal' AND valor = '0';
+"""
+
+
 def _semillas_m79(con) -> None:
     from .nominas_precios import cargar_referencia
 
@@ -2867,6 +2885,7 @@ MIGRACIONES = [
     (_M77, _semillas_m77),
     (_M78, None),
     (_M79, _semillas_m79),
+    (_M80, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

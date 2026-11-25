@@ -37,10 +37,14 @@ MODULOS = {
     "economia": "Economía personal",          # P15: solo en la entidad de una persona física
     # P23: expedir, rectificar y anular facturas (exige además contabilidad). En la comunidad, solo los socios.
     "facturacion": "Expedir facturas",
+    # P24: salen de contabilidad (quien tenía contabilidad conserva el mismo nivel en los dos; M80). Sus tablas
+    # siguen en el compartimento de contabilidad: la sincronización no cambia.
+    "bancos": "Bancos",
+    "recibidas": "Facturas recibidas",
 }
 # Módulos cuyos datos no cuelgan de un expediente: quien solo ve sus expedientes asignados no puede tenerlos.
 MODULOS_SIN_EXPEDIENTE = ("clientes", "contabilidad", "impuestos", "personal", "paneles", "configuracion",
-                          "claude", "economia", "facturacion")
+                          "claude", "economia", "facturacion", "bancos", "recibidas")
 
 NIVELES = {0: "Sin acceso", 1: "Consulta", 2: "Edición"}
 ALCANCES = {"todos": "Todos los expedientes", "asignados": "Solo los expedientes asignados"}
@@ -58,7 +62,7 @@ PERMISOS_DE_PERFIL = {
     # planificación (y la agenda, P17); el empleado no genera plantillas ni ve los clientes.
     "empleado": ({"expedientes": 2, "horas": 2, "obra": 2, "agenda": 2}, "todos"),
     "colaborador": ({"expedientes": 1, "horas": 2, "obra": 2, "agenda": 1}, "asignados"),
-    "asesoria": ({"contabilidad": 1, "impuestos": 1}, "todos"),
+    "asesoria": ({"contabilidad": 1, "impuestos": 1, "bancos": 1, "recibidas": 1}, "todos"),
 }
 # Perfiles de partida hasta P3B: M34 cambia a los nuevos los usuarios que seguían exactamente con estos.
 PERMISOS_DE_PERFIL_ANTES_DE_P3B = {
@@ -88,15 +92,25 @@ def es_socio(con, usuario: str | None) -> bool:
     return bool(fila and fila["activo"] and fila["perfil"] == "socio")
 
 
-def permisos(con, usuario: str) -> dict[str, int]:
-    """Nivel de cada módulo para el usuario (0 si no tiene o está desactivado)."""
+def permisos(con, usuario: str, *, efectivos: bool = True) -> dict[str, int]:
+    """Nivel de cada módulo para el usuario (0 si no tiene o está desactivado).
+
+    P24: con `efectivos` (lo normal), también 0 en los módulos que la entidad no usa (`modulos.activos`). La
+    sincronización pide los guardados (`efectivos=False`): esconder un módulo no cambia las claves de nadie."""
     fila = obtener(con, usuario)
     if not fila or not fila["activo"]:
         return {m: 0 for m in MODULOS}
     if fila["perfil"] == "socio":
-        return {m: 2 for m in MODULOS}
-    guardados = dict(con.execute("SELECT modulo, nivel FROM usuario_permisos WHERE usuario_id = ?", (usuario,)))
-    return {m: int(guardados.get(m, 0)) for m in MODULOS}
+        niveles = {m: 2 for m in MODULOS}
+    else:
+        guardados = dict(con.execute("SELECT modulo, nivel FROM usuario_permisos WHERE usuario_id = ?", (usuario,)))
+        niveles = {m: int(guardados.get(m, 0)) for m in MODULOS}
+    if efectivos:
+        from .modulos import activos
+
+        usados = activos(con)
+        niveles = {m: (n if m in usados else 0) for m, n in niveles.items()}
+    return niveles
 
 
 def permiso(con, usuario: str | None, modulo: str) -> int:
@@ -200,6 +214,22 @@ def comprobar_contrasena(con, usuario: str, contrasena: str) -> bool:
         _coincide(contrasena, _RESUMEN_FICTICIO)
         return False
     return _coincide(contrasena, guardada)
+
+
+def puede_poner_la_primera(con, usuario: str) -> bool:
+    """P24: ¿puede este usuario, que aún no tiene contraseña, ponérsela al entrar desde este equipo?
+
+    Sí si es el usuario de la sincronización de este equipo (su propio equipo, también el que se unió con una
+    invitación) o si nadie en la entidad tiene contraseña todavía (una entidad de antes, en su único equipo). Así,
+    en el equipo de otro nadie puede ponerle la contraseña a quien aún no la tiene."""
+    fila = obtener(con, usuario)
+    if fila is None or not fila["activo"] or fila["contrasena"]:
+        return False
+    sync = con.execute("SELECT valor FROM metadatos WHERE clave = 'sync_usuario'").fetchone()
+    if sync and sync[0] == usuario:
+        return True
+    return not con.execute("SELECT 1 FROM usuarios WHERE activo = 1 AND contrasena IS NOT NULL"
+                           " AND contrasena <> ''").fetchone()
 
 
 def fijar_contrasena(con, usuario: str, contrasena: str | None) -> None:
@@ -450,7 +480,8 @@ def sesion_recordada(con) -> str | None:
     if not testigo or not hmac.compare_digest(_resumen_testigo(testigo), resumen):
         return None
     u = obtener(con, usuario)
-    return usuario if u and u["activo"] else None
+    # P24: una sesión recordada de un usuario sin contraseña ya no vale (se entra siempre con contraseña)
+    return usuario if u and u["activo"] and u["contrasena"] else None
 
 
 def usuario_recordado(con) -> str | None:

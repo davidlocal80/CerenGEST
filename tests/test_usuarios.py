@@ -150,6 +150,7 @@ def test_contrasena(con, socio):
 
 def test_sesion_recordada(con, socio):
     assert us.sesion_recordada(con) is None
+    us.fijar_contrasena(con, socio, "la primera contraseña")   # P24: sin contraseña no se recuerda
     us.recordar_sesion(con, socio)
     assert us.sesion_recordada(con) == socio
     # el testigo no está en la base, solo su resumen

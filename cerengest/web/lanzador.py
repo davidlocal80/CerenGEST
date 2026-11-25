@@ -189,15 +189,37 @@ class Lanzador:
 
         @app.get("/entidades")
         def entidades():
-            bases = entidad.bases_en(self.carpeta_datos)
+            """P24: un recorrido lineal. Sin ninguna entidad que este equipo pueda abrir, solo «Crear» y «Unirme»
+            (y la demo, aparte). Nunca se enseñan las bases que este equipo no puede abrir ni nombres de usuarios."""
+            from .. import modulos
+            from .. import usuarios as us
+
+            bases = [b for b in entidad.bases_en(self.carpeta_datos) if b.id != ID_DEMO]
+            con_clave = [b for b in bases if b.nombre]
             usos = equipo.usos_entidades()
+            con_clave.sort(key=lambda b: usos.get(b.id) or "", reverse=True)
+            paso = request.args.get("paso", "")
             return render_template(
                 "entidades.html", token=self.puerta.token, abierta=self.actual["id"] if self.actual else None,
-                con_clave=[b for b in bases if b.nombre], sin_clave=[b for b in bases if not b.nombre], usos=usos,
-                tipos=entidad.TIPOS_ENTIDAD, nombre_tipo=persona.nombre_tipo, carpeta=self.carpeta_datos,
-                id_demo=ID_DEMO,
+                paso=paso if paso in ("crear", "unirse", "otras") else "", previo=session.pop("previo", {}),
+                con_clave=con_clave, sin_clave=sum(1 for b in bases if not b.nombre),
+                sin_marcar=any(b.de_prueba is None for b in con_clave), usos=usos,
+                tipos=entidad.TIPOS_ENTIDAD, nombre_tipo=persona.nombre_tipo, clases=modulos.CLASES,
+                minimo=us.LARGO_MINIMO_CONTRASENA, id_demo=ID_DEMO,
                 carpeta_sync=self.rutas.get("sincronizacion") or "", pedidos=sync_limitado.pedidos(),
                 pedido_nuevo=session.pop("pedido_nuevo", None))
+
+        def con_lo_escrito(paso: str, *quitar: str):
+            """Tras un error, se vuelve al paso con lo escrito (nunca las contraseñas ni las claves)."""
+            session["previo"] = {k: v for k, v in request.form.items()
+                                 if k not in ("_token", "contrasena", "repetida", "recuperacion", "invitacion", *quitar)}
+            return redirect(url_for("entidades", paso=paso))
+
+        def entrar_como(id_entidad: str, usuario: str) -> None:
+            """Quien acaba de escribir su contraseña (al crear la entidad) entra sin volver a escribirla."""
+            session["usuario"] = usuario
+            session["entidad"] = id_entidad
+            session.pop("elegir", None)
 
         @app.post("/entidades/abrir")
         def entidades_abrir():
@@ -207,6 +229,9 @@ class Lanzador:
         @app.post("/entidades/cerrar")
         def entidades_cerrar():
             lanzador.cerrar()
+            # P24: salir de una entidad es salir de su usuario; al volver a abrirla se entra otra vez
+            session.pop("usuario", None)
+            session.pop("entidad", None)
             return redirect(url_for("entidades"))
 
         @app.post("/entidades/apagar")
@@ -221,15 +246,23 @@ class Lanzador:
 
         @app.post("/entidades/crear")
         def entidades_crear():
+            """P24: la entidad nace con su administrador (un socio con contraseña), sus módulos y la marca de prueba.
+            Después se enseña la clave de recuperación y no se sigue hasta confirmar que está guardada."""
             f = request.form
             lanzador.cerrar()
-            creada, ok = ejecutar(entidad.crear_entidad, self.carpeta_datos, f.get("id", "").strip(),
-                                  f.get("nombre", "").strip(), f.get("tipo", ""))
+            usuario = f.get("usuario", "").strip().lower()
+            creada, ok = ejecutar(entidad.crear_con_administrador, self.carpeta_datos, f.get("id", "").strip(),
+                                  f.get("nombre", ""), f.get("tipo", ""), usuario=usuario,
+                                  nombre_usuario=f.get("nombre_usuario", ""), contrasena=f.get("contrasena", ""),
+                                  repetida=f.get("repetida", ""), clase=f.get("clase") or None,
+                                  prueba=bool(f.get("prueba")))
             if not ok:
-                return redirect(url_for("entidades"))
+                return con_lo_escrito("crear")
             con, recuperacion = creada
-            lanzador.abrir(entidad.info(con).id, con=con, recuperacion=recuperacion)
-            return redirect("/")      # Inicio avisa de la clave de recuperación sin guardar
+            id_entidad = entidad.info(con).id
+            lanzador.abrir(id_entidad, con=con, recuperacion=recuperacion)
+            entrar_como(id_entidad, usuario)
+            return redirect("/clave-de-recuperacion")
 
         @app.post("/entidades/importar")
         def entidades_importar():
@@ -260,7 +293,7 @@ class Lanzador:
                                f.get("id", "").strip(), f.get("recuperacion", ""), f.get("usuario", "").strip(),
                                f.get("equipo", "").strip())
             if not ok:
-                return redirect(url_for("entidades"))
+                return con_lo_escrito("otras")
             lanzador.abrir(entidad.info(con).id, con=con)
             return redirect("/")
 
@@ -293,9 +326,10 @@ class Lanzador:
 
         @app.post("/entidades/recuperar")
         def entidades_recuperar():
-            id_entidad = request.form.get("entidad", "")
+            id_entidad = request.form.get("entidad", "").strip()
             if id_entidad not in {b.id for b in entidad.bases_en(self.carpeta_datos)}:
-                abort(404)
+                flash("No hay ninguna base con ese código en la carpeta de datos de este equipo.", "error")
+                return redirect(url_for("entidades", paso="otras"))
             lanzador.cerrar()
             con, ok = ejecutar(entidad.restaurar_con_recuperacion, entidad.ruta_entidad(self.carpeta_datos, id_entidad),
                                request.form.get("recuperacion", ""))

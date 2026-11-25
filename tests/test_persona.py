@@ -99,9 +99,14 @@ def test_tipos_de_operacion_segun_la_entidad(con, con_persona):
 
 
 def test_opciones_de_la_persona(con, con_persona):
-    assert persona.activo(con_persona, "economia_personal") and persona.activo(con_persona, "simplificada")
+    from cerengest import modulos
+
+    assert persona.con_economia(con_persona) and persona.activo(con_persona, "simplificada")
     persona.guardar_ajustes(con_persona, ["simplificada"])
-    assert not persona.activo(con_persona, "economia_personal") and persona.activo(con_persona, "simplificada")
+    assert not persona.activo(con_persona, "ligados_en_130") and persona.activo(con_persona, "simplificada")
+    # P24: la economía personal es un módulo, no una opción
+    assert persona.con_economia(con_persona)
+    modulos.guardar(con_persona, modulos.activos(con_persona) - {"economia"})
     assert not persona.con_economia(con_persona)
     with pytest.raises(DatoInvalido, match="desconocida"):
         persona.guardar_ajustes(con_persona, ["no_existe"])
@@ -128,7 +133,7 @@ def test_pantallas_de_la_persona(web_persona):
     html = c.get("/persona/opciones").get_data(as_text=True)
     assert "Opciones de la persona" in html and "economía personal" in html
     r = c.post("/persona/opciones", data={"_token": _token(html), "ajuste": ["simplificada", "ligados_en_130"]})
-    assert r.status_code == 302 and not persona.activo(con, "economia_personal")
+    assert r.status_code == 302 and persona.activo(con, "ligados_en_130") and persona.con_economia(con)
     resumen = c.get("/contabilidad").get_data(as_text=True)
     assert "Gasto con factura" in resumen and "Reparto o retirada de un socio" not in resumen
     assert c.get("/contabilidad/operacion/socio_retira").status_code == 404
@@ -171,9 +176,11 @@ def test_crear_una_persona_fisica_desde_la_pantalla_de_entidades(tmp_path):
         c = Client(lz)
         cabecera = {"Host": "127.0.0.1"}
         assert c.get(f"/entrar?c={lz.codigo_entrada()}", headers=cabecera).status_code == 302
-        assert "Persona física" in c.get("/entidades", headers=cabecera).get_data(as_text=True)
-        r = c.post("/entidades/crear", headers=cabecera, data={"_token": lz.puerta.token, "id": "titular",
-                                                              "nombre": "Persona de prueba", "tipo": "persona_fisica"})
+        assert "Persona física" in c.get("/entidades?paso=crear", headers=cabecera).get_data(as_text=True)
+        r = c.post("/entidades/crear", headers=cabecera, data={
+            "_token": lz.puerta.token, "id": "titular", "nombre": "Persona de prueba", "tipo": "persona_fisica",
+            "usuario": "titular", "nombre_usuario": "Titular", "contrasena": "contraseña de prueba",
+            "repetida": "contraseña de prueba"})
         assert r.status_code == 302
         assert entidad.info(lz.actual["con"]).tipo == "persona_fisica"
         assert persona.es_persona(lz.actual["con"]) and op._bolsa(lz.actual["con"], "personal")

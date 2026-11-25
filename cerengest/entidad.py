@@ -8,6 +8,7 @@ introduce con la clave de recuperación.
 
 from __future__ import annotations
 
+import hmac
 import os
 import re
 import shutil
@@ -94,6 +95,72 @@ def crear_entidad(
     return con, claves.a_recuperacion(maestra)
 
 
+DE_PRUEBA = "de_prueba"     # P24: en `metadatos` (se sincroniza): «1» de prueba, «0» real; sin fila, sin marcar
+
+
+def de_prueba(con: sqlcipher3.Connection) -> bool | None:
+    """P24: True si la entidad es de prueba, False si es real, None si es de antes y aún no se ha marcado."""
+    fila = con.execute("SELECT valor FROM metadatos WHERE clave = ?", (DE_PRUEBA,)).fetchone()
+    return None if fila is None else fila[0] == "1"
+
+
+def marcar_de_prueba(con: sqlcipher3.Connection, valor: bool) -> None:
+    with transaccion(con):
+        con.execute("INSERT INTO metadatos (clave, valor) VALUES (?, ?)"
+                    " ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor", (DE_PRUEBA, "1" if valor else "0"))
+
+
+def crear_con_administrador(carpeta: Path | str, id_entidad: str, nombre: str, tipo: str, *, usuario: str,
+                            nombre_usuario: str, contrasena: str, repetida: str, clase: str | None = None,
+                            prueba: bool = False) -> tuple[sqlcipher3.Connection, str]:
+    """P24: crea la entidad con su administrador (un socio con su contraseña), sus módulos de partida y la marca de
+    prueba. Todo se comprueba antes de crear nada. Devuelve la conexión y la clave de recuperación."""
+    from . import modulos
+    from . import usuarios as us
+    from .terceros import DatoInvalido
+
+    nombre = (nombre or "").strip()
+    usuario = (usuario or "").strip().lower()
+    nombre_usuario = (nombre_usuario or "").strip()
+    if not nombre:
+        raise DatoInvalido("Escribe el nombre de la entidad.", campo="nombre")
+    if not _ID_VALIDO.match(id_entidad or ""):
+        raise ErrorEntidad("El código de la entidad debe ir en minúsculas, sin espacios (p. ej. «ceren», «david»).")
+    if tipo not in TIPOS_ENTIDAD:
+        raise ErrorEntidad(f"Tipo de entidad desconocido: {tipo}.")
+    if not us._ID_VALIDO.match(usuario) or usuario == us.USUARIO_SISTEMA:
+        raise DatoInvalido("El usuario va en minúsculas, sin espacios (p. ej. «david»).", campo="usuario")
+    if not nombre_usuario:
+        raise DatoInvalido("Escribe el nombre del administrador.", campo="nombre_usuario")
+    if contrasena != repetida:
+        raise DatoInvalido("Las dos contraseñas no coinciden.", campo="contrasena")
+    if len(contrasena or "") < us.LARGO_MINIMO_CONTRASENA:
+        raise DatoInvalido(f"La contraseña debe tener al menos {us.LARGO_MINIMO_CONTRASENA} caracteres.",
+                           campo="contrasena")
+    usados = modulos.de_partida(clase or modulos.clase_de_partida(tipo))
+    con, recuperacion = crear_entidad(carpeta, id_entidad, nombre, tipo)
+    try:
+        with transaccion(con):
+            us.crear(con, usuario, nombre_usuario, "socio")
+            us.fijar_contrasena(con, usuario, contrasena)
+            modulos.guardar(con, usados, antes=set())
+            marcar_de_prueba(con, prueba)
+    except Exception:
+        ruta = ruta_de(con)
+        con.close()
+        borrar_entidad_local(ruta, id_entidad)
+        raise
+    return con, recuperacion
+
+
+def borrar_entidad_local(ruta: Path, id_entidad: str) -> None:
+    """Borra los archivos de la base y sus claves de este equipo (una entidad recién creada que no ha salido bien)."""
+    for sufijo in ("", "-wal", "-shm"):
+        Path(str(ruta) + sufijo).unlink(missing_ok=True)
+    claves.borrar_de_almacen(id_entidad)
+    claves.borrar_local(id_entidad)
+
+
 def _crear_base(carpeta: Path | str, id_entidad: str, metadatos: list[tuple[str, str]]) -> sqlcipher3.Connection:
     """Base nueva con clave local, el esquema y sus datos iniciales."""
     ruta = ruta_entidad(carpeta, id_entidad)
@@ -142,6 +209,21 @@ def _id_desde_ruta(ruta: Path) -> str:
 HUELLA = "huella_maestra"  # en `metadatos`, propia de cada equipo (no se sincroniza)
 ANTES_DE_MIGRAR = "antes-de-migrar"
 CONSERVAR_ANTES_DE_MIGRAR = 5
+
+
+def es_su_recuperacion(con: sqlcipher3.Connection, texto_recuperacion: str) -> bool:
+    """P24: ¿es esta la clave de recuperación de la entidad abierta? Se compara por su huella (la de este equipo o,
+    si no la tiene, la de la clave guardada en el almacén). Una clave mal escrita da False, no un error."""
+    try:
+        maestra = claves.desde_recuperacion(texto_recuperacion)
+    except claves.ClaveRecuperacionInvalida:
+        return False
+    fila = con.execute("SELECT valor FROM metadatos WHERE clave = ?", (HUELLA,)).fetchone()
+    if fila and fila[0]:
+        return hmac.compare_digest(fila[0], claves.huella(maestra))
+    id_entidad = con.execute("SELECT valor FROM metadatos WHERE clave = 'id'").fetchone()[0]
+    guardada = claves.leer_de_almacen(id_entidad)
+    return guardada is not None and hmac.compare_digest(guardada, maestra)
 
 
 def copiar_antes_de_migrar(con: sqlcipher3.Connection, ruta: Path, version: int) -> Path:
@@ -382,6 +464,7 @@ class BaseEnCarpeta:
     ruta: Path
     nombre: str | None      # None si este equipo no tiene ninguna clave que la abra
     tipo: str | None
+    de_prueba: bool | None = None       # P24: True de prueba, False real, None sin marcar (o sin clave)
 
 
 def bases_en(carpeta: Path | str) -> list[BaseEnCarpeta]:
@@ -393,7 +476,7 @@ def bases_en(carpeta: Path | str) -> list[BaseEnCarpeta]:
         id_entidad = ruta.stem
         if not _ID_VALIDO.match(id_entidad):
             continue
-        nombre = tipo = None
+        nombre = tipo = prueba = None
         for clave in (claves.leer_local(id_entidad), claves.leer_local_provisional(id_entidad),
                       claves.leer_de_almacen(id_entidad)):
             con = _intentar(ruta, clave)
@@ -403,8 +486,9 @@ def bases_en(carpeta: Path | str) -> list[BaseEnCarpeta]:
                 finally:
                     con.close()
                 nombre, tipo = datos.get("nombre") or id_entidad, datos.get("tipo")
+                prueba = None if DE_PRUEBA not in datos else datos[DE_PRUEBA] == "1"
                 break
-        resultado.append(BaseEnCarpeta(id_entidad, ruta, nombre, tipo))
+        resultado.append(BaseEnCarpeta(id_entidad, ruta, nombre, tipo, prueba))
     return resultado
 
 

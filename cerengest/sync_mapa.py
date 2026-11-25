@@ -45,6 +45,7 @@ MAPA: dict[str, Sitio] = {
     "usuarios": Sitio(ADMIN), "usuario_permisos": Sitio(ADMIN), "usuario_expedientes": Sitio(ADMIN),
     "dispositivos": Sitio(ADMIN), "metadatos": Sitio(ADMIN), "compartimento_epocas": Sitio(ADMIN),
     "intercambios": Sitio(ADMIN), "accesos_periodos": Sitio(ADMIN), "claves_anteriores": Sitio(ADMIN),
+    "entidad_modulos": Sitio(ADMIN),         # P24: módulos que usa la entidad (también va en el paquete limitado)
     # configuración (datos comunes del estudio)
     "categorias_encargo": Sitio("configuracion"), "campos_ficha": Sitio("configuracion"),
     "tipos_encargo": Sitio("configuracion"), "fases_facturacion": Sitio("configuracion"),

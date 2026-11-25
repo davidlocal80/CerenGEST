@@ -11,109 +11,80 @@
   {% for categoria, mensaje in get_flashed_messages(with_categories=true) if categoria != 'campo' %}
   <div class="aviso {{ categoria }}"><span>{{ mensaje }}</span></div>
   {% endfor %}
-  <h1>CerenGEST · Entidades</h1>
-  <p class="sub">Cada entidad (el estudio, cada persona…) es una base aparte con su clave. Se abre una cada vez.
-    Las bases están en <code>{{ carpeta }}</code>.</p>
-  {% if abierta %}<p><a href="/">Volver a «{{ abierta }}»</a></p>{% endif %}
-  <form method="post" action="/entidades/apagar"><input type="hidden" name="_token" value="{{ token }}">
-    <button>Cerrar CerenGEST</button>
-    <span class="sub">El programa sigue en marcha aunque cierres el navegador: se cierra aquí.</span></form>
+  <h1>CerenGEST</h1>
+  {% if abierta %}<p><a href="/">Volver a la entidad abierta</a></p>{% endif %}
 
-  <h2>Abrir</h2>
-  <div class="panel">
-  {% if con_clave %}
-  <div class="tabla"><table>
-    <tr><th>Entidad</th><th>Tipo</th><th>Último uso en este equipo</th><th></th></tr>
-    {% for b in con_clave %}
-    <tr><td><strong>{{ b.nombre }}</strong> <span class="sub">«{{ b.id }}»</span></td>
-      <td>{{ nombre_tipo(b.tipo) }}</td>
-      <td>{{ (usos.get(b.id) or '—') | replace('T', ' ') }}</td>
-      <td><form method="post" action="/entidades/abrir"><input type="hidden" name="_token" value="{{ token }}">
-        <input type="hidden" name="entidad" value="{{ b.id }}"><button class="primario">Abrir</button></form></td></tr>
-    {% endfor %}
-  </table></div>
-  {% else %}
-  <p class="sub">Este equipo aún no tiene ninguna entidad con su clave.</p>
-  {% endif %}
-  {% if not con_clave | selectattr('id', 'equalto', id_demo) | list %}
-  <form method="post" action="/entidades/abrir"><input type="hidden" name="_token" value="{{ token }}">
-    <input type="hidden" name="entidad" value="{{ id_demo }}"><button>Abrir la demo (datos inventados)</button></form>
-  {% endif %}
-  </div>
-
-  <h2>Crear una entidad nueva</h2>
-  <form method="post" action="/entidades/crear" class="panel">
+  {% if paso == 'crear' %}
+  {# ---------- Crear una entidad ---------- #}
+  <h2>Crear una entidad</h2>
+  <form method="post" action="/entidades/crear" class="panel" id="form-crear">
     <input type="hidden" name="_token" value="{{ token }}">
+    <h3 style="margin-top:0">La entidad</h3>
     <div class="campos">
-      <label>Identificador <input name="id" required pattern="[a-z0-9][a-z0-9_-]{1,39}" placeholder="p. ej. ceren, david"></label>
-      <label>Nombre <input name="nombre" required placeholder="CEREN Arquitectura C.B."></label>
-      <label>Tipo <select name="tipo">{% for t in tipos %}<option value="{{ t }}">{{ nombre_tipo(t) }}</option>{% endfor %}</select></label>
+      <label>Nombre <input name="nombre" value="{{ previo.nombre or '' }}" required placeholder="CEREN Arquitectura C.B."></label>
+      <label>Tipo <select name="tipo">{% for t in tipos %}<option value="{{ t }}" {{ 'selected' if previo.tipo == t }}>{{ nombre_tipo(t) }}</option>{% endfor %}</select></label>
+      <label>Código (minúsculas, sin espacios) <input name="id" value="{{ previo.id or '' }}" required pattern="[a-z0-9][a-z0-9_-]{1,39}" placeholder="p. ej. ceren, david"></label>
+      <label>¿Qué vas a usar? <select name="clase">
+        <option value="">Según el tipo: todo en una comunidad; actividad en una persona</option>
+        {% for k, v in clases.items() %}<option value="{{ k }}" {{ 'selected' if previo.clase == k }}>{{ v }}</option>{% endfor %}
+      </select></label>
     </div>
-    <p><button class="primario">Crear</button>
-      <span class="sub">Al crearla se enseña su clave de recuperación: imprímela y guárdala fuera del ordenador.
-        Una persona física lleva su actividad como autónoma y, si quiere, la economía de su casa; no tiene socios.</span></p>
+    <p><label><input type="checkbox" name="prueba" value="1" {{ 'checked' if previo.prueba }}> Es de prueba</label>
+      <span class="sub">(se podrá eliminar sin exportarla antes; una real, no)</span></p>
+    <p class="sub">Los módulos se cambian después en Configuración → Módulos de la entidad. Quitar uno lo esconde; no
+      borra nada.</p>
+    <h3>El administrador</h3>
+    <p class="sub">Eres tú: entras con este usuario y esta contraseña, y das de alta a los demás. Nadie más la sabe.</p>
+    <div class="campos">
+      <label>Tu nombre <input name="nombre_usuario" value="{{ previo.nombre_usuario or '' }}" required></label>
+      <label>Usuario (minúsculas, sin espacios) <input name="usuario" value="{{ previo.usuario or '' }}" required
+        pattern="[a-z0-9][a-z0-9_-]{0,63}" autocomplete="username" autocapitalize="none" placeholder="p. ej. david"></label>
+      <label>Contraseña (al menos {{ minimo }} caracteres) <input type="password" name="contrasena" minlength="{{ minimo }}" required autocomplete="new-password"></label>
+      <label>Repítela <input type="password" name="repetida" minlength="{{ minimo }}" required autocomplete="new-password"></label>
+    </div>
+    <p><button class="primario">Crear la entidad</button>
+      <span class="sub">Después verás su clave de recuperación: imprímela y guárdala fuera del ordenador. No se sigue
+        hasta confirmarlo.</span></p>
   </form>
+  <p><a href="/entidades">Volver</a></p>
 
-  <h2>Unirme a una entidad que ya existe</h2>
+  {% elif paso == 'unirse' %}
+  {# ---------- Unirse con una invitación ---------- #}
+  <h2>Unirme a una entidad</h2>
+  <form method="post" action="/entidades/invitacion" class="panel" id="form-unirse">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <p class="sub" style="margin-top:0">El administrador de la entidad te ha dado de alta y te ha pasado un código de
+      invitación. Este equipo enseñará un código de 8 cifras: léeselo para que apruebe este equipo.</p>
+    <div class="campos">
+      <label>Carpeta compartida de Dropbox <input name="carpeta" value="{{ previo.carpeta or carpeta_sync }}" required></label>
+      <label>Código de la entidad <input name="id" value="{{ previo.id or '' }}" required pattern="[a-z0-9][a-z0-9_-]{1,39}" placeholder="p. ej. ceren"></label>
+      <label>Tu usuario <input name="usuario" value="{{ previo.usuario or '' }}" required pattern="[a-z0-9][a-z0-9_-]{0,63}" autocapitalize="none"></label>
+      <label>Código de invitación <input name="invitacion" required autocomplete="off" spellcheck="false"></label>
+      <label>Nombre de este equipo <input name="equipo" value="{{ previo.equipo or '' }}" placeholder="Portátil"></label>
+    </div>
+    <p><button class="primario">Pedir unirme</button></p>
+  </form>
+  <p><a href="/entidades">Volver</a></p>
+
+  {% elif paso == 'otras' %}
+  {# ---------- Otras opciones ---------- #}
+  <h2>Otras opciones</h2>
+  <h3>Unirme con la clave de recuperación</h3>
   <form method="post" action="/entidades/unirse" class="panel">
     <input type="hidden" name="_token" value="{{ token }}">
-    <p class="sub" style="margin-top:0">Para un socio que empieza a usar en este equipo una entidad que ya se sincroniza
-      desde otro: se trae de la carpeta de sincronización (Dropbox) con la clave de recuperación.</p>
+    <p class="sub" style="margin-top:0">Solo para recuperar: cuando no queda ningún equipo de la entidad que pueda
+      aprobar una invitación. Lo normal es unirse con una invitación.</p>
     <div class="campos">
       <label>Carpeta de sincronización <input name="carpeta" value="{{ carpeta_sync }}" required></label>
-      <label>Identificador de la entidad <input name="id" required pattern="[a-z0-9][a-z0-9_-]{1,39}" placeholder="p. ej. ceren"></label>
-      <label>Tu nombre de usuario <input name="usuario" required pattern="[a-z0-9][a-z0-9_-]{0,63}" placeholder="p. ej. david"></label>
+      <label>Código de la entidad <input name="id" required pattern="[a-z0-9][a-z0-9_-]{1,39}"></label>
+      <label>Tu usuario <input name="usuario" required pattern="[a-z0-9][a-z0-9_-]{0,63}"></label>
       <label>Nombre de este equipo <input name="equipo" placeholder="Portátil"></label>
       <label class="ancho">Clave de recuperación <input name="recuperacion" required autocomplete="off" placeholder="XXXX-XXXX-…"></label>
     </div>
-    <p><button>Unirme</button> <span class="sub">Hace falta que otro equipo ya la haya vinculado y sincronizado.</span></p>
+    <p><button>Unirme</button></p>
   </form>
 
-  {% if pedidos %}
-  <h2>Accesos pedidos desde este equipo</h2>
-  {% for p in pedidos %}
-  <div class="panel">
-    <p style="margin-top:0"><strong>«{{ p.id }}»</strong> · usuario «{{ p.usuario }}» · pedido el {{ p.fecha[:10] }}</p>
-    {% if not p.paquete %}
-    <p>Código de comprobación de este equipo: <code style="font-size:18px">{{ p.codigo }}</code></p>
-    <p class="sub">Llama al estudio y léeselo a un socio: lo comprueba y aprueba este equipo. Después, cuando su equipo
-      sincronice, aquí aparecerá el paso siguiente (vuelve a cargar esta página).</p>
-    {% else %}
-    <form method="post" action="{{ url_for('entidades_acceso_crear', id_entidad=p.id) }}">
-      <input type="hidden" name="_token" value="{{ token }}">
-      <p>Acceso aprobado por <strong>{{ p.paquete.socio }}</strong>. Pide al socio que te lea el código de su equipo
-        (lo ve en Usuarios → Equipos) y comprueba que es este: <code style="font-size:18px">{{ p.paquete.codigo_socio }}</code>.
-        Si no coincide, no sigas y avisa al estudio.</p>
-      <div class="fila">
-        <label>Escribe el código para confirmar <input name="codigo" inputmode="numeric" autocomplete="off" required></label>
-        <button class="primario">Crear mi copia</button>
-      </div>
-      <p class="sub">La copia de este equipo tendrá solo tus expedientes y tus módulos.</p>
-    </form>
-    {% endif %}
-    <form method="post" action="{{ url_for('entidades_acceso_anular', id_entidad=p.id) }}"
-          data-confirmar="¿Anular esta solicitud en este equipo?">
-      <input type="hidden" name="_token" value="{{ token }}"><button class="enlace">Anular la solicitud</button></form>
-  </div>
-  {% endfor %}
-  {% endif %}
-
-  <h2>Pedir acceso a una entidad</h2>
-  <form method="post" action="{{ url_for('entidades_pedir_acceso') }}" class="panel">
-    <input type="hidden" name="_token" value="{{ token }}">
-    <p class="sub" style="margin-top:0">Para quien colabora con el estudio y trabaja en su propio equipo: el estudio te
-      comparte por Dropbox tu carpeta de intercambio y te da de alta como usuario. Este equipo recibirá solo tus
-      expedientes y tus módulos.</p>
-    <div class="campos">
-      <label>Tu carpeta de intercambio (en tu Dropbox) <input name="carpeta" required></label>
-      <label>Identificador de la entidad <input name="id" required pattern="[a-z0-9][a-z0-9_-]{1,39}" placeholder="p. ej. ceren"></label>
-      <label>Tu nombre de usuario <input name="usuario" required pattern="[a-z0-9][a-z0-9_-]{0,63}" placeholder="el que te ha dado el estudio"></label>
-      <label>Nombre de este equipo <input name="equipo" placeholder="Portátil"></label>
-    </div>
-    <p><button>Pedir acceso</button> <span class="sub">Verás un código de 8 cifras para leérselo al estudio por teléfono.</span></p>
-  </form>
-
-  <h2>Importar una exportación</h2>
+  <h3>Importar una exportación</h3>
   <form method="post" action="/entidades/importar" enctype="multipart/form-data" class="panel">
     <input type="hidden" name="_token" value="{{ token }}">
     <div class="campos">
@@ -124,19 +95,92 @@
       clave de recuperación nueva.</span></p>
   </form>
 
-  {% if sin_clave %}
-  <h2>Abrir con la clave de recuperación</h2>
+  <h3>Abrir con la clave de recuperación</h3>
   <form method="post" action="/entidades/recuperar" class="panel">
     <input type="hidden" name="_token" value="{{ token }}">
-    <p class="sub" style="margin-top:0">Bases de la carpeta para las que este equipo no tiene clave.</p>
+    <p class="sub" style="margin-top:0">{% if sin_clave %}Hay {{ sin_clave }} base{{ 's' if sin_clave != 1 }} en la
+      carpeta de datos de este equipo que no se pueden abrir sin su clave de recuperación.{% else %}Para una base de
+      la carpeta de datos que este equipo no puede abrir.{% endif %}</p>
     <div class="campos">
-      <label>Base <select name="entidad">{% for b in sin_clave %}<option value="{{ b.id }}">{{ b.id }}</option>{% endfor %}</select></label>
+      <label>Código de la entidad <input name="entidad" required pattern="[a-z0-9][a-z0-9_-]{1,39}"></label>
       <label class="ancho">Clave de recuperación <input name="recuperacion" autocomplete="off" placeholder="XXXX-XXXX-…"></label>
     </div>
     <p><button>Abrir</button> <span class="sub">Si la base se cifró en otro equipo, con la clave de recuperación no
       basta: restaura una copia de seguridad.</span></p>
   </form>
+
+  <h3>Pedir acceso como colaborador (equipo limitado)</h3>
+  <form method="post" action="{{ url_for('entidades_pedir_acceso') }}" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <p class="sub" style="margin-top:0">Como antes de las invitaciones: el estudio te comparte tu carpeta de
+      intercambio y te da de alta. Este equipo recibirá solo tus expedientes y tus módulos.</p>
+    <div class="campos">
+      <label>Tu carpeta de intercambio <input name="carpeta" required></label>
+      <label>Código de la entidad <input name="id" required pattern="[a-z0-9][a-z0-9_-]{1,39}"></label>
+      <label>Tu usuario <input name="usuario" required pattern="[a-z0-9][a-z0-9_-]{0,63}"></label>
+      <label>Nombre de este equipo <input name="equipo" placeholder="Portátil"></label>
+    </div>
+    <p><button>Pedir acceso</button></p>
+  </form>
+  <p><a href="/entidades">Volver</a></p>
+
+  {% else %}
+  {# ---------- Inicio: las entidades de este equipo, o las dos opciones ---------- #}
+  {% if con_clave %}
+  <h2>Entidades de este equipo</h2>
+  <div class="panel">
+  <div class="tabla"><table>
+    {% for b in con_clave %}
+    <tr><td><strong>{{ b.nombre }}</strong>{% if b.de_prueba %} <span class="sub">(de prueba)</span>{% elif b.de_prueba is none %} <span class="sub">(sin marcar si es de prueba)</span>{% endif %}</td>
+      <td class="sub">{{ (usos.get(b.id) or '') | replace('T', ' ') }}</td>
+      <td><form method="post" action="/entidades/abrir"><input type="hidden" name="_token" value="{{ token }}">
+        <input type="hidden" name="entidad" value="{{ b.id }}"><button class="primario">Abrir</button></form></td></tr>
+    {% endfor %}
+  </table></div>
+  {% if sin_marcar %}<p class="sub" id="sin-marcar">Las que dicen «sin marcar» vienen de antes: al abrirlas, un
+    administrador dice en Inicio si son de prueba o reales.</p>{% endif %}
+  </div>
   {% endif %}
+
+  {% for p in pedidos %}
+  <div class="panel">
+    <p style="margin-top:0"><strong>«{{ p.id }}»</strong> · usuario «{{ p.usuario }}» · pedido el {{ p.fecha[:10] }}</p>
+    {% if not p.paquete %}
+    <p>Código de comprobación de este equipo: <code style="font-size:18px">{{ p.codigo }}</code></p>
+    <p class="sub">Léeselo al administrador de la entidad: lo comprueba y aprueba este equipo. Cuando su equipo
+      sincronice, aquí aparecerá el paso siguiente (vuelve a cargar esta página).</p>
+    {% else %}
+    <form method="post" action="{{ url_for('entidades_acceso_crear', id_entidad=p.id) }}">
+      <input type="hidden" name="_token" value="{{ token }}">
+      <p>Aprobado por <strong>{{ p.paquete.socio }}</strong>. Pídele que te lea el código de su equipo (lo ve en
+        Usuarios → Equipos) y comprueba que es este: <code style="font-size:18px">{{ p.paquete.codigo_socio }}</code>.
+        Si no coincide, no sigas y avísale.</p>
+      <div class="fila">
+        <label>Escribe el código para confirmar <input name="codigo" inputmode="numeric" autocomplete="off" required></label>
+        <button class="primario">Crear mi copia</button>
+      </div>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ url_for('entidades_acceso_anular', id_entidad=p.id) }}"
+          data-confirmar="¿Anular esta solicitud en este equipo?">
+      <input type="hidden" name="_token" value="{{ token }}"><button class="enlace">Anular la solicitud</button></form>
+  </div>
+  {% endfor %}
+
+  <div class="panel" id="dos-opciones">
+    <p style="margin-top:0"><a class="boton primario" href="/entidades?paso=crear">Crear una entidad</a>
+      <a class="boton primario" href="/entidades?paso=unirse">Unirme a una entidad</a></p>
+    <p class="sub">Crear: una nueva, de la que serás el administrador. Unirme: una que ya existe en otro equipo, con
+      la invitación que te ha dado su administrador.</p>
+  </div>
+  <p class="sub"><a href="/entidades?paso=otras">Otras opciones</a> ·
+    <form method="post" action="/entidades/abrir" style="display:inline"><input type="hidden" name="_token" value="{{ token }}">
+      <input type="hidden" name="entidad" value="{{ id_demo }}"><button class="enlace">Ver la demo (datos inventados)</button></form></p>
+  {% endif %}
+
+  <form method="post" action="/entidades/apagar" style="margin-top:24px"><input type="hidden" name="_token" value="{{ token }}">
+    <button class="enlace">Cerrar CerenGEST</button>
+    <span class="sub">El programa sigue en marcha aunque cierres el navegador: se cierra aquí.</span></form>
 </main>
 </body>
 </html>

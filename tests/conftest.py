@@ -92,6 +92,8 @@ def entrar():
 
     def _entrar(app):
         app.testing = True
+        # P24: en las pruebas, el único usuario sin contraseña («david») entra solo, como en la demo
+        app.config["ENTRADA_DIRECTA"] = True
         app.config["SERVER_NAME"] = "127.0.0.1"   # mismo host en todas las peticiones (la cookie va por host)
         cliente = app.test_client()
         r = cliente.get(f"/entrar?c={app.config['CODIGO_ENTRADA']}")
@@ -99,6 +101,21 @@ def entrar():
         return cliente
 
     return _entrar
+
+
+@pytest.fixture
+def cambiar_a():
+    """cambiar_a(cliente, usuario) → el mismo cliente, ya dentro como `usuario` (sin pasar por la pantalla de
+    entrada, que desde P24 pide la contraseña)."""
+
+    def _cambiar(cliente, usuario):
+        with cliente.session_transaction() as s:
+            s["usuario"] = usuario
+            s["entidad"] = cliente.application.config["ID_ENTIDAD"]
+            s.pop("elegir", None)
+        return cliente
+
+    return _cambiar
 
 
 @pytest.fixture(scope="session")

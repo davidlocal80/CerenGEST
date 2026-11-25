@@ -43,7 +43,9 @@ SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "activid
                # P26: el precio del kilómetro del estudio para las nóminas
                "estudio_km_nominas",
                # P19: la lista para boletines lleva nombres y correos y sale sin cifrar
-               "proteccion_datos_boletin")
+               "proteccion_datos_boletin",
+               # P24: qué módulos usa la entidad
+               "estudio_modulos", "estudio_de_prueba")
 
 MODULO_DE_PREFIJO = {
     # expedientes
@@ -76,8 +78,9 @@ MODULO_DE_PREFIJO = {
     # contabilidad
     "contabilidad": "contabilidad",
     "asiento": "contabilidad",
-    "bancos": "contabilidad",
-    "recibido": "contabilidad",
+    # P24: bancos y facturas recibidas, con permiso propio
+    "bancos": "bancos",
+    "recibido": "recibidas",
     "internacional": "contabilidad",
     "vivienda": "contabilidad",
     # impuestos
@@ -115,6 +118,20 @@ MODULO_DE_PREFIJO = {
     "titular_vivienda": "contabilidad",
     "economia": "economia",
 }
+
+
+def existe(con, endpoint: str | None) -> bool:
+    """P24: ¿existe esta pantalla en esta entidad? No, si su módulo no está activo (`modulos`) o si es propia de una
+    persona y esto es la comunidad (`persona.endpoint_permitido`). Lo que no existe no sale en el menú ni en la ayuda
+    y da 404, para todos los usuarios."""
+    from .. import modulos, persona
+
+    if not persona.endpoint_permitido(con, endpoint):
+        return False
+    if libre(endpoint):
+        return True
+    modulo = modulo_de(endpoint)
+    return modulo is None or modulos.activo(con, modulo)
 
 
 def exigir(con, usuario: str | None, modulo: str, nivel: int = 1) -> None:

@@ -37,12 +37,31 @@ def _texto(r):
     return r.get_data(as_text=True)
 
 
+CONTRASENA = "contraseña del administrador"
+
+
+def _crear(c, lz, id_entidad, nombre, tipo="comunidad_bienes", **extra):
+    """P24: crear una entidad con su administrador («david») desde la pantalla de entidades."""
+    return _post(c, lz, "/entidades/crear", {"id": id_entidad, "nombre": nombre, "tipo": tipo, "usuario": "david",
+                                             "nombre_usuario": "David", "contrasena": CONTRASENA,
+                                             "repetida": CONTRASENA, **extra})
+
+
+def _poner_la_primera(c, lz, usuario="david"):
+    """P24: en una entidad sin ninguna contraseña, el primero en entrar elige la suya."""
+    r = _post(c, lz, "/quien", {"modo": "primera", "usuario": usuario, "nueva": "contraseña de prueba",
+                                "repetida": "contraseña de prueba"})
+    assert r.status_code == 302, r.status_code
+
+
 def test_sin_entidad_abierta_todo_va_a_la_pantalla_de_entidades(lanzador):
     c = _cliente(lanzador)
     r = c.get("/", headers=H)
     assert r.status_code == 302 and r.headers["Location"].endswith("/entidades")
     html = _texto(c.get("/entidades", headers=H))
-    assert "Crear una entidad nueva" in html and "Abrir la demo" in html
+    # P24: en un equipo limpio, solo las dos opciones (y la demo aparte); ningún nombre de entidad ni de usuario
+    assert "Crear una entidad" in html and "Unirme a una entidad" in html and "Ver la demo" in html
+    assert "Entidades de este equipo" not in html and "Clave de recuperación" not in html
 
 
 def test_sin_sesion_no_se_ve(lanzador):
@@ -51,11 +70,17 @@ def test_sin_sesion_no_se_ve(lanzador):
 
 def test_crear_cambiar_y_volver(lanzador):
     c = _cliente(lanzador)
-    r = _post(c, lanzador, "/entidades/crear", {"id": "ceren", "nombre": "CEREN Arquitectura C.B.",
-                                                "tipo": "comunidad_bienes"})
-    assert r.status_code == 302
+    r = _crear(c, lanzador, "ceren", "CEREN Arquitectura C.B.")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/clave-de-recuperacion")
+    # P24: el administrador ya está dentro, pero no se sigue hasta guardar la clave de recuperación
+    r = c.get("/", headers=H)
+    assert r.status_code == 302 and r.headers["Location"].endswith("/clave-de-recuperacion")
+    html = _texto(c.get("/clave-de-recuperacion", headers=H))
+    assert "Ya la he guardado" in html
+    token = re.search(r'name="_token" value="([^"]+)"', html).group(1)
+    c.post("/clave-de-recuperacion", headers=H, data={"_token": token})
     html = _texto(c.get("/", headers=H, follow_redirects=True))
-    assert "CEREN Arquitectura C.B." in html and "clave de recuperación sin guardar" in html
+    assert "CEREN Arquitectura C.B." in html and "usuario-actual" in html
     assert "Cambiar de entidad" in html and "DATOS DE PRUEBA" not in html
     assert equipo.ultima_entidad() == "ceren"
     # Cambiar de entidad: se cierra y se vuelve a la lista, sin volver a entrar
@@ -63,10 +88,11 @@ def test_crear_cambiar_y_volver(lanzador):
     assert c.post("/entidades/cerrar", headers=H, data={"_token": token}).status_code == 302
     assert lanzador.actual is None
     html = _texto(c.get("/entidades", headers=H))
-    assert "CEREN Arquitectura C.B." in html
+    assert "CEREN Arquitectura C.B." in html and "Entidades de este equipo" in html and "(de prueba)" not in html
     _post(c, lanzador, "/entidades/abrir", {"entidad": "ceren"})
     assert lanzador.actual["id"] == "ceren"
-    assert "CEREN Arquitectura C.B." in _texto(c.get("/", headers=H, follow_redirects=True))
+    html = _texto(c.get("/", headers=H, follow_redirects=True))
+    assert "CEREN Arquitectura C.B." in html and "Entrar en otra entidad" in html      # P24: se vuelve a entrar
 
 
 def test_abrir_la_demo_lleva_la_banda(lanzador, copia_demo):
@@ -87,7 +113,10 @@ def test_el_usuario_se_elige_en_cada_entidad(lanzador, copia_demo):
     entidad.crear_entidad(lanzador.carpeta_datos, "ceren", "CEREN", "comunidad_bienes")[0].close()
     c = _cliente(lanzador)
     _post(c, lanzador, "/entidades/abrir", {"entidad": "ceren"})
-    assert c.get("/", headers=H).status_code == 200            # un solo usuario sin contraseña: entra solo
+    r = c.get("/", headers=H)
+    assert r.status_code == 302 and r.headers["Location"].endswith("/quien")   # P24: ya no entra solo
+    _poner_la_primera(c, lanzador)
+    assert c.get("/", headers=H).status_code == 200
     _post(c, lanzador, "/entidades/cerrar")
     _post(c, lanzador, "/entidades/abrir", {"entidad": "demo"})
     r = c.get("/", headers=H)
@@ -96,9 +125,17 @@ def test_el_usuario_se_elige_en_cada_entidad(lanzador, copia_demo):
 
 def test_errores_se_ensenan_en_la_pantalla(lanzador):
     c = _cliente(lanzador)
-    r = _post(c, lanzador, "/entidades/crear", {"id": "Con Espacios", "nombre": "X", "tipo": "comunidad_bienes"},
-              follow_redirects=True)
-    assert "minúsculas" in _texto(r) and lanzador.actual is None
+    r = _crear(c, lanzador, "Con Espacios", "X")
+    assert r.headers["Location"].endswith("/entidades?paso=crear")
+    html = _texto(c.get("/entidades?paso=crear", headers=H))
+    assert "minúsculas" in html and lanzador.actual is None and 'value="X"' in html
+    assert CONTRASENA not in html                                   # la contraseña no se vuelve a pintar
+    # P24: contraseñas que no coinciden o cortas: no se crea nada
+    _crear(c, lanzador, "nueva", "Nueva", repetida="otra contraseña larga")
+    assert "no coinciden" in _texto(c.get("/entidades?paso=crear", headers=H))
+    _crear(c, lanzador, "nueva", "Nueva", contrasena="corta", repetida="corta")
+    assert "al menos" in _texto(c.get("/entidades?paso=crear", headers=H))
+    assert not (lanzador.carpeta_datos / "nueva.cgdb").exists() and claves.leer_de_almacen("nueva") is None
     r = _post(c, lanzador, "/entidades/abrir", {"entidad": "noexiste"}, follow_redirects=True)
     assert "No existe la entidad" in _texto(r)
     assert c.post("/entidades/abrir", headers=H, data={"_token": "otro", "entidad": "x"}).status_code == 403
@@ -131,7 +168,9 @@ def test_abrir_con_la_clave_de_recuperacion(lanzador, tmp_path):
     claves.borrar_local("david")
     c = _cliente(lanzador)
     html = _texto(c.get("/entidades", headers=H))
-    assert "Abrir con la clave de recuperación" in html
+    assert "david" not in html.lower().replace("ver la demo", "")         # P24: no se enseña lo que no se abre
+    html = _texto(c.get("/entidades?paso=otras", headers=H))
+    assert "Abrir con la clave de recuperación" in html and "Hay 1 base" in html
     _post(c, lanzador, "/entidades/recuperar", {"entidad": "david", "recuperacion": recuperacion})
     assert lanzador.actual["id"] == "david"
 
@@ -142,9 +181,9 @@ def test_cerrar_cerengest_cierra_la_entidad_y_para_el_programa(lanzador):
     parado = []
     lanzador.al_apagar = lambda: parado.append(True)
     c = _cliente(lanzador)
-    _post(c, lanzador, "/entidades/crear", {"id": "ana", "nombre": "Ana", "tipo": "persona_fisica"})
+    _crear(c, lanzador, "ana", "Ana", "persona_fisica", prueba="1")
     assert lanzador.actual is not None
-    assert "Cerrar CerenGEST" in _texto(c.get("/", headers=H))            # en la cabecera de la entidad abierta
+    assert "Cerrar CerenGEST" in _texto(c.get("/clave-de-recuperacion", headers=H))            # en la cabecera de la entidad abierta
     r = _post(c, lanzador, "/entidades/apagar")
     assert r.status_code == 200 and "CerenGEST está cerrado" in _texto(r)
     assert parado == [True] and lanzador.actual is None                   # base cerrada antes de parar

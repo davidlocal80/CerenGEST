@@ -14,8 +14,8 @@
 <p><a href="{{ url_for('usuarios_equipos') }}">Equipos y solicitudes de acceso</a></p>
 
 {% if sin_contrasena %}
-<div class="aviso error">Sin contraseña: {% for u in sin_contrasena %}{{ u.nombre }}{{ ", " if not loop.last }}{% endfor %}.
-  Con más de un usuario, cualquiera que abra CerenGEST en este equipo puede entrar como ellos. Ponles contraseña.</div>
+<div class="aviso">Todavía sin contraseña: {% for u in sin_contrasena %}{{ u.nombre }}{{ ", " if not loop.last }}{% endfor %}.
+  Cada uno la elige al entrar por primera vez desde su propio equipo; hasta entonces no puede entrar en este.</div>
 {% endif %}
 
 <div class="tabla"><table>
@@ -50,7 +50,6 @@
     <label>Persona del estudio (sus horas)<select name="persona_id"><option value="">—</option>
       {% for p in personas if not p.usuario_id %}<option value="{{ p.id }}" {{ 'selected' if previo.persona_id == p.id }}>{{ p.nombre }}</option>{% endfor %}
     </select></label>
-    <label>Contraseña (al menos 10 caracteres)<input name="contrasena" type="password" autocomplete="new-password"></label>
   </div>
   <p class="sub">El perfil pone unos permisos de partida (socio: todo; empleado: gestión de expedientes, clientes,
     documentos, obra y horas, y consulta de honorarios; colaborador externo: obra y horas en sus expedientes asignados;

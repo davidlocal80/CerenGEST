@@ -201,7 +201,9 @@ def test_solo_en_la_entidad_de_una_persona_con_economia_personal(con, yo, tmp_pa
     excel = _excel(tmp_path)
     with pytest.raises(DatoInvalido, match="persona física"):
         mp.importar(con, excel)
-    persona.guardar_ajustes(yo, ["simplificada"])
+    from cerengest import modulos
+
+    modulos.guardar(yo, modulos.activos(yo) - {"economia"})       # P24: la economía personal es un módulo
     with pytest.raises(DatoInvalido, match="economía personal"):
         mp.importar(yo, excel)
     assert yo.execute("SELECT count(*) FROM operaciones").fetchone()[0] == 0

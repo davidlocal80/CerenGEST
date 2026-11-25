@@ -67,16 +67,23 @@
 {% endif %}
 
 <h2>Contraseña</h2>
+{% if es_yo %}
+<p><a href="{{ url_for('mi_contrasena') }}">Cambiar mi contraseña</a></p>
+{% else %}
 <form class="panel" method="post" action="{{ url_for('usuario_contrasena', id_usuario=u.id) }}">
   <input type="hidden" name="_token" value="{{ token }}">
+  <p class="sub">Nadie conoce la contraseña de otro. Si {{ u.nombre }} la ha olvidado, quítasela y pondrá una nueva al
+    entrar desde su propio equipo; o ponle una nueva tú con la clave de recuperación de la entidad.</p>
+  <p>{% if u.contrasena %}<button name="quitar" value="1" data-confirmar="¿Quitar la contraseña de {{ u.nombre }}? Pondrá una nueva al entrar desde su equipo.">Quitar la contraseña</button>{% endif %}</p>
   <div class="campos">
+    <label>Clave de recuperación de la entidad<input name="recuperacion" autocomplete="off" spellcheck="false"></label>
     <label>Contraseña nueva (al menos 10 caracteres)<input name="contrasena" type="password" autocomplete="new-password"></label>
     <label>Repítela<input name="repetida" type="password" autocomplete="new-password"></label>
   </div>
-  <p><button>Cambiar la contraseña</button>
-    {% if u.contrasena %}<button class="enlace" name="quitar" value="1" data-confirmar="¿Quitar la contraseña de {{ u.nombre }}?">Quitar la contraseña</button>{% endif %}</p>
-  <p class="sub">Cambiarla anula la sesión recordada de este usuario en este equipo.</p>
+  <p><button>Poner la contraseña con la clave de recuperación</button></p>
+  <p class="sub">Cualquier cambio anula la sesión recordada de este usuario en este equipo.</p>
 </form>
+{% endif %}
 
 <form method="post" action="{{ url_for('usuario_activo', id_usuario=u.id) }}"
       data-confirmar="{{ '¿Activar a ' ~ u.nombre ~ '?' if not u.activo else '¿Desactivar a ' ~ u.nombre ~ '? Ya no podrá entrar.' }}">

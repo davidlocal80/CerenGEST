@@ -67,5 +67,6 @@ def test_ficha_del_cliente_con_sus_datos(tmp_path, copia_demo, entrar):
     us.crear(con, "gestoria", "Asesoría", "asesoria")
     import re
     token = re.search(r'name="_token" value="([^"]+)"', c.get("/mi-contrasena", headers=h).get_data(as_text=True))[1]
-    c.post("/quien", headers=h, data={"_token": token, "usuario": "gestoria"})
+    us.fijar_contrasena(con, "gestoria", "contraseña de la asesoría")
+    c.post("/quien", headers=h, data={"_token": token, "usuario": "gestoria", "contrasena": "contraseña de la asesoría"})
     assert c.get(f"/terceros/{cliente}", headers=h).status_code == 403
