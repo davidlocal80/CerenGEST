@@ -7,9 +7,9 @@
   tablas de cada convenio. Cada dato lleva su fuente. <strong>Vigente</strong>: leído en el boletín oficial;
   <strong>a revisar</strong>: de otra fuente o deducido, hay que comprobarlo; <strong>pendiente</strong>: no publicado,
   el cálculo se para y lo pide.</p>
-{% if revisar.parametros or revisar.niveles or revisar.convenios %}
+{% if revisar.parametros or revisar.niveles or revisar.convenios or revisar.precios %}
 <div class="aviso">Quedan por revisar: {{ revisar.parametros }} datos de cotización o IRPF, {{ revisar.convenios }}
-  convenios y {{ revisar.niveles }} niveles de las tablas de convenio.</div>
+  convenios, {{ revisar.niveles }} niveles de las tablas de convenio y {{ revisar.precios }} precios del convenio.</div>
 {% endif %}
 
 <h2>Datos del estudio en la Seguridad Social</h2>
@@ -43,6 +43,8 @@
     <label>Devengo de las pagas<select name="devengo_pagas">
       {% for k, t in (('semestral', 'Semestre natural'), ('anual', 'Doce meses anteriores')) %}<option value="{{ k }}" {{ 'selected' if convenio.devengo_pagas == k }}>{{ t }}</option>{% endfor %}</select></label>
     <label>Horas semanales a jornada completa<input name="horas_semana" value="{{ convenio.horas_semana | numero }}" size="4"></label>
+    <label>Jornada anual (horas al año)<input name="jornada_anual" value="{{ convenio.jornada_anual | numero if convenio.jornada_anual else '' }}" size="6" inputmode="decimal"
+      title="Para la hora ordinaria de las horas extra: salario del año entre la jornada anual"></label>
     <label>Plus de convenio (% del salario anual)<input name="plus_convenio_pct" value="{{ convenio.plus_convenio_pct | numero if convenio.plus_convenio_pct else '' }}" size="4"></label>
     <label>Estado<select name="estado">{% for k, t in ESTADOS.items() %}<option value="{{ k }}" {{ 'selected' if convenio.estado == k }}>{{ t }}</option>{% endfor %}</select></label>
     <label class="ancho">Notas<textarea name="notas" rows="3">{{ convenio.notas or '' }}</textarea></label>
@@ -73,13 +75,46 @@
   <tr><td colspan="{{ COLUMNAS | length + 6 }}" class="sub">Sin tabla de {{ anio }}.</td></tr>
   {% endfor %}
 </table></div>
+
+<h3 id="precios">Precios del convenio de {{ anio }}</h3>
+<p class="sub">Para calcular la nómina con horas, kilómetros y días. Cada precio con su fuente: el boletín y la página.
+  Uno nuevo nace «a revisar». Sin precio de la hora extra, se paga la hora ordinaria (salario del año entre la jornada
+  anual) más el recargo, y nunca menos que la ordinaria. Vaciar el valor quita el precio.</p>
+<div class="tabla"><table>
+  <tr><th>Precio</th><th>Nivel</th><th class="num">Valor</th><th>Estado</th><th>Fuente (boletín y página)</th><th></th></tr>
+  {% for p in precios %}
+  {% set f = 'pr-' ~ loop.index %}
+  <tr>
+    <td>{{ p.etiqueta }}<form method="post" id="{{ f }}"><input type="hidden" name="_token" value="{{ token }}">
+      <input type="hidden" name="accion" value="precio"><input type="hidden" name="convenio" value="{{ convenio.id }}">
+      <input type="hidden" name="anio" value="{{ anio }}"><input type="hidden" name="clave" value="{{ p.clave }}">
+      <input type="hidden" name="nivel" value="{{ p.nivel or '' }}"></form></td>
+    <td>{{ p.nivel or ('todos' if CLAVES_PRECIO[p.clave][2] else '') }}</td>
+    <td class="num"><input form="{{ f }}" name="valor" value="{{ p.valor }}" size="7" inputmode="decimal" style="text-align:right"
+      aria-label="{{ p.etiqueta }}"> {{ '%' if p.tipo == 'pct' else '€' }}</td>
+    <td><select form="{{ f }}" name="estado">{% for k, t in ESTADOS.items() %}<option value="{{ k }}" {{ 'selected' if p.estado == k }}>{{ t }}</option>{% endfor %}</select></td>
+    <td><input form="{{ f }}" name="fuente" value="{{ p.fuente }}" title="{{ p.fuente }}" size="40" aria-label="Fuente de {{ p.etiqueta }}"></td>
+    <td><button form="{{ f }}">Guardar</button></td>
+  </tr>
+  {% endfor %}
+</table></div>
+<form method="post" class="fila">
+  <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="precio">
+  <input type="hidden" name="convenio" value="{{ convenio.id }}"><input type="hidden" name="anio" value="{{ anio }}">
+  <label>Hora extra de un nivel<select name="clave"><option value="hora_extra">normal</option><option value="hora_extra_fm">por fuerza mayor</option></select></label>
+  <label>Nivel<select name="nivel">{% for n in niveles %}<option>{{ n.nivel }}</option>{% endfor %}</select></label>
+  <label>Precio (€)<input name="valor" size="7" inputmode="decimal"></label>
+  <label>Fuente<input name="fuente" size="30" placeholder="BOP n.º …, página …"></label>
+  <button>Añadir</button> <small class="sub">si el convenio da el precio por nivel (construcción)</small>
+</form>
+
 {% if anios_convenio %}
 <form method="post" class="fila">
   <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="accion" value="copiar_anio">
   <input type="hidden" name="convenio" value="{{ convenio.id }}">
   <label>Copiar la tabla de<select name="anio">{% for a in anios_convenio %}<option>{{ a }}</option>{% endfor %}</select></label>
   <label>al año<input name="a" value="{{ anios_convenio[0] + 1 }}" size="5" inputmode="numeric"></label>
-  <button>Copiar</button> <small class="sub">queda «a revisar»: para cuando no hay tablas nuevas publicadas</small>
+  <button>Copiar</button> <small class="sub">la tabla y los precios quedan «a revisar»: para cuando no hay tablas nuevas publicadas</small>
 </form>
 {% endif %}
 {% endif %}

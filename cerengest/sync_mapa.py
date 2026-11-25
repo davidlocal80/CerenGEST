@@ -103,6 +103,8 @@ MAPA: dict[str, Sitio] = {
     "empleados": Sitio("personal"), "practicas_dias": Sitio("personal"),
     # cálculo de nóminas (P13B): tablas por año y convenios
     "nomina_parametros": Sitio("personal"), "convenios": Sitio("personal"), "convenio_tablas": Sitio("personal"),
+    # P26: precios del convenio por año (hora extra, kilómetro, dietas y teletrabajo)
+    "convenio_precios": Sitio("personal"),
     # registro de jornada (P13, corregido): con las horas, para fichar desde cada equipo sin la clave de personal
     "jornadas": Sitio("horas"),
     # P20: líneas ya apuntadas de los archivos del móvil (horas y fichajes); sin expediente, como los fichajes

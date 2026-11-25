@@ -137,7 +137,9 @@ def cargar_referencia(con) -> int:
                     nuevas += cur.rowcount
     if _con_columnas_m77(con):          # antes de M77 (al crear una entidad) lo pone la propia migración
         proponer_grupos(con)
-    return nuevas
+    from .nominas_precios import cargar_referencia as cargar_precios
+
+    return nuevas + cargar_precios(con)      # P26 (antes de M79, nada: los carga la migración)
 
 
 # --- Parámetros -------------------------------------------------------------------------------------------------------
@@ -329,18 +331,27 @@ def copiar_anio(con, id_c: str, de: int, a: int) -> int:
                  *(f[c] for c in COLUMNAS), f"Tabla de {de} copiada (sin tabla nueva publicada)",
                  f["grupo_cotizacion"], f["categorias"], ahora()))
             n += cur.rowcount
-    return n
+    from .nominas_precios import copiar as copiar_precios
+
+    return n + copiar_precios(con, id_c, de, a)     # P26: los precios del año, también «a revisar»
 
 
 def guardar_convenio(con, id_c: str, datos: dict) -> None:
+    from .numeros import leer as leer_numero
+
     c = convenio(con, id_c)
     try:
         pagas = int(datos.get("pagas_extra") or c["pagas_extra"])
         horas = float(str(datos.get("horas_semana") or c["horas_semana"]).replace(",", "."))
         pct_texto = str(datos.get("plus_convenio_pct") or "").strip().replace(",", ".")
         pct = float(pct_texto) if pct_texto else None
-    except ValueError as exc:
+        # P26: jornada anual (horas al año), para la hora ordinaria de las horas extra; vacía, sin dato
+        jornada_texto = str(datos.get("jornada_anual", c["jornada_anual"] or "") or "").strip()
+        jornada = float(leer_numero(jornada_texto)) if jornada_texto else None
+    except (ValueError, InvalidOperation) as exc:
         raise DatoInvalido("Pagas, horas y porcentaje van en número.") from exc
+    if jornada is not None and not 100 <= jornada <= 3000:
+        raise DatoInvalido("La jornada anual va en horas al año (por ejemplo, 1.750).", campo="jornada_anual")
     meses = (datos.get("meses_pagas") or c["meses_pagas"]).replace(" ", "")
     if not re.fullmatch(r"(0[1-9]|1[0-2])(,(0[1-9]|1[0-2]))*", meses) or len(meses.split(",")) != pagas:
         raise DatoInvalido("Meses de las pagas: uno por paga, como «07,12».", campo="meses_pagas")
@@ -350,13 +361,16 @@ def guardar_convenio(con, id_c: str, datos: dict) -> None:
         raise DatoInvalido("Datos del convenio no válidos.")
     with transaccion(con):
         con.execute("""UPDATE convenios SET pagas_extra = ?, meses_pagas = ?, devengo_pagas = ?, horas_semana = ?,
-                       plus_convenio_pct = ?, estado = ?, notas = ?, modificado = ? WHERE id = ?""",
-                    (pagas, meses, devengo, horas, pct, estado, (datos.get("notas") or "").strip() or None, ahora(),
-                     id_c))
+                       jornada_anual = ?, plus_convenio_pct = ?, estado = ?, notas = ?, modificado = ? WHERE id = ?""",
+                    (pagas, meses, devengo, horas, jornada, pct, estado, (datos.get("notas") or "").strip() or None,
+                     ahora(), id_c))
 
 
 def por_revisar(con) -> dict:
     """Cuántos datos quedan «a revisar» o «pendientes», para el aviso de la pantalla."""
+    from .nominas_precios import por_revisar as precios_por_revisar
+
     return {"parametros": con.execute("SELECT COUNT(*) FROM nomina_parametros WHERE estado <> 'vigente'").fetchone()[0],
             "niveles": con.execute("SELECT COUNT(*) FROM convenio_tablas WHERE estado <> 'vigente'").fetchone()[0],
-            "convenios": con.execute("SELECT COUNT(*) FROM convenios WHERE estado <> 'vigente'").fetchone()[0]}
+            "convenios": con.execute("SELECT COUNT(*) FROM convenios WHERE estado <> 'vigente'").fetchone()[0],
+            "precios": precios_por_revisar(con)}

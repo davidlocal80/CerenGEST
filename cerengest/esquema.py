@@ -2740,6 +2740,34 @@ CREATE INDEX sync_avisos_pendientes ON sync_avisos(revisado, clase);
 """
 
 
+# P26: precios del convenio por año para calcular la nómina por cantidades (horas, kilómetros y días). Cada dato es
+# una fila con su fuente (boletín y página) y su estado, como los parámetros del año. El precio de la hora extra puede
+# ir por nivel (construcción) o para todo el convenio (nivel vacío). Compartimento «personal».
+_M79 = """
+CREATE TABLE convenio_precios (
+    id            TEXT PRIMARY KEY,                     -- «oficinas_sa:2026:km», «construccion_sa:2026:hora_extra:V»
+    convenio_id   TEXT NOT NULL REFERENCES convenios(id),
+    anio          INTEGER NOT NULL,
+    clave         TEXT NOT NULL CHECK (clave IN ('hora_extra', 'hora_extra_fm', 'recargo_hora_extra_pct',
+                      'recargo_hora_extra_fm_pct', 'km', 'dieta_media', 'dieta_completa', 'dieta_media_extranjero',
+                      'dieta_completa_extranjero', 'teletrabajo_dia', 'teletrabajo_mes')),
+    nivel         TEXT,                                 -- solo la hora extra; vacío = todos los niveles
+    importe_cent  INTEGER,                              -- los importes
+    pct           TEXT,                                 -- los recargos (tanto por ciento)
+    fuente        TEXT,
+    estado        TEXT NOT NULL DEFAULT 'revisar' CHECK (estado IN ('vigente', 'revisar', 'pendiente')),
+    modificado    TEXT NOT NULL
+);
+CREATE INDEX convenio_precios_anio ON convenio_precios(convenio_id, anio);
+"""
+
+
+def _semillas_m79(con) -> None:
+    from .nominas_precios import cargar_referencia
+
+    cargar_referencia(con)
+
+
 def _semillas_m77(con) -> None:
     from .nominas_tablas import proponer_grupos
 
@@ -2838,6 +2866,7 @@ MIGRACIONES = [
     (_M76, None),
     (_M77, _semillas_m77),
     (_M78, None),
+    (_M79, _semillas_m79),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

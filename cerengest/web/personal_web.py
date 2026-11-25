@@ -9,6 +9,7 @@ from flask import abort, flash, redirect, render_template, request, url_for
 
 from .. import nominas_calculo as nc
 from .. import nominas_documentos as nd
+from .. import nominas_precios as np_
 from .. import nominas_tablas as nt
 from .. import operaciones as op
 from .. import personal as pers
@@ -161,6 +162,9 @@ def registrar(app, con, ejecutar, volver):
                 ejecutar(nt.guardar_convenio, con, f.get("convenio", ""), f.to_dict(), ok="Convenio guardado.")
             elif accion == "nivel":
                 ejecutar(nt.guardar_nivel, con, f.get("convenio", ""), anio, f.to_dict(), ok="Nivel guardado.")
+            elif accion == "precio":
+                ejecutar(np_.guardar, con, f.get("convenio", ""), anio, f.get("clave", ""), f.get("nivel"),
+                         f.get("valor"), f.get("fuente"), f.get("estado"), ok="Precio guardado.")
             elif accion == "copiar_anio":
                 n, ok = ejecutar(nt.copiar_anio, con, f.get("convenio", ""), anio, a)
                 if ok:
@@ -182,6 +186,8 @@ def registrar(app, con, ejecutar, volver):
                                convenios=nt.convenios(con), convenio=convenio,
                                niveles=nt.niveles(con, id_c, anio) if convenio else [],
                                anios_convenio=nt.anios_convenio(con, id_c) if convenio else [],
+                               precios=np_.para_pantalla(con, id_c, anio) if convenio else [],
+                               CLAVES_PRECIO=np_.CLAVES,
                                ESTADOS=nt.ESTADOS, COLUMNAS=nt.COLUMNAS, ETIQUETAS=nt.ETIQUETAS_COLUMNAS,
                                GRUPOS=nt.GRUPOS_COTIZACION, categorias_de=nt.categorias_de,
                                revisar=nt.por_revisar(con))
