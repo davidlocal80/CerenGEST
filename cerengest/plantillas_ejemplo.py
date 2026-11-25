@@ -354,7 +354,7 @@ def crear_factura(destino: Path, logo: Path | None = None) -> None:
              ("{%tr endif %}", ""),
              ("{%tr if factura.suplidos %}", ""), ("Suplidos: tasas pagadas por cuenta del cliente (sin IVA)",
                                                    "{{ factura.suplidos }}"), ("{%tr endif %}", ""),
-             ("TOTAL A PAGAR", "{{ factura.total_pagar }}"),
+             ("{{ factura.total_pagar_texto }}", "{{ factura.total_pagar }}"),
              ("{%tr for a in factura.pagado %}", ""), ("Pagado a cuenta el {{ a.fecha }}", "{{ a.importe }}"),
              ("{%tr endfor %}", ""),
              ("{%tr if factura.pagado %}", ""), ("PENDIENTE DE PAGO", "{{ factura.pendiente }}"), ("{%tr endif %}", "")]
@@ -362,7 +362,7 @@ def crear_factura(destino: Path, logo: Path | None = None) -> None:
         c = t.add_row().cells
         c[0].text, c[1].text = a, b
         c[1].paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        if a in ("CONCEPTO", "TOTAL FACTURA", "TOTAL A PAGAR", "PENDIENTE DE PAGO"):
+        if a in ("CONCEPTO", "TOTAL FACTURA", "{{ factura.total_pagar_texto }}", "PENDIENTE DE PAGO"):
             for celda in c:
                 celda.paragraphs[0].runs[0].bold = True
     for fila in t.rows:
@@ -370,6 +370,7 @@ def crear_factura(destino: Path, logo: Path | None = None) -> None:
 
     _p(doc, "{%p if factura.diferencia %}")
     _p(doc, "Importe de la rectificación: base {{ factura.diferencia.base }}; IVA {{ factura.diferencia.iva }}; "
+            "{% if factura.diferencia.retencion %}retención {{ factura.diferencia.retencion }}; {% endif %}"
             "total {{ factura.diferencia.total }}.", antes=6)
     _p(doc, "{%p endif %}")
     _p(doc, "{%p if factura.exenta %}")

@@ -1018,6 +1018,70 @@
      "debe": "Las horas de la otra persona siguen contando con su coste (antes salían sin coste)."
     }
    ]
+  },
+  {
+   "titulo": "Expedir facturas desde CerenGEST",
+   "con": "Tú solo · unos 30 minutos (el apartado de dos equipos, con los dos equipos)",
+   "nota": "Con la demo del lanzador (ya trae facturas expedidas) o una entidad de pruebas; **nunca con la de CEREN hasta que conteste la asesoría**. Detalle en `docs/pruebas/emision_facturas.md`.",
+   "pruebas": [
+    {
+     "titulo": "Expedir desde la proforma",
+     "pasos": [
+      "Contabilidad → Facturas emitidas → «Expedir» en una proforma pendiente.",
+      "Revisa la pantalla y pulsa «Expedir la factura …»."
+     ],
+     "debe": "Número siguiente y fecha de hoy; la ficha de la factura y su PDF original en la carpeta `Facturas` del expediente, con «Total factura» y «Total a pagar» por separado, la huella abajo y **sin QR ni la palabra VERI*FACTU**."
+    },
+    {
+     "titulo": "Copia y correo",
+     "pasos": [
+      "En la ficha, «Sacar una copia».",
+      "«Preparar el correo» y abre el `.eml`."
+     ],
+     "debe": "La copia dice «COPIA». Outlook abre un mensaje nuevo sin enviar con el PDF original adjunto; la factura queda entregada y ya no se puede anular."
+    },
+    {
+     "titulo": "Anular una no entregada",
+     "pasos": [
+      "En otra factura sin entregar, «Anular la factura» con un motivo.",
+      "Vuelve a expedir su proforma."
+     ],
+     "debe": "Queda «anulada»; la proforma vuelve a estar pendiente y la nueva factura sale con el número siguiente (el anulado no se reutiliza)."
+    },
+    {
+     "titulo": "Rectificativas de las dos formas",
+     "pasos": [
+      "En una factura, «Rectificar» por diferencias abonando una parte.",
+      "Otra por sustitución.",
+      "Otra por sustitución con base 0 tras cambiar la dirección del cliente."
+     ],
+     "debe": "Números R…; por diferencias lleva lo que cambia en negativo; por sustitución, cómo queda y el importe de la rectificación; la de base 0 no apunta nada y saca la dirección nueva."
+    },
+    {
+     "titulo": "Nada se toca",
+     "pasos": [
+      "Registro de facturación → «Comprobar la cadena».",
+      "Intenta deshacer el apunte de una factura expedida.",
+      "Intenta apuntar a mano una «Factura emitida» con un número de la serie del programa."
+     ],
+     "debe": "«Cadena correcta»; no deja deshacer ni apuntar ese número (sí con otra serie)."
+    },
+    {
+     "titulo": "Dos equipos sin conexión",
+     "pasos": [
+      "Con una entidad de pruebas sincronizada en los dos equipos, desconecta Dropbox y expide una factura en cada uno.",
+      "Conecta y sincroniza los dos."
+     ],
+     "debe": "Inicio avisa de que el mismo número está expedido dos veces; se conservan las dos. Al anular una y expedirla de nuevo, sale con el número siguiente y el aviso desaparece."
+    },
+    {
+     "titulo": "Libro registro",
+     "pasos": [
+      "Registro de facturación → «Libro registro de … en Excel»."
+     ],
+     "debe": "Una fila por factura y rectificativa, con su estado y la huella de su registro."
+    }
+   ]
   }
  ]
 }

@@ -9,8 +9,8 @@ de VERI\*FACTU a la fecha de la factura electrónica obligatoria (según la pren
 cumplir VERI\*FACTU, pero acercándose al estándar en lo posible**.
 
 **Esta fase cambia una regla fija del proyecto.** Hasta hoy «CerenGEST no emite facturas» estaba escrito en
-`CLAUDE.md`, en `docs/plan/convenciones.md`, en la ayuda y en los encargos de todas las fases. La tarea 1 lo cambia
-en todos esos sitios; mientras la fase no esté hecha, el programa sigue sin emitir.
+`CLAUDE.md`, en `docs/plan/convenciones.md`, en la ayuda y en los encargos de todas las fases. La tarea 1 lo cambió
+en todos esos sitios (25/11/2026).
 
 **Depende de:** P10 (facturas emitidas y cobros), P14 (Facturae) y P21 (prototipo: la huella encadenada ya está
 hecha y contrastada con los ejemplos oficiales).
@@ -161,4 +161,14 @@ informe de P21, para cuando VERI\*FACTU obligue). La factura electrónica obliga
 
 ## Ideas para después
 
-(vacío)
+- Rectificativas que suben importes (hoy solo abonan) y por sustitución con varios tipos de IVA.
+- Expedir a clientes de fuera de España (registro con «IDOtro» y operaciones no sujetas, N1 y N2).
+- El 303 lleva las facturas con IVA 0 a la casilla 120 (no sujetas por localización): una exenta del art. 20 iría a
+  otra casilla. Ya pasaba con las apuntadas a mano; revisarlo con la asesoría.
+- Tareas de cada enero: cuando expide el programa ya no hace falta crear en la AEAT las series del año.
+- Cuando se elija VERI\*FACTU (antes del 6/10/2028): envío, QR y declaración responsable, desde el prototipo de P21.
+
+## Estado
+
+Hecha el 25/11/2026 (rama `p23-emision`, M78). Lo hecho y lo que falta comprobar, en `docs/decisiones.md`; los pasos
+para probarla a mano, en `docs/pruebas/emision_facturas.md`.

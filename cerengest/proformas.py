@@ -204,6 +204,11 @@ def sustituir_por_factura(con, id_proforma: str, numero_factura: str) -> None:
         raise DatoInvalido("Escribe el número de la factura emitida en la AEAT.")
     if p["estado"] != "emitida":
         raise DatoInvalido("Esa proforma ya está sustituida o anulada.")
+    from .expedicion import reservado
+
+    if reservado(con, numero_factura):            # P23: esos números los pone CerenGEST al expedir
+        raise DatoInvalido(f"La {numero_factura} es de las que numera CerenGEST: expide la factura desde Facturas "
+                           "emitidas.")
     with transaccion(con):
         con.execute("UPDATE proformas SET estado = 'facturada', factura_ref = ?, modificado = ? WHERE id = ?",
                     (numero_factura, ahora(), id_proforma))

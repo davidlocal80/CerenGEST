@@ -385,7 +385,7 @@ def revisar(con, id_proforma: str, hoy: date | None = None) -> dict:
 
 def _pct_texto(valor) -> str:
     """«21», «15», «10,5» → «21», «15», «10.5» (sin ceros de sobra; el registro lo escribe con dos decimales)."""
-    texto = format(Decimal(str(valor)).normalize(), "f")
+    texto = format(Decimal(str(valor).replace(",", ".").strip() or "0").normalize(), "f")
     return texto
 
 
@@ -707,7 +707,9 @@ def _foto_rectificativa(con, o: dict, *, forma: str, tipo: str, motivo: str, dif
         "diferencia": {"base_cent": dif_base, "cuota_cent": dif_cuota, "retencion_cent": -ret,
                        "total_cent": dif_base + dif_cuota + ret},
         "lineas": [], "pedido": "", "desglose": desglose_registro, "desglose_registro": desglose_registro,
-        "base_cent": base_doc, "cuota_cent": cuota_doc, "ret_pct": "0", "retencion_cent": -ret if forma == "I" else 0,
+        "base_cent": base_doc, "cuota_cent": cuota_doc,
+        "ret_pct": _pct_texto(json.loads(o["operacion"]["datos"] or "{}").get("ret_pct") or 0),
+        "retencion_cent": -ret if forma == "I" else 0,
         "suplidos_cent": 0, "total_factura_cent": total_factura,
         "total_pagar_cent": dif_base + dif_cuota + ret, "anticipos": [], "cobrado_cent": 0, "pendiente_cent": 0,
         "fecha_operacion": None, "vencimiento": None, "notas": "",

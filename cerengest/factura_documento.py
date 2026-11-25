@@ -77,7 +77,8 @@ def datos_plantilla(con, f, *, copia: bool) -> dict:
         if d["forma"] == "S":
             dif = d["diferencia"]
             diferencia = {"base": _e(dif["base_cent"]), "iva": _e(dif["cuota_cent"]),
-                          "total": _e(dif["base_cent"] + dif["cuota_cent"])}
+                          "retencion": _e(-dif["retencion_cent"]) if dif["retencion_cent"] else "",
+                          "total": _e(dif["total_cent"])}
         lineas = [{"descripcion": d["concepto"], "importe": _e(f["base_cent"])}]
     return {
         "titulo": "FACTURA RECTIFICATIVA" if f["clase"] == "rectificativa" else "FACTURA",
@@ -95,7 +96,9 @@ def datos_plantilla(con, f, *, copia: bool) -> dict:
         "retencion_pct": f"{Decimal(d.get('ret_pct') or 0):g} %", "retencion": _e(-f["retencion_cent"])
         if f["retencion_cent"] else "",
         "suplidos": _e(f["suplidos_cent"]) if f["suplidos_cent"] else "",
-        "total_pagar": _e(f["total_pagar_cent"]),
+        # Una rectificativa que abona dice a favor de quién queda (en positivo), no «a pagar» en negativo.
+        "total_pagar_texto": "TOTAL A FAVOR DEL CLIENTE" if f["total_pagar_cent"] < 0 else "TOTAL A PAGAR",
+        "total_pagar": _e(abs(f["total_pagar_cent"])),
         "pagado": [{"fecha": _f(a["fecha"]), "importe": _e(-a["importe_cent"])} for a in d.get("anticipos") or []],
         "pendiente": _e(d.get("pendiente_cent") or 0),
         "vencimiento": _f(d.get("vencimiento")), "iban": d["emisor"].get("iban", "") if f["clase"] == "factura" else "",

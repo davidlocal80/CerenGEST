@@ -192,7 +192,9 @@ def _archivos_del_programa(carpeta: Path) -> str:
     necesarios = [web / "templates" / "base.html", web / "templates" / "inicio.html", web / "static" / "estilo.css",
                   web / "static" / "formularios.js", web / "static" / "panel.css", costes.ARCHIVO, pem.CSV_CATASTRO, plan_cuentas.CSV_PGC,
                   impresos.REFERENCIAS, cajetin.RUTINA, Path(comun.__file__).parent.parent / "disenos" / "aeat_390.json",
-                  facturae.ESQUEMAS / "Facturaev3_2_2.xsd", facturae.ESQUEMAS / "xmldsig-core-schema.xsd"]
+                  facturae.ESQUEMAS / "Facturaev3_2_2.xsd", facturae.ESQUEMAS / "xmldsig-core-schema.xsd",
+                  # P23: el formato oficial del registro de cada factura expedida
+                  Path(__file__).parent / "registros_aeat" / "esquemas" / "SuministroInformacion.xsd"]
     if not equipo.en_desarrollo():
         necesarios.append(equipo.RAIZ / "extension_chrome" / "manifest.json")
     faltan = [str(r) for r in necesarios if not r.exists()]

@@ -13,12 +13,14 @@ Actualizado: 25/11/2026.
 - [ ] **Instalar la versión 2026.11.3** en tu equipo (instalar encima de la anterior: no toca datos) con
   `C:\CerenGEST1\dist\CerenGEST-instalar-2026.11.3.exe`, y en el otro equipo el mismo día. Es la prueba 1.1 de la
   hoja. Lleva el esquema M77: al abrir cada entidad hace antes una copia.
-- [ ] **P23 (expedir las facturas desde CerenGEST):** contestar sus preguntas de definición y escribirle «empieza»
-  en su conversación. La primera es si en 2026 habéis expedido alguna factura en la aplicación de la AEAT y desde
-  cuándo quieres empezar. Plan: `docs/plan/P23_emision_facturas.md`.
-- [ ] **Preguntar a la asesoría antes de la primera factura real con el programa:** si un programa propio que
-  garantiza que nada expedido se altera puede usarse hasta la fecha de VERI\*FACTU (la Ley General Tributaria,
-  artículo 29.2.j, ya lo exige desde 2021) y qué sanciones hay antes de esa fecha.
+- [ ] **Preguntar a la asesoría antes de la primera factura real con el programa (P23).** Las cinco preguntas están
+  en `docs/verifactu/opciones.md` («Para la asesoría»): si este programa propio vale hasta el 6/10/2028 y qué
+  sanciones hay antes; si una factura ya entregada se puede anular; en qué trimestre va el IVA de una proforma
+  cobrada antes; cómo arreglar dos facturas entregadas con el mismo número; y cuánto tiempo conservar el PDF y el
+  registro de cada factura.
+- [ ] **Fijar la primera factura del programa (P23), solo tras la respuesta de la asesoría** y con la versión que lleve
+  P23 instalada en los dos equipos: en la entidad de CEREN, Facturas emitidas → Registro de facturación. Hasta
+  entonces se sigue con la aplicación de la AEAT como siempre (pasos en `docs/pruebas/emision_facturas.md`, 5).
 
 ## 2. Decisiones
 
@@ -129,8 +131,14 @@ hoja ya dice el camino nuevo.
 - [ ] 12. Tareas, equipo y producción (8)
 - [ ] 13. Comercial, currículum y cliente (9)
 - [ ] 14. Repaso de noviembre: nóminas, menú y arreglos (6)
+- [ ] 15. Expedir facturas desde CerenGEST (7) · con la demo, nunca con CEREN hasta la asesoría (va en el instalador
+  que lleve P23, aún sin hacer)
 
 ## Hecho
+
+- 25/11/2026 · P23 (rama `p23-emision`, M78): CerenGEST expide las facturas desde la proforma, sin VERI\*FACTU, con
+  tus respuestas a la ronda (primera factura que fija un socio, solo socios en la comunidad, rectificativas de las
+  dos formas, huella del estándar de la AEAT). Sin fusionar ni instalador todavía.
 
 - 24/11/2026 · Instalador 2026.11.3 con el repaso del código, las ventanas unidas y nóminas con el salario del
   convenio (`dist\CerenGEST-instalar-2026.11.3.exe`). Todo fusionado en `main`. Probado en una carpeta aparte de

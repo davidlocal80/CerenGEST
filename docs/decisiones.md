@@ -2604,3 +2604,67 @@ David contestó «Empieza con todo» a las propuestas (todas menos V8 y F8, que 
   inalterabilidad desde 2021; qué sanciones se aplican antes de la fecha de VERI\*FACTU no se ha podido contrastar.
   Y si en 2026 se ha expedido algo en la aplicación de la AEAT, desde cuándo se puede dejar.
 - El alcance, las reglas y la ronda de definición están en `docs/plan/P23_emision_facturas.md`.
+
+## P23: expedir las facturas desde CerenGEST (25/11/2026, rama `p23-emision`, esquema M78)
+
+Rama desde `main` (`ef642cb`), sin subir ni fusionar. Siguiente migración libre: **M79**. La regla «CerenGEST no
+emite facturas» cambia en `CLAUDE.md`, las convenciones, la ayuda y el plan, con lo que sigue prohibido: enviar nada
+a la AEAT, el QR y la leyenda VERI\*FACTU, firmar, que expida el programa solo, una tarea o Claude, tocar lo expedido
+y reutilizar un número.
+
+- **Respuestas de David en la ronda de definición:**
+  1. En 2026 no se ha expedido nada en la aplicación de la AEAT. **Un socio fija la serie y el número de la primera
+     factura del programa** (puede ser en 2026, detrás de la última apuntada a mano); no se cambia cuando ya hay una.
+  2. Expiden **solo los socios en la comunidad**; en las demás entidades, quien autorice el titular (módulo nuevo
+     `facturacion`, «Expedir facturas», que exige además contabilidad).
+  3. y 4. Series F y R por año, reservadas al programa desde ese número; PDF desde plantilla Word y borrador de correo.
+  5. **Rectificativas de las dos formas** (por diferencias y por sustitución, art. 15.5 del reglamento de
+     facturación); se elige en cada una. La contabilidad apunta siempre la diferencia.
+  6. Anular solo si no se ha entregado y su trimestre no está presentado (lo primero, criterio propio: la AEAT no
+     distingue; a confirmar con la asesoría).
+  7., 8. y 10. Extensión apagada con interruptor; la factura lleva la fecha del cobro anticipado, con aviso;
+     sincronizar antes y después y avisar a partir de 3 días sin noticias de otro equipo («probemos con esto»).
+  9. **La huella, el estándar oficial de la AEAT tal cual, sin inventar nada.**
+- **Comprobado en la fuente** (BOE y sede de la AEAT, 25/11/2026; `docs/verifactu/opciones.md`): el reglamento de
+  facturación solo conoce la rectificativa; la anulación es un registro del reglamento de los programas; las dos
+  formas de rectificar valen; los dos tipos de programa que habrá que elegir son VERI\*FACTU (con envío) y «no
+  verificable» (firma, registro de eventos, QR); **la nota de la AEAT del 25/11/2026 da el 6/10/2028** como nueva
+  fecha. Lo que hace P23 no es ninguno de los dos tipos: vale antes de esa fecha (pendiente de la asesoría).
+- **Lo hecho:**
+  - **M78:** `facturas_expedidas` (la foto completa de lo expedido), `registros_facturacion` (la cadena: altas y
+    anulaciones en el formato oficial, con su huella), `facturas_documentos` (original y copias, con SHA-256),
+    `facturas_entregas` y `facturacion_ajustes`. Disparadores que no dejan cambiar ni borrar; sin índices únicos
+    (dos equipos pueden dar el mismo número y se conservan las dos). Aviso nuevo de la sincronización
+    («inalterable»): un cambio o borrado de lo expedido que llega de otro equipo se ignora con aviso, sin detener su
+    diario (`sincronizacion.TABLAS_INALTERABLES`).
+  - **`registros_aeat/`**: el registro y la huella del prototipo de P21, pasados al programa y ampliados con
+    rectificativas (I y S, facturas rectificadas, importe rectificado), exentas (E1) y fecha de la operación; cada
+    registro se comprueba contra el esquema oficial. El QR y el envío siguen en `cerengest/verifactu`, fuera del
+    programa y del instalador.
+  - **`expedicion.py`**: inicio, números reservados (no se apuntan a mano, ni en «Factura emitida» ni al anotar la
+    factura de una proforma), expedir en una transacción (apunte de siempre, proforma e hito facturados, anticipo
+    aplicado, registro encadenado), rectificar de las dos formas (o solo datos, por sustitución con base 0), anular
+    (registro de anulación y apunte deshecho; el número no vuelve) y el último número de cada serie en el archivo del
+    equipo (`equipo.json`, sección `facturas_expedidas`): **una base restaurada que va por detrás no expide** hasta
+    sincronizar o que un socio lo dé por resuelto. El apunte de una expedida no se deshace a mano.
+  - **`facturas_expedidas.py`**: ficha, comprobar la cadena (huella recalculada desde el XML, enlaces, que la factura
+    guardada diga lo mismo que su registro), números repetidos, ramas de la cadena y libro registro en Excel.
+  - **`factura_documento.py`** y plantilla `factura.docx` (en `plantillas_ejemplo`): «Total factura» y «Total a
+    pagar» por separado, sin QR; el primero es el original y los demás, copias marcadas; borrador de correo con el
+    original adjunto, que anota la entrega.
+  - **Pantallas:** Facturas emitidas («Expedir», «Rectificar» y las expedidas enlazadas) y pestaña nueva **«Registro
+    de facturación»**; la confirmación enseña la última expedida y cuánto hace que no llega nada de cada equipo.
+    Aviso en Inicio. Facturae **como original** de una expedida (sin PDF de la AEAT ni QR; huella en el texto
+    adicional). La extensión de Chrome deja de recibir datos tras la primera factura del programa, con interruptor;
+    `PROHIBIDOS` no se ha tocado. Claude no tiene ninguna herramienta nueva ni llega a nada de esto (prueba).
+  - **Demo:** `demo.completar_demo_p23` (aparte de `crear_demo`, cuya numeración usan muchas pruebas): la llaman el
+    lanzador, la demo aislada del navegador y la prueba de todas las pantallas.
+- **Decidido al hacerlo (se cambia fácil):** las rectificativas abonan base (el IVA y la retención, en proporción), no
+  suben importes; por sustitución, solo con un tipo de IVA; a clientes de fuera de España no se expide todavía (otra
+  serie, en la aplicación de la AEAT); con IVA 0 el registro dice exenta (E1, art. 20). El número de instalación del
+  registro es el del equipo en la sincronización (o uno propio si no sincroniza).
+- **No verificado:** nada con datos reales ni con dos equipos de verdad; el `.eml` abierto en el Outlook de David; la
+  maqueta del PDF con la plantilla propia del estudio. Sí se ha visto en el navegador, con una demo aislada (puerto
+  8776), expedir con el PDF de Word, la ficha, el Registro de facturación y la comprobación de la cadena.
+- **Pendiente con la asesoría:** ver `docs/verifactu/opciones.md` («Para la asesoría»).
+- Pruebas: `test_expedicion.py`, `test_expedicion_equipos.py` y `test_expedicion_web.py`.

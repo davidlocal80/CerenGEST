@@ -335,3 +335,48 @@ def test_migracion_m78(tmp_path, monkeypatch):
         assert c.execute("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?",
                          (f"sync_{tabla}_alta",)).fetchone()
     c.close()
+
+
+def test_tras_restaurar_una_copia_antigua_no_se_repite_un_numero(tmp_path, copia_demo):
+    """Criterio de aceptación: la copia es anterior a la F26_003; restaurada, la base no la tiene, pero este equipo
+    sí la recuerda (equipo.json): no deja expedir otra F26_003 hasta sincronizar o que un socio lo resuelva."""
+    from cerengest import claves, copias, entidad
+
+    con, _ = copia_demo(tmp_path / "pc")
+    preparar(con)
+    iniciar(con)
+    ex.expedir(con, proforma(con), usuario="david", momento=momento("2026-11-25", 10))
+    copia = copias.hacer_copia(con, tmp_path / "copias", claves.leer_de_almacen("demo"))
+    ex.expedir(con, proforma(con), usuario="david", momento=momento("2026-11-25", 11))       # F26_003
+    con.close()
+    ruta = copias.restaurar(copia.ruta, tmp_path / "pc", claves.leer_de_almacen("demo"))
+    con = entidad.abrir_entidad(ruta)
+    try:
+        assert [r[0] for r in con.execute("SELECT referencia FROM facturas_expedidas")] == ["F26_002"]
+        assert ex.atrasos(con)[0]["faltan"] == ["F26_003"]
+        with pytest.raises(DatoInvalido, match="va por detrás"):
+            ex.expedir(con, proforma(con), usuario="david", momento=momento("2026-11-25", 12))
+        assert con.execute("SELECT count(*) FROM facturas_expedidas").fetchone()[0] == 1
+    finally:
+        con.close()
+
+
+def test_lo_que_dice_el_documento(demo):
+    from cerengest import factura_documento as doc
+
+    iniciar(demo)
+    id_f = ex.expedir(demo, proforma(demo, base=100000, ret=15, suplidos=2910), usuario="david",
+                      momento=momento("2026-11-25"))
+    f = demo.execute("SELECT * FROM facturas_expedidas WHERE id = ?", (id_f,)).fetchone()
+    d = doc.datos_plantilla(demo, f, copia=False)
+    assert (d["titulo"], d["base"], d["total_factura"], d["retencion"], d["suplidos"]) == (
+        "FACTURA", "1.000,00 €", "1.210,00 €", "-150,00 €", "29,10 €")
+    assert (d["total_pagar_texto"], d["total_pagar"], d["iva_texto"]) == ("TOTAL A PAGAR", "1.089,10 €", "IVA 21 %")
+    assert d["huella"] and not d["copia"] and doc.datos_plantilla(demo, f, copia=True)["copia"]
+    id_r = ex.rectificar(demo, f["operacion_id"], forma="S", tipo="R1", motivo="Rebaja", base="100",
+                         usuario="david", momento=momento("2026-11-26"))
+    r = doc.datos_plantilla(demo, demo.execute("SELECT * FROM facturas_expedidas WHERE id = ?", (id_r,)).fetchone(),
+                            copia=False)
+    assert r["titulo"] == "FACTURA RECTIFICATIVA" and "Rectifica la factura F26_002" in r["rectifica"]
+    assert (r["base"], r["total_pagar_texto"], r["total_pagar"]) == ("900,00 €", "TOTAL A FAVOR DEL CLIENTE", "106,00 €")
+    assert r["diferencia"] == {"base": "-100,00 €", "iva": "-21,00 €", "retencion": "15,00 €", "total": "-106,00 €"}
