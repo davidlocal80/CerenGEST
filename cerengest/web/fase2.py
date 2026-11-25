@@ -467,9 +467,14 @@ def registrar(app, con, ejecutar, volver):
             if clave in request.form:
                 _, ok = ejecutar(calc.guardar_parametro, con, anio, clave, request.form[clave].strip())
                 errores += not ok
+        tipos = calc.cargar_config(con, anio).tipos
         for codigo in request.form.getlist("precio_tipo"):
+            # P26: los tipos sin unidades no tienen casilla de importe por unidad: se queda el que hubiera
+            por_unidad = request.form.get(f"precio_unidad:{codigo}")
+            if por_unidad is None and codigo in tipos:
+                por_unidad = tipos[codigo].precio_unidad
             _, ok = ejecutar(calc.guardar_precio, con, anio, codigo, request.form.get(f"precio_fijo:{codigo}"),
-                             request.form.get(f"precio_unidad:{codigo}"))
+                             por_unidad)
             errores += not ok
         if not errores:
             flash(f"Precios y parámetros de {anio} guardados.", "ok")

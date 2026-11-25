@@ -30,9 +30,11 @@
       <small class="sub">se cobra {{ cfg.eur_km | eur }}/km</small></label>
     {% for t in cfg.tipos.values() if t.metodo == 'precio' %}
     <input type="hidden" name="precio_tipo" value="{{ t.codigo }}">
+    {# P26: un solo precio por tipo; el importe por unidad, solo en los tipos que tienen unidades y rotulado con ellas #}
     <label>{{ t.descripcion }} (€ sin IVA)<input name="precio_fijo:{{ t.codigo }}" value="{{ t.precio_fijo | numero }}">
-      <small class="sub">se cobra {{ (t.precio_fijo * cfg.factor) | eur }}{% if t.precio_unidad %} + {{ (t.precio_unidad * cfg.factor) | eur }} por unidad{% endif %}</small></label>
-    <label>{{ t.codigo }}: € por unidad{% if t.unidades %} ({{ t.unidades }}){% endif %}<input name="precio_unidad:{{ t.codigo }}" value="{{ t.precio_unidad | numero if t.precio_unidad }}" placeholder="0"></label>
+      <small class="sub">se cobra {{ (t.precio_fijo * cfg.factor) | eur }}{% if t.unidades and t.precio_unidad %} + {{ (t.precio_unidad * cfg.factor) | eur }} por cada una ({{ t.unidades }}){% endif %}</small></label>
+    {% if t.unidades %}<label>+ € por cada una ({{ t.unidades }})<input name="precio_unidad:{{ t.codigo }}" value="{{ t.precio_unidad | numero if t.precio_unidad }}" placeholder="0"
+      aria-label="{{ t.descripcion }}: euros por cada una ({{ t.unidades }})"></label>{% endif %}
     {% endfor %}
   </div>
   <p><button class="primario">Guardar precios</button></p>

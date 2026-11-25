@@ -135,3 +135,40 @@ def test_formato_no_admitido_y_documento_revisado(entorno):
     rec.descartar(con, id_d, "prueba")
     with pytest.raises(DatoInvalido, match="ya está revisado"):
         rec.leer_con_claude(con, raiz, id_d)
+
+
+def test_sin_claude_code_dice_que_hacer_y_donde_lo_encuentra(entorno, tmp_path, monkeypatch, entrar):
+    """P26: sin Claude Code, el mensaje da las tres salidas; con él, la pantalla dice cuál y de dónde sale. El de la
+    aplicación de escritorio no se busca."""
+    import shutil
+
+    from cerengest.web import crear_app
+
+    con, raiz, id_d, _ = entorno
+    monkeypatch.setattr(shutil, "which", lambda nombre: None)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "casa")
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    assert lc.buscar_claude() is None
+    with pytest.raises(DatoInvalido) as error:
+        lc.guardar_config("claude_code")
+    texto = str(error.value)
+    assert lc.ORDEN_INSTALAR in texto and "ruta de claude.exe" in texto and "API de Anthropic" in texto
+    assert "aplicación de escritorio" in texto
+    with pytest.raises(DatoInvalido, match="en la ruta escrita"):
+        lc.guardar_config("claude_code", ruta_claude=str(tmp_path / "no_existe.exe"))
+    cliente = entrar(crear_app(con))
+    html = cliente.get("/este-equipo").get_data(as_text=True)
+    assert 'id="sin-claude"' in html and lc.ORDEN_INSTALAR in html
+    # instalado aparte, en ~/.local/bin
+    exe = tmp_path / "casa" / ".local" / "bin" / "claude.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_bytes(b"")
+    assert lc.buscar_claude() == {"ruta": str(exe), "donde": "la instalación aparte"}
+    lc.guardar_config("claude_code")
+    html = cliente.get("/este-equipo").get_data(as_text=True)
+    assert f"Se usará {exe} (la instalación aparte)" in html and 'id="sin-claude"' not in html
+    # con la ruta escrita, solo esa
+    otra = tmp_path / "otra" / "claude.exe"
+    otra.parent.mkdir()
+    otra.write_bytes(b"")
+    assert lc.buscar_claude(str(otra)) == {"ruta": str(otra), "donde": "la ruta escrita"}

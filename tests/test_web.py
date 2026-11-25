@@ -222,6 +222,22 @@ def test_editar_catalogo_y_precios(cliente):
 
     cfg = calc.cargar_config(con, 2027)
     assert (cfg.p["tarifa_manual"], cfg.factor, cfg.tipos["CEE_PISO"].precio_fijo) == (55, D("1.05"), 130)
+    # P26: un solo precio por tipo. Los certificados de vivienda no tienen unidades: ni casilla por unidad ni código
+    html = c.get("/calculadora?anio=2027", headers={"Host": "127.0.0.1"}).get_data(as_text=True)
+    assert "CEE_PISO: € por unidad" not in html and 'name="precio_unidad:CEE_PISO"' not in html
+    assert html.count('name="precio_fijo:CEE_PISO"') == 1
+    # un tipo de precio cerrado con unidades lleva su casilla rotulada con ellas, junto al precio fijo
+    c.post("/calculadora/tipo", headers={"Host": "127.0.0.1"}, data={
+        "_token": token, "codigo": "CEE_BLOQUE", "descripcion": "Certificado energético de edificio",
+        "viajes_defecto": "1", "grupo_fases": "TRABAJO", "metodo": "precio", "unidades": "viviendas + locales"})
+    c.post("/calculadora/parametros", headers={"Host": "127.0.0.1"}, data={
+        "_token": token, "anio": "2027", "precio_tipo": ["CEE_PISO", "CEE_BLOQUE"], "precio_fijo:CEE_PISO": "130",
+        "precio_fijo:CEE_BLOQUE": "200", "precio_unidad:CEE_BLOQUE": "15"})
+    html = c.get("/calculadora?anio=2027", headers={"Host": "127.0.0.1"}).get_data(as_text=True)
+    assert "+ € por cada una (viviendas + locales)" in html and "CEE_BLOQUE:" not in html
+    tipos = calc.cargar_config(con, 2027).tipos
+    assert (tipos["CEE_BLOQUE"].precio_fijo, tipos["CEE_BLOQUE"].precio_unidad, tipos["CEE_PISO"].precio_fijo) == (
+        200, 15, 130)
     # sugerencias de un tipo
     sugerida = next(iter(cfg.catalogo))
     c.post("/calculadora/tipo", headers={"Host": "127.0.0.1"}, data={

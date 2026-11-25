@@ -58,7 +58,9 @@ def registrar(app, con, ejecutar, volver, carpeta_recibidos: Path | None):
                                avisos_carpetas=equipo.avisos(), programa=version.descripcion(),
                                configurado=equipo.configurado(), archivo=equipo.archivo(),
                                lector=lector_claude.config(), formas=lector_claude.FORMAS,
-                               hay_clave=lector_claude.hay_clave(), claude_encontrado=lector_claude.ejecutable_claude(),
+                               hay_clave=lector_claude.hay_clave(), claude_encontrado=lector_claude.buscar_claude(),
+                               claude_usado=lector_claude.buscar_claude(lector_claude.config()["claude"]),
+                               salidas_sin_claude=lector_claude.SALIDAS_SIN_CLAUDE,
                                gasto=lector_claude.gasto_mes(con), minutos_inactividad=sesion.minutos_inactividad(),
                                exige_sesion=app.config.get("EXIGIR_SESION", True))
 

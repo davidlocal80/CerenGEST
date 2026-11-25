@@ -34,9 +34,11 @@
   {% for k, t in formas.items() %}<label style="display:block"><input type="radio" name="forma" value="{{ k }}"
     {{ 'checked' if lector.forma == k }}> {{ t }}</label>{% endfor %}
   <label style="display:block;margin-top:12px"><strong>Ruta de Claude Code</strong> (vacío: buscarlo)
-    <input name="claude" value="{{ lector.claude }}" style="width:100%" placeholder="{{ claude_encontrado or 'No encontrado en este equipo' }}">
-    <span class="sub">{{ 'Encontrado: ' ~ claude_encontrado if claude_encontrado else 'Claude Code no está instalado o no está en el PATH.' }}
-      Usa la suscripción de quien lo tenga instalado.</span></label>
+    <input name="claude" value="{{ lector.claude }}" style="width:100%" placeholder="{{ claude_encontrado.ruta if claude_encontrado else 'No encontrado en este equipo' }}">
+    <span class="sub">{% if claude_usado %}Se usará {{ claude_usado.ruta }} ({{ claude_usado.donde }}).{% elif lector.claude %}No hay ningún
+      Claude Code en la ruta escrita.{% else %}No se encuentra Claude Code en este equipo (el que va dentro de la aplicación de escritorio
+      de Claude no sirve: cambia de carpeta con cada versión).{% endif %} Usa la suscripción de quien lo tenga instalado.</span></label>
+  {% if not claude_usado %}<ul class="sub" id="sin-claude">{% for s in salidas_sin_claude %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}
   <label style="display:block;margin-top:12px"><strong>Clave de la API</strong>
     <input name="clave_api" type="password" autocomplete="off" style="width:100%"
       placeholder="{{ 'Guardada en el almacén de credenciales de Windows' if hay_clave else 'sk-ant-...' }}">

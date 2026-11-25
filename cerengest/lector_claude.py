@@ -42,6 +42,18 @@ FORMAS = {"ninguno": "No usar Claude", "claude_code": "Claude Code instalado en 
 TIPOS_MEDIO = {".pdf": "application/pdf", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
                ".webp": "image/webp", ".gif": "image/gif"}
 
+# P26: qué hacer si no se encuentra Claude Code. El de la aplicación de escritorio de Claude no se busca: está en una
+# carpeta que cambia con cada versión y no está claro que funcione fuera de la aplicación.
+ORDEN_INSTALAR = "irm https://claude.ai/install.ps1 | iex"     # documentación oficial de Claude Code, en PowerShell
+SALIDAS_SIN_CLAUDE = (
+    f"Instálalo aparte con la orden de la documentación oficial (en PowerShell: {ORDEN_INSTALAR}) y abre una vez "
+    "una terminal con «claude» para iniciar sesión con tu cuenta.",
+    "O escribe aquí la ruta de claude.exe, si lo tienes instalado en otra carpeta.",
+    "O elige «API de Anthropic» y guarda su clave (con tope de gasto al mes).",
+)
+SIN_CLAUDE = ("No se encuentra Claude Code en este equipo (el que va dentro de la aplicación de escritorio de Claude "
+              "no sirve: cambia de carpeta con cada versión). " + " ".join(SALIDAS_SIN_CLAUDE))
+
 CAMPOS = {
     "nif": "NIF del emisor (el proveedor), sin espacios ni guiones. Nunca el del cliente/destinatario",
     "nombre": "nombre o razón social del emisor",
@@ -91,7 +103,10 @@ def guardar_config(forma: str, ruta_claude: str = "", tope="", clave_api: str = 
         raise DatoInvalido("El tope mensual no puede ser negativo.")
     ruta_claude = ruta_claude.strip().strip('"')
     if forma == "claude_code" and not ejecutable_claude(ruta_claude):
-        raise DatoInvalido("No se encuentra Claude Code en este equipo: instálalo o escribe la ruta de claude.exe.")
+        if ruta_claude:
+            raise DatoInvalido(f"No se encuentra Claude Code en la ruta escrita ({ruta_claude}). " +
+                               " ".join(SALIDAS_SIN_CLAUDE), campo="claude")
+        raise DatoInvalido(SIN_CLAUDE, campo="claude")
     if clave_api.strip():
         guardar_clave(clave_api.strip())
     if forma == "api" and not hay_clave():
@@ -100,18 +115,25 @@ def guardar_config(forma: str, ruta_claude: str = "", tope="", clave_api: str = 
     return config()
 
 
-def ejecutable_claude(ruta: str | None = None) -> str | None:
+def buscar_claude(ruta: str | None = None) -> dict | None:
+    """Qué Claude Code se usará y de dónde sale: {"ruta", "donde"}, o None si no hay ninguno. Con una ruta escrita,
+    solo esa. Si no, el del PATH, el instalado aparte (`~/.local/bin`) y el de npm, por ese orden."""
     if ruta:
-        return ruta if Path(ruta).is_file() else None
+        return {"ruta": ruta, "donde": "la ruta escrita"} if Path(ruta).is_file() else None
     encontrado = shutil.which("claude")
     if encontrado:
-        return encontrado
+        return {"ruta": encontrado, "donde": "el PATH de Windows"}
     # Instalación habitual en Windows (fuera del PATH si no se ha reiniciado la sesión).
-    for candidato in (Path.home() / ".local" / "bin" / "claude.exe",
-                      Path(os.environ.get("APPDATA", "")) / "npm" / "claude.cmd"):
+    for candidato, donde in ((Path.home() / ".local" / "bin" / "claude.exe", "la instalación aparte"),
+                             (Path(os.environ.get("APPDATA", "")) / "npm" / "claude.cmd", "la instalación con npm")):
         if candidato.is_file():
-            return str(candidato)
+            return {"ruta": str(candidato), "donde": donde}
     return None
+
+
+def ejecutable_claude(ruta: str | None = None) -> str | None:
+    encontrado = buscar_claude(ruta)
+    return encontrado["ruta"] if encontrado else None
 
 
 def guardar_clave(clave: str) -> None:
@@ -164,7 +186,7 @@ def disponible() -> str | None:
     if c["forma"] == "ninguno":
         return "Leer con Claude no está activado en este equipo (Este equipo → Lector con Claude)."
     if c["forma"] == "claude_code" and not ejecutable_claude(c["claude"]):
-        return "No se encuentra Claude Code en este equipo."
+        return SIN_CLAUDE
     if c["forma"] == "api" and not hay_clave():
         return "Falta la clave de la API en este equipo."
     return None
