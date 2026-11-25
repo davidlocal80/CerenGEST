@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hmac
 import secrets
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -296,6 +297,29 @@ class Lanzador:
                 return con_lo_escrito("otras")
             lanzador.abrir(entidad.info(con).id, con=con)
             return redirect("/")
+
+        @app.post("/entidades/quitar")
+        def entidades_quitar():
+            """P24: último paso de «Quitar de este equipo» o de «Eliminar para todos». Lo prepara la entidad abierta
+            (contraseña, sincronizar, copia final, exportación y marca) y deja en la sesión qué entidad, hace poco."""
+            from .. import quitar_entidad
+
+            pedido = session.pop("quitar", None)
+            if (not pedido or self.actual is None or pedido.get("id") != self.actual["id"]
+                    or time.time() - pedido.get("t", 0) > 600):
+                flash("Ese paso ha caducado: vuelve a empezar desde la entidad (Configuración → Quitar o eliminar).",
+                      "error")
+                return redirect(url_for("entidades"))
+            id_entidad, con = self.actual["id"], self.actual["con"]
+            nombres = quitar_entidad.nombres_en_el_almacen(con)
+            lanzador.cerrar()
+            quitar_entidad.borrar_del_equipo(self.carpeta_datos, id_entidad, nombres,
+                                             carpeta_copias=self.rutas.get("copias"),
+                                             borrar_copias=bool(pedido.get("copias")))
+            session.pop("usuario", None)
+            session.pop("entidad", None)
+            flash("Entidad quitada de este equipo.", "ok")
+            return redirect(url_for("entidades"))
 
         # --- P24: unirse con una invitación (socio o colaborador) ---
         @app.post("/entidades/invitacion")

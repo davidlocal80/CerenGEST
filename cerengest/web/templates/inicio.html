@@ -19,6 +19,10 @@
   <div class="cifra"><div class="et">Pendiente de cobro</div><div class="val">{{ resumen.pendiente_cobro | euros }}</div></div>{% endif %}
 </div>
 
+{% if eliminada_para_todos() %}
+<div class="aviso error" id="eliminada-para-todos">{{ eliminada_para_todos() }}
+  <a href="{{ url_for('quitar_entidad_pantalla') }}">Quitarla de este equipo</a></div>
+{% endif %}
 {% if sin_marcar_prueba %}
 <form method="post" action="{{ url_for('estudio_de_prueba') }}" class="aviso importante" id="marcar-prueba">
   <input type="hidden" name="_token" value="{{ token }}">

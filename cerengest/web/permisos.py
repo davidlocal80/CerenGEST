@@ -23,7 +23,9 @@ LIBRES = ("static", "entrar", "entrar_nuevo", "salir", "quien", "inicio", "api_a
           # P16: la ayuda de cada área son textos, sin ningún dato
           "ayuda_",
           # P22: la entrada del puente de Claude usa la clave de este equipo, como la extensión
-          "api_claude_")
+          "api_claude_",
+          # P24: quitar la entidad de este equipo (cualquier usuario, con su contraseña)
+          "quitar_entidad_")
 
 # Administrar usuarios, copias, exportaciones y claves: solo socios.
 SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "actividad", "expediente_acceso",
@@ -45,7 +47,9 @@ SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "activid
                # P19: la lista para boletines lleva nombres y correos y sale sin cifrar
                "proteccion_datos_boletin",
                # P24: qué módulos usa la entidad
-               "estudio_modulos", "estudio_de_prueba")
+               "estudio_modulos", "estudio_de_prueba",
+               # P24: eliminar la entidad para todos
+               "eliminar_entidad")
 
 MODULO_DE_PREFIJO = {
     # expedientes
@@ -117,6 +121,8 @@ MODULO_DE_PREFIJO = {
     "titular": "configuracion",
     "titular_vivienda": "contabilidad",
     "economia": "economia",
+    # P24: eliminar la entidad para todos (solo socios)
+    "eliminar_entidad": "configuracion",
 }
 
 

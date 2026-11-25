@@ -688,6 +688,19 @@ def vincular(con, carpeta: Path | str, usuario: str, *, nombre_dispositivo: str 
     return configuracion(con)
 
 
+def comprobar_si_eliminada(con, cfg: Config) -> None:
+    """P24: si un socio eliminó la entidad para todos, aquí no se escribe nada más: se anota (Inicio lo dice) y se
+    para con el motivo."""
+    from . import quitar_entidad
+
+    marca = quitar_entidad.leer_marca(con, cfg.carpeta_entidad)
+    if marca is None:
+        return
+    with transaccion(con):
+        _fijar_meta(con, "eliminada_para_todos", json.dumps(marca, ensure_ascii=False))
+    raise ErrorSincronizacion(quitar_entidad.texto_marca(marca))
+
+
 def sincronizar(con, clave_entidad: bytes) -> Informe:
     """Envía los cambios de este equipo y aplica los de los demás.
 
@@ -706,6 +719,7 @@ def sincronizar(con, clave_entidad: bytes) -> Informe:
         raise ErrorSincronizacion("Esta entidad no está vinculada a ninguna carpeta de sincronización.")
     if not cfg.carpeta.exists():
         raise ErrorSincronizacion(f"No se encuentra la carpeta de sincronización {cfg.carpeta}.")
+    comprobar_si_eliminada(con, cfg)
     if clave_entidad is None:
         raise ErrorSincronizacion("Este equipo no tiene la clave de la entidad.")
     firma = claves.leer_firma(cfg.entidad, cfg.dispositivo)

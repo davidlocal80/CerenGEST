@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titulo %}Último paso{% endblock %}
+{% block contenido %}
+<h1>Último paso</h1>
+<div class="panel" id="quitar-listo">
+  {% if lo_hecho %}<ul>{% for h in lo_hecho %}<li>{{ h }}</li>{% endfor %}</ul>{% endif %}
+  <p>Al pulsar, se cierra «{{ info.nombre }}» y se borran de este equipo la base y sus claves{% if borrar_copias %}, y
+    también sus copias de seguridad{% else %}. Las copias de seguridad se quedan{% endif %}. No se puede deshacer.</p>
+  {% if con_lanzador %}
+  <form method="post" action="/entidades/quitar">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <button class="primario">Quitar de este equipo ahora</button>
+  </form>
+  {% else %}
+  <p class="sub">Esta ventana no se ha abierto desde la pantalla de entidades: ciérrala y quítala desde allí.</p>
+  {% endif %}
+  <p><a href="{{ url_for('inicio') }}">No, volver a Inicio</a></p>
+</div>
+{% endblock %}

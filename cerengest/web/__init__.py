@@ -217,6 +217,8 @@ AREAS = [
         ("Este equipo, copias y sincronización", "este_equipo", _prefijos("equipo"), ""),
         ("Tareas del año", "tareas_anio_pantalla", ("tareas_anio",), ""),
         ("Usuarios y permisos", "usuarios_pantalla", _prefijos("usuarios"), ""),
+        # P24: cualquier usuario puede quitarla de su equipo; eliminarla para todos, solo un socio
+        ("Quitar o eliminar la entidad", "quitar_entidad_pantalla", ("quitar_entidad", "eliminar_entidad"), ""),
         ("Personal y nóminas", "personal_pantalla", ("personal",) + _prefijos("personal"), ""),
         ("Protección de datos", "proteccion_datos", ("proteccion_datos",), ""),
         ("Ayuda", "ayuda_configuracion", ("ayuda_configuracion",), ""),
@@ -307,8 +309,9 @@ def menu_para(niveles: dict[str, int], con=None) -> list:
                     visibles.append((o[0], primera, o[2], o[3]))
             elif puede_ver(o[1]):
                 visibles.append(o)
-        # La ayuda de un área (P16) no cuenta: sin ninguna otra pantalla suya, el área no sale.
-        if any(o[1] and not o[1].startswith("ayuda_") for o in visibles):
+        # La ayuda de un área (P16) no cuenta: sin ninguna otra pantalla suya, el área no sale. P24: «Quitar o
+        # eliminar la entidad» tampoco (cualquiera la tiene; quien no ve Configuración llega desde «Mi contraseña»).
+        if any(o[1] and not o[1].startswith(("ayuda_", "quitar_entidad_")) for o in visibles):
             menu.append((area, visibles))
     return menu
 
@@ -1371,6 +1374,10 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import modulos_web            # P24: módulos de la entidad
 
     modulos_web.registrar(app, con, ejecutar, volver)
+    from . import quitar_web             # P24: quitar de este equipo y eliminar para todos
+
+    quitar_web.registrar(app, con, ejecutar, volver, clave=clave, carpeta_copias=carpeta_copias,
+                         carpeta_exportaciones=carpeta_exportaciones)
     contabilidad_web.registrar(app, con, ejecutar, volver)
     from . import paneles_web
 

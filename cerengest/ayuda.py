@@ -228,6 +228,9 @@ PANTALLAS = {
     "estudio_modulos": "Qué módulos usa esta entidad. Uno quitado no sale en el menú ni en la ayuda, para nadie, y "
                        "sus pantallas no se abren; sus datos no se borran. Si uno necesita otro (facturación necesita "
                        "contabilidad; presupuestos, horas, obra y documentos necesitan expedientes), van juntos.",
+    "quitar_entidad_pantalla": "Quitar la entidad de este equipo (sigue en los demás y en Dropbox; las copias de "
+                               "seguridad se quedan) o, un administrador, eliminarla para todos: con su contraseña, "
+                               "la clave de recuperación y, si es real, exportándola antes.",
     "titular_opciones": "Solo en la entidad de una persona física: si su actividad va en estimación directa "
                         "simplificada y cómo cuentan sus gastos ligados a la comunidad. La economía de su casa es "
                         "el módulo «Economía personal», en Módulos de la entidad.",

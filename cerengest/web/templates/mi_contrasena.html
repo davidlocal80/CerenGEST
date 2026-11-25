@@ -13,4 +13,6 @@
   <p class="sub">Al cambiarla, este equipo deja de recordar tu sesión.</p>
   <p><button class="primario">Cambiar mi contraseña</button></p>
 </form>
+<p class="sub">¿Ya no vas a usar «{{ info.nombre }}» en este ordenador?
+  <a href="{{ url_for('quitar_entidad_pantalla') }}">Quitarla de este equipo</a></p>
 {% endblock %}

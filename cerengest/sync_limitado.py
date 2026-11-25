@@ -266,6 +266,7 @@ def sincronizar(con) -> sync.Informe:
         raise sync.ErrorSincronizacion("Esta entidad no está vinculada a ninguna carpeta de intercambio.")
     if not cfg.carpeta.exists():
         raise sync.ErrorSincronizacion(f"No se encuentra la carpeta de intercambio {cfg.carpeta}.")
+    sync.comprobar_si_eliminada(con, cfg)       # P24
     firma = claves.leer_firma(cfg.entidad, cfg.dispositivo)
     recepcion = claves.leer_recepcion(cfg.entidad, cfg.dispositivo)
     if firma is None or recepcion is None:

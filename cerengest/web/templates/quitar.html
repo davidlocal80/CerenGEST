@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block titulo %}Quitar o eliminar la entidad{% endblock %}
+{% block contenido %}
+<h1>Quitar o eliminar «{{ info.nombre }}»</h1>
+{% if eliminada %}<div class="aviso error">{{ eliminada_para_todos() }}</div>{% endif %}
+
+<h2>Quitar de este equipo</h2>
+<form method="post" action="{{ url_for('quitar_entidad_preparar') }}" class="panel" id="form-quitar">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <p style="margin-top:0">Borra de este ordenador la entidad y sus claves. {% if cfg %}Sigue en los demás equipos y en
+    Dropbox: para volver a tenerla aquí, pide otra invitación.{% else %}<strong>Esta entidad no se sincroniza: solo está
+    en este equipo.</strong> Quitarla es eliminarla{% if not de_prueba %}; como es real, usa «Eliminar la entidad», que
+    pide exportarla antes{% endif %}.{% endif %} Las copias de seguridad se quedan (se abren con la clave de
+    recuperación).</p>
+  {% if sin_enviar and not eliminada %}<div class="aviso importante">Hay {{ sin_enviar }} cambios de este equipo aún sin
+    enviar. Antes de quitarla se sincroniza; si no se pueden enviar, se perderían.</div>{% endif %}
+  <div class="campos">
+    <label>Tu contraseña <input type="password" name="contrasena" autocomplete="current-password" required></label>
+  </div>
+  <p><label><input type="checkbox" name="copia_final" value="1" checked> Dejar una copia final en la carpeta de
+    copias</label><br>
+    <label><input type="checkbox" name="aun_asi" value="1"> Quitarla aunque se pierda lo no enviado</label></p>
+  <p><button>Seguir</button> <span class="sub">Todavía no se borra nada: el último paso lo confirmas en la pantalla
+    siguiente.</span></p>
+</form>
+
+{% if socio %}
+<h2>Eliminar la entidad para todos</h2>
+<form method="post" action="{{ url_for('eliminar_entidad') }}" class="panel" id="form-eliminar">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <p style="margin-top:0">Solo un administrador. Deja de existir en todos los equipos: en Dropbox queda solo una marca
+    de «eliminada» y los demás equipos, al sincronizar, la dejan de usar y se les ofrece quitarla.
+    {% if de_prueba %}Es de prueba: también se borran sus copias de seguridad.{% else %}<strong>Es real:</strong> antes se
+    exporta entera, cifrada y en Excel, a la carpeta de exportaciones (<code>{{ carpeta_exportaciones }}</code>). Los libros
+    y las facturas se conservan al menos 4 años. Sus copias de seguridad se quedan.{% endif %}</p>
+  <div class="campos">
+    <label>Tu contraseña <input type="password" name="contrasena" autocomplete="current-password" required></label>
+    <label class="ancho">Clave de recuperación de la entidad <input name="recuperacion" autocomplete="off" required></label>
+    {% if not de_prueba %}
+    <label>Contraseña para la exportación (al menos 10 caracteres) <input type="password" name="contrasena_exportacion" minlength="10" required autocomplete="new-password"></label>
+    <label>Repítela <input type="password" name="repetida_exportacion" minlength="10" required autocomplete="new-password"></label>
+    {% endif %}
+  </div>
+  <p><button>Seguir</button> <span class="sub">El último paso lo confirmas en la pantalla siguiente{% if cfg %}; la marca
+    en Dropbox se deja ya en este paso{% endif %}.</span></p>
+</form>
+{% endif %}
+{% endblock %}
