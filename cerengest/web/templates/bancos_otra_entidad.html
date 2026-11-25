@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block titulo %}De la otra entidad{% endblock %}
+{% block contenido %}
+<h1>Movimientos que llegan de la otra entidad</h1>
+<p class="sub">Movimientos del banco de la entidad vinculada que esa entidad ha marcado como de aquí. Allí ya están
+  apuntados como deuda entre las dos; aquí se confirman (y se apuntan) o se rechazan, una sola vez.
+  {% if es_persona %}Al confirmar, queda como algo tuyo: lo que le debes a la comunidad o lo que te debe.{% else %}Al
+  confirmar se abre el formulario de siempre, pagado o cobrado por el socio: apúntalo con su factura si la tiene.{% endif %}
+  <a href="{{ url_for('bancos_pantalla') }}">Volver a los movimientos del banco</a></p>
+
+{% if en_carpeta %}
+<form method="post" action="{{ url_for('bancos_otra_entidad_traer') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <p style="margin-top:0">En la carpeta de exportaciones hay {{ en_carpeta | length }} movimiento(s) nuevos de
+    {{ en_carpeta | map(attribute='de') | unique | join(', ') }}.</p>
+  <button class="primario">Traerlos a la bandeja</button>
+</form>
+{% endif %}
+
+{% if bandeja %}
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>De</th><th>Concepto</th><th class="num">Importe</th><th>Estado</th><th></th></tr>
+  {% for m in bandeja %}
+  <tr><td>{{ m.fecha | fecha }}</td><td>{{ m.de }}</td><td>{{ m.concepto or '' }}</td>
+    <td class="num">{{ ('-' if m.sentido == 'sale' else '') ~ (m.importe_cent | euros) }}</td>
+    <td>{{ m.estado }}</td>
+    <td>{% if m.estado == 'pendiente' %}
+      <form method="post" action="{{ url_for('bancos_otra_entidad_resolver', id_e=m.id) }}" class="fila" style="margin:0">
+        <input type="hidden" name="_token" value="{{ token }}">
+        <button name="accion" value="confirmar" class="primario">Confirmar</button>
+        <button name="accion" value="rechazar" class="enlace">Rechazar</button></form>
+    {% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% else %}
+<p class="sub">No ha llegado ningún movimiento.</p>
+{% endif %}
+{% endblock %}

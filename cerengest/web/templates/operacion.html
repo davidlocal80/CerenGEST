@@ -16,6 +16,7 @@
 <form method="post" class="panel">
   <input type="hidden" name="_token" value="{{ token }}">
   {% if movimiento %}<input type="hidden" name="_movimiento" value="{{ movimiento.id }}">{% endif %}
+  {% if entre %}<input type="hidden" name="_entre" value="{{ entre }}">{% endif %}
   {% if documento %}<input type="hidden" name="_documento" value="{{ documento }}">{% endif %}
   {% set volver_a = request.form.get('_volver') or request.args.get('_volver') %}
   {% if volver_a %}<input type="hidden" name="_volver" value="{{ volver_a }}">{% endif %}

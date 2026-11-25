@@ -6,6 +6,9 @@
   cada movimiento: un cobro, el pago de un gasto, una retirada de un socio, un impuesto... Revisa y apunta con un clic, o
   abre el formulario relleno. Lo que apuntes así lo recordará para la próxima vez.</p>
 
+{% if otras %}<p><a href="{{ url_for('bancos_otra_entidad') }}">Movimientos que llegan de la otra entidad</a>{% if en_bandeja %}
+  <span class="etiqueta">{{ en_bandeja }} por confirmar</span>{% endif %}</p>{% endif %}
+
 <div class="dos">
   <form method="post" enctype="multipart/form-data" class="panel">
     <input type="hidden" name="_token" value="{{ token }}">
@@ -87,6 +90,12 @@
         <button name="accion" value="otra">{{ 'Otra cosa…' if m.propuestas else 'Apuntar como…' }}</button>
         <button name="accion" value="ignorar" class="enlace" title="No se apunta (ya lo recoge otro apunte...)">Ignorar</button>
       </form>
+      {% for v in otras %}
+      <form method="post" action="{{ url_for('bancos_movimiento', id_m=m.id) }}" style="margin:4px 0 0">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="_volver" value="{{ request.full_path }}">
+        <input type="hidden" name="vinculo" value="{{ v.id }}">
+        <button name="accion" value="otra_entidad" class="enlace">Es de {{ v.nombre }}</button></form>
+      {% endfor %}
     {% else %}
       {% if m.estado == 'ignorado' %}<span class="etiqueta">ignorado</span> {{ m.nota or '' }}{% endif %}
       {% for o in m.operaciones %}<div>{{ TIPOS_OPERACION[o.tipo].nombre if o.tipo in TIPOS_OPERACION else o.tipo }} · {{ o.concepto }}</div>{% endfor %}

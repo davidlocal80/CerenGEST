@@ -127,6 +127,7 @@ MAPA: dict[str, Sitio] = {
     "claude_propuestas": Sitio("claude"), "claude_lecturas": Sitio("claude"),
     # P15: personas físicas. El vínculo con la otra entidad, lo publicado y lo traído, con los impuestos; las
     # opciones de la persona, con la configuración; las categorías y el presupuesto de casa, en su propio módulo.
+    "movimientos_entre": Sitio("contabilidad"),        # P24: movimientos llegados de la otra entidad
     "vinculos_entidad": Sitio("impuestos"), "imputaciones": Sitio("impuestos"), "modelo_datos": Sitio("impuestos"),
     "persona_ajustes": Sitio("configuracion"),
     "categorias_personales": Sitio("economia"), "presupuesto_personal": Sitio("economia"),

@@ -18,6 +18,7 @@ _TRATAMIENTOS = {clave: nombre for clave, (nombre, _) in _FISCALES.items()}
 CUENTA_PAGO_130 = "4732"      # pagos fraccionados del IRPF: aparte de la 473 (retenciones soportadas)
 CUENTA_PERSONAL = "550"       # titular de la explotación: por aquí pasa todo lo personal
 CUENTA_COMPARTIDOS = "552"    # lo que me deben de gastos compartidos
+CUENTA_COMUNIDAD = "5521"     # P24: lo que me debe la comunidad (o le debo), por movimientos que son de la otra
 GRUPO_PERSONAL = "Economía personal"
 
 TIPOS.update({
@@ -50,6 +51,20 @@ TIPOS.update({
                 Campo("retencion", "Retención que te han practicado", "importe", True,
                       ayuda="dividendos e intereses: lo retenido, que no llega al banco"),
                 Campo("coste", "Lo que te costó (venta de un objeto)", "importe", True)]),
+    # P24: un movimiento de mi banco que es de la comunidad (o uno de la comunidad que es mío, al confirmarlo)
+    "es_de_la_comunidad": dict(
+        nombre="Es de la comunidad", grupo="Bancos",
+        ayuda="Un pago o un cobro de tu cuenta que es de la comunidad: queda como lo que te debe (o le debes) y le "
+              "llega para que lo confirme.",
+        campos=[FECHA, Campo("importe", "Importe", "importe"),
+                Campo("sentido", "Sale o entra", "lista", opciones={"sale": "Sale de mi cuenta", "entra": "Entra"}),
+                Campo("banco", "Banco", "banco"), Campo("concepto", "Concepto", "texto", True)]),
+    "de_la_comunidad": dict(
+        nombre="Movimiento de la comunidad que es mío", grupo=GRUPO_PERSONAL,
+        ayuda="La comunidad pagó o cobró algo tuyo: queda como lo que le debes (o te debe).",
+        campos=[FECHA, Campo("importe", "Importe", "importe"),
+                Campo("sentido", "En la comunidad", "lista", opciones={"sale": "Pagó algo mío", "entra": "Cobró algo mío"}),
+                Campo("concepto", "Concepto", "texto", True)]),
     "gasto_compartido_cobro": dict(
         nombre="Me pagan su parte de un gasto compartido", grupo=GRUPO_PERSONAL,
         ayuda="Quien comparte gastos contigo te devuelve lo que adelantaste. No es un ingreso: baja lo que te deben.",
@@ -129,6 +144,25 @@ class _PrepararPersona:
                     detalle=detalle, ambito="personal", avisos=avisos,
                     datos_extra={"tratamiento": tratamiento, "integro_cent": importe + retencion,
                                  "retencion_cent": retencion, "coste_cent": coste})
+
+    @staticmethod
+    def es_de_la_comunidad(con, fecha, concepto, d) -> Plan:
+        importe = _importe(d.get("importe"), "El importe")
+        banco = _banco(con, d.get("banco"), "Banco")
+        sale = (d.get("sentido") or "sale") == "sale"
+        lineas = ([Linea(CUENTA_COMUNIDAD, debe_cent=importe), Linea(_cuenta_de(banco), haber_cent=importe)] if sale
+                  else [Linea(_cuenta_de(banco), debe_cent=importe), Linea(CUENTA_COMUNIDAD, haber_cent=importe)])
+        return Plan("es_de_la_comunidad", fecha, concepto or "Es de la comunidad", importe, lineas,
+                    detalle=[("Me debe la comunidad" if sale else "Le debo a la comunidad", importe)])
+
+    @staticmethod
+    def de_la_comunidad(con, fecha, concepto, d) -> Plan:
+        importe = _importe(d.get("importe"), "El importe")
+        pago = (d.get("sentido") or "sale") == "sale"      # la comunidad pagó algo mío: le debo
+        lineas = ([Linea(CUENTA_PERSONAL, debe_cent=importe), Linea(CUENTA_COMUNIDAD, haber_cent=importe)] if pago
+                  else [Linea(CUENTA_COMUNIDAD, debe_cent=importe), Linea(CUENTA_PERSONAL, haber_cent=importe)])
+        return Plan("de_la_comunidad", fecha, concepto or "Movimiento de la comunidad", importe, lineas,
+                    ambito="personal", detalle=[("Le debo a la comunidad" if pago else "Me debe la comunidad", importe)])
 
     @staticmethod
     def gasto_compartido_cobro(con, fecha, concepto, d) -> Plan:

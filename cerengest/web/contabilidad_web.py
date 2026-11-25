@@ -144,7 +144,7 @@ def registrar(app, con, ejecutar, volver):
             datos.update({k: v for k, v in request.args.items() if k in datos})
             return render_template("operacion.html", tipo=tipo, t=t, datos=datos, plan=None, queda=None,
                                    documento=documento, movimiento=_movimiento(request.args.get("movimiento")),
-                                   **opciones_formulario(tipo))
+                                   entre=request.args.get("entre"), **opciones_formulario(tipo))
         datos = {c.nombre: request.form.get(c.nombre, "").strip() for c in t["campos"]}
         for c in t["campos"]:
             if c.clase == "lineas_iva":
@@ -168,6 +168,12 @@ def registrar(app, con, ejecutar, volver):
                         flash(aviso, "importante")
                 except DatoInvalido as exc:      # el gasto ya está apuntado: solo no se ha podido ligar
                     flash(f"No se ha ligado a su subcontrato: {exc}", "importante")
+            entre = request.form.get("_entre") or None
+            if ok and entre:        # P24: viene de la bandeja de movimientos de la otra entidad
+                from .. import movimientos_entre
+
+                ejecutar(movimientos_entre.confirmar_con, con, entre, id_op)
+                return redirect(url_for("bancos_otra_entidad"))
             if ok and movimiento:   # viene de un movimiento del banco: se enlaza y se aprende la regla
                 ejecutar(bancos.apuntado_desde_formulario, con, movimiento, id_op, tipo, datos)
                 return redirect(url_for("bancos_pantalla"))
@@ -185,7 +191,7 @@ def registrar(app, con, ejecutar, volver):
         except (DatoInvalido, ValueError) as exc:
             flash(str(exc), "error")
         return render_template("operacion.html", tipo=tipo, t=t, datos=datos, plan=plan, queda=queda,
-                               documento=request.form.get("_documento") or None,
+                               documento=request.form.get("_documento") or None, entre=request.form.get("_entre"),
                                movimiento=_movimiento(request.form.get("_movimiento")), **opciones_formulario(tipo))
 
     app.add_url_rule("/economia/apuntar/<tipo>", "economia_apuntar", contabilidad_operacion, methods=["GET", "POST"])

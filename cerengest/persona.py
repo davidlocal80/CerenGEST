@@ -36,12 +36,12 @@ AJUSTES = {
 
 # Tipos de operación que solo tienen sentido con socios (comunidad) o solo en la entidad de una persona.
 TIPOS_SOLO_COMUNIDAD = ("socio_retira", "socio_aporta")
-TIPOS_SOLO_PERSONA = ("impuesto_130",)
+TIPOS_SOLO_PERSONA = ("impuesto_130", "es_de_la_comunidad", "de_la_comunidad")
 # Los de la economía personal: solo si la persona la lleva en esta entidad.
 TIPOS_ECONOMIA = ("gasto_personal", "ingreso_personal", "gasto_compartido_cobro")
 # P24: lo que se apunta en una entidad sin contabilidad (bancos con palabras de casa). Por dentro es la misma
 # contabilidad; solo cambia lo que se ofrece.
-TIPOS_DE_CASA = TIPOS_ECONOMIA + ("traspaso",)
+TIPOS_DE_CASA = TIPOS_ECONOMIA + ("traspaso", "es_de_la_comunidad")
 # Casillas de un formulario que hablan de socios (en la entidad de una persona no salen) y al revés.
 CAMPOS_SOLO_COMUNIDAD = ("asume_socio", "socio_imputado")
 CAMPOS_SOLO_PERSONA = ("ligado_comunidad",)
@@ -109,7 +109,7 @@ def preparar(con) -> None:
     Se puede repetir: no duplica nada ni pisa un nombre que la persona haya cambiado."""
     with transaccion(con):
         con.executemany("INSERT OR IGNORE INTO cuentas (codigo, nombre, tipo) VALUES (?, ?, ?)", [
-            (CUENTA_PERSONAL, "Titular: lo personal", "patrimonio"),
+            (CUENTA_PERSONAL, "Titular: lo personal", "patrimonio"), ("5521", "Cuenta con la comunidad", "activo"),
             (CUENTA_COMPARTIDOS, "Gastos compartidos: lo que me deben", "activo"), *CUENTAS_DE_PERSONA])
         con.executemany("INSERT OR IGNORE INTO bolsas (codigo, nombre, clase, cuentas, orden) VALUES (?, ?, ?, ?, ?)", [
             (BOLSA_PERSONAL, "Lo personal", "titular", CUENTA_PERSONAL, 55),

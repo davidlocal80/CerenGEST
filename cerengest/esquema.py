@@ -2799,6 +2799,29 @@ CREATE INDEX invitaciones_usuario ON invitaciones(usuario_id, estado);
 """
 
 
+# P24: movimientos del banco que son de la otra entidad vinculada (P15), llegados por el archivo del vínculo y
+# pendientes de confirmar o rechazar; y la cuenta de una persona con su comunidad.
+_M82 = """
+CREATE TABLE movimientos_entre (
+    id            TEXT PRIMARY KEY,                -- el de la operación de origen (una sola vez)
+    vinculo_id    TEXT NOT NULL REFERENCES vinculos_entidad(id),
+    sentido       TEXT NOT NULL CHECK (sentido IN ('sale', 'entra')),   -- visto desde el banco de origen
+    fecha         TEXT NOT NULL,
+    importe_cent  INTEGER NOT NULL CHECK (importe_cent > 0),
+    concepto      TEXT,
+    iban_origen   TEXT,
+    estado        TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'confirmado', 'rechazado')),
+    operacion_id  TEXT,
+    recibido      TEXT NOT NULL,
+    resuelto      TEXT,
+    resuelto_por  TEXT
+);
+INSERT OR IGNORE INTO cuentas (codigo, nombre, tipo)
+    SELECT '5521', 'Cuenta con la comunidad', 'activo' FROM metadatos
+    WHERE clave = 'tipo' AND valor = 'persona_fisica';
+"""
+
+
 def _semillas_m79(con) -> None:
     from .nominas_precios import cargar_referencia
 
@@ -2906,6 +2929,7 @@ MIGRACIONES = [
     (_M79, _semillas_m79),
     (_M80, None),
     (_M81, None),
+    (_M82, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)
