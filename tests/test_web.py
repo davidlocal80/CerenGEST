@@ -80,6 +80,17 @@ def test_todas_las_pantallas(cliente):
         _get(c, f"/presupuestos/{id_p}")
     for (id_f,) in con.execute("SELECT id FROM operaciones WHERE tipo = 'factura_emitida' AND estado = 'activa'"):
         _get(c, f"/contabilidad/facturas/{id_f}/facturae")
+        _get(c, f"/contabilidad/facturas/rectificar/{id_f}")               # P23
+    from cerengest.demo import completar_demo_p23
+
+    completar_demo_p23(con)
+    for url in ("/contabilidad/facturas", "/contabilidad/facturas/registro",
+                "/contabilidad/facturas/registro?comprobar=1&anio=2025"):
+        _get(c, url)
+    for (id_p,) in con.execute("SELECT id FROM proformas WHERE estado = 'emitida'"):
+        _get(c, f"/contabilidad/facturas/expedir/{id_p}")
+    for (id_x,) in con.execute("SELECT id FROM facturas_expedidas"):
+        _get(c, f"/contabilidad/facturas/expedida/{id_x}")
     for (id_a,) in con.execute("SELECT id FROM agenda_eventos"):
         _get(c, f"/agenda/anotacion/{id_a}")
     # Lo estático sí se guarda en caché, pero lleva igualmente las demás cabeceras.

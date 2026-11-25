@@ -92,6 +92,49 @@ def crear_demo(carpeta: Path | str, carpeta_expedientes: Path | str | None = Non
     return con, recuperacion
 
 
+def completar_demo_p23(con) -> None:
+    """P23: facturas expedidas por CerenGEST en la demo, hoy: tres expedidas (una con retención y suplidos, entregada
+    y rectificada por diferencias), una anulada porque salió con el cliente equivocado y su proforma vuelta a expedir.
+    Aparte de `crear_demo` (las pruebas cuentan con su numeración): la llaman el lanzador, la demo del navegador y
+    las pruebas de las pantallas. Sin documentos (hacen falta Word): se sacan desde la ficha."""
+    from datetime import date, datetime
+
+    from . import documentos as docs
+    from . import expedicion as ex
+    from . import factura_documento as fdoc
+    from . import proformas as pf
+
+    if ex.hay_expedidas(con):
+        return
+    meta = dict(con.execute("SELECT clave, valor FROM metadatos").fetchall())
+    if not meta.get("nif"):
+        docs.guardar_datos_estudio(con, nif="E12345674", direccion="Plaza Mayor 1", cp="37001",
+                                   municipio="Salamanca", provincia="Salamanca", iban="ES9121000418450200051332",
+                                   email="estudio@example.com", telefono="923000000")
+    e1 = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
+    hoy = date.today()
+    serie, numero = ex.siguiente(con, "factura", hoy.year)
+    ex.fijar_inicio(con, serie, numero, hoy=hoy, _demo=True)
+    ahora = datetime.now().astimezone().replace(microsecond=0)
+
+    def cuando(minutos: int) -> datetime:        # hoy a las 8, un minuto detrás de otro (la cadena no vuelve atrás)
+        return ahora.replace(hour=8, minute=minutos, second=0)
+
+    def proforma(concepto, base, **kw):
+        return pf.crear(con, e1, concepto=concepto, base_cent=base, iva_pct=21, fecha=hoy.isoformat(), **kw)
+
+    a = ex.expedir(con, proforma("Proyecto básico (40 % de los honorarios)", 480000, ret_pct=15, suplidos_cent=2910),
+                   momento=cuando(1), _demo=True)
+    fdoc.marcar_entregada(con, a, "otro", "Entregada en mano en la reunión de obra")
+    p_b = proforma("Proyecto de ejecución (40 % de los honorarios)", 480000, ret_pct=15)
+    b = ex.expedir(con, p_b, momento=cuando(2), _demo=True)
+    ex.anular(con, b, "Salió con el cliente equivocado: no se ha entregado", momento=cuando(3), _demo=True)
+    ex.expedir(con, p_b, momento=cuando(4), _demo=True)
+    op_a = con.execute("SELECT operacion_id FROM facturas_expedidas WHERE id = ?", (a,)).fetchone()[0]
+    ex.rectificar(con, op_a, forma="I", tipo="R1", motivo="Descuento acordado con la clienta", base="200",
+                  momento=cuando(5), _demo=True)
+
+
 def completar_demo_p19(con, carpeta_expedientes: Path | str | None = None) -> None:
     """P19: oportunidades en las cuatro etapas (con probabilidad, decisión prevista y próxima acción), el motivo de
     pérdida del expediente rechazado, un posible cliente con una llamada, tres proyectos en el currículum (uno con

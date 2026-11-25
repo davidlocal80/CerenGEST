@@ -85,7 +85,7 @@ MODULO_DE_PREFIJO = {
     # P18: la producción del mes es de los honorarios, aunque esté en el área de Contabilidad
     "contabilidad_produccion": "honorarios",
     # P23: expedir, rectificar y anular facturas, sus documentos y sus ajustes (ver lo expedido es de contabilidad)
-    "contabilidad_expedir": "facturacion",
+    "contabilidad_facturas_expedir": "facturacion",
     # personal y protección de datos (P13)
     "personal": "personal",
     "proteccion_datos": "configuracion",
@@ -141,6 +141,8 @@ def solo_socios(endpoint: str | None) -> bool:
 
 # `POST` que solo leen: abrir un documento en este equipo con su programa (no cambia nada en la base).
 LECTURA_POR_POST = ("documento_abrir",
+                    # P23: el libro registro de facturas expedidas a Excel solo lee (escribe en exportaciones)
+                    "contabilidad_facturas_registro_libro",
                     # P7: exportar los libros y las bolsas a Excel solo lee la contabilidad (escribe en exportaciones)
                     "contabilidad_libros_exportar", "contabilidad_libros_bolsas",
                     # P20: la hoja del día solo lee la agenda de quien la hace (escribe un archivo en exportaciones)

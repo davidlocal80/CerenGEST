@@ -121,10 +121,15 @@ def registrar(app, con, ejecutar, volver):
             datos["fecha"] = date.today().isoformat()
             if tipo.startswith("impuesto_"):
                 datos["trimestre"] = op.trimestres_recientes(date.today(), 2)[1]
+            from .. import expedicion as ex
+
             if tipo == "factura_emitida":
-                datos["numero"] = op.siguiente_factura(con)
+                datos["numero"] = "" if ex.iniciado(con) else op.siguiente_factura(con)
             if tipo == "rectificativa_emitida":
-                datos["numero"] = op.siguiente_factura(con, serie="R")
+                datos["numero"] = "" if ex.iniciado(con) else op.siguiente_factura(con, serie="R")
+            if tipo in ("factura_emitida", "rectificativa_emitida") and ex.iniciado(con):
+                flash("Las facturas de las series F y R las expide CerenGEST (Facturas emitidas). Aquí se apuntan "
+                      "solo las expedidas fuera, con otra serie.", "importante")
                 if request.args.get("proforma"):
                     try:
                         datos.update(pf.datos_factura(con, request.args["proforma"]))
@@ -534,9 +539,15 @@ def registrar(app, con, ejecutar, volver):
         from .. import documentos as docs_mod
 
         url_verifactu = docs_mod.datos_estudio(con).get("url_verifactu") or docs_mod.URL_VERIFACTU
+        from .. import expedicion as ex
+        from .. import facturas_expedidas as fx
+
         return render_template("facturas.html", r=fac.resumen(con, anio), anio=anio, expedientes=expedientes,
                                url_verifactu=url_verifactu,
-                               anios=range(hoy.year, hoy.year - 6, -1), clave_extension=aeat.clave(con))
+                               anios=range(hoy.year, hoy.year - 6, -1), clave_extension=aeat.clave(con),
+                               ajustes=ex.ajustes(con), iniciado=ex.iniciado(con),
+                               extension=ex.extension_permitida(con), avisos_expedidas=fx.avisos(con),
+                               puede_expedir=ex.puede_expedir(con, bd.usuario_actual.get()) is None)
 
     # --- Facturae para administraciones (P14): cambio de formato de una factura ya emitida en la AEAT ---
 
@@ -624,10 +635,21 @@ def registrar(app, con, ejecutar, volver):
         ejecutar(aeat.nueva_clave, con, ok="Clave de la extensión cambiada: ponla en la extensión.")
         return redirect(url_for("contabilidad_facturas_extension"))
 
+    def _extension_apagada():
+        """P23: desde la primera factura del programa, la extensión no recibe datos (salvo que se encienda en el
+        Registro de facturación): el número que propondría sería de los que numera CerenGEST."""
+        from .. import expedicion as ex
+
+        if ex.extension_permitida(con):
+            return None
+        return jsonify({"error": "CerenGEST ya expide las facturas: expídela desde Facturas emitidas."}), 409
+
     @app.get("/api/aeat/proformas")
     def api_aeat_proformas():
         if not _clave_ok():
             return jsonify({"error": "Clave de la extensión incorrecta."}), 401
+        if _extension_apagada():
+            return _extension_apagada()
         return jsonify({"entidad": con.execute("SELECT valor FROM metadatos WHERE clave = 'nombre'").fetchone()[0],
                         "proformas": aeat.lista(con)})
 
@@ -635,6 +657,8 @@ def registrar(app, con, ejecutar, volver):
     def api_aeat_proforma(id_proforma):
         if not _clave_ok():
             return jsonify({"error": "Clave de la extensión incorrecta."}), 401
+        if _extension_apagada():
+            return _extension_apagada()
         try:
             return jsonify(aeat.ficha(con, id_proforma))
         except DatoInvalido as exc:

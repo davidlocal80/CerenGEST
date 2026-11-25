@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block titulo %}Expedir la factura de la proforma {{ r.proforma.numero }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('contabilidad_facturas') }}">← Facturas emitidas</a></p>
+<h1>Expedir la factura de la proforma {{ r.proforma.numero }}</h1>
+<p class="sub">Esto es lo que saldrá. Una vez expedida, la factura <strong>no se cambia ni se borra</strong>: se corrige
+  con una rectificativa o, si no se ha entregado, se anula (y su número no se vuelve a usar). No se envía nada a la AEAT.</p>
+
+{% for a in atrasos %}<p class="aviso error">En este equipo se expidió hasta la {{ a.serie }}{{ '%03d' % a.en_equipo }} y esta base
+  no la tiene (faltan {{ a.faltan | join(', ') }}): sincroniza o revísalo en el
+  <a href="{{ url_for('contabilidad_facturas_registro') }}">Registro de facturación</a>.</p>{% endfor %}
+{% for a in avisos %}<p class="aviso importante">{{ a }}</p>{% endfor %}
+
+{% if r.problemas %}
+<div class="aviso error"><strong>Todavía no se puede expedir:</strong>
+  {% for p in r.problemas %}<br>· {{ p }}{% endfor %}
+  {% if r.foto.destinatario.id %}<br><a href="{{ url_for('tercero', id_tercero=r.foto.destinatario.id) }}">Abrir la ficha del cliente</a>{% endif %}
+</div>
+{% endif %}
+{% for a in r.avisos %}<p class="aviso importante">{{ a }}</p>{% endfor %}
+
+<div class="panel">
+  <h2>Factura {{ r.referencia or '(sin número todavía)' }} · {{ r.fecha | fecha }}</h2>
+  <div class="tabla"><table>
+    <tr><th>Emisor</th><td>{{ r.foto.emisor.nombre }} · {{ r.foto.emisor.nif }}<br><span class="sub">{{ r.foto.emisor.direccion }} · {{ r.foto.emisor.cp }} {{ r.foto.emisor.municipio }}</span></td></tr>
+    <tr><th>Cliente</th><td>{{ r.foto.destinatario.nombre }} · {{ r.foto.destinatario.nif }}<br><span class="sub">{{ r.foto.destinatario.direccion }} · {{ r.foto.destinatario.cp }} {{ r.foto.destinatario.municipio }}</span></td></tr>
+    {% if r.foto.expediente %}<tr><th>Expediente</th><td>{{ r.foto.expediente.codigo }} · {{ r.foto.expediente.titulo }}</td></tr>{% endif %}
+    <tr><th>Concepto</th><td>{{ r.foto.concepto }}</td></tr>
+    {% if r.foto.lineas | length > 1 %}<tr><th>Líneas</th><td>{% for l in r.foto.lineas %}{{ l.descripcion }}: {{ l.base_cent | euros }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td></tr>{% endif %}
+    <tr><th>Base imponible</th><td class="num">{{ r.foto.base_cent | euros }}</td></tr>
+    <tr><th>{% if r.foto.desglose[0].exenta %}IVA: exenta (art. 20){% else %}IVA {{ r.foto.desglose[0].tipo | replace('.', ',') }} %{% endif %}</th><td class="num">{{ r.foto.cuota_cent | euros }}</td></tr>
+    <tr><th>Total factura</th><td class="num"><strong>{{ r.foto.total_factura_cent | euros }}</strong></td></tr>
+    {% if r.foto.retencion_cent %}<tr><th>Retención {{ r.foto.ret_pct | replace('.', ',') }} %</th><td class="num">−{{ r.foto.retencion_cent | euros }}</td></tr>{% endif %}
+    {% if r.foto.suplidos_cent %}<tr><th>Suplidos (sin IVA)</th><td class="num">{{ r.foto.suplidos_cent | euros }}</td></tr>{% endif %}
+    <tr><th>Total a pagar</th><td class="num"><strong>{{ r.foto.total_pagar_cent | euros }}</strong></td></tr>
+    {% for a in r.foto.anticipos %}<tr><th>Pagado a cuenta el {{ a.fecha | fecha }}</th><td class="num">−{{ a.importe_cent | euros }}</td></tr>{% endfor %}
+    {% if r.foto.anticipos %}<tr><th>Pendiente de pago</th><td class="num">{{ r.foto.pendiente_cent | euros }}</td></tr>{% endif %}
+    <tr><th>Vence el</th><td>{{ r.foto.vencimiento | fecha }}</td></tr>
+  </table></div>
+</div>
+
+<div class="panel">
+  <h2>Antes de expedir</h2>
+  {% if ultima %}<p>Última expedida: <strong>{{ ultima.referencia }}</strong> del {{ ultima.fecha | fecha }}{% if ultima.quien %}, por
+    {{ ultima.quien }}{% endif %}{% if ultima.equipo %} en «{{ ultima.equipo }}»{% endif %}.</p>
+  {% else %}<p>Será la primera factura que expide CerenGEST.</p>{% endif %}
+  {% for e in noticias %}
+  <p class="{{ 'aviso error' if e.viejo else 'sub' }}">«{{ e.nombre }}» ({{ e.usuario }}):
+    {% if e.dias is none %}aún no ha llegado nada de ese equipo{% elif e.dias == 0 %}lo último llegó hoy{% else %}lo último llegó hace {{ e.dias }} día(s){% endif %}.
+    {% if e.viejo %}Si ese equipo ha expedido algo sin sincronizar, los dos podríais dar el mismo número.{% endif %}</p>
+  {% endfor %}
+  {% if noticias %}<p class="sub">Al pulsar, CerenGEST sincroniza primero (para traer lo del otro equipo) y otra vez después.</p>{% endif %}
+
+  {% if motivo %}<p class="aviso error">{{ motivo }}</p>
+  {% elif not r.problemas %}
+  <form method="post">
+    <input type="hidden" name="_token" value="{{ token }}">
+    {% if noticias %}<p><label class="{{ 'con-error' if campo_error == 'sin_noticias' }}"><input type="checkbox" name="sin_noticias" value="1">
+      Sé que el otro equipo no ha expedido nada sin sincronizar: expide igualmente si hace falta.</label></p>{% endif %}
+    <p class="fila"><button class="primario">Expedir la factura {{ r.referencia }}</button>
+      <span class="sub">con fecha de hoy. Después se saca su documento original (PDF) en la carpeta Facturas del expediente.</span></p>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

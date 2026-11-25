@@ -8,8 +8,8 @@ Son un punto de partida: ábrelas en Word y cambia lo que quieras, respetando lo
 huecos {{ … }} y las líneas {%p … %} / {%tr … %}. Si en la carpeta de plantillas
 hay un logo.jpg / logo.jpeg / logo.png, se pone arriba a la izquierda.
 
-Las facturas no tienen plantilla: las emite la aplicación Verifactu de la AEAT y
-CerenGEST solo las importa. Sí la tiene la factura proforma (sin validez fiscal).
+Desde P23 CerenGEST expide las facturas: `factura.docx` es su documento (sin QR ni la
+leyenda VERI*FACTU). La proforma tiene la suya, marcada como sin validez fiscal.
 """
 
 from __future__ import annotations
@@ -306,6 +306,88 @@ def crear_proforma(destino: Path, logo: Path | None = None) -> None:
     doc.save(destino)
 
 
+def crear_factura(destino: Path, logo: Path | None = None) -> None:
+    """La factura que expide CerenGEST (P23), con la maqueta de la proforma. Sin QR ni leyenda VERI*FACTU: no se
+    envía a la AEAT. «Total factura» (base + IVA) y «Total a pagar» (con retención y suplidos) van por separado, como
+    recomienda la AEAT. Sirve también para las rectificativas y para las copias (marcadas como tales)."""
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Cm, Pt
+
+    doc = _documento(logo)
+    p = _p(doc, "{{ factura.titulo }}", negrita=True, justificado=False, antes=8)
+    p.runs[0].font.size = Pt(13)
+    _p(doc, "{%p if factura.copia %}")
+    _p(doc, "COPIA: no es el original de la factura.", negrita=True, justificado=False)
+    _p(doc, "{%p endif %}")
+
+    t = doc.add_table(rows=0, cols=2)
+    for a, b in (("Factura: {{ factura.numero }}", "Fecha: {{ factura.fecha }}"),
+                 ("{% if factura.expediente %}Expediente: {{ factura.expediente }}{% endif %}",
+                  "{% if factura.fecha_operacion %}Pago recibido el {{ factura.fecha_operacion }}{% endif %}")):
+        c = t.add_row().cells
+        c[0].text, c[1].text = a, b
+        c[1].paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    for c in t.rows[0].cells:
+        c.paragraphs[0].runs[0].bold = True
+
+    _p(doc, "{%p if factura.rectifica %}")
+    _p(doc, "{{ factura.rectifica }}", antes=6)
+    _p(doc, "{%p endif %}")
+
+    _apartado(doc, "CLIENTE:")
+    _p(doc, "{{ factura.cliente.nombre }}", negrita=True, justificado=False)
+    _p(doc, "NIF: {{ factura.cliente.nif }}", justificado=False)
+    _p(doc, "{{ factura.cliente.direccion }}", justificado=False)
+    _p(doc, "{{ factura.cliente.cp }} {{ factura.cliente.municipio }}"
+            "{% if factura.cliente.provincia %} ({{ factura.cliente.provincia }}){% endif %}", justificado=False)
+
+    _p(doc, antes=8)
+    t = doc.add_table(rows=0, cols=2)
+    t.style = "Table Grid"
+    filas = [("CONCEPTO", "IMPORTE"),
+             ("{%tr if factura.desglose %}", ""), ("{{ factura.concepto }}", ""), ("{%tr endif %}", ""),
+             ("{%tr for l in factura.lineas %}", ""), ("{{ l.descripcion }}", "{{ l.importe }}"),
+             ("{%tr endfor %}", ""),
+             ("BASE IMPONIBLE", "{{ factura.base }}"), ("{{ factura.iva_texto }}", "{{ factura.iva }}"),
+             ("TOTAL FACTURA", "{{ factura.total_factura }}"),
+             ("{%tr if factura.retencion %}", ""), ("Retención IRPF {{ factura.retencion_pct }}", "{{ factura.retencion }}"),
+             ("{%tr endif %}", ""),
+             ("{%tr if factura.suplidos %}", ""), ("Suplidos: tasas pagadas por cuenta del cliente (sin IVA)",
+                                                   "{{ factura.suplidos }}"), ("{%tr endif %}", ""),
+             ("TOTAL A PAGAR", "{{ factura.total_pagar }}"),
+             ("{%tr for a in factura.pagado %}", ""), ("Pagado a cuenta el {{ a.fecha }}", "{{ a.importe }}"),
+             ("{%tr endfor %}", ""),
+             ("{%tr if factura.pagado %}", ""), ("PENDIENTE DE PAGO", "{{ factura.pendiente }}"), ("{%tr endif %}", "")]
+    for a, b in filas:
+        c = t.add_row().cells
+        c[0].text, c[1].text = a, b
+        c[1].paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        if a in ("CONCEPTO", "TOTAL FACTURA", "TOTAL A PAGAR", "PENDIENTE DE PAGO"):
+            for celda in c:
+                celda.paragraphs[0].runs[0].bold = True
+    for fila in t.rows:
+        fila.cells[0].width, fila.cells[1].width = Cm(12), Cm(3)
+
+    _p(doc, "{%p if factura.diferencia %}")
+    _p(doc, "Importe de la rectificación: base {{ factura.diferencia.base }}; IVA {{ factura.diferencia.iva }}; "
+            "total {{ factura.diferencia.total }}.", antes=6)
+    _p(doc, "{%p endif %}")
+    _p(doc, "{%p if factura.exenta %}")
+    _p(doc, "{{ factura.exenta }}", antes=6)
+    _p(doc, "{%p endif %}")
+    _p(doc, "{%p if factura.notas %}")
+    _p(doc, "{{ factura.notas }}", antes=6)
+    _p(doc, "{%p endif %}")
+    _p(doc, "{%p if factura.iban %}")
+    _p(doc, "Pago por transferencia{% if factura.vencimiento %} antes del {{ factura.vencimiento }}{% endif %}: IBAN "
+            "{{ factura.iban }} (incluir «{{ factura.numero }}» en el concepto).", justificado=False, antes=10)
+    _p(doc, "{%p endif %}")
+    _p(doc, "En {{ estudio.municipio }} a {{ factura.fecha_larga }}", justificado=False, antes=14)
+    p = _p(doc, "Huella del registro de facturación: {{ factura.huella }}", justificado=False, antes=14)
+    p.runs[0].font.size = Pt(7)
+    doc.save(destino)
+
+
 def crear_autopromocion(destino: Path, logo: Path | None = None) -> None:
     """Análisis de costes de autopromoción (P4), como los Excel del estudio (E25_009, E25_075…)."""
     from docx.shared import Pt
@@ -500,7 +582,8 @@ def crear_estado_encargo(destino: Path, logo: Path | None = None) -> None:
 
 
 PLANTILLAS = (("presupuesto.docx", crear_presupuesto), ("hoja_encargo.docx", crear_hoja_encargo),
-              ("proforma.docx", crear_proforma), ("autopromocion.docx", crear_autopromocion),
+              ("proforma.docx", crear_proforma), ("factura.docx", crear_factura),
+              ("autopromocion.docx", crear_autopromocion),
               ("acta_visita.docx", crear_acta_visita), ("pedido.docx", crear_pedido),
               ("curriculum.docx", crear_curriculum), ("estado_encargo.docx", crear_estado_encargo))
 

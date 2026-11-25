@@ -165,6 +165,11 @@ PANTALLAS = {
                              "a mano. Si el cliente es una administración que exige factura electrónica, se puede "
                              "pasar a formato Facturae (enlace «Facturae» de su fila): el archivo se firma con "
                              "AutoFirma y se sube a FACe a mano.",
+    "contabilidad_facturas_registro": "Lo expedido por CerenGEST: la primera factura del programa (la fija un socio y "
+                                      "no se cambia cuando ya hay alguna), la comprobación de la cadena de registros "
+                                      "(si alguien ha tocado algo por fuera, lo dice), los números repetidos por dos "
+                                      "equipos sin conexión, el libro registro en Excel y el interruptor de la "
+                                      "extensión de Chrome.",
     "contabilidad_cobros": "Lo que deben los clientes, por antigüedad. Las reclamaciones se preparan como un "
                            "borrador de correo en Outlook: nunca se envían solas.",
     "recibidos": "La bandeja de facturas y tickets de proveedores: se suben o se dejan en la carpeta de entrada, "

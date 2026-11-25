@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% set f = x.f %}{% set d = x.datos %}
+{% block titulo %}{{ 'Rectificativa' if f.clase == 'rectificativa' else 'Factura' }} {{ f.referencia }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('contabilidad_facturas', anio=f.fecha[:4]) }}">← Facturas emitidas</a></p>
+<h1>{{ 'Factura rectificativa' if f.clase == 'rectificativa' else 'Factura' }} {{ f.referencia }}
+  <span class="etiqueta {{ 'rechazado' if x.estado == 'anulada' else ('encargo' if x.estado == 'rectificada' else 'terminado') }}">{{ x.estado }}</span></h1>
+<p class="sub">Expedida por CerenGEST el {{ f.fecha | fecha }} por {{ x.quien }}. No se cambia ni se borra: lo que se ve es
+  lo que se expidió.</p>
+
+{% if x.repetida %}<p class="aviso error">Hay otra factura con el número {{ f.referencia }} (dos equipos sin conexión). Anula la
+  que no se haya entregado y vuelve a expedirla: <a href="{{ url_for('contabilidad_facturas_registro') }}">Registro de facturación</a>.</p>{% endif %}
+
+<div class="panel">
+  <div class="tabla"><table>
+    <tr><th>Cliente</th><td>{{ d.destinatario.nombre }} · {{ d.destinatario.nif }}<br><span class="sub">{{ d.destinatario.direccion }} · {{ d.destinatario.cp }} {{ d.destinatario.municipio }}</span></td></tr>
+    {% if d.expediente %}<tr><th>Expediente</th><td><a href="{{ url_for('expediente', id_expediente=d.expediente.id) }}">{{ d.expediente.codigo }}</a> · {{ d.expediente.titulo }}</td></tr>{% endif %}
+    {% if d.proforma %}<tr><th>Proforma</th><td>{{ d.proforma.numero }}</td></tr>{% endif %}
+    {% if x.rectificada %}<tr><th>Rectifica</th><td><a href="{{ url_for('contabilidad_facturas_expedida', id_factura=x.rectificada.id) }}">{{ x.rectificada.referencia }}</a></td></tr>
+    {% elif d.rectificada %}<tr><th>Rectifica</th><td>{{ d.rectificada.referencia }} (apuntada a mano)</td></tr>{% endif %}
+    {% if f.clase == 'rectificativa' %}
+    <tr><th>Causa y forma</th><td>{{ f.tipo_factura }} · {{ d.causa }}<br>{{ 'Por sustitución: los importes son cómo queda la factura' if d.forma == 'S' else 'Por diferencias: los importes son lo que cambia' }}</td></tr>
+    <tr><th>Motivo</th><td>{{ d.motivo }}</td></tr>
+    {% endif %}
+    <tr><th>Concepto</th><td>{{ d.concepto }}</td></tr>
+    <tr><th>Base imponible</th><td class="num">{{ f.base_cent | euros }}</td></tr>
+    <tr><th>IVA</th><td class="num">{{ f.cuota_cent | euros }}</td></tr>
+    <tr><th>Total factura</th><td class="num"><strong>{{ f.total_factura_cent | euros }}</strong></td></tr>
+    {% if f.retencion_cent %}<tr><th>Retención</th><td class="num">{{ (-f.retencion_cent) | euros }}</td></tr>{% endif %}
+    {% if f.suplidos_cent %}<tr><th>Suplidos</th><td class="num">{{ f.suplidos_cent | euros }}</td></tr>{% endif %}
+    <tr><th>{{ 'Importe de la rectificación' if f.clase == 'rectificativa' else 'Total a pagar' }}</th><td class="num"><strong>{{ f.total_pagar_cent | euros }}</strong></td></tr>
+    {% if d.fecha_operacion %}<tr><th>Pago recibido el</th><td>{{ d.fecha_operacion | fecha }}</td></tr>{% endif %}
+    <tr><th>Apunte</th><td>{{ 'Apuntada en la contabilidad (' ~ ('Factura rectificativa emitida' if f.clase == 'rectificativa' else 'Factura emitida') ~ ')' if f.operacion_id else 'Sin apunte: solo corrige datos' }}{{ ', deshecho al anularla' if x.estado == 'anulada' and f.operacion_id }}</td></tr>
+  </table></div>
+</div>
+
+<div class="panel">
+  <h2>Documento</h2>
+  {% for doc in x.documentos %}
+  <p>{{ 'Original' if doc.clase == 'original' else 'Copia' }}: <a href="{{ url_for('contabilidad_facturas_expedida_documento', id_documento=doc.id) }}">{{ doc.archivo }}</a>
+    <span class="sub">· {{ doc.creado | momento }}
+    {% if estado_docs[doc.id] is none %}· no está en este equipo{% elif estado_docs[doc.id] %}· el archivo es el que se sacó{% else %}</span><span class="aviso error">el archivo no es el que se sacó: lo han cambiado</span><span class="sub">{% endif %}</span></p>
+  {% else %}<p class="sub">Aún no se ha sacado el documento.</p>{% endfor %}
+  {% if puede and x.estado != 'anulada' %}
+  <form class="fila" method="post" action="{{ url_for('contabilidad_facturas_expedir_accion', id_factura=f.id, accion='documento') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <button>{{ 'Sacar una copia' if x.documentos else 'Sacar el documento original' }}</button>
+    <span class="sub">{{ 'Sale marcada como copia: el original es el primero.' if x.documentos else 'Con Word, en la carpeta Facturas del expediente.' }}</span>
+  </form>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <h2>Entrega al cliente</h2>
+  {% for e in x.entregas %}<p>{{ MEDIOS[e.medio] }} · {{ e.creado | momento }}{% if e.nota %} · {{ e.nota }}{% endif %}</p>
+  {% else %}<p class="sub">No consta entregada. Mientras no se entregue, se puede anular.</p>{% endfor %}
+  {% if puede and x.estado != 'anulada' %}
+  <form class="fila" method="post" action="{{ url_for('contabilidad_facturas_expedir_accion', id_factura=f.id, accion='correo') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <button>Preparar el correo</button>
+    <span class="sub">Descarga un borrador con el PDF original adjunto; Outlook lo abre como mensaje nuevo y lo envías tú. Queda anotada la entrega.</span>
+  </form>
+  <form class="fila" method="post" action="{{ url_for('contabilidad_facturas_expedir_accion', id_factura=f.id, accion='entregada') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label>Nota <input name="nota" placeholder="en mano, por la web del cliente…"></label>
+    <button>Anotar entregada por otro medio</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if x.rectificativas %}
+<div class="panel">
+  <h2>Rectificativas</h2>
+  {% for r in x.rectificativas %}<p><a href="{{ url_for('contabilidad_facturas_expedida', id_factura=r.id) }}">{{ r.referencia }}</a> del {{ r.fecha | fecha }} · {{ r.estado }}</p>{% endfor %}
+</div>
+{% endif %}
+
+{% if puede and x.estado != 'anulada' %}
+<div class="panel">
+  <h2>Corregir</h2>
+  {% if f.clase == 'factura' and f.operacion_id %}
+  <p><a href="{{ url_for('contabilidad_facturas_expedir_rectificar', id_operacion=f.operacion_id) }}">Hacer una rectificativa</a>
+    <span class="sub">· para cambiar importes o datos de una factura ya entregada (abono total o parcial, descuento, error).</span></p>
+  {% endif %}
+  {% if x.no_se_anula %}<p class="sub">Anular: {{ x.no_se_anula }}</p>
+  {% else %}
+  <form method="post" action="{{ url_for('contabilidad_facturas_expedir_accion', id_factura=f.id, accion='anular') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <p class="fila"><label class="{{ 'con-error' if campo_error == 'motivo' }}">Por qué se anula <input name="motivo" size="50" required placeholder="cliente equivocado, factura duplicada…"></label>
+      <button>Anular la factura</button></p>
+    <p class="sub">Solo para una factura expedida por error que no se ha entregado. Queda un registro de anulación; el número
+      no se vuelve a usar, su apunte se deshace y la proforma vuelve a estar pendiente. Si su trimestre ya está presentado, no se puede.</p>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
+<details class="panel">
+  <summary>Registro de facturación (formato oficial de la AEAT)</summary>
+  {% for r in x.registros %}
+  <p><strong>{{ 'Alta' if r.tipo == 'alta' else 'Anulación' }}</strong> · {{ r.momento }}{% if r.motivo %} · {{ r.motivo }}{% endif %}<br>
+    <span class="sub">Huella: {{ r.huella }}{% if r.huella_anterior %}<br>Huella anterior: {{ r.huella_anterior }}{% else %}<br>Primer registro de la cadena{% endif %}</span></p>
+  {% endfor %}
+  <p class="sub">No se envía a la AEAT. Se guarda para que cualquier cambio hecho por fuera se note: Registro de facturación → Comprobar la cadena.</p>
+</details>
+{% endblock %}

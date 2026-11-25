@@ -115,6 +115,9 @@ PESTANAS = {
                   ("Remesas de cobro", "contabilidad_remesas", ("contabilidad_remesas",)),
                   ("Pagos pendientes", "contabilidad_pagos", ("contabilidad_pagos",)),
                   ("Previsión de tesorería", "contabilidad_prevision", ("contabilidad_prevision",))],
+    # P23: lo expedido por CerenGEST, junto a las facturas del año
+    "facturas": [("Facturas del año", "contabilidad_facturas", ("contabilidad_facturas",)),
+                 ("Registro de facturación", "contabilidad_facturas_registro", ("contabilidad_facturas_registro",))],
     "asesor": [("Libro diario", "contabilidad_diario", ("contabilidad_diario", "asiento")),
                ("Mayor, sumas y saldos", "contabilidad_libros", ("contabilidad_libros",))],
     "equipo": [("Este equipo", "este_equipo", ("este_equipo",)),
@@ -171,7 +174,7 @@ AREAS = [
         ("Bienes y amortizaciones", "contabilidad_bienes", ("contabilidad_bienes",), ""),
         ("Cierre del ejercicio", "contabilidad_cierre", ("contabilidad_cierre",), ""),
         ("Libros para el asesor", "contabilidad_diario", _prefijos("asesor"), ""),
-        ("Facturas emitidas", "contabilidad_facturas", ("contabilidad_facturas",), ""),
+        ("Facturas emitidas", "contabilidad_facturas", _prefijos("facturas"), ""),
         ("Cobros, pagos y tesorería", "contabilidad_cobros", _prefijos("tesoreria"), ""),
         ("Facturas y tickets recibidos", "recibidos", ("recibido",), ""),
         ("Operaciones internacionales", "internacional", ("internacional",), ""),
@@ -1399,4 +1402,8 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
 
     sincronizacion_web.registrar(app, con, ejecutar, volver, clave=clave, sincronizador=sincronizador,
                                  carpeta_sincronizacion=carpeta_sincronizacion)
+    from . import expedicion_web         # P23: expedir facturas y el registro de facturación
+
+    expedicion_web.registrar(app, con, ejecutar, volver, carpeta_plantillas=carpeta_plantillas, clave=clave,
+                             sincronizador=sincronizador)
     return app

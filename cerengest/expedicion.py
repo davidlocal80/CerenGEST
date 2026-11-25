@@ -95,10 +95,11 @@ def puede_ajustar(con, usuario: str | None) -> str | None:
     return None if us.es_socio(con, usuario) else "Solo un socio cambia los ajustes de las facturas."
 
 
-def fijar_inicio(con, serie: str | None, numero, usuario: str | None = None, hoy: date | None = None) -> None:
+def fijar_inicio(con, serie: str | None, numero, usuario: str | None = None, hoy: date | None = None,
+                 _demo: bool = False) -> None:
     """Fija la primera factura del programa (o la quita, con `serie` vacía). No se cambia cuando ya hay alguna."""
     usuario = usuario or usuario_actual.get()
-    motivo = puede_ajustar(con, usuario)
+    motivo = None if _demo and _id_entidad(con) == "demo" else puede_ajustar(con, usuario)
     if motivo:
         raise DatoInvalido(motivo)
     if hay_expedidas(con):
@@ -239,6 +240,19 @@ def _comprobar_atraso(con, serie: str) -> None:
 
 # --- Quién expide ---------------------------------------------------------------------------------------------------
 
+def _autorizar(con, usuario: str | None, demo: bool) -> None:
+    """Quien expide tiene que poder. `demo`: solo para llenar la entidad de demostración (`demo.completar_demo_p23`),
+    que no tiene usuarios; en cualquier otra entidad no vale."""
+    if demo:
+        from .demo import ID_DEMO
+
+        if _id_entidad(con) == ID_DEMO:
+            return
+    motivo = puede_expedir(con, usuario)
+    if motivo:
+        raise DatoInvalido(motivo)
+
+
 def puede_expedir(con, usuario: str | None) -> str | None:
     """Por qué no puede expedir (None si puede). En la comunidad, solo un socio; en la entidad de una persona, quien
     tenga los permisos de expedir facturas y de contabilidad (David, 25/11/2026)."""
@@ -336,7 +350,7 @@ def revisar(con, id_proforma: str, hoy: date | None = None) -> dict:
     problemas += falta
     dest, falta = destinatario(con, e["cliente_id"] if e else None)
     problemas += falta
-    iva_pct = Decimal(str(p["iva_pct"]))
+    iva_pct = _pct_texto(p["iva_pct"])
     lineas = [{"descripcion": l["descripcion"], "base_cent": l["base_cent"]} for l in proformas.lineas_de(p)]
     anticipos = [dict(x) for x in con.execute(
         "SELECT fecha, importe_cent FROM operaciones WHERE tipo = 'cobro_proforma' AND estado = 'activa'"
@@ -356,10 +370,10 @@ def revisar(con, id_proforma: str, hoy: date | None = None) -> dict:
         "expediente": {"id": e["id"], "codigo": e["codigo"], "titulo": e["titulo"]} if e else None,
         "proforma": {"id": p["id"], "numero": p["numero"]},
         "concepto": concepto, "lineas": lineas, "pedido": p["pedido"] or "",
-        "desglose": [{"base_cent": p["base_cent"], "tipo": str(iva_pct), "cuota_cent": p["iva_cent"],
-                      "exenta": None if iva_pct else "E1"}],
+        "desglose": [{"base_cent": p["base_cent"], "tipo": iva_pct, "cuota_cent": p["iva_cent"],
+                      "exenta": None if Decimal(iva_pct) else "E1"}],
         "base_cent": p["base_cent"], "cuota_cent": p["iva_cent"],
-        "ret_pct": str(Decimal(str(p["ret_pct"] or 0))), "retencion_cent": p["ret_cent"],
+        "ret_pct": _pct_texto(p["ret_pct"] or 0), "retencion_cent": p["ret_cent"],
         "suplidos_cent": p["suplidos_cent"], "total_factura_cent": total_factura, "total_pagar_cent": total_pagar,
         "anticipos": anticipos, "cobrado_cent": cobrado, "pendiente_cent": max(total_pagar - cobrado, 0),
         "fecha_operacion": fecha_operacion, "vencimiento": vence, "notas": p["notas"] or "",
@@ -367,6 +381,12 @@ def revisar(con, id_proforma: str, hoy: date | None = None) -> dict:
     return {"proforma": dict(p), "serie": serie, "numero": numero,
             "referencia": referencia(serie, numero) if serie else None, "fecha": hoy.isoformat(), "foto": foto,
             "problemas": problemas, "avisos": avisos}
+
+
+def _pct_texto(valor) -> str:
+    """«21», «15», «10,5» → «21», «15», «10.5» (sin ceros de sobra; el registro lo escribe con dos decimales)."""
+    texto = format(Decimal(str(valor)).normalize(), "f")
+    return texto
 
 
 def _fecha_es(iso: str) -> str:
@@ -509,7 +529,8 @@ def _insertar_factura(con, *, clase: str, serie: str, numero: int, fecha: str, t
 
 # --- Expedir --------------------------------------------------------------------------------------------------------
 
-def expedir(con, id_proforma: str, *, usuario: str | None = None, momento: datetime | None = None) -> str:
+def expedir(con, id_proforma: str, *, usuario: str | None = None, momento: datetime | None = None,
+            _demo: bool = False) -> str:
     """Expide la factura de la proforma, en una sola transacción: número siguiente, fecha del día, su apunte
     «Factura emitida» (que deja la proforma y su hito facturados y le aplica lo cobrado), la foto de lo expedido y su
     registro de alta encadenado. Devuelve el id de la factura expedida."""
@@ -517,9 +538,7 @@ def expedir(con, id_proforma: str, *, usuario: str | None = None, momento: datet
     from . import operaciones as op
 
     usuario = usuario or usuario_actual.get()
-    motivo = puede_expedir(con, usuario)
-    if motivo:
-        raise DatoInvalido(motivo)
+    _autorizar(con, usuario, _demo)
     momento = (momento or datetime.now()).astimezone()
     hoy = momento.date()
     with transaccion(con):
@@ -580,7 +599,7 @@ def original(con, id_operacion: str) -> dict:
 
 
 def rectificar(con, id_operacion: str, *, forma: str, tipo: str, motivo: str, base=None, banco: str | None = None,
-               usuario: str | None = None, momento: datetime | None = None) -> str:
+               usuario: str | None = None, momento: datetime | None = None, _demo: bool = False) -> str:
     """Expide una rectificativa de una factura emitida: abona `base` (vacía = todo lo que queda) o, por sustitución
     con base 0, solo corrige datos (con los del cliente de hoy). Su apunte es el de siempre («Factura rectificativa
     emitida»: la diferencia); el documento y el registro dicen la forma elegida (I o S)."""
@@ -588,9 +607,7 @@ def rectificar(con, id_operacion: str, *, forma: str, tipo: str, motivo: str, ba
     from .contabilidad import a_centimos
 
     usuario = usuario or usuario_actual.get()
-    razon = puede_expedir(con, usuario)
-    if razon:
-        raise DatoInvalido(razon)
+    _autorizar(con, usuario, _demo)
     if forma not in FORMAS:
         raise DatoInvalido("Elige la forma: por diferencias o por sustitución.", campo="forma")
     if tipo not in TIPOS_RECTIFICATIVA:
@@ -725,15 +742,14 @@ def por_que_no_se_anula(con, id_factura: str) -> str | None:
     return None
 
 
-def anular(con, id_factura: str, motivo: str, *, usuario: str | None = None, momento: datetime | None = None) -> str:
+def anular(con, id_factura: str, motivo: str, *, usuario: str | None = None, momento: datetime | None = None,
+           _demo: bool = False) -> str:
     """Anula una factura expedida por error que no se ha entregado: registro de anulación encadenado y su apunte
     deshecho (la proforma vuelve a estar pendiente). Conserva número y registro; el número no se vuelve a usar."""
     from . import operaciones as op
 
     usuario = usuario or usuario_actual.get()
-    razon = puede_expedir(con, usuario)
-    if razon:
-        raise DatoInvalido(razon)
+    _autorizar(con, usuario, _demo)
     motivo = (motivo or "").strip()
     if not motivo:
         raise DatoInvalido("Escribe por qué se anula.", campo="motivo")

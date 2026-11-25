@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Rectificar la factura {{ o.referencia }}{% endblock %}
+{% block contenido %}
+<p class="sub"><a href="{{ url_for('contabilidad_facturas', anio=o.fecha[:4]) }}">← Facturas emitidas</a></p>
+<h1>Rectificar la factura {{ o.referencia }}</h1>
+<p class="sub">Del {{ o.fecha | fecha }}{% if not o.expedida %}, apuntada a mano{% endif %}. Base {{ o.base_cent | euros }} e IVA {{ o.cuota_cent | euros }};
+  {% if o.base_queda != o.base_cent %}tras las rectificativas anteriores queda base {{ o.base_queda | euros }} e IVA {{ o.cuota_queda | euros }}.{% else %}sin rectificativas anteriores.{% endif %}
+  La rectificativa se expide con el número siguiente de la serie R y la fecha de hoy, y no se cambia después.</p>
+
+{% if motivo %}<p class="aviso error">{{ motivo }}</p>{% else %}
+<form class="panel" method="post">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <h2>Qué se corrige</h2>
+  <p><label class="{{ 'con-error' if campo_error == 'tipo' }}">Causa
+    <select name="tipo" required>{% for k, v in TIPOS.items() %}<option value="{{ k }}" {{ 'selected' if request.form.get('tipo', 'R1') == k }}>{{ k }} · {{ v }}</option>{% endfor %}</select></label></p>
+  <p><label class="{{ 'con-error' if campo_error == 'motivo' }}">Motivo (sale en la rectificativa)
+    <input name="motivo" size="60" required value="{{ request.form.get('motivo', '') }}" placeholder="descuento acordado, error en el IVA, dirección del cliente…"></label></p>
+  <p><label class="{{ 'con-error' if campo_error == 'base' }}">Base que se abona
+    <input name="base" inputmode="decimal" value="{{ request.form.get('base', '') }}" placeholder="vacío = toda ({{ o.base_queda | euros }})"></label>
+    <span class="sub">El IVA y la retención se abonan en proporción. Con 0 y «por sustitución», solo se corrigen datos (por
+      ejemplo, la dirección del cliente: sale la de su ficha de hoy).</span></p>
+  <fieldset class="{{ 'con-error' if campo_error == 'forma' }}"><legend>Forma</legend>
+    {% for k, v in FORMAS.items() %}<p><label><input type="radio" name="forma" value="{{ k }}" required {{ 'checked' if request.form.get('forma', 'I') == k }}> {{ v }}</label></p>{% endfor %}
+    <p class="sub">Las dos valen (reglamento de facturación, art. 15.5); la contabilidad apunta lo mismo: la diferencia.</p>
+  </fieldset>
+  <p><label>Si el cliente ya pagó y se le devuelve ahora, desde
+    <select name="banco"><option value="">— no: se descuenta de lo que debe o queda a su favor —</option>
+      {% for b in bancos %}<option value="{{ b.codigo }}">{{ b.nombre }}</option>{% endfor %}</select></label></p>
+  <p><button class="primario">Expedir la rectificativa</button></p>
+</form>
+{% endif %}
+{% endblock %}

@@ -2,16 +2,24 @@
 {% block titulo %}Facturas emitidas{% endblock %}
 {% block contenido %}
 <h1>Facturas emitidas</h1>
+{% if iniciado %}
+<p class="sub">Las facturas las expide CerenGEST desde la proforma («Expedir»), desde la
+  {{ ajustes.primera_serie }}{{ '%03d' % ajustes.primera_numero }}: pone el número y la fecha del día, las apunta y saca su
+  documento. No se envía nada a la AEAT. Las anteriores se expidieron en la aplicación de la AEAT y se apuntaron a mano.</p>
+{% for t in avisos_expedidas %}<p class="aviso error">{{ t }}</p>{% endfor %}
+{% else %}
 <p class="sub">Las facturas se emiten en la aplicación VERI*FACTU de la AEAT. Aquí están las apuntadas en la contabilidad,
-  con lo cobrado y la proforma a la que sustituyen, y lo que falta por facturar.</p>
+  con lo cobrado y la proforma a la que sustituyen, y lo que falta por facturar. Para que las expida CerenGEST, un socio
+  fija la primera en el <a href="{{ url_for('contabilidad_facturas_registro') }}">Registro de facturación</a>.</p>
 <p><a class="boton" href="{{ url_verifactu }}" target="_blank" rel="noopener noreferrer"><button type="button" class="primario">Abrir la aplicación de facturación de la AEAT ↗</button></a>
   <span class="sub">se abre en otra pestaña; entra con tu certificado o Cl@ve. CerenGEST no envía nada.</span></p>
+{% endif %}
 
 {% if r.proformas_cobradas or r.anticipos %}
 <div class="aviso importante">
   <strong>Cobrado sin factura:</strong> el IVA se devenga al cobrar, así que hay que emitir la factura cuanto antes.
   {% for p in r.proformas_cobradas %}<br>Proforma {{ p.numero }} · {{ p.expediente }} · cobrado {{ p.cobrado | euros }}
-    · <a href="{{ url_for('contabilidad_operacion', tipo='factura_emitida', proforma=p.id) }}">apuntar su factura</a>{% endfor %}
+    · {% if iniciado %}<a href="{{ url_for('contabilidad_facturas_expedir', id_proforma=p.id) }}">expedir su factura</a>{% else %}<a href="{{ url_for('contabilidad_operacion', tipo='factura_emitida', proforma=p.id) }}">apuntar su factura</a>{% endif %}{% endfor %}
   {% for a in r.anticipos %}<br>{{ a.fecha | fecha }} · {{ a.concepto }}{% if a.expediente %} · {{ a.expediente }}{% endif %} · {{ a.importe | euros }}{% endfor %}
 </div>
 {% endif %}
@@ -23,15 +31,16 @@
     <h2 style="margin:0">Facturas de</h2>
     <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select>
     <span class="sub">{{ r.facturas | length }} facturas · {{ r.total | euros }} · pendiente de cobro {{ r.pendiente | euros }}</span>
-    <a href="{{ url_for('contabilidad_operacion', tipo='factura_emitida') }}" style="margin-left:auto">Apuntar una factura</a>
+    <a href="{{ url_for('contabilidad_operacion', tipo='factura_emitida') }}" style="margin-left:auto">Apuntar una factura{{ ' expedida fuera' if iniciado }}</a>
   </form>
   <div class="tabla"><table>
     <tr><th>Número</th><th>Fecha</th><th>Cliente</th><th>Expediente</th><th>Proforma</th><th class="num">Total</th><th class="num">Pendiente</th><th></th></tr>
     {% for f in r.facturas %}
-    <tr><td>{{ f.referencia }}</td><td>{{ f.fecha | fecha }}</td><td>{{ f.cliente or '' }}</td><td>{{ f.expediente or '' }}</td>
+    <tr><td>{% if f.expedida %}<a href="{{ url_for('contabilidad_facturas_expedida', id_factura=f.expedida) }}" title="Expedida por CerenGEST">{{ f.referencia }}</a>{% else %}{{ f.referencia }}{% endif %}</td><td>{{ f.fecha | fecha }}</td><td>{{ f.cliente or '' }}</td><td>{{ f.expediente or '' }}</td>
       <td>{{ f.proforma or '' }}</td><td class="num">{{ f.importe_cent | euros }}</td>
       <td class="num">{% if f.pendiente %}{{ f.pendiente | euros }}{% else %}<span class="etiqueta terminado">cobrada</span>{% endif %}</td>
       <td>{% if f.pendiente %}<a href="{{ url_for('contabilidad_operacion', tipo='cobro', factura=f.id) }}">Cobro</a>{% endif %}
+        {% if iniciado and puede_expedir %}{{ ' · ' if f.pendiente }}<a href="{{ url_for('contabilidad_facturas_expedir_rectificar', id_operacion=f.id) }}">Rectificar</a>{% endif %}
         {% if f.es_administracion or f.facturae %}{{ ' · ' if f.pendiente }}<a href="{{ url_for('contabilidad_facturas_facturae', id_op=f.id) }}" title="Pasar esta factura, ya emitida en la AEAT, a formato Facturae para una administración">Facturae</a>{% if f.facturae %} <small class="sub">({{ ESTADOS_FACTURAE[f.facturae] | lower }})</small>{% endif %}{% endif %}</td></tr>
     {% else %}
     <tr><td colspan="8" class="sub">Ninguna factura en {{ anio }}.</td></tr>
@@ -53,19 +62,23 @@
   <tr><td>{{ p.numero }}</td><td>{{ p.fecha | fecha }}</td><td>{{ p.expediente }}</td><td>{{ p.cliente or '' }}</td>
     <td class="num">{{ p.total_cent | euros }}</td><td class="num">{{ p.cobrado | euros if p.cobrado else '—' }}</td>
     <td><a href="{{ url_for('contabilidad_operacion', tipo='cobro_proforma', proforma=p.id) }}">Cobro</a> ·
-      <a href="{{ url_for('contabilidad_operacion', tipo='factura_emitida', proforma=p.id) }}">Apuntar su factura</a></td></tr>
+      {% if iniciado %}<a href="{{ url_for('contabilidad_facturas_expedir', id_proforma=p.id) }}"><strong>Expedir</strong></a>{% else %}<a href="{{ url_for('contabilidad_operacion', tipo='factura_emitida', proforma=p.id) }}">Apuntar su factura</a>{% endif %}</td></tr>
   {% else %}
   <tr><td colspan="7" class="sub">Ninguna proforma pendiente.</td></tr>
   {% endfor %}
 </table></div>
 
+{% if not iniciado %}
 <p class="sub" style="margin-top:14px">Numeración en la aplicación de la AEAT: serie <strong>{{ r.serie }}</strong> para las facturas y
   <strong>R{{ r.serie[1:] }}</strong> para las rectificativas, sin rellenar con ceros, y número de 3 cifras (001, 002…) que pone
   CerenGEST. Cada enero hay que crear en la AEAT las series del año nuevo.</p>
+{% endif %}
+{% if extension %}
 <div class="panel">
   <p style="margin:0"><strong>Extensión de Chrome: rellenar la factura de la AEAT.</strong>
     <span class="sub">Añade a la pantalla de nueva factura de la aplicación de la AEAT un botón para rellenarla con los
     datos de una proforma. No emite: revisas y pulsas tú «Validar/Generar Factura».</span>
     <a href="{{ url_for('contabilidad_facturas_extension') }}">Cómo instalarla y comprobar que conecta</a></p>
 </div>
+{% endif %}
 {% endblock %}

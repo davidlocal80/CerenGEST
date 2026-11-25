@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block titulo %}Registro de facturación{% endblock %}
+{% block contenido %}
+<h1>Registro de facturación</h1>
+<p class="sub">Lo que expide CerenGEST: desde qué número, la cadena de registros que impide cambiar nada sin que se note
+  y el libro registro. Sin VERI*FACTU: no se envía nada a la AEAT, no hay código QR ni firma.</p>
+
+{% for t in avisos %}<p class="aviso error">{{ t }}</p>{% endfor %}
+
+<div class="panel">
+  <h2>Primera factura del programa</h2>
+  {% if a.primera_serie %}
+  <p>CerenGEST numera desde la <strong>{{ referencia(a.primera_serie, a.primera_numero) }}</strong> (y las rectificativas
+    desde la R{{ a.primera_serie[1:] }}{{ '%03d' % a.primera_rect_numero }}){% if a.fijado_por %}; lo fijó {{ a.fijado_por }} el {{ a.fijado | momento }}{% endif %}.
+    {% if siguiente %}La siguiente será la <strong>{{ referencia(siguiente[0], siguiente[1]) }}</strong>.{% endif %}
+    Desde ahí, esos números no se apuntan a mano.</p>
+  {% else %}
+  <p>Aún no expide: hasta que un socio fije la primera factura, se sigue con la aplicación de la AEAT y se apuntan a mano.</p>
+  {% endif %}
+  {% if puede and not hay_expedidas %}
+  <form class="fila" method="post" action="{{ url_for('contabilidad_facturas_expedir_ajustes', accion='inicio') }}">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <label class="{{ 'con-error' if campo_error == 'serie' }}">Serie <input name="serie" size="5" value="{{ a.primera_serie or '' }}" placeholder="F27_"></label>
+    <label class="{{ 'con-error' if campo_error == 'numero' }}">Número <input name="numero" size="5" inputmode="numeric" value="{{ a.primera_numero or '' }}" placeholder="1"></label>
+    <button>{{ 'Cambiar' if a.primera_serie else 'Fijar la primera factura' }}</button>
+    <span class="sub">Tiene que ir detrás de la última apuntada a mano en esa serie. {{ 'Para no expedir todavía, déjalo vacío y pulsa.' if a.primera_serie }} No se cambia cuando ya hay una expedida.</span>
+  </form>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <h2>Comprobar la cadena</h2>
+  <p class="sub">Recalcula la huella de cada registro (especificación oficial de la AEAT) y mira que cada uno enlace con el
+    anterior y diga lo mismo que la factura guardada. Si alguien ha cambiado algo por fuera del programa, sale aquí.</p>
+  {% if cadena %}
+    {% if cadena.bien %}<p class="aviso ok">Cadena correcta: {{ cadena.registros }} registro(s) de {{ cadena.facturas }} factura(s). Nada alterado.</p>
+    {% else %}<div class="aviso error"><strong>La cadena tiene fallos:</strong>{% for t in cadena.fallos %}<br>· {{ t }}{% endfor %}</div>{% endif %}
+    {% for r in cadena.ramas %}<p class="aviso importante">La cadena se abre en dos desde {{ r.desde }} ({{ r.registros | join(', ') }}):
+      dos equipos expidieron sin conexión. No es una alteración; la siguiente factura sigue por la más reciente.</p>{% endfor %}
+  {% endif %}
+  <form method="get"><input type="hidden" name="comprobar" value="1"><button>Comprobar la cadena</button></form>
+</div>
+
+{% if repetidas %}
+<div class="panel">
+  <h2>Números repetidos</h2>
+  <p class="sub">Dos equipos sin conexión dieron el mismo número. Se conservan las dos. El arreglo: anular la que no se haya
+    entregado (desde su ficha) y volver a expedirla, con el número siguiente. Una factura expedida no se renumera.</p>
+  {% for r in repetidas %}<p><strong>{{ r.referencia }}</strong>:
+    {% for f in r.facturas %}<a href="{{ url_for('contabilidad_facturas_expedida', id_factura=f.id) }}">{{ f.cliente }} · {{ f.total_pagar_cent | euros }}</a> ({{ f.estado }}){{ ' · ' if not loop.last }}{% endfor %}</p>{% endfor %}
+</div>
+{% endif %}
+
+{% if atrasos %}
+<div class="panel">
+  <h2>Esta base va por detrás</h2>
+  {% for t in atrasos %}
+  <p>Serie {{ t.serie }}: este equipo expidió hasta la {{ referencia(t.serie, t.en_equipo) }} y aquí faltan {{ t.faltan | join(', ') }}
+    (¿se ha restaurado una copia?). Mientras, no se expide en esa serie. Sincroniza: si se mandaron, vuelven solas.</p>
+  {% if puede %}
+  <form class="fila" method="post" action="{{ url_for('contabilidad_facturas_expedir_ajustes', accion='atraso') }}">
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="serie" value="{{ t.serie }}">
+    <button>Dar por resuelto</button>
+    <span class="sub">Solo si esas facturas no van a volver: sus números quedan sin usar y se ven como huecos de la serie.</span>
+  </form>
+  {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="panel">
+  <form class="fila" method="get" style="margin-bottom:8px">
+    <h2 style="margin:0">Expedidas en</h2>
+    <select name="anio" data-enviar-al-cambiar>{% for x in anios %}<option {{ 'selected' if x == anio }}>{{ x }}</option>{% endfor %}</select>
+  </form>
+  <div class="tabla"><table>
+    <tr><th>Número</th><th>Fecha</th><th>Cliente</th><th>Expediente</th><th class="num">Total factura</th><th class="num">A pagar</th><th>Estado</th><th></th></tr>
+    {% for f in expedidas %}
+    <tr><td><a href="{{ url_for('contabilidad_facturas_expedida', id_factura=f.id) }}">{{ f.referencia }}</a></td><td>{{ f.fecha | fecha }}</td>
+      <td>{{ f.cliente }}</td><td>{{ f.expediente }}</td><td class="num">{{ f.total_factura_cent | euros }}</td>
+      <td class="num">{{ f.total_pagar_cent | euros }}</td><td>{{ ESTADOS[f.estado] }}</td>
+      <td class="sub">{{ 'entregada' if f.entregada }}{{ ' · sin documento' if not f.original }}</td></tr>
+    {% else %}<tr><td colspan="8" class="sub">Ninguna expedida en {{ anio }}.</td></tr>{% endfor %}
+  </table></div>
+  <form class="fila" method="post" action="{{ url_for('contabilidad_facturas_registro_libro') }}" style="margin-top:8px">
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="anio" value="{{ anio }}">
+    <button>Libro registro de {{ anio }} en Excel</button>
+    <span class="sub">Una fila por factura y rectificativa, con su estado y la huella de su registro.</span>
+  </form>
+</div>
+
+{% if puede %}
+<div class="panel">
+  <h2>Extensión de Chrome</h2>
+  <p class="sub">La que rellena la factura en la aplicación de la AEAT. {% if a.primera_serie %}Desde la primera factura del programa ya
+    no recibe datos{% if a.extension_aeat %}, salvo ahora: está encendida a propósito{% endif %}.{% else %}Hasta que se fije la
+    primera factura del programa, sigue funcionando.{% endif %}</p>
+  {% if a.primera_serie %}
+  <form method="post" action="{{ url_for('contabilidad_facturas_expedir_ajustes', accion='extension') }}">
+    <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="activa" value="{{ '0' if a.extension_aeat else '1' }}">
+    <button>{{ 'Apagarla' if a.extension_aeat else 'Volver a encenderla' }}</button>
+    <span class="sub">{{ '' if a.extension_aeat else 'Solo si hay que expedir otra vez en la aplicación de la AEAT, con otra serie: el número que propone sería de los del programa.' }}</span>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

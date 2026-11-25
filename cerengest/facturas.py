@@ -1,10 +1,11 @@
 """Facturas emitidas: listado del año y lo pendiente de facturar.
 
-Las facturas las emite la aplicación VERI*FACTU de la AEAT. Aquí se ven las que están
-apuntadas en contabilidad (operaciones «factura_emitida»), con lo cobrado, lo pendiente
-y la proforma a la que sustituyen; y lo que falta por facturar: proformas pendientes
-(sobre todo las ya cobradas, cuyo IVA ya se ha devengado) y anticipos de clientes que
-no vienen de una proforma.
+Hasta P23 las facturas se expedían en la aplicación VERI*FACTU de la AEAT y se apuntaban a
+mano; desde el número que fija un socio, las expide CerenGEST (`expedicion.py`) y su apunte
+es el mismo. Aquí se ven las dos clases (operaciones «factura_emitida»), con lo cobrado, lo
+pendiente y la proforma a la que sustituyen; y lo que falta por facturar: proformas
+pendientes (sobre todo las ya cobradas, cuyo IVA ya se ha devengado) y anticipos de clientes
+que no vienen de una proforma.
 """
 
 from __future__ import annotations
@@ -16,8 +17,9 @@ from . import proformas
 def del_anio(con, anio: int) -> list[dict]:
     filas = con.execute(
         """SELECT o.*, t.nombre AS cliente, t.nif, e.codigo AS expediente, p.numero AS proforma,
-                  t.es_administracion AS es_administracion, fe.estado AS facturae
+                  t.es_administracion AS es_administracion, fe.estado AS facturae, fx.id AS expedida
            FROM operaciones o LEFT JOIN terceros t ON t.id = o.tercero_id
+           LEFT JOIN facturas_expedidas fx ON fx.operacion_id = o.id
            LEFT JOIN expedientes e ON e.id = o.expediente_id LEFT JOIN proformas p ON p.factura_op_id = o.id
            LEFT JOIN facturae fe ON fe.operacion_id = o.id
            WHERE o.tipo = 'factura_emitida' AND o.estado = 'activa' AND substr(o.fecha, 1, 4) = ?
@@ -34,8 +36,8 @@ def del_anio(con, anio: int) -> list[dict]:
 def numeracion(con, anio: int) -> list[str]:
     """Avisos de la serie F<aa>_ del año: números repetidos o que faltan.
 
-    Las facturas se numeran a mano en la AEAT (serie sin ceros), así que CerenGEST vigila la
-    serie: un número que falta suele ser una factura emitida en la AEAT y no apuntada aquí.
+    Cuentan las apuntadas a mano y las expedidas aquí (P23; una anulada conserva su número). Un
+    número que falta suele ser una factura emitida en la AEAT y no apuntada aquí.
     """
     prefijo = f"F{anio % 100:02d}_"
     filas = con.execute("SELECT referencia, estado FROM operaciones WHERE tipo = 'factura_emitida'"
@@ -56,6 +58,7 @@ def numeracion(con, anio: int) -> list[str]:
         if faltan:
             avisos.append("Faltan en la serie: " + ", ".join(f"{prefijo}{n:03d}" for n in faltan) +
                           ". ¿Se emitieron en la AEAT sin apuntarlas aquí?")
+    # P23: los números del programa que salen dos veces (dos equipos sin conexión) los avisa `facturas_expedidas`.
     return avisos
 
 

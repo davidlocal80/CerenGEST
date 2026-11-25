@@ -76,7 +76,8 @@ def ficha(con, id_factura: str) -> dict:
 
 def ultima(con) -> dict | None:
     """La última factura expedida (para la pantalla de confirmación): quién y cuándo."""
-    f = con.execute("SELECT * FROM facturas_expedidas ORDER BY creado DESC LIMIT 1").fetchone()
+    f = con.execute("""SELECT f.* FROM facturas_expedidas f JOIN registros_facturacion r ON r.factura_id = f.id
+                           AND r.tipo = 'alta' ORDER BY r.momento DESC, f.creado DESC LIMIT 1""").fetchone()
     if f is None:
         return None
     nombre = con.execute("SELECT nombre FROM usuarios WHERE id = ?", (f["usuario_id"] or "",)).fetchone()
