@@ -13,6 +13,12 @@ Actualizado: 25/11/2026.
 - [ ] **Instalar la versión 2026.11.3** en tu equipo (instalar encima de la anterior: no toca datos) con
   `C:\CerenGEST1\dist\CerenGEST-instalar-2026.11.3.exe`, y en el otro equipo el mismo día. Es la prueba 1.1 de la
   hoja. Lleva el esquema M77: al abrir cada entidad hace antes una copia.
+- [ ] **P23 (expedir las facturas desde CerenGEST):** contestar sus preguntas de definición y escribirle «empieza»
+  en su conversación. La primera es si en 2026 habéis expedido alguna factura en la aplicación de la AEAT y desde
+  cuándo quieres empezar. Plan: `docs/plan/P23_emision_facturas.md`.
+- [ ] **Preguntar a la asesoría antes de la primera factura real con el programa:** si un programa propio que
+  garantiza que nada expedido se altera puede usarse hasta la fecha de VERI\*FACTU (la Ley General Tributaria,
+  artículo 29.2.j, ya lo exige desde 2021) y qué sanciones hay antes de esa fecha.
 
 ## 2. Decisiones
 
