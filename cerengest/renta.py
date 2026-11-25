@@ -3,6 +3,9 @@
 CerenGEST no presenta la renta ni la calcula: reúne en una página lo que la persona (o su asesoría) necesita para
 rellenarla. Sale de la contabilidad de su entidad, de la imputación que publicó la comunidad y, si lleva la economía
 personal, de los ingresos personales que ha marcado con su tratamiento.
+
+P25: suma lo de todos sus vínculos, cada cosa con su origen: lo de actividad (de cada comunidad) y los intereses,
+dividendos y ventas que le atribuye cada pareja o familia (capital mobiliario y ganancias o pérdidas).
 """
 
 from __future__ import annotations
@@ -65,6 +68,10 @@ def resumen(con, ejercicio: int) -> dict:
                       "con la asesoría (CerenGEST no lo aplica).")
     from . import economia_fiscal
 
+    de_otras = de_parejas_y_familias(con, ejercicio)
+    if de_otras:
+        avisos.append("Cómo se reparten en la renta los intereses y dividendos de una cuenta común de una pareja o "
+                      "familia está pendiente de confirmar con la asesoría.")
     return {
         "ejercicio": ejercicio, "periodo_imputacion": periodo_imputacion, "avisos": avisos,
         "propia": {"ingresos": propia["ingresos"], "apartados": [x for x in propia["apartados"] if x[1]],
@@ -84,4 +91,19 @@ def resumen(con, ejercicio: int) -> dict:
         "retenciones": a["retenciones"],
         "pagos_fraccionados": pagos, "total_fraccionado": sum(p["ingresado"] for p in pagos),
         "personales": economia_fiscal.para_la_renta(con, ejercicio),
+        "de_otras": de_otras,
+        "capital_total": {c: sum(int(f[c]) for f in de_otras) for c in ("integro", "retenciones", "ganancias",
+                                                                          "perdidas")},
     }
+
+
+def de_parejas_y_familias(con, ejercicio: int) -> list[dict]:
+    """Lo que atribuye a la persona cada pareja o familia vinculada en el año, con su origen (P25)."""
+    salida = []
+    for f in imputaciones.recibidas(con, int(ejercicio), tipo="capital_mobiliario"):
+        d = f["datos"]
+        salida.append({"de": f["comunidad"], "identificador": d["comunidad"]["nif"], "participacion": d["participacion"],
+                       "integro": int(d.get("integro") or 0), "retenciones": int(d.get("retenciones") or 0),
+                       "ganancias": int(d.get("ganancias") or 0), "perdidas": int(d.get("perdidas") or 0),
+                       "publicada_en": f["publicada_en"]})
+    return salida

@@ -58,9 +58,10 @@ def marcar(con, id_m: str, id_vinculo: str, carpeta: Path | str | None) -> dict:
     sale = mov["importe_cent"] < 0
     importe = f"{abs(mov['importe_cent']) / 100:.2f}".replace(".", ",")
     concepto = (mov["concepto"] or "").strip() or "Movimiento del banco"
-    if _papel(con) == "socio":
+    if _papel(con) == "socio":                 # P25: contra la cuenta de esa entidad vinculada
         tipo, datos = "es_de_la_comunidad", {"fecha": mov["fecha"], "importe": importe, "banco": mov["banco"],
-                                             "sentido": "sale" if sale else "entra", "concepto": concepto}
+                                             "sentido": "sale" if sale else "entra", "concepto": concepto,
+                                             "vinculo": vinculo["id"]}
     else:
         tipo = "socio_retira" if sale else "socio_aporta"
         datos = {"fecha": mov["fecha"], "importe": importe, "banco": mov["banco"], "socio": vinculo["socio"],
@@ -154,7 +155,7 @@ def confirmar_persona(con, id_e: str) -> str:
     with transaccion(con):
         id_op = op.apuntar(con, "de_la_comunidad", {
             "fecha": m["fecha"], "importe": f"{m['importe_cent'] / 100:.2f}".replace(".", ","),
-            "sentido": m["sentido"], "concepto": m["concepto"] or ""})
+            "sentido": m["sentido"], "concepto": m["concepto"] or "", "vinculo": m["vinculo_id"]})
         _resolver(con, id_e, "confirmado", id_op)
     return id_op
 
@@ -162,8 +163,13 @@ def confirmar_persona(con, id_e: str) -> str:
 def formulario_comunidad(con, id_e: str) -> tuple[str, dict]:
     """En la comunidad: (tipo, datos) del formulario de siempre, pagado o cobrado por el socio. Si el socio pagó algo
     de la comunidad, un gasto (con factura si la tiene); si cobró algo de la comunidad, un cobro."""
+    from . import operaciones as op
+
     m = obtener(con, id_e)
     importe = f"{m['importe_cent'] / 100:.2f}".replace(".", ",")
+    if op.es_grupo(con):        # P25: en una pareja o familia, un gasto o un ingreso de lo común que hizo el miembro
+        tipo = "gasto_personal" if m["sentido"] == "sale" else "ingreso_personal"
+        return tipo, {"fecha": m["fecha"], "importe": importe, "banco": m["socio"], "concepto": m["concepto"] or ""}
     if m["sentido"] == "sale":
         return "gasto_sin_factura", {"fecha": m["fecha"], "importe": importe, "banco": m["socio"],
                                      "concepto": m["concepto"] or ""}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Reparto entre los miembros{% endblock %}
+{% block contenido %}
+<h1>Reparto entre los miembros</h1>
+<p class="sub">Lo común (lo gastado menos lo ingresado entre todos) se reparte por el porcentaje de cada miembro, o por
+  el del proyecto si tiene uno propio. Frente a eso, lo que ha puesto cada uno: lo que ha metido en el banco común y lo
+  que ha pagado de su bolsillo, menos lo que se ha llevado. La diferencia es lo que se le debe o lo que debe.</p>
+<form method="get" class="fila"><strong>Periodo</strong>
+  <select name="anio" data-enviar-al-cambiar>
+    <option value="todo" {{ 'selected' if anio is none }}>Desde el principio</option>
+    {% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>
+{% for a in r.avisos %}<div class="aviso error"><span>{{ a }}</span></div>{% endfor %}
+<div class="tabla"><table>
+  <tr><th>Miembro</th><th class="num">%</th><th class="num">Ha puesto</th><th class="num">Le toca de lo común</th><th class="num">Saldo</th><th></th></tr>
+  {% for f in r.miembros %}
+  <tr><td>{{ f.miembro.nombre }}</td><td class="num">{{ f.participacion or '—' }}</td>
+    <td class="num">{{ f.puesto | euros }}</td><td class="num">{{ f.toca | euros }}</td>
+    <td class="num"><strong>{{ f.saldo | euros }}</strong></td>
+    <td class="sub">{% if f.saldo > 0 %}se le debe{% elif f.saldo < 0 %}debe{% else %}en paz{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="sub">Da de alta a los miembros con su porcentaje en Configuración → Plan de cuentas.</td></tr>{% endfor %}
+  <tr><th>Lo común</th><th></th><th></th><th class="num">{{ r.comun | euros }}</th><th></th><th></th></tr>
+</table></div>
+{% endblock %}

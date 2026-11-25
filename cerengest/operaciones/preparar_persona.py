@@ -19,6 +19,9 @@ CUENTA_PAGO_130 = "4732"      # pagos fraccionados del IRPF: aparte de la 473 (r
 CUENTA_PERSONAL = "550"       # titular de la explotación: por aquí pasa todo lo personal
 CUENTA_COMPARTIDOS = "552"    # lo que me deben de gastos compartidos
 CUENTA_COMUNIDAD = "5521"     # P24: lo que me debe la comunidad (o le debo), por movimientos que son de la otra
+# P25: cada entidad vinculada tiene su cuenta (la 5521 y sus subcuentas, `imputaciones.cuenta_de`); en el formulario
+# se elige con cuál (las opciones las pone `persona.tipos_operacion`).
+_VINCULO = Campo("vinculo", "Con qué entidad", "lista", True, defecto="", opciones={"": "La única vinculada"})
 GRUPO_PERSONAL = "Economía personal"
 
 TIPOS.update({
@@ -53,18 +56,19 @@ TIPOS.update({
                 Campo("coste", "Lo que te costó (venta de un objeto)", "importe", True)]),
     # P24: un movimiento de mi banco que es de la comunidad (o uno de la comunidad que es mío, al confirmarlo)
     "es_de_la_comunidad": dict(
-        nombre="Es de la comunidad", grupo="Bancos",
-        ayuda="Un pago o un cobro de tu cuenta que es de la comunidad: queda como lo que te debe (o le debes) y le "
-              "llega para que lo confirme.",
+        nombre="Es de otra entidad vinculada", grupo="Bancos",
+        ayuda="Un pago o un cobro de tu cuenta que es de la comunidad, de la pareja o de la familia con la que estás "
+              "vinculada (también lo que metes en su cuenta común): queda como lo que te debe (o le debes).",
         campos=[FECHA, Campo("importe", "Importe", "importe"),
                 Campo("sentido", "Sale o entra", "lista", opciones={"sale": "Sale de mi cuenta", "entra": "Entra"}),
-                Campo("banco", "Banco", "banco"), Campo("concepto", "Concepto", "texto", True)]),
+                Campo("banco", "Banco", "banco"), _VINCULO, Campo("concepto", "Concepto", "texto", True)]),
     "de_la_comunidad": dict(
-        nombre="Movimiento de la comunidad que es mío", grupo=GRUPO_PERSONAL,
-        ayuda="La comunidad pagó o cobró algo tuyo: queda como lo que le debes (o te debe).",
+        nombre="Movimiento de otra entidad vinculada que es mío", grupo=GRUPO_PERSONAL,
+        ayuda="La comunidad, la pareja o la familia pagó o cobró algo tuyo: queda como lo que le debes (o te debe).",
         campos=[FECHA, Campo("importe", "Importe", "importe"),
-                Campo("sentido", "En la comunidad", "lista", opciones={"sale": "Pagó algo mío", "entra": "Cobró algo mío"}),
-                Campo("concepto", "Concepto", "texto", True)]),
+                Campo("sentido", "En la otra entidad", "lista",
+                      opciones={"sale": "Pagó algo mío", "entra": "Cobró algo mío"}),
+                _VINCULO, Campo("concepto", "Concepto", "texto", True)]),
     "gasto_compartido_cobro": dict(
         nombre="Me pagan su parte de un gasto compartido", grupo=GRUPO_PERSONAL,
         ayuda="Quien comparte gastos contigo te devuelve lo que adelantaste. No es un ingreso: baja lo que te deben.",
@@ -147,23 +151,45 @@ class _PrepararPersona:
                                  "retencion_cent": retencion, "coste_cent": coste})
 
     @staticmethod
+    def _con_quien(con, d) -> tuple[str, str]:
+        """(cuenta, nombre) de la entidad vinculada del movimiento (P25: cada una con su cuenta). Sin vínculos, la 5521
+        y «la comunidad», como en P24; con uno solo, ese; con varios, hay que elegir."""
+        from .. import imputaciones as imp
+
+        activos = imp.vinculos(con, "socio")
+        id_v = (d.get("vinculo") or "").strip()
+        if id_v:
+            v = next((x for x in activos if x["id"] == id_v), None)
+            if v is None:
+                raise DatoInvalido("Esa entidad ya no está vinculada.", campo="vinculo")
+        elif len(activos) == 1:
+            v = activos[0]
+        elif not activos:
+            return CUENTA_COMUNIDAD, "la comunidad"
+        else:
+            raise DatoInvalido("Elige con qué entidad vinculada.", campo="vinculo")
+        return imp.cuenta_de(v), v["nombre"]
+
+    @staticmethod
     def es_de_la_comunidad(con, fecha, concepto, d) -> Plan:
         importe = _importe(d.get("importe"), "El importe")
         banco = _banco(con, d.get("banco"), "Banco")
         sale = (d.get("sentido") or "sale") == "sale"
-        lineas = ([Linea(CUENTA_COMUNIDAD, debe_cent=importe), Linea(_cuenta_de(banco), haber_cent=importe)] if sale
-                  else [Linea(_cuenta_de(banco), debe_cent=importe), Linea(CUENTA_COMUNIDAD, haber_cent=importe)])
-        return Plan("es_de_la_comunidad", fecha, concepto or "Es de la comunidad", importe, lineas,
-                    detalle=[("Me debe la comunidad" if sale else "Le debo a la comunidad", importe)])
+        cuenta, quien = _PrepararPersona._con_quien(con, d)
+        lineas = ([Linea(cuenta, debe_cent=importe), Linea(_cuenta_de(banco), haber_cent=importe)] if sale
+                  else [Linea(_cuenta_de(banco), debe_cent=importe), Linea(cuenta, haber_cent=importe)])
+        return Plan("es_de_la_comunidad", fecha, concepto or f"Es de {quien}", importe, lineas,
+                    detalle=[(f"Me debe {quien}" if sale else f"Le debo a {quien}", importe)])
 
     @staticmethod
     def de_la_comunidad(con, fecha, concepto, d) -> Plan:
         importe = _importe(d.get("importe"), "El importe")
-        pago = (d.get("sentido") or "sale") == "sale"      # la comunidad pagó algo mío: le debo
-        lineas = ([Linea(CUENTA_PERSONAL, debe_cent=importe), Linea(CUENTA_COMUNIDAD, haber_cent=importe)] if pago
-                  else [Linea(CUENTA_COMUNIDAD, debe_cent=importe), Linea(CUENTA_PERSONAL, haber_cent=importe)])
-        return Plan("de_la_comunidad", fecha, concepto or "Movimiento de la comunidad", importe, lineas,
-                    ambito="personal", detalle=[("Le debo a la comunidad" if pago else "Me debe la comunidad", importe)])
+        pago = (d.get("sentido") or "sale") == "sale"      # la otra entidad pagó algo mío: le debo
+        cuenta, quien = _PrepararPersona._con_quien(con, d)
+        lineas = ([Linea(CUENTA_PERSONAL, debe_cent=importe), Linea(cuenta, haber_cent=importe)] if pago
+                  else [Linea(cuenta, debe_cent=importe), Linea(CUENTA_PERSONAL, haber_cent=importe)])
+        return Plan("de_la_comunidad", fecha, concepto or f"Movimiento de {quien}", importe, lineas,
+                    ambito="personal", detalle=[(f"Le debo a {quien}" if pago else f"Me debe {quien}", importe)])
 
     @staticmethod
     def gasto_compartido_cobro(con, fecha, concepto, d) -> Plan:

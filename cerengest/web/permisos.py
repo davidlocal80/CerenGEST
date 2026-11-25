@@ -49,7 +49,9 @@ SOLO_SOCIOS = ("usuario", "copia", "exportar", "clave_de_recuperacion", "activid
                # P24: qué módulos usa la entidad
                "estudio_modulos", "estudio_de_prueba",
                # P24: eliminar la entidad para todos
-               "eliminar_entidad")
+               "eliminar_entidad",
+               # P25: vincular esta entidad con otras, anular el vínculo y publicar lo de cada miembro
+               "vinculos_vincular", "vinculos_crear", "vinculos_anular", "vinculos_publicar")
 
 MODULO_DE_PREFIJO = {
     # expedientes
@@ -121,6 +123,8 @@ MODULO_DE_PREFIJO = {
     "titular": "configuracion",
     "titular_vivienda": "contabilidad",
     "economia": "economia",
+    # P25: vínculos con otras entidades (en la de una persona y en una pareja o familia)
+    "vinculos": "configuracion",
     # P24: eliminar la entidad para todos (solo socios)
     "eliminar_entidad": "configuracion",
 }

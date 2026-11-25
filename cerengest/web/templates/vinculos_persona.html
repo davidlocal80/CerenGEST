@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block titulo %}Vínculos con otras entidades{% endblock %}
+{% block contenido %}
+<h1>Vínculos con otras entidades</h1>
+<p class="sub">Las entidades con las que estás ligada: tu comunidad de bienes (por tu empresa), tu pareja o tu familia.
+  Cada una lleva sus cuentas y te manda lo que te toca; aquí no se apunta nada dos veces. Con cada una tienes una
+  cuenta propia: lo que le adelantas o te adelanta.</p>
+
+<h2>Entidades vinculadas</h2>
+<div class="dos">
+  <div class="panel">
+    {% for v in vinculos %}
+    <div class="fila"><strong>{{ v.nombre }}</strong>
+      <span class="sub">{{ MOTIVOS.get(v.motivo, v.motivo) }} · {{ v.nif_comunidad }} · desde el {{ v.creado | fecha }}</span>
+      <span class="sub">Cuenta {{ v.cuenta }}: {% if v.saldo > 0 %}te debe {{ v.saldo | euros }} €{% elif v.saldo < 0 %}le debes {{ (-v.saldo) | euros }} €{% else %}en paz{% endif %}</span>
+      <form method="post" action="{{ url_for('vinculos_anular') }}" data-confirmar="¿Anular el vínculo con {{ v.nombre }}? Lo ya traído se conserva.">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="vinculo" value="{{ v.id }}">
+        <button class="enlace">Anular</button></form></div>
+    {% else %}<p class="sub" style="margin:0">Aún no te has vinculado con ninguna entidad.</p>{% endfor %}
+  </div>
+  <form method="post" action="{{ url_for('vinculos_vincular') }}" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h3 style="margin-top:0">Vincular con otra entidad</h3>
+    <p class="sub">Se hace una vez con cada una. En la otra entidad, alguien con permiso pulsa «Vincular con su entidad»
+      en tu fila y te dice el código que aparece. Una pareja o familia no tiene NIF: te dirá su identificador
+      (empieza por «G-»).</p>
+    <div class="campos">
+      <label>Nombre de la entidad<input name="nombre" value="{{ previo.get('nombre', '') }}" required></label>
+      <label>NIF o identificador<input name="nif" value="{{ previo.get('nif', '') }}" required placeholder="B12345678 o G-…"></label>
+      <label>Motivo<select name="motivo"><option value="">Según el NIF: empresa; pareja con un identificador</option>
+        {% for k, n in MOTIVOS.items() %}<option value="{{ k }}" {{ 'selected' if previo.get('motivo') == k }}>{{ n }}</option>{% endfor %}</select></label>
+      <label class="ancho">Código del vínculo<input name="codigo" autocomplete="off" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" required></label>
+    </div>
+    <p><button>Vincular</button></p>
+  </form>
+</div>
+
+<h2>Traer lo que te mandan</h2>
+<p class="sub">Lo que te atribuye una comunidad (para tu 130 y tu renta) o una pareja o familia (intereses, dividendos y
+  lo vendido de las cuentas comunes, para tu renta). Lo de la comunidad se ve también en Modelos de impuestos →
+  «Imputación de la comunidad».</p>
+<div class="dos">
+  <div class="panel">
+    <h3 style="margin-top:0">De la carpeta de exportaciones</h3>
+    {% if en_carpeta %}
+    <div class="tabla"><table>
+      <tr><th>De</th><th>Periodo</th><th>Publicado</th><th></th></tr>
+      {% for a in en_carpeta %}<tr><td>{{ a.comunidad }}</td><td>{{ PERIODOS[a.periodo] }} de {{ a.ejercicio }}</td>
+        <td>{{ a.publicada_en | momento }}</td>
+        <td>{% if a.traida %}<span class="sub">ya traído</span>{% else %}
+          <form method="post" action="{{ url_for('vinculos_traer') }}" style="margin:0">
+            <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="de_carpeta" value="{{ a.archivo }}">
+            <button class="primario">Traer</button></form>{% endif %}</td></tr>{% endfor %}
+    </table></div>
+    {% else %}<p class="sub" style="margin:0">No hay archivos para esta entidad en
+      {{ (carpeta ~ '/imputaciones') if carpeta else 'la carpeta de exportaciones (este equipo no la tiene configurada)' }}.</p>{% endif %}
+  </div>
+  <form method="post" action="{{ url_for('vinculos_traer') }}" enctype="multipart/form-data" class="panel">
+    <input type="hidden" name="_token" value="{{ token }}">
+    <h3 style="margin-top:0">De un archivo</h3>
+    <p class="sub">Si la otra entidad se lleva en otro ordenador: el archivo «.cgimp» que te hayan pasado.</p>
+    <div class="campos"><label>Archivo<input type="file" name="archivo" accept=".cgimp" required></label></div>
+    <p><button>Traer</button></p>
+  </form>
+</div>
+
+<form class="fila" method="get"><h2 style="margin:0">De parejas y familias, en</h2>
+  <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>
+<div class="tabla"><table>
+  <tr><th>De</th><th class="num">Tu parte</th><th class="num">Intereses y dividendos (íntegro)</th><th class="num">Retenciones</th>
+    <th class="num">Ganancias</th><th class="num">Pérdidas</th><th>Publicado</th></tr>
+  {% for f in recibidas %}<tr><td>{{ f.comunidad }}</td><td class="num">{{ f.datos.participacion }} %</td>
+    <td class="num">{{ f.datos.integro | euros }}</td><td class="num">{{ f.datos.retenciones | euros }}</td>
+    <td class="num">{{ (f.datos.ganancias or 0) | euros }}</td><td class="num">{{ (f.datos.perdidas or 0) | euros }}</td>
+    <td>{{ f.publicada_en | momento }}</td></tr>
+  {% else %}<tr><td colspan="7" class="sub">Nada traído de una pareja o familia de {{ anio }}.</td></tr>{% endfor %}
+</table></div>
+<p class="sub">El reparto de los intereses y dividendos de una cuenta común entre sus titulares está pendiente de confirmar
+  con la asesoría.</p>
+{% endblock %}

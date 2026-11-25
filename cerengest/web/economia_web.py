@@ -86,3 +86,28 @@ def registrar(app, con, ejecutar, volver):
         return render_template("economia_categorias.html", categorias=eco.categorias(con, todas=True),
                                CLASES=eco.CLASES, CLASES_GASTO=eco.CLASES_GASTO,
                                TRATAMIENTOS=economia_fiscal.TRATAMIENTOS)
+
+    # P25: en una pareja o familia, lo que ha puesto cada miembro y lo que le toca de lo común
+    @app.get("/economia/reparto")
+    def economia_reparto():
+        from .. import grupo_reparto
+
+        todo = request.args.get("anio") == "todo"
+        anio = None if todo else _anio()
+        desde, hasta = ("0001-01-01", "9999-12-31") if todo else (f"{anio}-01-01", f"{anio}-12-31")
+        return render_template("economia_reparto.html", r=grupo_reparto.reparto(con, desde, hasta), anio=anio,
+                               anios=_anios())
+
+    # P25: el resumen para la renta también desde la economía personal (una persona sin actividad no tiene el módulo
+    # de impuestos, y le llega lo de su pareja o su familia)
+    @app.get("/economia/renta")
+    def economia_renta():
+        from .. import imputaciones, renta
+
+        hoy = date.today()
+        try:
+            anio = int(request.args.get("anio") or (hoy.year if hoy.month > 6 else hoy.year - 1))
+        except ValueError:
+            abort(404)
+        return render_template("renta.html", r=renta.resumen(con, anio), anios=range(hoy.year, hoy.year - 6, -1),
+                               PERIODOS=imputaciones.NOMBRE_PERIODO, desde_economia=True)

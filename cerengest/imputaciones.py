@@ -11,6 +11,12 @@ pide (publicar en una, traer en la otra).
 El vínculo se acuerda una vez: la comunidad enseña un código y el socio lo escribe en su entidad junto con el NIF de
 la comunidad. La clave del archivo sale de ese código y de los dos NIF, así que el archivo de un socio no se abre
 desde la entidad de otro.
+
+P25: una persona puede estar ligada a varias entidades (una comunidad, una pareja o familia), cada una con su motivo.
+Una pareja o familia no tiene NIF: su **identificador** (`grupo.identificador`) hace de NIF en la clave. Cada
+imputación dice de **qué tipo** es lo que atribuye (`TIPOS`): el rendimiento de una actividad (la comunidad; va al 130
+de la persona) o los intereses y dividendos de las cuentas comunes de una pareja o familia (capital mobiliario; solo
+para la renta). Las de antes de P25 no lo dicen: son de actividad.
 """
 
 from __future__ import annotations
@@ -40,6 +46,10 @@ _FORMATO = "cerengest-entre-entidades"
 _VERSION = 1
 _ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"        # sin 0/O ni 1/I: el código se lee y se teclea
 _LARGO_CODIGO = 20
+# P25: motivo de un vínculo y tipo de lo que se atribuye por él
+MOTIVOS = {"empresa": "Empresa", "pareja": "Pareja", "familia": "Familia", "otro": "Otro"}
+TIPOS = {"actividad": "Rendimiento de la actividad", "capital_mobiliario": "Intereses, dividendos y ganancias"}
+CUENTA_BASE = "5521"            # en la entidad de la persona: su cuenta con otra entidad (y sus subcuentas)
 
 
 # --- Datos de la entidad --------------------------------------------------------------------------------------------
@@ -55,8 +65,24 @@ def _nif_propio(con, de_quien: str) -> str:
     return nif
 
 
+def _nif_de_esta(con, de_quien: str) -> str:
+    """El NIF de esta entidad o, en una pareja o familia sin NIF, su identificador (P25)."""
+    from . import grupo
+
+    if op.es_grupo(con):
+        ident = grupo.identificador(con)
+        if not ident:
+            raise DatoInvalido("Falta el identificador de la pareja o familia.")
+        return ident
+    return _nif_propio(con, de_quien)
+
+
 def _nif(texto: str, de_quien: str) -> str:
+    from . import grupo
     from . import nif as nifmod
+
+    if grupo.es_identificador(texto):                   # P25: una pareja o familia, sin NIF
+        return texto.strip().upper()
 
     try:
         return nifmod.validar(texto or "").valor
@@ -135,46 +161,90 @@ def vinculo_de_socio(con, socio: str):
                        (socio,)).fetchone()
 
 
-def crear_vinculo(con, socio: str) -> str:
-    """En la comunidad: vínculo con la entidad de un socio. Devuelve el código, que solo se enseña ahora: el socio
-    lo escribe en su entidad. Un vínculo nuevo anula el anterior de ese socio."""
+def _motivo(motivo: str | None, defecto: str) -> str:
+    motivo = (motivo or "").strip() or defecto
+    if motivo not in MOTIVOS:
+        raise DatoInvalido("Elige el motivo del vínculo.", campo="motivo")
+    return motivo
+
+
+def crear_vinculo(con, socio: str, motivo: str | None = None) -> str:
+    """En la comunidad (o en una pareja o familia, P25): vínculo con la entidad de un socio o miembro. Devuelve el
+    código, que solo se enseña ahora: el socio lo escribe en su entidad. Un vínculo nuevo anula el anterior de ese
+    socio."""
     if op.es_persona(con):
         raise DatoInvalido("El vínculo se crea en la comunidad y se completa en la entidad del socio.")
+    motivo = _motivo(motivo, "pareja" if op.es_grupo(con) else "empresa")
     bolsa = op._bolsa(con, socio)
     if bolsa["clase"] != "socio":
         raise DatoInvalido("Elige un socio.", campo="socio")
     if not bolsa["nif"]:
         raise DatoInvalido(f"Falta el NIF de {bolsa['nombre']}: ponlo en Configuración → Plan de cuentas.",
                            campo="socio")
-    nif_comunidad = _nif_propio(con, "la comunidad")
+    nif_comunidad = _nif_de_esta(con, "la comunidad")
     codigo = _codigo_nuevo()
     with transaccion(con):
         con.execute("UPDATE vinculos_entidad SET estado = 'anulado' WHERE papel = 'comunidad' AND socio = ?"
                     " AND estado = 'activo'", (socio,))
-        con.execute("INSERT INTO vinculos_entidad (id, papel, socio, nif_comunidad, nif_socio, nombre, secreto, creado)"
-                    " VALUES (?, 'comunidad', ?, ?, ?, ?, ?, ?)",
+        con.execute("INSERT INTO vinculos_entidad (id, papel, socio, nif_comunidad, nif_socio, nombre, secreto, motivo,"
+                    " creado) VALUES (?, 'comunidad', ?, ?, ?, ?, ?, ?, ?)",
                     (nuevo_id(), socio, nif_comunidad, bolsa["nif"].upper(), bolsa["nombre"], _secreto(codigo),
-                     ahora()))
+                     motivo, ahora()))
     return codigo
 
 
-def vincular_con_comunidad(con, nombre: str, nif_comunidad: str, codigo: str) -> str:
-    """En la entidad del socio: completa el vínculo con el código que enseñó la comunidad."""
+def vincular_con_comunidad(con, nombre: str, nif_comunidad: str, codigo: str, motivo: str | None = None) -> str:
+    """En la entidad del socio: completa el vínculo con el código que enseñó la comunidad (o la pareja o familia,
+    con su identificador en lugar del NIF). Cada entidad vinculada tiene su propia cuenta con la persona (P25): la
+    5521 la primera y sus subcuentas las demás; volver a vincular la misma entidad conserva su cuenta."""
+    from . import grupo
+
     if not op.es_persona(con):
         raise DatoInvalido("Esto se hace en la entidad de la persona, no en la comunidad.")
     nombre = (nombre or "").strip()
     if not nombre:
-        raise DatoInvalido("Escribe el nombre de la comunidad.", campo="nombre")
-    nif_comunidad = _nif(nif_comunidad, "la comunidad")
+        raise DatoInvalido("Escribe el nombre de la entidad.", campo="nombre")
+    nif_comunidad = _nif(nif_comunidad, "la entidad")
+    motivo = _motivo(motivo, "pareja" if grupo.es_identificador(nif_comunidad) else "empresa")
     secreto = _secreto(codigo)
     nif_socio = _nif_propio(con, "la persona")
     id_v = nuevo_id()
     with transaccion(con):
+        cuenta = _cuenta_para(con, nif_comunidad, nombre)
         con.execute("UPDATE vinculos_entidad SET estado = 'anulado' WHERE papel = 'socio' AND nif_comunidad = ?"
                     " AND estado = 'activo'", (nif_comunidad,))
-        con.execute("INSERT INTO vinculos_entidad (id, papel, nif_comunidad, nif_socio, nombre, secreto, creado)"
-                    " VALUES (?, 'socio', ?, ?, ?, ?, ?)", (id_v, nif_comunidad, nif_socio, nombre, secreto, ahora()))
+        con.execute("INSERT INTO vinculos_entidad (id, papel, nif_comunidad, nif_socio, nombre, secreto, motivo, cuenta,"
+                    " creado) VALUES (?, 'socio', ?, ?, ?, ?, ?, ?, ?)",
+                    (id_v, nif_comunidad, nif_socio, nombre, secreto, motivo, cuenta, ahora()))
     return id_v
+
+
+def cuenta_de(vinculo) -> str:
+    """En la entidad de la persona: su cuenta con la entidad de ese vínculo (sin dato, la 5521, como en P24)."""
+    return (vinculo["cuenta"] if "cuenta" in vinculo.keys() else None) or CUENTA_BASE
+
+
+def _cuenta_para(con, nif_otra: str, nombre: str) -> str:
+    """La cuenta de la persona con otra entidad: la que ya tenía con ella o, si es nueva, la 5521 si está libre y si
+    no una subcuenta suya."""
+    previa = con.execute("SELECT cuenta FROM vinculos_entidad WHERE papel = 'socio' AND nif_comunidad = ?"
+                         " ORDER BY creado DESC LIMIT 1", (nif_otra,)).fetchone()
+    if previa is not None:
+        return previa[0] or CUENTA_BASE
+    usadas = {f[0] or CUENTA_BASE for f in con.execute("SELECT cuenta FROM vinculos_entidad WHERE papel = 'socio'")}
+    if CUENTA_BASE not in usadas:
+        con.execute("INSERT OR IGNORE INTO cuentas (codigo, nombre, tipo) VALUES (?, ?, 'activo')",
+                    (CUENTA_BASE, "Cuenta con la comunidad"))
+        if usadas == set():
+            con.execute("UPDATE cuentas SET nombre = ? WHERE codigo = ? AND nombre = 'Cuenta con la comunidad'",
+                        (f"Cuenta con {nombre}"[:80], CUENTA_BASE))
+        return CUENTA_BASE
+    return op._nueva_subcuenta(con, CUENTA_BASE, f"Cuenta con {nombre}"[:80], "activo")
+
+
+def vinculo(con, id_v: str):
+    """Un vínculo activo de esta entidad, o None."""
+    return con.execute("SELECT * FROM vinculos_entidad WHERE id = ? AND estado = 'activo'", (id_v,)).fetchone()
 
 
 def anular_vinculo(con, id_v: str) -> None:
@@ -224,11 +294,16 @@ def _pagos_a_cuenta(con, socio: str, desde: str, hasta: str) -> int:
 
 
 def datos_imputacion(con, socio: str, ejercicio: int, periodo: str) -> dict:
-    """Lo que la comunidad atribuye a un socio, acumulado del 1 de enero al final del periodo. Importes en céntimos."""
+    """Lo que la comunidad atribuye a un socio, acumulado del 1 de enero al final del periodo. Importes en céntimos.
+    En una pareja o familia (P25), lo de cada miembro para su renta (`grupo_reparto.datos_imputacion`)."""
     from . import ejercicios, modelos
 
     if op.es_persona(con):
         raise DatoInvalido("La imputación la publica la comunidad.")
+    if op.es_grupo(con):
+        from . import grupo_reparto
+
+        return grupo_reparto.datos_imputacion(con, socio, ejercicio, periodo)
     ejercicio = int(ejercicio)
     desde, hasta = _fechas(ejercicio, periodo)
     bolsa = op._bolsa(con, socio)
@@ -239,7 +314,7 @@ def datos_imputacion(con, socio: str, ejercicio: int, periodo: str) -> dict:
     meta = _meta(con)
     parte = op.D(suyo["participacion"]) / 100
     return {
-        "clase": "imputacion", "version": _VERSION,
+        "clase": "imputacion", "version": _VERSION, "tipo": "actividad",
         "comunidad": {"nif": (meta.get("nif") or "").upper(), "nombre": meta.get("nombre") or ""},
         "socio": {"nif": (bolsa["nif"] or "").upper(), "nombre": bolsa["nombre_fiscal"] or bolsa["nombre"]},
         "ejercicio": ejercicio, "periodo": periodo, "desde": desde, "hasta": hasta,
@@ -252,9 +327,12 @@ def datos_imputacion(con, socio: str, ejercicio: int, periodo: str) -> dict:
     }
 
 
-def nombre_archivo(socio: str, ejercicio: int, periodo: str) -> str:
+def nombre_archivo(socio: str, ejercicio: int, periodo: str, de: str | None = None) -> str:
+    """Nombre del archivo publicado. Lo de una pareja o familia (P25) lleva además su identificador (`de`): su
+    miembro puede llamarse igual que un socio de la comunidad y los dos archivos van a la misma carpeta."""
     quien = re.sub(r"[^a-z0-9_]", "", socio.removeprefix("socio_")) or "socio"
-    return f"imputacion_{quien}_{ejercicio}_{periodo}{EXTENSION}"
+    sufijo = "_" + re.sub(r"[^A-Z0-9-]", "", de.upper()) if de else ""
+    return f"imputacion_{quien}_{ejercicio}_{periodo}{sufijo}{EXTENSION}"
 
 
 def publicar(con, socio: str, ejercicio: int, periodo: str, carpeta: Path | str | None,
@@ -286,7 +364,8 @@ def publicar(con, socio: str, ejercicio: int, periodo: str, carpeta: Path | str 
     if vinculo is not None and carpeta:
         destino = Path(carpeta) / SUBCARPETA
         destino.mkdir(parents=True, exist_ok=True)
-        ruta = destino / nombre_archivo(socio, int(ejercicio), periodo)
+        de = datos["comunidad"]["nif"] if op.es_grupo(con) else None
+        ruta = destino / nombre_archivo(socio, int(ejercicio), periodo, de)
         ruta.write_bytes(cifrar(vinculo, {"clase": "imputacion", "datos": datos, "huella": huella,
                                           "publicada_en": publicada_en}))
     return {"id": id_i, "ruta": ruta, "sin_cambios": sin_cambios}
@@ -387,8 +466,14 @@ def traer_de_carpeta(con, carpeta: Path | str | None, archivo: str) -> dict:
     return traer(con, ruta.read_bytes())
 
 
-def recibidas(con, ejercicio: int | None = None, *, todas: bool = False) -> list[dict]:
-    """Imputaciones traídas (las vigentes; con `todas`, también las sustituidas: el historial)."""
+def tipo_de(datos: dict) -> str:
+    """De qué tipo es lo que atribuye una imputación (P25). Las de antes no lo dicen: son de actividad."""
+    return datos.get("tipo") or "actividad"
+
+
+def recibidas(con, ejercicio: int | None = None, *, todas: bool = False, tipo: str | None = None) -> list[dict]:
+    """Imputaciones traídas (las vigentes; con `todas`, también las sustituidas: el historial). Con `tipo`, solo las
+    de ese tipo (P25)."""
     sql = ("SELECT i.*, v.nombre AS comunidad FROM imputaciones i JOIN vinculos_entidad v ON v.id = i.vinculo_id"
            " WHERE i.sentido = 'recibida'")
     params: list = []
@@ -397,8 +482,9 @@ def recibidas(con, ejercicio: int | None = None, *, todas: bool = False) -> list
     if ejercicio:
         sql += " AND i.ejercicio = ?"
         params.append(int(ejercicio))
-    return [_fila(f) for f in con.execute(sql + " ORDER BY i.ejercicio DESC, i.periodo DESC, i.recibida_en DESC",
-                                          params)]
+    filas = [_fila(f) for f in con.execute(sql + " ORDER BY i.ejercicio DESC, i.periodo DESC, i.recibida_en DESC",
+                                           params)]
+    return [f for f in filas if tipo is None or tipo_de(f["datos"]) == tipo]
 
 
 CAMPOS_SUMA = ("ingresos", "gastos", "dificil_justificacion", "rendimiento", "retenciones", "pagos_a_cuenta",
@@ -406,8 +492,9 @@ CAMPOS_SUMA = ("ingresos", "gastos", "dificil_justificacion", "rendimiento", "re
 
 
 def del_periodo(con, ejercicio: int, periodo: str) -> dict:
-    """Suma de las imputaciones vigentes de ese periodo (una por comunidad) y de qué comunidades son.
+    """Suma de las imputaciones de actividad vigentes de ese periodo (una por comunidad) y de qué comunidades son.
+    Lo que llega de una pareja o familia no es de una actividad: no entra aquí ni en el 130 (P25).
     {"n", "comunidades": [...], y cada importe de CAMPOS_SUMA}."""
-    filas = [f for f in recibidas(con, ejercicio) if f["periodo"] == periodo]
+    filas = [f for f in recibidas(con, ejercicio, tipo="actividad") if f["periodo"] == periodo]
     total = {c: sum(int(f["datos"].get(c) or 0) for f in filas) for c in CAMPOS_SUMA}
     return {"n": len(filas), "comunidades": [f["comunidad"] for f in filas], "filas": filas, **total}

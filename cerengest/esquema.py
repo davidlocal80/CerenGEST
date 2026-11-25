@@ -2822,6 +2822,18 @@ INSERT OR IGNORE INTO cuentas (codigo, nombre, tipo)
 """
 
 
+# P25: vínculos de una persona con varias entidades (una comunidad, una pareja o familia). Se amplía la tabla de P15 sin
+# rehacerla: los vínculos de antes siguen valiendo, sus archivos se siguen abriendo y quedan con motivo «empresa».
+# - `motivo`: por qué está ligada la persona (empresa, pareja, familia u otro).
+# - `cuenta`: en la entidad de la persona, su cuenta con la otra entidad (5521 y sus subcuentas). Sin dato, la 5521
+#   (la única que había en P24).
+_M83 = """
+ALTER TABLE vinculos_entidad ADD COLUMN motivo TEXT NOT NULL DEFAULT 'empresa'
+    CHECK (motivo IN ('empresa', 'pareja', 'familia', 'otro'));
+ALTER TABLE vinculos_entidad ADD COLUMN cuenta TEXT;
+"""
+
+
 def _semillas_m79(con) -> None:
     from .nominas_precios import cargar_referencia
 
@@ -2930,6 +2942,7 @@ MIGRACIONES = [
     (_M80, None),
     (_M81, None),
     (_M82, None),
+    (_M83, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

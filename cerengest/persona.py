@@ -142,9 +142,24 @@ def tipos_operacion(con) -> dict:
     for codigo, t in op.TIPOS.items():
         if codigo in TIPOS_SOLO_COMUNIDAD or (codigo in TIPOS_ECONOMIA and not personal):
             continue
-        tipos[codigo] = {**t, "campos": [c for c in t["campos"] if c.nombre not in CAMPOS_SOLO_COMUNIDAD],
-                         "grupo": "Bancos" if t["grupo"] == "Bancos y socios" else t["grupo"]}
+        campos = [_con_vinculos(con, c) for c in t["campos"] if c.nombre not in CAMPOS_SOLO_COMUNIDAD]
+        tipos[codigo] = {**t, "campos": campos, "grupo": "Bancos" if t["grupo"] == "Bancos y socios" else t["grupo"]}
     return tipos
+
+
+def _con_vinculos(con, campo):
+    """P25: el desplegable «Con qué entidad», con las entidades vinculadas de esta persona."""
+    if campo.nombre != "vinculo":
+        return campo
+    from dataclasses import replace
+
+    from . import imputaciones
+
+    activos = imputaciones.vinculos(con, "socio")
+    opciones = {v["id"]: v["nombre"] for v in activos}
+    if len(activos) != 1:
+        opciones = {"": "Elige…" if activos else "La comunidad", **opciones}
+    return replace(campo, opciones=opciones, defecto=activos[0]["id"] if len(activos) == 1 else "")
 
 
 def _tipos_grupo(con) -> dict:
@@ -179,8 +194,16 @@ def endpoint_permitido(con, endpoint: str | None) -> bool:
     """Las pantallas propias de una persona no existen en la comunidad (y las de la economía personal, solo si la
     lleva)."""
     endpoint = endpoint or ""
+    if endpoint.startswith("economia_reparto"):            # P25: solo en una pareja o familia
+        return op.es_grupo(con) and con_economia(con)
+    if endpoint.startswith("economia_renta"):              # P25: el resumen para la renta es de una persona
+        return es_persona(con) and con_economia(con)
     if endpoint.startswith("economia"):
         return con_economia(con)
+    if endpoint.startswith("vinculos"):                    # P25: en la comunidad sigue la pantalla de P15
+        return es_persona(con) or op.es_grupo(con)
+    if endpoint.startswith("modelo") and op.es_grupo(con):   # P25: una pareja o familia no tiene ningún modelo
+        return False
     if endpoint.startswith(ENDPOINTS_SOLO_PERSONA):
         return es_persona(con)
     return True

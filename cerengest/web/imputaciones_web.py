@@ -34,8 +34,8 @@ def registrar(app, con, ejecutar, volver):
                    "carpeta": _carpeta()}
         if op.es_persona(con):
             return render_template("imputaciones_persona.html", vinculos=imp.vinculos(con, "socio"),
-                                   en_carpeta=imp.en_carpeta(con, _carpeta()), recibidas=imp.recibidas(con, anio),
-                                   historial=[f for f in imp.recibidas(con, anio, todas=True)
+                                   en_carpeta=imp.en_carpeta(con, _carpeta()), recibidas=imp.recibidas(con, anio, tipo="actividad"),
+                                   historial=[f for f in imp.recibidas(con, anio, todas=True, tipo="actividad")
                                               if f["estado"] == "sustituida"], **comunes)
         socios = []
         for s in op.bolsas(con, "socio"):

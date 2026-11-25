@@ -198,6 +198,10 @@ AREAS = [
     # P15: solo en la entidad de una persona física que lleve su economía personal
     ("Economía personal", [
         ("Panel anual", "economia_panel", ("economia_panel",), ""),
+        # P25: solo en una pareja o familia
+        ("Reparto entre los miembros", "economia_reparto", ("economia_reparto",), ""),
+        # P25: solo en la entidad de una persona (lo mismo que Modelos de impuestos → Resumen para la renta)
+        ("Resumen para la renta", "economia_renta", ("economia_renta",), ""),
         ("Movimientos personales", "economia_movimientos", ("economia_movimientos",), ""),
         ("Presupuesto", "economia_presupuesto", ("economia_presupuesto",), ""),
         ("Categorías", "economia_categorias", ("economia_categorias",), ""),
@@ -212,6 +216,8 @@ AREAS = [
         ("Plan de cuentas", "contabilidad_bolsas", ("contabilidad_bolsas", "vivienda"), ""),
         # P15: solo en la entidad de una persona física
         ("Opciones de la persona", "titular_opciones", ("titular",), ""),
+        # P25: en la entidad de una persona y en una pareja o familia (en la comunidad, en Modelos de impuestos)
+        ("Vínculos con otras entidades", "vinculos_pantalla", ("vinculos",), ""),
         ("Personas del estudio", "personas_estudio", ("personas", "tecnico", "equipo"), ""),
         ("Costes de obras", "costes_obras", ("costes_obras",), ""),
         ("Este equipo, copias y sincronización", "este_equipo", _prefijos("equipo"), ""),
@@ -1410,6 +1416,9 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
     from . import imputaciones_web      # P15: imputación de la comunidad a sus socios
 
     imputaciones_web.registrar(app, con, ejecutar, volver)
+    from . import vinculos_web          # P25: vínculos de una persona con varias entidades y de un grupo
+
+    vinculos_web.registrar(app, con, ejecutar, volver)
 
     from . import copias_web
 

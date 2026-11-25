@@ -229,9 +229,12 @@ def panel(con, anio: int, hoy: date | None = None) -> dict:
 
 
 def _saldo_compartidos(con, anio: int) -> int:
-    """Lo que me deben de gastos compartidos a 31 de diciembre de ese año (o a hoy)."""
+    """Lo que me deben de gastos compartidos a 31 de diciembre de ese año (o a hoy). La 5521 y sus subcuentas (la
+    cuenta con cada entidad vinculada, P24 y P25) empiezan también por 552, pero no son gastos compartidos."""
+    from .imputaciones import CUENTA_BASE
     from .persona import CUENTA_COMPARTIDOS
 
     return con.execute(
         "SELECT COALESCE(SUM(ap.debe_cent - ap.haber_cent), 0) FROM apuntes ap JOIN asientos a ON a.id = ap.asiento_id"
-        " WHERE ap.cuenta LIKE ? AND a.fecha <= ?", (CUENTA_COMPARTIDOS + "%", f"{int(anio)}-12-31")).fetchone()[0]
+        " WHERE ap.cuenta LIKE ? AND ap.cuenta NOT LIKE ? AND a.fecha <= ?",
+        (CUENTA_COMPARTIDOS + "%", CUENTA_BASE + "%", f"{int(anio)}-12-31")).fetchone()[0]

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block titulo %}Resumen para la renta · {{ r.ejercicio }}{% endblock %}
 {% block contenido %}
-<p class="sub no-imprimir"><a href="{{ url_for('modelos_pantalla', anio=r.ejercicio) }}">← Modelos de impuestos</a></p>
+{% if not desde_economia %}<p class="sub no-imprimir"><a href="{{ url_for('modelos_pantalla', anio=r.ejercicio) }}">← Modelos de impuestos</a></p>{% endif %}
 <h1>Resumen para la renta · {{ r.ejercicio }}</h1>
 <p class="sub">Los datos de este año que hacen falta para la declaración de la renta. CerenGEST no la presenta ni la
   calcula: esta página es para ti y para la asesoría. Se puede imprimir desde el navegador (Ctrl+P).</p>
-<form class="fila no-imprimir" method="get" action="{{ url_for('modelo_renta') }}"><h2 style="margin:0">Año</h2>
+<form class="fila no-imprimir" method="get" action="{{ url_for('economia_renta' if desde_economia else 'modelo_renta') }}"><h2 style="margin:0">Año</h2>
   <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == r.ejercicio }}>{{ a }}</option>{% endfor %}</select></form>
 {% for a in r.avisos %}<p class="aviso">{{ a }}</p>{% endfor %}
 
@@ -48,6 +48,23 @@
 {% if r.atribuido.minoran %}<p class="sub">Que tus gastos propios resten del rendimiento atribuido está pendiente de confirmar
   con la asesoría.</p>{% endif %}
 {% else %}<p class="sub">Sin imputación de ninguna comunidad en {{ r.ejercicio }}.</p>{% endif %}
+
+{% if r.de_otras %}
+<h2>Lo que te atribuyen tu pareja o tu familia</h2>
+<p class="sub">Intereses y dividendos de sus cuentas comunes y lo vendido de sus inversiones, por tu porcentaje. No es
+  de ninguna actividad: no entra en el 130. Cómo se reparte entre los titulares está pendiente de confirmar con la
+  asesoría.</p>
+<div class="tabla"><table>
+  <tr><th>De</th><th class="num">Tu parte</th><th class="num">Capital mobiliario (íntegro)</th><th class="num">Retenciones</th>
+    <th class="num">Ganancias</th><th class="num">Pérdidas</th></tr>
+  {% for f in r.de_otras %}<tr><td>{{ f.de }} <span class="sub">({{ f.identificador }})</span></td><td class="num">{{ f.participacion }} %</td>
+    <td class="num">{{ f.integro | euros }}</td><td class="num">{{ f.retenciones | euros }}</td>
+    <td class="num">{{ f.ganancias | euros }}</td><td class="num">{{ f.perdidas | euros }}</td></tr>{% endfor %}
+  {% if r.de_otras | length > 1 %}<tr><th>Total</th><th></th><th class="num">{{ r.capital_total.integro | euros }}</th>
+    <th class="num">{{ r.capital_total.retenciones | euros }}</th><th class="num">{{ r.capital_total.ganancias | euros }}</th>
+    <th class="num">{{ r.capital_total.perdidas | euros }}</th></tr>{% endif %}
+</table></div>
+{% endif %}
 
 <h2>Gastos de difícil justificación</h2>
 <div class="tabla"><table>

@@ -218,6 +218,11 @@ PANTALLAS = {
                             "del año.",
     "economia_categorias": "Las categorías de gastos (fijos, variables, compartidos y ocasionales) y de ingresos "
                            "personales, con el tratamiento en la renta que propone cada una.",
+    "economia_renta": "Solo en la entidad de una persona: lo que hace falta para su renta, con lo de su actividad, lo "
+                      "que le atribuye su comunidad y lo que le atribuyen su pareja o su familia, cada cosa con su "
+                      "origen. Es la misma página que en Modelos de impuestos, para quien no lleva ese módulo.",
+    "economia_reparto": "Solo en una pareja o familia: lo que ha puesto cada miembro (en el banco común o de su "
+                        "bolsillo) frente a lo que le toca de lo común por su porcentaje, y quién debe a quién.",
     # Configuración
     "estudio": "El nombre, el NIF, la dirección y demás datos del estudio que aparecen en los documentos, las "
                "categorías y tipos de encargo y las plantillas.",
@@ -231,6 +236,10 @@ PANTALLAS = {
     "quitar_entidad_pantalla": "Quitar la entidad de este equipo (sigue en los demás y en Dropbox; las copias de "
                                "seguridad se quedan) o, un administrador, eliminarla para todos: con su contraseña, "
                                "la clave de recuperación y, si es real, exportándola antes.",
+    "vinculos_pantalla": "En la entidad de una persona o de una pareja o familia: con qué otras entidades está "
+                         "ligada (su comunidad, su pareja, su familia), el motivo y la cuenta con cada una. Desde aquí "
+                         "se vincula, se trae lo que mandan y, en una pareja o familia, se publica a cada miembro lo "
+                         "que va a su renta.",
     "titular_opciones": "Solo en la entidad de una persona física: si su actividad va en estimación directa "
                         "simplificada y cómo cuentan sus gastos ligados a la comunidad. La economía de su casa es "
                         "el módulo «Economía personal», en Módulos de la entidad.",

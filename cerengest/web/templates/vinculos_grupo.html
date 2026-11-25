@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block titulo %}Vínculos con los miembros{% endblock %}
+{% block contenido %}
+<h1>Vínculos con los miembros</h1>
+<p class="sub">Cada miembro puede tener su propia entidad en CerenGEST. Vinculada, le llega lo que le toca para su renta
+  y se pueden mandar movimientos de una a otra, sin apuntar nada dos veces. Esta entidad no tiene NIF: su
+  <strong>identificador</strong> hace de NIF al vincular.</p>
+<p class="panel">Identificador de esta entidad: <strong>{{ identificador }}</strong></p>
+
+{% if codigo_nuevo %}
+<div class="panel aviso ok">
+  <p style="margin-top:0">Código del vínculo con la entidad de <strong>{{ codigo_nuevo.socio }}</strong> (solo se enseña
+    ahora; si se pierde, se crea otro):</p>
+  <p style="font-size:1.4em"><strong>{{ codigo_nuevo.codigo }}</strong></p>
+  <p class="sub" style="margin-bottom:0">En su entidad: Configuración → Vínculos con otras entidades → «Vincular con otra
+    entidad», con el nombre de esta, el identificador {{ identificador }} y este código.</p>
+</div>
+{% endif %}
+
+<form class="fila" method="get"><h2 style="margin:0">Lo de cada miembro para su renta en</h2>
+  <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select></form>
+<p class="sub">Intereses y dividendos de las cuentas comunes y lo vendido de las inversiones, repartidos por el
+  porcentaje de cada miembro (a confirmar con la asesoría). Se publica una vez, con el año completo.</p>
+<div class="tabla"><table>
+  <tr><th>Miembro</th><th class="num">%</th><th class="num">Intereses y dividendos</th><th class="num">Retenciones</th>
+    <th class="num">Ganancias</th><th class="num">Pérdidas</th><th>Su entidad</th><th></th></tr>
+  {% for f in filas %}
+  <tr><td>{{ f.miembro.nombre }}</td><td class="num">{{ f.miembro.participacion }}</td>
+    {% if f.datos %}
+    <td class="num">{{ f.datos.integro | euros }}</td><td class="num">{{ f.datos.retenciones | euros }}</td>
+    <td class="num">{{ (f.datos.ganancias or 0) | euros }}</td><td class="num">{{ (f.datos.perdidas or 0) | euros }}</td>
+    {% else %}<td colspan="4" class="sub">{{ f.error }}</td>{% endif %}
+    <td>{% if f.vinculo %}{{ MOTIVOS.get(f.vinculo.motivo, f.vinculo.motivo) }}, desde el {{ f.vinculo.creado | fecha }}
+      <form method="post" action="{{ url_for('vinculos_anular') }}" style="display:inline" data-confirmar="¿Anular el vínculo con la entidad de {{ f.miembro.nombre }}?">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="vinculo" value="{{ f.vinculo.id }}">
+        <button class="enlace">Anular</button></form>
+      {% else %}
+      <form method="post" action="{{ url_for('vinculos_crear') }}" style="margin:0" class="fila">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="socio" value="{{ f.miembro.codigo }}">
+        <select name="motivo">{% for k, n in MOTIVOS.items() if k != 'empresa' %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select>
+        <button>Vincular con su entidad</button></form>{% endif %}</td>
+    <td>{% if f.datos %}
+      <form method="post" action="{{ url_for('vinculos_publicar') }}" style="margin:0">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="socio" value="{{ f.miembro.codigo }}">
+        <input type="hidden" name="anio" value="{{ anio }}">
+        <button class="{{ 'primario' if not f.publicada or f.cambiada }}">{{ 'Volver a publicar' if f.publicada else 'Publicar' }}</button></form>
+      {% if f.publicada %}<span class="sub">{{ 'cambiado desde que se publicó' if f.cambiada else 'publicado el ' ~ (f.publicada.publicada_en | momento) }}</span>{% endif %}
+      {% endif %}</td></tr>
+  {% else %}<tr><td colspan="8" class="sub">Da de alta a los miembros con su porcentaje en Configuración → Plan de cuentas.</td></tr>{% endfor %}
+</table></div>
+<p class="sub">El NIF de cada miembro se pone en su ficha del plan de cuentas: hace falta para vincular su entidad.</p>
+{% endblock %}
