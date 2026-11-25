@@ -324,7 +324,7 @@ def test_migracion_m78(tmp_path, monkeypatch):
     with c:
         c.execute("INSERT INTO sync_avisos (momento, clase, texto) VALUES ('x', 'acceso', 'aviso de antes')")
     monkeypatch.setattr(esquema, "VERSION_ACTUAL", len(esquema.MIGRACIONES))
-    assert esquema.migrar(c) == 78
+    assert esquema.migrar(c) >= 78
     assert c.execute("SELECT texto FROM sync_avisos").fetchone()[0] == "aviso de antes"
     with c:
         c.execute("INSERT INTO sync_avisos (momento, clase, texto) VALUES ('x', 'inalterable', 'nuevo')")

@@ -43,6 +43,11 @@ Actualizado: 25/11/2026.
   revisa en Configuración → Personal y nóminas → «Tablas de nóminas» la columna «Grupo de cotización» de ese
   convenio: los grupos que trae CerenGEST son una propuesta (los de Valladolid salen vacíos), y la ficha de personal
   los propone al elegir el nivel (repaso de noviembre).
+- [ ] **Precios de ese convenio para las nóminas por cantidades (P26).** CerenGEST no trae todavía ningún precio real
+  de hora extra, kilómetro, dietas ni teletrabajo (no encontré el texto del boletín con sus páginas). Deja el PDF del
+  boletín en `C:\CerenGEST1\convenios` y pide a una sesión de Claude que siga `convenios/LEEME.md`; después,
+  cotéjalos en Tablas de nóminas y márcalos «Vigente». Mientras tanto, sin precio de la hora extra se paga la hora
+  ordinaria (con aviso), y el kilómetro puede ir con el precio del estudio (Datos del estudio → «Listas y textos»).
 - [ ] **Fichas de personal reales con «Salario bruto anual»** (repaso de noviembre): desde ahora ese salario entra en
   la nómina como total fijo del año (lo que pase del convenio va como «mejora voluntaria»; el complemento fijo cuenta
   dentro). Antes se guardaba y no lo usaba nada. Si alguna ficha lo tiene escrito, ábrela y comprueba la línea
@@ -121,7 +126,7 @@ Actualizado: 25/11/2026.
 
 ## 6. Pruebas
 
-El instalador nuevo ya está hecho (2026.11.3, 24/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (114 pruebas en 14 bloques,
+El instalador nuevo ya está hecho (2026.11.3, 24/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (128 pruebas en 16 bloques,
 para imprimir y marcar). Desde el repaso de noviembre varias ventanas van como pestañas de una entrada del menú: la
 hoja ya dice el camino nuevo.
 
@@ -141,8 +146,16 @@ hoja ya dice el camino nuevo.
 - [ ] 14. Repaso de noviembre: nóminas, menú y arreglos (6)
 - [ ] 15. Expedir facturas desde CerenGEST (7) · con la demo, nunca con CEREN hasta la asesoría (va en el instalador
   que lleve P23, aún sin hacer)
+- [ ] 16. Nóminas por cantidades, ausencias en un solo sitio y arreglos (7) · P26, con la demo del lanzador (va en el
+  instalador que lleve P26, aún sin hacer; detalle en `docs/pruebas/personal_cantidades.md`)
 
 ## Hecho
+
+- 25/11/2026 · P26 (rama `p26-personal`, M79): la nómina se rellena con horas extra, kilómetros y días de dieta y de
+  teletrabajo, y calcula los importes con los precios del convenio (con tus respuestas a la ronda: «sí a todo»); las
+  ausencias, solo en Gestión → Ausencias y vacaciones; tarea del año para pasar las tablas del convenio; un solo
+  precio por tipo en la calculadora; el lector con Claude dice qué hacer si no encuentra Claude Code (en tu equipo ya
+  encuentra el de `C:\Users\david\.local\bin`). Sin fusionar ni instalador todavía.
 
 - 25/11/2026 · P23 (rama `p23-emision`, M78): CerenGEST expide las facturas desde la proforma, sin VERI\*FACTU, con
   tus respuestas a la ronda (primera factura que fija un socio, solo socios en la comunidad, rectificativas de las

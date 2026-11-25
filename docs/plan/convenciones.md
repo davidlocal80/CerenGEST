@@ -52,6 +52,8 @@ propia.
 - Demo aislada de P23: configuración «cerengest-p23» (puerto 8776, `.claude/pruebas/demo_p23.py`): la demo con sus
   facturas expedidas y una proforma por expedir; ahí sí se expide, se rectifica y se anula. Las pruebas que expiden
   ponen su propio `CERENGEST_EQUIPO` (el último número expedido se guarda en el archivo del equipo).
+- Demo aislada de P26: configuración «cerengest-p26» (puerto 8777, `.claude/pruebas/demo_p26.py`): la demo con la
+  empleada y los precios del convenio inventados de `demo.completar_demo_p26` y un mes de fichajes con horas de más.
 - Demo de dos entidades vinculadas (P15): configuración «cerengest-p15» (puerto 8771, `.claude/pruebas/lanzador_p15.py`).
   Abre el lanzador con la demo (la comunidad) y la entidad de una socia, ya vinculadas, con su propio `equipo.json`
   y el almacén de claves en memoria: ahí sí se puede crear, cambiar de entidad, publicar y traer.
@@ -106,7 +108,7 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 ## Migraciones del esquema
 
 - Una migración publicada no se edita. Lo nuevo va al final: `_Mnn = """..."""`, función `_semillas_mnn(con)` si
-  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M79**.
+  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M80**.
 - Toda tabla nueva lleva clave primaria de texto y se sincroniza sola (cualquier tabla que no empiece por `sync_`).
   Lo que sea propio de un equipo va en `metadatos` con una clave que no esté en `METADATOS_SINCRONIZADOS`, o en
   `%APPDATA%\CerenGEST\equipo.json` (`equipo.guardar_seccion`).
@@ -131,6 +133,10 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 - Cada tipo de gasto queda ligado a: cuenta del PGC, tratamiento de IVA (casillas del 303/390, deducible o no, bien
   de inversión), tratamiento de IRPF (deducible o no, límites) y apartado de gastos del 184.
 - Cuentas: códigos del PGC de pymes; subcuentas por prefijo (`saldo(con, "572")` suma todas las 572x).
+- **Nóminas por cantidades (P26):** los precios del convenio (hora extra, kilómetro, dietas, teletrabajo) van en
+  `convenio_precios` con su fuente (boletín y página) y su estado, nunca en el código; lo exento de dietas y
+  kilometraje, en el archivo de límites del año. Lo que pasa del exento es clase «sujeto» (cotiza y tributa, pero no se
+  prevé como sueldo de cada mes). Un importe calculado que se cambia a mano lleva su motivo.
 - **Ningún importe ni porcentaje fiscal que cambie con los años va escrito en el código ni en una plantilla
   (P16):** va en `cerengest/referencias/limites_<año>.json`, con su fuente, y se lee con `limites.de_fecha(fecha)`
   o `limites.del_anio(ejercicio)`; en las plantillas, `{{ LIMITE('clave') }}`. Uno nuevo se añade a `limites.py`

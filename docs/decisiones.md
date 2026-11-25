@@ -2684,3 +2684,67 @@ y reutilizar un número.
   respaldo de CEREN no tienen chip TPM.
 - **Decidido de paso:** el escritorio sigue en Python y la aplicación del móvil irá en JavaScript sin librerías; lo
   común (formato del diario y cifrado) se comparte como especificación y casos de prueba, no como código.
+
+## P26: personal por cantidades y arreglos (25/11/2026, rama `p26-personal`, esquema M79)
+
+Rama desde `main` (`8d64abf`), sin subir ni fusionar. Siguiente migración libre: **M80**. Origen: apartados 5 a 9 de
+`docs/plan/observaciones_david_2026-11.md`. David contestó «Sí a todo, empieza» a las ocho preguntas de la ronda (las
+seis del plan, más: dietas solo la comida y el hotel con su factura; días de teletrabajo propuestos desde las ausencias).
+
+- **Precios del convenio por año (M79, `convenio_precios`, `nominas_precios.py`).** Hora extra normal y por fuerza mayor
+  (para todo el convenio o por nivel, como en construcción), o su recargo sobre la hora ordinaria; euros por
+  kilómetro; media dieta y dieta completa, en España y en el extranjero; teletrabajo por día y máximo al mes. Una fila
+  por dato con su fuente (boletín y página) y su estado; uno nuevo nace «a revisar» y sin fuente no se guarda. Se
+  cargan de `nominas_tablas.json` (clave `precios` de cada convenio, sin pisar lo de la base), se copian con «Copiar la
+  tabla» de un año a otro y se escriben en Tablas de nóminas. El convenio guarda también la jornada anual (antes no se
+  podía cambiar en pantalla). **CerenGEST no trae aún ningún precio real:** el primero se pasa con `convenios/LEEME.md`.
+- **Límites del año:** kilometraje exento (0,26 €/km) y dietas en el extranjero (48,08 y 91,35 €), con su fuente
+  (Reglamento del IRPF, art. 9, y LGSS, art. 147). Las de España ya estaban.
+- **Datos del mes por cantidades (`nominas_cantidades.py`).** Horas extra (normales, fuerza mayor y compensadas con
+  descanso), kilómetros, días de cada clase de dieta y días de teletrabajo; complemento y atrasos siguen en euros. Cada
+  importe enseña su cuenta («6 h × 21,35 €; salario del convenio 21.163,31 € ÷ 1.735 h al año = 12,20 € + 75 %»).
+  - Hora extra sin precio en el convenio: hora ordinaria (el salario pactado, o el del convenio con el complemento
+    fijo, entre la jornada anual a su jornada) más el recargo; sin recargo, la ordinaria con aviso. Un precio del
+    convenio por debajo de la ordinaria se sube a ella con aviso. Sin jornada anual, se pide.
+  - Compensadas: se anotan y avisan; no se pagan ni cuentan. Tope de 80 horas normales al año con las nóminas
+    apuntadas; las de antes de P26 (en euros) se avisan como «no se sabe cuántas horas eran». Horas extra a tiempo
+    parcial: aviso (son complementarias).
+  - **Propuesta desde el registro de jornada** por mes: horas fichadas menos las horas semanales ÷ 5 por día laborable
+    en alta, sin festivos ni ausencias que restan. Es un enlace «Usar estas horas como horas extra»; el socio decide.
+  - Kilometraje con el precio del convenio o, si no lo fija, el del estudio (Datos del estudio → Listas y textos,
+    metadato sincronizado `km_estudio_cent`; no es el €/km que se cobra en la calculadora). Dietas con el importe del
+    convenio de cada clase; sin importe, se para y lo pide.
+  - **Lo exento y lo que tributa:** lo que pasa del límite del año va en una línea aparte, clase «sujeto»: cotiza en la
+    base de contingencias comunes y tributa, pero no se prevé como sueldo de cada mes en la retención; en el recibo
+    sigue entre las percepciones no salariales y en el fichero CRA va con el mismo concepto (0045 o 0050) marcado «I».
+  - Teletrabajo: días × importe por día con el máximo del mes; si el convenio solo fija el máximo, se paga ese con
+    aviso; sin importe, aviso y nada.
+  - **Importe a mano** por concepto (horas extra, fuerza mayor, kilometraje, dietas, teletrabajo): sustituye al
+    calculado, pide motivo y el motivo queda en la línea y en las entradas guardadas con la nómina.
+  - **Las nóminas ya apuntadas no cambian**: guardan su cálculo entero (recibo y CRA iguales). Las entradas nuevas
+    tienen otros nombres (`horas_extra_h`, `km`, `dietas_media`…), así que las viejas en euros no se confunden.
+- **Ausencias en un solo sitio.** Gestión → Ausencias y vacaciones recibe apuntar o pedir (la misma ruta que la agenda:
+  cada uno las suyas, los socios las de cualquiera), quitar (las propias o, un socio, cualquiera), los días de
+  vacaciones de cada persona (ruta nueva `agenda_ausencias_vacaciones`, solo socios) y el filtro por persona. Personas
+  del estudio pierde el formulario, la lista y los días (fuera sus tres rutas) y deja «Ausencias de esta persona». La
+  ficha de Personal enseña el saldo. La agenda (vista de día) conserva su formulario rápido.
+- **Tablas del convenio cada año:** tarea nueva «Tablas y precios del convenio» en Tareas del año; carpeta
+  `convenios/` del proyecto (sus PDF no van al historial) y pasos para la sesión de Claude en `convenios/LEEME.md`
+  (rama propia, página de cada dato, «a revisar», nada vigente, no inventar, sin conexión a nada de fuera).
+- **Calculadora:** los tipos de precio cerrado sin unidades enseñan un solo precio; con unidades, la casilla va junto
+  al precio fijo rotulada con ellas («+ € por cada una (viviendas + locales)»), nunca con el código. Sin la casilla, se
+  conserva el importe por unidad que hubiera.
+- **Lector con Claude:** sin Claude Code, el mensaje da las tres salidas (instalarlo aparte con la orden de la
+  documentación oficial e iniciar sesión una vez, escribir la ruta, o la API); Este equipo dice cuál se usará y de
+  dónde sale (`buscar_claude`). No se busca el de la aplicación de escritorio. **Visto al probar:** en el equipo de
+  David ya existe `C:\Users\david\.local\bin\claude.exe` (la instalación aparte), que la pantalla encuentra.
+- **Demo:** `demo.completar_demo_p26` (aparte de `crear_demo`, como la de P23): la delineante, empleada con oficinas de
+  Salamanca (ADM, 38 h), y precios inventados para 2026, con la fuente «Inventado para la demostración». La llaman el
+  lanzador, la demo aislada (`cerengest-p26`, puerto 8777) y la prueba de todas las pantallas.
+- **Criterio de aceptación:** su nómina de marzo de 2026 con 6 h extra, 120 km y 2 medias dietas sale igual que la
+  cuenta a mano, cotización incluida (`test_nomina_de_la_demo_igual_que_a_mano`, con la cuenta en el texto).
+- **No verificado:** nada con los datos reales de David; los precios reales de ningún convenio (no hay ninguno
+  cargado); el fichero CRA con la parte que tributa en SILTRA; el recibo en PDF (Word). Las pantallas cambiadas se han
+  mirado en el navegador con la demo aislada.
+- Pruebas: `test_nominas_precios.py`, `test_nominas_cantidades.py`, y cambios en `test_nominas_calculo`,
+  `test_ausencias`, `test_personas`, `test_limites`, `test_lector_claude` y `test_web`.

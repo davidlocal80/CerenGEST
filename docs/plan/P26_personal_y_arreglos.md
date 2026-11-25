@@ -1,5 +1,8 @@
 # P26 · Personal por cantidades y arreglos de lo que ha visto David
 
+> **Hecha el 25/11/2026** (rama `p26-personal`, esquema M79). Lo hecho, en `docs/decisiones.md` («P26»); cómo
+> probarla, en `docs/pruebas/personal_cantidades.md`.
+
 **Objetivo:** que las nóminas se rellenen con horas, kilómetros y días (y el programa calcule los importes con el
 convenio), que las ausencias estén en un solo sitio, que las tablas del convenio se actualicen cada año sin teclearlas,
 y arreglar dos cosas pequeñas que David ha visto al probar.
@@ -58,6 +61,22 @@ Leer antes: `docs/decisiones.md` en «P3», «P13», «P13B», «P18» y «Repas
    Personal, el saldo para leer. (Propuesta: sí.)
 6. **Tablas del convenio cada año:** David deja el PDF del boletín provincial en una carpeta y una sesión de Claude lo
    pasa a las tablas, «a revisar», para que él lo coteje. (Propuesta: sí, como tarea de «Tareas del año».)
+
+**Respuesta de David (25/11/2026): «Sí a todo, empieza»**, a las seis de arriba y a dos más que salieron al leer el
+código:
+
+7. **Dietas:** en la nómina solo la comida (días × importe del convenio: media o completa, España o extranjero); el
+   hotel se paga con su factura, fuera de la nómina.
+8. **Días de teletrabajo:** los propone CerenGEST con los apuntados como teletrabajo en las ausencias del mes.
+
+Y en la 3, la propuesta es por mes (horas fichadas menos las horas semanales ÷ 5 por día laborable, sin festivos ni
+ausencias); en la 5, la agenda (vista de día) conserva su formulario rápido; en la 6, la carpeta es
+`C:\CerenGEST1\convenios` y los pasos están en `convenios/LEEME.md`.
+
+**Lo que cambió el plan al leer el código:** el precio de la hora extra puede ir por nivel (construcción), así que va
+en una tabla propia por convenio y año (`convenio_precios`, M79) y no en la del convenio; la construcción no tiene
+jornada anual en las tablas (sin ella, la nómina la pide); las nóminas ya apuntadas guardan las horas extra en euros
+(no se tocan; para el tope se avisa); las ausencias se apuntaban en tres sitios, no dos (también la agenda).
 
 ## Tareas (alcance por defecto)
 
