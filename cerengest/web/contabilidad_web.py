@@ -113,7 +113,10 @@ def registrar(app, con, ejecutar, volver):
     @app.route("/contabilidad/operacion/<tipo>", methods=["GET", "POST"])
     def contabilidad_operacion(tipo):
         tipos = persona.tipos_operacion(con)
-        if tipo not in tipos:
+        # P24: la misma pantalla como «economia_apuntar» (módulo economía), solo con los tipos de casa: así se apunta
+        # en una entidad sin contabilidad
+        de_casa = request.endpoint == "economia_apuntar"
+        if tipo not in tipos or (de_casa and tipo not in persona.TIPOS_DE_CASA):
             abort(404)
         t = tipos[tipo]
         if request.method == "GET":
@@ -173,7 +176,7 @@ def registrar(app, con, ejecutar, volver):
                     return redirect(url_for("recibidos"))
                 destino = request.form.get("_volver") or ""
                 if not destino.startswith("/") or destino.startswith("//"):
-                    destino = url_for(t.get("pantalla") or "contabilidad")
+                    destino = url_for("economia_movimientos" if de_casa else t.get("pantalla") or "contabilidad")
                 return redirect(destino)
         plan, queda = None, None
         try:
@@ -184,6 +187,8 @@ def registrar(app, con, ejecutar, volver):
         return render_template("operacion.html", tipo=tipo, t=t, datos=datos, plan=plan, queda=queda,
                                documento=request.form.get("_documento") or None,
                                movimiento=_movimiento(request.form.get("_movimiento")), **opciones_formulario(tipo))
+
+    app.add_url_rule("/economia/apuntar/<tipo>", "economia_apuntar", contabilidad_operacion, methods=["GET", "POST"])
 
     def _movimiento(id_m):
         if not id_m:

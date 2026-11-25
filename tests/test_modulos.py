@@ -138,3 +138,34 @@ def test_solo_un_socio_cambia_los_modulos(con, entrar, cambiar_a):
     c = cambiar_a(entrar(app), "ana")
     assert c.get("/estudio/modulos").status_code == 403
     assert permisos.solo_socios("estudio_modulos")
+
+
+def test_bancos_sin_contabilidad_importa_y_apunta_con_palabras_de_casa(con_persona, entrar, tmp_path):
+    from cerengest import bancos, economia
+    from cerengest import operaciones as op
+    from test_bancos import _n43
+
+    con = con_persona
+    modulos.guardar(con, modulos.de_partida("economia"))
+    banco = op.nuevo_banco(con, "Mi banco")
+    r = bancos.importar(con, "n43.txt", _n43([("261103", -4550, "SUPERMERCADO")]), banco)
+    assert r["nuevos"] == 1
+    c = entrar(crear_app(con, carpeta_recibidos=tmp_path / "recibidos"))
+    html = c.get("/contabilidad/bancos").get_data(as_text=True)
+    assert "SUPERMERCADO" in html and "Gasto con factura" not in html
+    assert "Traspaso entre bancos" in html
+    t = _token(html)
+    mov = bancos.lista(con)[0]
+    r = c.post(f"/contabilidad/bancos/{mov['id']}", data={"_token": t, "accion": "otra", "tipo": "gasto_factura"})
+    assert r.status_code == 404                                     # no se ofrece sin contabilidad
+    r = c.post(f"/contabilidad/bancos/{mov['id']}", data={"_token": t, "accion": "otra", "tipo": "gasto_personal"})
+    assert r.status_code == 302 and "/economia/apuntar/gasto_personal" in r.headers["Location"]
+    assert c.get(r.headers["Location"]).status_code == 200
+    assert c.get("/contabilidad/operacion/gasto_personal").status_code == 404
+    assert c.get("/economia/apuntar/gasto_factura").status_code == 404
+    categoria = economia.categorias(con, "gasto")[0]["id"]
+    r = c.post("/economia/apuntar/gasto_personal", data={
+        "_token": t, "accion": "apuntar", "_movimiento": mov["id"], "fecha": "2026-11-03", "importe": "45,50",
+        "categoria": categoria, "banco": banco, "concepto": "Supermercado", "mi_parte_pct": "100"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/contabilidad/bancos")
+    assert bancos.obtener(con, mov["id"])["estado"] != "pendiente"

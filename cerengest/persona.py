@@ -39,6 +39,9 @@ TIPOS_SOLO_COMUNIDAD = ("socio_retira", "socio_aporta")
 TIPOS_SOLO_PERSONA = ("impuesto_130",)
 # Los de la economía personal: solo si la persona la lleva en esta entidad.
 TIPOS_ECONOMIA = ("gasto_personal", "ingreso_personal", "gasto_compartido_cobro")
+# P24: lo que se apunta en una entidad sin contabilidad (bancos con palabras de casa). Por dentro es la misma
+# contabilidad; solo cambia lo que se ofrece.
+TIPOS_DE_CASA = TIPOS_ECONOMIA + ("traspaso",)
 # Casillas de un formulario que hablan de socios (en la entidad de una persona no salen) y al revés.
 CAMPOS_SOLO_COMUNIDAD = ("asume_socio", "socio_imputado")
 CAMPOS_SOLO_PERSONA = ("ligado_comunidad",)

@@ -70,12 +70,12 @@
         <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="_volver" value="{{ request.full_path }}">
         {% if p.accion == 'formulario' %}
           <input type="hidden" name="tipo" value="{{ p.tipo }}">
-          <a href="{{ url_for('contabilidad_operacion', tipo=p.tipo, movimiento=m.id, **p.datos) }}"><button type="button" {{ 'class=primario' if loop.first }}>{{ p.texto }} →</button></a>
+          <a href="{{ url_for(destino_apuntar, tipo=p.tipo, movimiento=m.id, **p.datos) }}"><button type="button" {{ 'class=primario' if loop.first }}>{{ p.texto }} →</button></a>
         {% elif p.accion == 'documento' %}
           <input type="hidden" name="documento" value="{{ p.documento }}">
           <button name="accion" value="documento" {{ 'class=primario' if loop.first }}>{{ p.texto }} →</button>
         {% else %}
-          <input type="hidden" name="propuesta" value="{{ loop.index0 }}">
+          <input type="hidden" name="propuesta" value="{{ p.indice }}">
           <button name="accion" value="aplicar" {{ 'class=primario' if loop.first }}>{{ p.texto }}</button>
         {% endif %}
       </form>
