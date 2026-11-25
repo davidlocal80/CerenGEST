@@ -143,6 +143,16 @@
   <p><button>Guardar</button></p>
 </form>
 
+<h2 id="km">Kilometraje en las nóminas</h2>
+<form method="post" action="{{ url_for('estudio_km_nominas') }}" class="panel">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <label>Euros por kilómetro<input name="km_estudio" value="{{ KM_ESTUDIO() | importe if KM_ESTUDIO() else '' }}" size="6" inputmode="decimal" placeholder="0,22"></label>
+  <p class="sub">Lo que paga el estudio por kilómetro con el coche propio cuando el convenio no fija ningún precio (si lo
+    fija, se usa el del convenio). No es lo que se cobra a los clientes en la calculadora. Lo exento del año se separa
+    solo en la nómina. Lo pueden cambiar los socios.</p>
+  <p><button>Guardar</button></p>
+</form>
+
 <h2 id="seguimiento">Correo de seguimiento de presupuestos</h2>
 {% set ps = PLANTILLA_SEGUIMIENTO() %}
 <p class="sub">El texto del borrador que deja en Outlook «Borrador de seguimiento» (Presupuestos, los enviados hace más de

@@ -56,10 +56,38 @@
   <h2 style="margin-top:0">Cambiar los datos del mes</h2>
   <input type="hidden" name="mes" value="{{ mes }}">
   <div class="campos">
-    <label>Días sin sueldo<input name="dias_sin_sueldo" value="{{ entradas.dias_sin_sueldo }}" size="3" inputmode="numeric"></label>
-    <label>Días trabajados (pluses por día)<input name="dias_trabajados" value="{{ entradas.dias_trabajados }}" size="3" inputmode="numeric" placeholder="laborables"></label>
-    {% for k, x in EXTRAS.items() %}<label>{{ x[0] }} (€)<input name="{{ k }}" value="{{ entradas[k] }}" size="8" inputmode="decimal"></label>{% endfor %}
+    <label>Días sin sueldo<input name="dias_sin_sueldo" value="{{ entradas.get('dias_sin_sueldo', '') }}" size="3" inputmode="numeric"></label>
+    <label>Días trabajados (pluses por día)<input name="dias_trabajados" value="{{ entradas.get('dias_trabajados', '') }}" size="3" inputmode="numeric" placeholder="laborables"></label>
   </div>
+  <h3>Horas extra</h3>
+  {% if de_mas %}<p class="sub">Registro de jornada del mes: {{ de_mas.fichado_h | numero }} h fichadas y {{ de_mas.pactado_h | numero }} h de
+    jornada pactada ({{ de_mas.laborables }} días laborables){% if de_mas.horas %}: <strong>{{ de_mas.horas | numero }} h de más</strong>.
+    {% if usar_de_mas %}<a href="{{ usar_de_mas }}">Usar estas horas como horas extra</a>{% endif %}{% else %}: ninguna de más.{% endif %}</p>{% endif %}
+  <div class="campos">
+    {% for k in ('horas_extra_h', 'horas_extra_fm_h', 'horas_compensadas_h') %}<label>{{ CANTIDADES[k][0] }} ({{ CANTIDADES[k][1] }})<input name="{{ k }}" value="{{ entradas.get(k, '') }}" size="5" inputmode="decimal"></label>{% endfor %}
+  </div>
+  <p class="sub">El precio sale del convenio (Tablas de nóminas) y la nómina enseña la cuenta. Las compensadas con descanso
+    se anotan y no se pagan. Tope: {{ TOPE }} horas normales al año; con este mes van {{ c.horas_extra_anio | numero }}.</p>
+  <h3>Kilómetros, dietas y teletrabajo</h3>
+  <div class="campos">
+    {% for k in ('km', 'dietas_media', 'dietas_completa', 'dietas_media_ext', 'dietas_completa_ext', 'dias_teletrabajo') %}<label>{{ CANTIDADES[k][0] }} ({{ CANTIDADES[k][1] }})<input name="{{ k }}" value="{{ entradas.get(k, '') }}" size="5" inputmode="decimal"></label>{% endfor %}
+  </div>
+  <p class="sub">Dietas: solo la comida (media, sin dormir fuera; completa, durmiendo fuera); el hotel se paga con su factura.
+    Lo que pasa de lo exento del año tributa y cotiza. Los días de teletrabajo salen de los apuntados en las ausencias; cámbialos si hace falta.</p>
+  <h3>Otros, en euros</h3>
+  <div class="campos">
+    {% for k, x in EXTRAS.items() %}<label>{{ x[0] }} (€)<input name="{{ k }}" value="{{ entradas.get(k, '') }}" size="8" inputmode="decimal"></label>{% endfor %}
+  </div>
+  <details {{ 'open' if hay_a_mano }}>
+    <summary>Cambiar un importe a mano</summary>
+    <p class="sub">Sustituye el importe calculado; pide el motivo, que queda en la nómina.</p>
+    {% for k, t in A_MANO.items() %}
+    <div class="campos">
+      <label>{{ t }} (€)<input name="a_mano_{{ k }}" value="{{ entradas.get('a_mano_' ~ k, '') }}" size="8" inputmode="decimal"></label>
+      <label class="ancho">Motivo<input name="motivo_{{ k }}" value="{{ entradas.get('motivo_' ~ k, '') }}"></label>
+    </div>
+    {% endfor %}
+  </details>
   <p><button>Volver a calcular</button></p>
 </form>
 

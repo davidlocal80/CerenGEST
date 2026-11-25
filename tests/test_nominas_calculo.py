@@ -25,6 +25,14 @@ def base(con):
     return con, {"ana": id_ana, "persona_ana": ana}
 
 
+def _precios(con, anio=2026):
+    """Precios de prueba del convenio (P26): la hora extra del nivel 1 a 50 € y la media dieta a 25 €."""
+    from cerengest import nominas_precios as np_
+
+    np_.guardar(con, "ingenieria", anio, "hora_extra", "1", "50", "prueba, p. 1")
+    np_.guardar(con, "ingenieria", anio, "dieta_media", None, "25", "prueba, p. 1")
+
+
 def _ficha(con, b, **cambios):
     e = dict(pers.obtener(con, b["ana"]))
     datos = {"clase": e["clase"], "fecha_alta": e["fecha_alta"], "fecha_baja": e["fecha_baja"] or "",
@@ -181,7 +189,8 @@ def test_smi_y_por_debajo_de_la_minima(base):
 def test_prorrata_y_horas_extra(base):
     con, b = base
     _ficha(con, b, prorrata_pagas="1")
-    n = nc.calcular(con, b["ana"], "2026-02", {"horas_extra": "100", "dietas": "50"})
+    _precios(con)
+    n = nc.calcular(con, b["ana"], "2026-02", {"horas_extra_h": "2", "dietas_media": "2"})
     conceptos = {d["concepto"]: d["importe_cent"] for d in n["devengos"]}
     assert conceptos["Prorrata de las pagas extra"] == 31156
     assert n["bases"]["cc_cent"] == 238868                                   # sin horas extra
@@ -237,7 +246,8 @@ def test_recibo_y_cra(base, tmp_path):
 
     con, b = base
     _ficha(con, b, nss="281234567840")
-    n = nc.calcular(con, b["ana"], "2026-02", {"horas_extra": "100", "dietas": "50"})
+    _precios(con)
+    n = nc.calcular(con, b["ana"], "2026-02", {"horas_extra_h": "2", "dietas_media": "2"})
     id_op = op.apuntar(con, "nomina", {"fecha": "2026-02-28", "empleado": b["ana"], "mes": "2026-02",
                                        "calculo": json.dumps(n)})
     guardada = pers.nominas(con, b["ana"])[0]
@@ -245,7 +255,7 @@ def test_recibo_y_cra(base, tmp_path):
         n["bruto_cent"], n["irpf_cent"], n["bruto_cent"] - 5000)
     doc = Document(nd.recibo(con, id_op, tmp_path))
     texto = "\n".join(c.text for t in doc.tables for f in t.rows for c in f.cells)
-    assert "TOTAL DEVENGADO" in texto and "Horas extraordinarias" in texto and "Dietas (exentas)" in texto
+    assert "TOTAL DEVENGADO" in texto and "Horas extraordinarias (2 h × 50,00 €" in texto and "Media dieta en España (2 días × 25,00 €)" in texto
     assert nc.cent(D(0)) == 0
     with pytest.raises(DatoInvalido, match="cuenta de cotización"):
         nd.cra(con, "2026-02", tmp_path)
@@ -281,11 +291,12 @@ def test_190_con_los_datos_del_145(base):
                                      "movilidad": "1", "desc_anio_1": "2010", "desc_disc_1": "2",
                                      "desc_anio_2": "2025", "desc_mitad_2": "1", "asc_anio_1": "1948",
                                      "asc_conv_1": "2", "anualidades": "1200"})
-    n = nc.calcular(con, b["ana"], "2026-01", {"dietas": "40"})
+    _precios(con)
+    n = nc.calcular(con, b["ana"], "2026-01", {"dietas_media": "2"})
     op.apuntar(con, "nomina", {"fecha": "2026-01-31", "empleado": b["ana"], "mes": "2026-01", "calculo": json.dumps(n)})
     b190 = md.borrador(con, "190", 2026, "0A")
     (r,) = b190.registros
-    assert r["percepcion"] == n["bruto_cent"] - 4000                   # las dietas exentas no van en la clave A
+    assert r["percepcion"] == n["bruto_cent"] - 5000                   # las dietas exentas no van en la clave A
     assert any("clave L.01" in c["texto"] for c in b190.comprobaciones)
     linea = md.MODELOS["190"]["fichero"]({**b190.__dict__, "opciones": {"numero": "1900000000001"}})
     reg2 = linea.split("\r\n")[1]
@@ -323,12 +334,13 @@ def test_pantallas_de_nominas(base, entrar, tmp_path):
     ficha = socio.get(f"/personal/{b['ana']}").get_data(as_text=True)
     assert 'value="ingenieria|1" selected' in ficha and "Datos para la retención (modelo 145)" in ficha
     # el cálculo se ve con GET y no escribe nada
-    calc = socio.get(f"/personal/{b['ana']}/nomina?mes=2026-01&horas_extra=50")
+    _precios(con)
+    calc = socio.get(f"/personal/{b['ana']}/nomina?mes=2026-01&horas_extra_h=1")
     assert calc.status_code == 200 and "Apuntar esta nómina" in calc.get_data(as_text=True)
     assert pers.nominas(con, b["ana"]) == []
-    socio.post(f"/personal/{b['ana']}/nomina", data={"_token": token, "mes": "2026-01", "horas_extra": "50"})
+    socio.post(f"/personal/{b['ana']}/nomina", data={"_token": token, "mes": "2026-01", "horas_extra_h": "1"})
     (n,) = pers.nominas(con, b["ana"])
-    assert n["calculo"]["entradas"] == {"horas_extra": "50"}
+    assert n["calculo"]["entradas"] == {"horas_extra_h": "1"}
     socio.post(f"/personal/{b['ana']}", data={"_token": token, "accion": "recibo", "nomina": n["id"]})
     assert list((tmp_path / "exp").glob("recibo_salarios_*.docx"))
     # datos fijos y fichero CRA

@@ -10,7 +10,8 @@ Reglas que sigue (las cifras, de las tablas del año; ver `nominas_tablas`):
 - Devengos: salario base (al mes, o al día por día natural), plus de convenio, pluses fijos y por día trabajado, el
   complemento de la ficha, el complemento hasta el salario mínimo si la tabla queda por debajo, las pagas extra
   (prorrateadas cada mes o en sus meses, proporcionales a lo trabajado en su periodo de devengo) y lo que se añada
-  ese mes (horas extra, dietas, kilometraje, teletrabajo, otros).
+  ese mes: por cantidades (horas extra, kilómetros, días de dieta y de teletrabajo, con los precios del convenio;
+  P26, `nominas_cantidades`) y en euros (complemento salarial y atrasos).
 - Base de contingencias comunes: lo cotizable del mes sin horas extra ni pagas, más la prorrata de las pagas, entre
   la base mínima del grupo y el tope. Base de AT y EP (también desempleo, FOGASA y FP): la anterior más las horas
   extra. Cuota de solidaridad sobre lo que pasa del tope.
@@ -41,15 +42,11 @@ from .terceros import DatoInvalido
 D = Decimal
 CERO = D(0)
 
-# Conceptos que se pueden añadir a mano en un mes: (etiqueta, cotiza a la SS, tributa en IRPF, clave CRA, I/E)
+# Lo que se añade en euros en un mes: (etiqueta, cotiza a la SS, tributa en IRPF, clave CRA, I/E). Desde P26, horas
+# extra, kilometraje, dietas y teletrabajo van por cantidades (`nominas_cantidades`).
 EXTRAS = {
-    "horas_extra": ("Horas extraordinarias", True, True, "0002", "I"),
-    "horas_extra_fm": ("Horas extraordinarias por fuerza mayor", True, True, "0003", "I"),
     "complemento": ("Complemento salarial", True, True, "0001", "I"),
     "atrasos": ("Atrasos del convenio", True, True, "0009", "I"),
-    "dietas": ("Dietas (exentas)", False, False, "0045", "E"),
-    "kilometraje": ("Kilometraje (exento)", False, False, "0050", "E"),
-    "teletrabajo": ("Gastos de teletrabajo", False, True, "0062", "E"),
 }
 
 
@@ -220,8 +217,9 @@ def mejora_sobre_convenio(con, e, anio: int) -> dict | None:
 
 
 def calcular(con, id_e: str, mes: str, entradas: dict | None = None) -> dict:
-    """La nómina de un mes. `entradas`: dias_sin_sueldo, dias_trabajados (pluses por día), y los conceptos de EXTRAS
-    con su importe (texto)."""
+    """La nómina de un mes. `entradas`: dias_sin_sueldo, dias_trabajados (pluses por día), las cantidades del mes
+    (`nominas_cantidades.CAMPOS`) y los conceptos de EXTRAS con su importe (texto)."""
+    from . import nominas_cantidades as nq
     from .contabilidad import a_centimos
 
     entradas = entradas or {}
@@ -305,13 +303,15 @@ def calcular(con, id_e: str, mes: str, entradas: dict | None = None) -> dict:
         texto = (entradas.get(clave) or "").strip()
         if texto:
             importe = eur(a_centimos(texto))
-            clase = clave if clave.startswith("horas_extra") else ("exento" if not cotiza else "salarial")
-            devengo(etiqueta, importe, clase=clase, cotiza=cotiza, tributa=tributa, cra=cra, ie=ie)
+            devengo(etiqueta, importe, clase="salarial", cotiza=cotiza, tributa=tributa, cra=cra, ie=ie)
+    cantidades = nq.devengos(ctx, entradas)
+    devengos.extend(cantidades["devengos"])
+    ctx.avisos.extend(cantidades["avisos"])
 
     # --- Seguridad Social ---
     n = ctx.n
     remuneracion = sum((eur(d["importe_cent"]) for d in devengos
-                        if d["cotiza"] and d["clase"] in ("salarial",)), CERO)
+                        if d["cotiza"] and d["clase"] in ("salarial", "sujeto")), CERO)
     horas_extra = sum((eur(d["importe_cent"]) for d in devengos if d["clase"] == "horas_extra"), CERO)
     horas_fm = sum((eur(d["importe_cent"]) for d in devengos if d["clase"] == "horas_extra_fm"), CERO)
     base_sin_tope = remuneracion + prorrata_mes
@@ -395,7 +395,9 @@ def calcular(con, id_e: str, mes: str, entradas: dict | None = None) -> dict:
                                                                                       ret["pasos"].items()}},
         "irpf_cent": irpf_cent, "liquido_cent": liquido, "coste_cent": bruto + ss_emp,
         "cra": [{"concepto": k[0], "ie": k[1], "importe_cent": v} for k, v in sorted(cra.items()) if v],
-        "avisos": ctx.avisos, "entradas": {k: v for k, v in entradas.items() if v not in (None, "")},
+        "avisos": ctx.avisos, "horas_extra_anio": cantidades["horas_anio"],
+        "entradas": {**{k: v for k, v in entradas.items() if v not in (None, "") and k not in nq.CAMPOS},
+                     **cantidades["entradas"]},
     }
 
 

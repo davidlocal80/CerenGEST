@@ -48,7 +48,9 @@ METADATOS_SINCRONIZADOS = ("id", "nombre", "tipo", "creada", "ejercicio_cerrado_
                            "iae", "contacto_fiscal", "representante_nif", "representante_nombre",
                            "url_verifactu", "clausula_rgpd",
                            # P18: «las ausencias necesitan el visto bueno de un socio» (vale para todo el estudio)
-                           "ausencias_visto_bueno")
+                           "ausencias_visto_bueno",
+                           # P26: precio del kilómetro del estudio en las nóminas (si el convenio no lo fija)
+                           "km_estudio_cent")
 _NOMBRE_VALIDO = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
 

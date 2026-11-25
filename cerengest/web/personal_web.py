@@ -8,6 +8,7 @@ from datetime import date
 from flask import abort, flash, redirect, render_template, request, url_for
 
 from .. import nominas_calculo as nc
+from .. import nominas_cantidades as nq
 from .. import nominas_documentos as nd
 from .. import nominas_precios as np_
 from .. import nominas_tablas as nt
@@ -121,7 +122,7 @@ def registrar(app, con, ejecutar, volver):
             abort(404)
         fuente = request.form if request.method == "POST" else request.args
         mes = fuente.get("mes") or date.today().strftime("%Y-%m")
-        entradas = {k: fuente.get(k, "") for k in ("dias_sin_sueldo", "dias_trabajados", *nc.EXTRAS)}
+        entradas = {k: fuente.get(k, "") for k in ("dias_sin_sueldo", "dias_trabajados", *nc.EXTRAS, *nq.CAMPOS)}
         calculo, ok = ejecutar(nc.calcular, con, id_e, mes, entradas)
         if not ok:
             return redirect(url_for("personal_ficha", id_e=id_e, mes=mes))
@@ -130,7 +131,25 @@ def registrar(app, con, ejecutar, volver):
             _, ok = ejecutar(op.apuntar, con, "nomina", {"fecha": fin, "empleado": id_e, "mes": mes, "calculo": calculo},
                              ok=f"Nómina de {mes} apuntada (asiento, 111 y 190). El recibo, en la lista de nóminas.")
             return redirect(url_for("personal_ficha", id_e=id_e)) if ok else volver()
-        return render_template("personal_nomina.html", e=e, c=calculo, mes=mes, entradas=entradas, EXTRAS=nc.EXTRAS)
+        # P26: lo que se ha usado (con los días de teletrabajo propuestos) y la propuesta de horas extra del registro
+        usadas = {**{k: v for k, v in entradas.items() if v}, **calculo["entradas"]}
+        de_mas = nq.horas_de_mas(con, e, mes)
+        usar_de_mas = None
+        if de_mas and de_mas["horas"] and de_mas["horas"] != nq.leer_cantidad(entradas, "horas_extra_h"):
+            usar_de_mas = url_for("personal_nomina", id_e=id_e, **{**usadas, "mes": mes,
+                                                                    "horas_extra_h": nq.formato.numero(de_mas["horas"])})
+        return render_template("personal_nomina.html", e=e, c=calculo, mes=mes, entradas=usadas, EXTRAS=nc.EXTRAS,
+                               CANTIDADES=nq.CANTIDADES, A_MANO=nq.A_MANO, de_mas=de_mas, usar_de_mas=usar_de_mas,
+                               TOPE=nq.TOPE_HORAS_EXTRA,
+                               hay_a_mano=any(usadas.get(f"a_mano_{k}") for k in nq.A_MANO))
+
+    app.jinja_env.globals.update(KM_ESTUDIO=lambda: nq.km_estudio(con))
+
+    @app.post("/estudio/km-nominas")
+    def estudio_km_nominas():
+        """P26: el precio del kilómetro del estudio (Datos del estudio), para las nóminas sin precio del convenio."""
+        ejecutar(nq.guardar_km_estudio, con, request.form.get("km_estudio", ""), ok="Precio del kilómetro guardado.")
+        return volver()
 
     # --- Tablas de nóminas (P13B) ---
     @app.route("/personal/tablas", methods=["GET", "POST"])

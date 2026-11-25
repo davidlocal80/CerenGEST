@@ -77,7 +77,9 @@ def recibo(con, id_op: str, carpeta: Path | str) -> Path:
     doc.add_paragraph(f"Periodo de liquidación: del 1 al {ultimo} de {_MESES[m - 1]} de {a} · "
                       f"Total días: {c['dias']}")
 
-    salariales = [d for d in c["devengos"] if d["cotiza"] or d["clase"] in ("paga", "prorrata")]
+    # P26: lo que pasa de lo exento en dietas y kilometraje cotiza, pero sigue siendo una percepción no salarial
+    salariales = [d for d in c["devengos"] if (d["cotiza"] and d["clase"] != "sujeto")
+                  or d["clase"] in ("paga", "prorrata")]
     no_salariales = [d for d in c["devengos"] if d not in salariales]
     doc.add_heading("I. Devengos", level=2)
     filas = [["1. Percepciones salariales", "", "Importe"]]
