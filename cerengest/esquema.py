@@ -2780,6 +2780,25 @@ INSERT OR IGNORE INTO entidad_modulos (modulo, activo, modificado)
 """
 
 
+# P24: invitaciones para unirse a la entidad. No se guarda el código: solo su verificador (clave HMAC derivada del
+# código), con el que se comprueban la solicitud del equipo nuevo y el paquete que recibe.
+_M81 = """
+CREATE TABLE invitaciones (
+    id              TEXT PRIMARY KEY,
+    usuario_id      TEXT NOT NULL REFERENCES usuarios(id),
+    verificador     TEXT NOT NULL,
+    creada          TEXT NOT NULL,
+    caduca          TEXT NOT NULL,
+    estado          TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'usada', 'anulada')),
+    dispositivo_id  TEXT,
+    creada_por      TEXT,
+    usada           TEXT,
+    modificado      TEXT NOT NULL
+);
+CREATE INDEX invitaciones_usuario ON invitaciones(usuario_id, estado);
+"""
+
+
 def _semillas_m79(con) -> None:
     from .nominas_precios import cargar_referencia
 
@@ -2886,6 +2905,7 @@ MIGRACIONES = [
     (_M78, None),
     (_M79, _semillas_m79),
     (_M80, None),
+    (_M81, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

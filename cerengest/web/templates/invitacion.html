@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Invitación{% endblock %}
+{% block contenido %}
+<h1>Invitación para {{ u.nombre }}</h1>
+<div class="panel" id="invitacion">
+  <p>Pásale a {{ u.nombre }} estos datos. <strong>El código se enseña solo ahora</strong>: si se pierde, haz otra
+    invitación. Vale una sola vez y durante {{ dias }} días.</p>
+  <p>Código de invitación: <code style="font-size:20px">{{ codigo }}</code></p>
+  <ul>
+    <li>Código de la entidad: <code>{{ info.id }}</code></li>
+    <li>Su usuario: <code>{{ u.id }}</code></li>
+    {% if carpeta %}<li>Carpeta compartida de Dropbox: <code>{{ carpeta }}</code>{% if u.perfil != 'socio' %} (su carpeta de
+      intercambio){% endif %}</li>
+    {% elif u.perfil != 'socio' %}<li>Falta su carpeta de intercambio: créala, compártela con él desde Dropbox y escríbela
+      en <a href="{{ url_for('usuarios_equipos') }}">Equipos</a>.</li>{% endif %}
+  </ul>
+  {% if not cfg %}<div class="aviso importante">La entidad aún no se sincroniza: vincúlala antes en Configuración →
+    Sincronización, o su equipo no encontrará nada.</div>{% endif %}
+  <p class="sub">En su equipo: «Unirme a una entidad», con esos datos. Te leerá un código de 8 cifras: apruébalo en
+    <a href="{{ url_for('usuarios_equipos') }}">Equipos</a>. Al entrar por primera vez, elegirá su contraseña.</p>
+</div>
+<p><a href="{{ url_for('usuario_ficha', id_usuario=u.id) }}">Volver a la ficha de {{ u.nombre }}</a></p>
+{% endblock %}

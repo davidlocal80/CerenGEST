@@ -66,6 +66,29 @@
 </form>
 {% endif %}
 
+<h2>Invitación para unir su equipo</h2>
+<p class="sub">Para que {{ u.nombre }} use la entidad en su ordenador: genera una invitación y pásale el código. En su
+  equipo elige «Unirme a una entidad»; te leerá un código de 8 cifras que apruebas en
+  <a href="{{ url_for('usuarios_equipos') }}">Equipos</a>. {% if u.perfil == 'socio' %}Su equipo recibe la clave de la
+  entidad sin que nadie le dicte la clave de recuperación.{% else %}Su equipo recibe solo sus módulos y sus
+  expedientes.{% endif %}</p>
+{% if not es_yo %}
+<form method="post" action="{{ url_for('usuario_invitacion', id_usuario=u.id) }}" id="form-invitar">
+  <input type="hidden" name="_token" value="{{ token }}">
+  <button class="primario">Invitar</button>
+</form>
+{% endif %}
+{% if invitaciones %}
+<div class="tabla"><table>
+  <tr><th>Creada</th><th>Caduca</th><th>Estado</th><th></th></tr>
+  {% for i in invitaciones %}
+  <tr><td>{{ i.creada | replace('T', ' ') }}</td><td>{{ i.caduca | replace('T', ' ') }}</td><td>{{ i.estado }}</td>
+    <td>{% if i.estado == 'pendiente' %}<form method="post" action="{{ url_for('usuario_invitacion_anular', id_usuario=u.id, id_invitacion=i.id) }}">
+      <input type="hidden" name="_token" value="{{ token }}"><button class="enlace">Anular</button></form>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+
 <h2>Contraseña</h2>
 {% if es_yo %}
 <p><a href="{{ url_for('mi_contrasena') }}">Cambiar mi contraseña</a></p>

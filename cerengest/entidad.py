@@ -383,7 +383,21 @@ def unirse_a_entidad(
     nombre_dispositivo: str = "",
 ) -> sqlcipher3.Connection:
     """Crea en este equipo la copia local de una entidad que ya existe en la carpeta de sincronización: parte de
-    la foto más reciente (P6), le aplica las migraciones que falten y después lo posterior de los diarios."""
+    la foto más reciente (P6), le aplica las migraciones que falten y después lo posterior de los diarios.
+
+    P24: con la clave de recuperación queda solo como recuperación; lo normal es la invitación
+    (`sync_invitaciones.unirse`, que llama a `unirse_con_maestra`)."""
+    if not (Path(carpeta_sync) / id_entidad).is_dir():
+        raise ErrorEntidad(f"No hay ninguna entidad «{id_entidad}» en {carpeta_sync}.")
+    return unirse_con_maestra(carpeta_local, carpeta_sync, id_entidad, claves.desde_recuperacion(texto_recuperacion),
+                              usuario, nombre_dispositivo)
+
+
+def unirse_con_maestra(carpeta_local: Path | str, carpeta_sync: Path | str, id_entidad: str, maestra: bytes,
+                       usuario: str, nombre_dispositivo: str = "", *, dispositivo: str | None = None
+                       ) -> sqlcipher3.Connection:
+    """Como `unirse_a_entidad`, con la maestra ya en la mano. Con `dispositivo` (P24, invitación), este equipo sigue
+    con el identificador y la clave de firma con los que pidió unirse, que el administrador ya dio de alta."""
     from . import sincronizacion, sync_fotos
 
     carpeta_entidad = Path(carpeta_sync) / id_entidad
@@ -392,7 +406,6 @@ def unirse_a_entidad(
     ruta = ruta_entidad(carpeta_local, id_entidad)
     if ruta.exists():
         raise ErrorEntidad(f"Ya existe {ruta} en este equipo.")
-    maestra = claves.desde_recuperacion(texto_recuperacion)
     claves.comprobar_libre(id_entidad, maestra)
     generacion = sync_fotos.generacion_actual(carpeta_entidad)
     fotos = sync_fotos.mas_recientes(carpeta_entidad / f"g{generacion}")
@@ -428,7 +441,7 @@ def unirse_a_entidad(
         con = _conectar(ruta, local)
         esquema.migrar(con)
         sincronizacion.vincular(con, carpeta_sync, usuario, nombre_dispositivo=nombre_dispositivo, primera_vez=False,
-                                generacion=generacion)
+                                generacion=generacion, dispositivo=dispositivo)
         sincronizacion.sincronizar(con, maestra)
     except Exception:
         if con is not None:

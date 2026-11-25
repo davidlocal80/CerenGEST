@@ -28,8 +28,12 @@ SECCION = "accesos_pedidos"          # en equipo.json: solicitudes de este equip
 # --- 1. Pedir acceso --------------------------------------------------------------------------------
 
 def pedir_acceso(carpeta_datos: Path | str, carpeta_intercambio: Path | str, id_entidad: str, usuario: str,
-                 nombre_equipo: str = "") -> dict:
+                 nombre_equipo: str = "", *, invitacion: str | None = None) -> dict:
+    """P24: con `invitacion` (el código que da el administrador), la solicitud lleva un MAC con su verificador y
+    sirve también para un socio (en la carpeta de sincronización de la entidad, no en una de intercambio)."""
     import os
+
+    from . import sync_invitaciones
 
     id_entidad, usuario = (id_entidad or "").strip().lower(), (usuario or "").strip().lower()
     if not entidad._ID_VALIDO.match(id_entidad):
@@ -38,6 +42,9 @@ def pedir_acceso(carpeta_datos: Path | str, carpeta_intercambio: Path | str, id_
     if not sync._NOMBRE_VALIDO.match(usuario):
         raise DatoInvalido("Escribe tu usuario en minúsculas y sin espacios (el que te ha dado el estudio).",
                            campo="usuario")
+    if invitacion is not None and len(sync_invitaciones.limpiar(invitacion)) != 12:
+        raise DatoInvalido("El código de invitación tiene 12 letras y cifras (p. ej. ABCD-EFGH-JKLM): revísalo.",
+                           campo="invitacion")
     carpeta = Path((str(carpeta_intercambio) or "").strip())
     if not str(carpeta_intercambio).strip() or not carpeta.is_dir():
         raise DatoInvalido("No se encuentra esa carpeta de intercambio: ¿está bien escrita y está Dropbox en "
@@ -50,11 +57,18 @@ def pedir_acceso(carpeta_datos: Path | str, carpeta_intercambio: Path | str, id_
     claves.guardar_recepcion(id_entidad, dispositivo, recepcion)
     nombre = (nombre_equipo or "").strip() or os.environ.get("COMPUTERNAME", "equipo")
     publica_firma, publica_recepcion = diario.publica_de(firma), paquetes.publica_recepcion(recepcion)
+    extra = {}
+    if invitacion is not None:
+        clave_inv = sync_invitaciones.verificador(invitacion, id_entidad, usuario)
+        claves.guardar_invitacion(id_entidad, dispositivo, clave_inv)
+        extra["invitacion_mac"] = sync_invitaciones.mac_solicitud(
+            clave_inv, entidad=id_entidad, usuario=usuario, dispositivo=dispositivo, clave_firma=publica_firma,
+            clave_recepcion=publica_recepcion)
     paquetes.escribir_solicitud(carpeta / id_entidad, entidad=id_entidad, usuario=usuario, dispositivo=dispositivo,
-                                nombre=nombre, clave_firma=publica_firma, clave_recepcion=publica_recepcion)
+                                nombre=nombre, clave_firma=publica_firma, clave_recepcion=publica_recepcion, **extra)
     pedidos = equipo.leer_seccion(SECCION)
     pedidos[id_entidad] = {"carpeta": str(carpeta), "usuario": usuario, "dispositivo": dispositivo,
-                           "nombre": nombre, "fecha": ahora()}
+                           "nombre": nombre, "fecha": ahora(), "invitacion": invitacion is not None}
     equipo.guardar_seccion(SECCION, pedidos)
     return {**pedidos[id_entidad], "id": id_entidad, "codigo": paquetes.codigo(publica_firma, publica_recepcion)}
 
@@ -69,7 +83,17 @@ def pedidos() -> list[dict]:
             continue
         dato = {**p, "id": id_entidad,
                 "codigo": paquetes.codigo(diario.publica_de(firma), paquetes.publica_recepcion(recepcion)),
-                "paquete": None}
+                "paquete": None, "socio_listo": False}
+        clave_inv = claves.leer_invitacion(id_entidad, p["dispositivo"]) if p.get("invitacion") else None
+        if clave_inv is not None:
+            from . import sync_invitaciones
+
+            # P24: un socio invitado recibe la clave de la entidad (la comprueba el MAC de la invitación)
+            if sync_invitaciones.paquete_de_socio(Path(p["carpeta"]) / id_entidad, p["dispositivo"], recepcion,
+                                                  clave_inv):
+                dato["socio_listo"] = True
+                resultado.append(dato)
+                continue
         try:
             contenido, codigo_socio = primer_paquete(Path(p["carpeta"]) / id_entidad, p["dispositivo"], recepcion)
             dato["paquete"] = {"codigo_socio": codigo_socio, "emisor": contenido["emisor"],
@@ -87,6 +111,7 @@ def anular_pedido(id_entidad: str) -> None:
     if p:
         claves.borrar_firma(id_entidad, p["dispositivo"])
         claves.borrar_recepcion(id_entidad, p["dispositivo"])
+        claves.borrar_invitacion(id_entidad, p["dispositivo"])
 
 
 # --- 2. Primer paquete y copia ----------------------------------------------------------------------
@@ -151,6 +176,9 @@ def mejor_paquete(con, cfg: sync.Config, recepcion: bytes) -> dict | None:
 def aplicar_paquete(con, contenido: dict) -> None:
     """Sustituye los datos comunes, usuarios, permisos y equipos por los del paquete (sin pasar al diario)."""
     columnas_de = {}
+    # P24: la contraseña de quien usa este equipo vale solo aquí (la pone al entrar): el paquete no la pisa
+    yo = con.execute("SELECT valor FROM metadatos WHERE clave = 'sync_usuario'").fetchone()
+    local = con.execute("SELECT contrasena FROM usuarios WHERE id = ?", (yo[0],)).fetchone() if yo else None
     con.execute("PRAGMA foreign_keys = OFF")
     try:
         with transaccion(con):
@@ -170,6 +198,8 @@ def aplicar_paquete(con, contenido: dict) -> None:
                     cols = [c for c in f if c in columnas_de[tabla]]
                     con.execute(f"INSERT INTO {tabla} ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})",
                                 [f[c] for c in cols])
+            if local and local[0]:
+                con.execute("UPDATE usuarios SET contrasena = ? WHERE id = ?", (local[0], yo[0]))
             sync._fijar_meta(con, "paquete_sello", contenido.get("sello", ""))
             con.execute("UPDATE sync_control SET aplicando = 0 WHERE id = 1")
     finally:

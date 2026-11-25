@@ -633,11 +633,13 @@ def todo_como_altas(con) -> None:
 
 
 def vincular(con, carpeta: Path | str, usuario: str, *, nombre_dispositivo: str = "", primera_vez: bool = True,
-             generacion: int = 1) -> Config:
+             generacion: int = 1, dispositivo: str | None = None) -> Config:
     """Conecta esta copia de la entidad con la carpeta de sincronización.
 
     primera_vez=True: este equipo sube todo lo que ya tiene (la entidad nace aquí).
     primera_vez=False: este equipo se une a una entidad que ya existe en la carpeta (su base sale de una foto).
+    dispositivo (P24, invitación): el identificador con el que este equipo pidió unirse; su clave de firma ya está en
+    el almacén y el administrador ya lo dio de alta (si su fila aún no está en la foto, se añade).
     """
     if not _NOMBRE_VALIDO.match(usuario):
         raise ErrorSincronizacion("El usuario debe ir en minúsculas y sin espacios (p. ej. «david»).")
@@ -655,12 +657,17 @@ def vincular(con, carpeta: Path | str, usuario: str, *, nombre_dispositivo: str 
         raise ErrorSincronizacion(
             f"Ya hay diarios de «{id_entidad}» en {carpeta}. Para usar la entidad en este equipo, únete a ella."
         )
-    dispositivo = nuevo_id()
     # Clave de firma de este equipo: la privada al almacén de Windows; la pública viaja en `dispositivos`.
     from . import claves
 
-    firma = diario.nueva_clave_firma()
-    claves.guardar_firma(id_entidad, dispositivo, firma)
+    if dispositivo:
+        firma = claves.leer_firma(id_entidad, dispositivo)
+        if firma is None:
+            raise ErrorSincronizacion("Falta en este equipo la clave de firma con la que pidió unirse.")
+    else:
+        dispositivo = nuevo_id()
+        firma = diario.nueva_clave_firma()
+        claves.guardar_firma(id_entidad, dispositivo, firma)
     with transaccion(con):
         _fijar_meta(con, "sync_carpeta", str(carpeta))
         _fijar_meta(con, "sync_usuario", usuario)
@@ -673,7 +680,8 @@ def vincular(con, carpeta: Path | str, usuario: str, *, nombre_dispositivo: str 
         if not con.execute("SELECT 1 FROM usuarios WHERE id = ?", (usuario,)).fetchone():
             con.execute("INSERT INTO usuarios (id, nombre, creado) VALUES (?, ?, ?)", (usuario, usuario, ahora()))
         con.execute(
-            "INSERT INTO dispositivos (id, usuario_id, nombre, creado, clave_firma) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO dispositivos (id, usuario_id, nombre, creado, clave_firma) VALUES (?, ?, ?, ?, ?)"
+            " ON CONFLICT(id) DO NOTHING",
             (dispositivo, usuario, nombre_dispositivo or os.environ.get("COMPUTERNAME", "equipo"), ahora(),
              diario.publica_de(firma)),
         )

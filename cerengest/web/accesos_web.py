@@ -46,9 +46,36 @@ def registrar(app, con, ejecutar, volver):
         if ok:
             from flask import flash
 
-            flash(f"Equipo «{solicitud['nombre']}» de {solicitud['usuario']} aprobado. Su paquete de acceso se "
-                  "escribe en la próxima sincronización (o pulsa «Sincronizar ahora» en Configuración → "
-                  "Sincronización).", "ok")
+            if us.es_socio(con, solicitud["usuario"]):
+                flash(f"Equipo «{solicitud['nombre']}» de {solicitud['usuario']} aprobado: ya tiene su paquete con la "
+                      "clave de la entidad. En cuanto Dropbox lo lleve, podrá entrar.", "ok")
+            else:
+                flash(f"Equipo «{solicitud['nombre']}» de {solicitud['usuario']} aprobado. Su paquete de acceso se "
+                      "escribe en la próxima sincronización (o pulsa «Sincronizar ahora» en Configuración → "
+                      "Sincronización).", "ok")
+        return volver()
+
+    @app.post("/usuarios/<id_usuario>/invitacion")
+    def usuario_invitacion(id_usuario):
+        """P24: invitación de un solo uso (7 días) para que la persona una su equipo. El código se enseña aquí una
+        sola vez (no se guarda: solo su verificador)."""
+        from .. import sync_invitaciones as inv
+
+        u = us.obtener(con, id_usuario) or abort(404)
+        creada, ok = ejecutar(inv.crear, con, id_usuario, quien=quien())
+        if not ok:
+            return volver()
+        cfg = sync.configuracion(con)
+        carpeta = (str(cfg.carpeta) if u["perfil"] == "socio" else
+                   dict(accesos.intercambios(con, cfg.carpeta)).get(id_usuario)) if cfg else None
+        return render_template("invitacion.html", u=u, codigo=creada[1], cfg=cfg, carpeta=carpeta,
+                               dias=inv.DIAS_DE_VALIDEZ)
+
+    @app.post("/usuarios/<id_usuario>/invitacion/<id_invitacion>/anular")
+    def usuario_invitacion_anular(id_usuario, id_invitacion):
+        from .. import sync_invitaciones as inv
+
+        ejecutar(inv.anular, con, id_invitacion, quien=quien(), ok="Invitación anulada.")
         return volver()
 
     @app.post("/usuarios/equipos/<id_equipo>/baja")

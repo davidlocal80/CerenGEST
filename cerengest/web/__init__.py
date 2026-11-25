@@ -18,7 +18,7 @@ from .. import categorias as cat
 from .. import contabilidad as cont
 from .. import copias, salud, entidad, historial, registro
 from .. import sincronizacion as sync
-from .. import sync_codigos, sync_recepcion
+from .. import sync_codigos, sync_invitaciones, sync_recepcion
 from .. import horas as horas_mod
 from .. import personas as personas_mod
 from .. import presupuestos as presupuestos_mod
@@ -1120,7 +1120,7 @@ def crear_app(con, recuperacion_nueva: str | None = None, *, clave: bytes | None
                                     " AND estado <> 'archivado' ORDER BY codigo DESC", (id_usuario,)).fetchall(),
             persona=us.persona_de(con, id_usuario), personas=horas_mod.equipo(con, solo_activos=False),
             sin_expediente=us.MODULOS_SIN_EXPEDIENTE, recordado=us.usuario_recordado(con) == id_usuario,
-            es_yo=id_usuario == bd.usuario_actual.get())
+            es_yo=id_usuario == bd.usuario_actual.get(), invitaciones=sync_invitaciones.de_usuario(con, id_usuario))
 
     @app.post("/usuarios/<id_usuario>")
     def usuario_guardar(id_usuario):

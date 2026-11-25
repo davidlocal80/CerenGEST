@@ -2,9 +2,9 @@
 {% block titulo %}Equipos{% endblock %}
 {% block contenido %}
 <h1>Equipos</h1>
-<p class="sub">Los ordenadores que trabajan con «{{ info.nombre }}». Los de los socios se unen con la clave de
-  recuperación; los de quien tiene acceso limitado (colaboradores, empleados) piden acceso desde su equipo y un socio
-  lo aprueba aquí. Esos equipos reciben solo las claves de sus módulos y de sus expedientes.
+<p class="sub">Los ordenadores que trabajan con «{{ info.nombre }}». Cada persona se une desde su equipo con la
+  invitación que le das en su ficha de usuario, y aquí apruebas su equipo. Un socio recibe la clave de la entidad; quien
+  tiene acceso limitado (colaboradores, empleados), solo las claves de sus módulos y de sus expedientes.
   <a href="{{ url_for('usuarios_pantalla') }}">Volver a usuarios</a></p>
 
 {% if not cfg %}
@@ -22,7 +22,8 @@
 <form class="panel" method="post" action="{{ url_for('usuario_equipo_aprobar') }}">
   <input type="hidden" name="_token" value="{{ token }}">
   <input type="hidden" name="dispositivo" value="{{ s.dispositivo }}">
-  <p style="margin-top:0"><strong>{{ s.nombre }}</strong> · usuario «{{ s.usuario }}» · pedido el {{ s.fecha | fecha }}</p>
+  <p style="margin-top:0"><strong>{{ s.nombre }}</strong> · usuario «{{ s.usuario }}» · pedido el {{ s.fecha | fecha }}
+    · {% if s.invitacion == 'valida' %}<span class="etiqueta">con invitación válida</span>{% elif s.invitacion == 'no_valida' %}<span class="etiqueta">invitación que no vale (caducada, usada, anulada o mal escrita)</span>{% else %}sin invitación{% endif %}</p>
   <p class="sub">Llama por teléfono a la persona y pídele que te lea el código que ve en su pantalla. Escríbelo
     aquí: si no coincide, no apruebes (alguien podría estar haciéndose pasar por ella).</p>
   <div class="fila">
@@ -32,7 +33,7 @@
 </form>
 {% endfor %}
 {% else %}
-<p class="sub">No hay solicitudes pendientes en las carpetas de intercambio.</p>
+<p class="sub">No hay solicitudes pendientes.</p>
 {% endif %}
 
 <h2>Equipos dados de alta</h2>

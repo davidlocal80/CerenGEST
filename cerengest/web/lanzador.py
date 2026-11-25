@@ -297,6 +297,19 @@ class Lanzador:
             lanzador.abrir(entidad.info(con).id, con=con)
             return redirect("/")
 
+        # --- P24: unirse con una invitación (socio o colaborador) ---
+        @app.post("/entidades/invitacion")
+        def entidades_invitacion():
+            f = request.form
+            pedido, ok = ejecutar(sync_limitado.pedir_acceso, self.carpeta_datos, f.get("carpeta", ""),
+                                  f.get("id", ""), f.get("usuario", ""), f.get("equipo", ""),
+                                  invitacion=f.get("invitacion", ""))
+            if not ok:
+                return con_lo_escrito("unirse")
+            session["pedido_nuevo"] = pedido["id"]
+            flash(f"Petición enviada. Léele al administrador este código: {pedido['codigo']}.", "ok")
+            return redirect(url_for("entidades"))
+
         # --- Equipo con acceso limitado (P6 · B1, B3) ---
         @app.post("/entidades/pedir-acceso")
         def entidades_pedir_acceso():
@@ -311,8 +324,14 @@ class Lanzador:
         @app.post("/entidades/acceso/<id_entidad>/crear")
         def entidades_acceso_crear(id_entidad):
             lanzador.cerrar()
-            con, ok = ejecutar(sync_limitado.crear_copia, self.carpeta_datos, id_entidad,
-                               request.form.get("codigo", ""))
+            if request.form.get("socio"):
+                # P24: un socio invitado entra con la clave de la entidad que trae su paquete
+                from .. import sync_invitaciones
+
+                con, ok = ejecutar(sync_invitaciones.unirse, self.carpeta_datos, id_entidad)
+            else:
+                con, ok = ejecutar(sync_limitado.crear_copia, self.carpeta_datos, id_entidad,
+                                   request.form.get("codigo", ""))
             if not ok:
                 return redirect(url_for("entidades"))
             lanzador.abrir(id_entidad, con=con)

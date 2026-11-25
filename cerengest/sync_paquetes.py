@@ -160,11 +160,13 @@ def carpeta_solicitudes(carpeta_entidad: Path) -> Path:
 
 
 def escribir_solicitud(carpeta_entidad: Path, *, entidad: str, usuario: str, dispositivo: str, nombre: str,
-                       clave_firma: str, clave_recepcion: str) -> Path:
+                       clave_firma: str, clave_recepcion: str, invitacion_mac: str | None = None) -> Path:
     destino = carpeta_solicitudes(carpeta_entidad) / f"{usuario}-{dispositivo}.json"
     destino.parent.mkdir(parents=True, exist_ok=True)
     datos = {"version": 1, "entidad": entidad, "usuario": usuario, "dispositivo": dispositivo, "nombre": nombre,
              "clave_firma": clave_firma, "clave_recepcion": clave_recepcion, "fecha": ahora()}
+    if invitacion_mac:
+        datos["invitacion_mac"] = invitacion_mac        # P24: ata la solicitud al código de invitación
     destino.write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
     return destino
 
@@ -191,18 +193,24 @@ def leer_solicitudes(carpeta_entidad: Path, entidad: str) -> list[dict]:
 # --- Lado del socio: solicitudes pendientes y aprobación ------------------------------------------------
 
 def pendientes(con, cfg) -> list[dict]:
-    """Solicitudes de las carpetas de intercambio cuyo equipo aún no está dado de alta."""
-    from . import sync_accesos
+    """Solicitudes cuyo equipo aún no está dado de alta: las de las carpetas de intercambio y (P24) las de los
+    socios invitados, en la carpeta de sincronización de la entidad. Cada una dice si trae una invitación válida."""
+    from . import sync_accesos, sync_invitaciones
 
     if cfg is None:
         return []
     conocidos = {f[0] for f in con.execute("SELECT id FROM dispositivos")}
     resultado = []
-    for usuario, carpeta in sync_accesos.intercambios(con, cfg.carpeta):
-        for s in leer_solicitudes(carpeta / cfg.entidad, cfg.entidad):
+    origenes = [(usuario, carpeta / cfg.entidad) for usuario, carpeta in sync_accesos.intercambios(con, cfg.carpeta)]
+    origenes.append((None, cfg.carpeta_entidad))
+    for usuario, carpeta in origenes:
+        for s in leer_solicitudes(carpeta, cfg.entidad):
             if s["dispositivo"] in conocidos:
                 continue
             s["carpeta_de"] = usuario
+            invitacion = sync_invitaciones.comprobar_solicitud(con, s)
+            s["invitacion"] = ("valida" if invitacion is not None
+                               else "no_valida" if s.get("invitacion_mac") else "sin")
             resultado.append(s)
     return resultado
 
@@ -222,21 +230,36 @@ def aprobar(con, cfg, dispositivo: str, codigo_tecleado: str, *, quien: str | No
         raise DatoInvalido("El código no coincide: no apruebes esta solicitud. Pide a la persona que vuelva a "
                            "pedir el acceso y comprobad el código otra vez por teléfono.", campo="codigo")
     usuario = solicitud["usuario"]
-    if usuario != solicitud["carpeta_de"]:
+    if solicitud["carpeta_de"] is not None and usuario != solicitud["carpeta_de"]:
         raise DatoInvalido(f"La solicitud dice ser de «{usuario}», pero está en la carpeta de intercambio de "
                            f"«{solicitud['carpeta_de']}». No se aprueba.")
     fila = usuarios.obtener(con, usuario)
     if fila is None or not fila["activo"]:
         raise DatoInvalido(f"No hay ningún usuario activo «{usuario}».")
-    if fila["perfil"] == "socio":
-        raise DatoInvalido("Los equipos de los socios se unen con la clave de recuperación (pantalla de entidades → "
-                           "«Unirme a una entidad que ya existe»).")
+    from . import sync_invitaciones
+
+    invitacion = sync_invitaciones.comprobar_solicitud(con, solicitud)
+    if solicitud.get("invitacion_mac") and invitacion is None:
+        raise DatoInvalido("La invitación de esta solicitud no vale: ha caducado, ya se ha usado, se ha anulado o el "
+                           "código no era el bueno. Haz una invitación nueva.")
+    socio = fila["perfil"] == "socio"
+    if solicitud["carpeta_de"] is None and not socio:
+        raise DatoInvalido("Esta solicitud está en la carpeta de la entidad, que es solo de los socios: quien no es "
+                           "socio pide desde su carpeta de intercambio.")
+    if socio and invitacion is None:
+        raise DatoInvalido("Un equipo de un socio solo se aprueba con una invitación válida (Usuarios → el socio → "
+                           "Invitar).")
     with transaccion(con):
         con.execute("INSERT INTO dispositivos (id, usuario_id, nombre, creado, clave_firma, clave_recepcion, activo,"
                     " aprobado_por, aprobado) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)",
                     (dispositivo, usuario, solicitud["nombre"], ahora(), solicitud["clave_firma"],
                      solicitud["clave_recepcion"], quien or usuarios.USUARIO_SISTEMA, ahora()))
-        sync_accesos.anunciar(con, sync_accesos.compartimentos_de(con, usuario))
+        if invitacion is not None:
+            sync_invitaciones.marcar_usada(con, invitacion, dispositivo)
+        if socio:
+            sync_invitaciones.escribir_paquete_socio(con, cfg, invitacion, solicitud)
+        else:
+            sync_accesos.anunciar(con, sync_accesos.compartimentos_de(con, usuario))
     return solicitud
 
 

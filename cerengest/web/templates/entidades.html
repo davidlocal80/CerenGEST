@@ -145,7 +145,14 @@
   {% for p in pedidos %}
   <div class="panel">
     <p style="margin-top:0"><strong>«{{ p.id }}»</strong> · usuario «{{ p.usuario }}» · pedido el {{ p.fecha[:10] }}</p>
-    {% if not p.paquete %}
+    {% if p.socio_listo %}
+    <form method="post" action="{{ url_for('entidades_acceso_crear', id_entidad=p.id) }}">
+      <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="socio" value="1">
+      <p>Aprobado. Este equipo ya puede traer la entidad.</p>
+      <button class="primario">Entrar en la entidad</button>
+      <span class="sub">Después eliges tu contraseña.</span>
+    </form>
+    {% elif not p.paquete %}
     <p>Código de comprobación de este equipo: <code style="font-size:18px">{{ p.codigo }}</code></p>
     <p class="sub">Léeselo al administrador de la entidad: lo comprueba y aprueba este equipo. Cuando su equipo
       sincronice, aquí aparecerá el paso siguiente (vuelve a cargar esta página).</p>
