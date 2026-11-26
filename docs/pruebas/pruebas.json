@@ -28,7 +28,8 @@
       "Abre PowerShell y ejecuta: `& \"$env:LOCALAPPDATA\\Programs\\CerenGEST\\CerenGEST.exe\" --comprobar \"$env:USERPROFILE\\Desktop\\cerengest-comprobacion.txt\" --con-word`",
       "Abre el archivo que deja en el Escritorio."
      ],
-     "debe": "Todas las líneas dicen [bien] (base cifrada, almacén de claves, QR, PDF, Word, Excel…). Anota la que diga [FALLA]."
+     "debe": "Todas las líneas dicen [bien] (base cifrada, almacén de claves, QR, PDF, Word, Excel…). Anota la que diga [FALLA].",
+     "corta": true
     },
     {
      "titulo": "«Este equipo» dice lo que hay",
@@ -44,7 +45,8 @@
       "En un equipo con la versión anterior y CerenGEST abierto, ejecuta el instalador nuevo.",
       "Abre CerenGEST desde el acceso directo y entra en tu entidad."
      ],
-     "debe": "Cierra el programa él solo, instala y, al abrir la entidad, hace antes una copia (carpeta «antes-de-migrar» de los datos). Tus datos, copias y carpetas siguen igual. **Ya no se entra sin contraseña**: se escribe el usuario y la contraseña; quien no la tenía la elige ahí, en su propio equipo. Inicio pregunta si la entidad es de prueba o real."
+     "debe": "Cierra el programa él solo, instala y, al abrir la entidad, hace antes una copia (carpeta «antes-de-migrar» de los datos). Tus datos, copias y carpetas siguen igual. **Ya no se entra sin contraseña**: se escribe el usuario y la contraseña; quien no la tenía la elige ahí, en su propio equipo. Inicio pregunta si la entidad es de prueba o real.",
+     "corta": true
     },
     {
      "titulo": "Entrar escribiendo usuario y contraseña",
@@ -54,7 +56,8 @@
       "Pulsa «He olvidado la contraseña» y pon una nueva con la clave de recuperación de la entidad.",
       "Pulsa «Entrar en otra entidad»."
      ],
-     "debe": "No hay ninguna lista de nombres. Tras cinco fallos, espera de 30 segundos. Con la clave de recuperación queda puesta la contraseña nueva (no entra sola: hay que escribirla). «Entrar en otra entidad» lleva a la lista de las entidades de este equipo."
+     "debe": "No hay ninguna lista de nombres. Tras cinco fallos, espera de 30 segundos. Con la clave de recuperación queda puesta la contraseña nueva (no entra sola: hay que escribirla). «Entrar en otra entidad» lleva a la lista de las entidades de este equipo.",
+     "corta": true
     },
     {
      "titulo": "Cerrar CerenGEST de verdad",
@@ -80,7 +83,8 @@
      ],
      "debe": "Desinstalar borra el programa y los accesos directos, pero no los datos, las copias, la configuración ni las claves. Al reinstalar, las entidades siguen ahí."
     }
-   ]
+   ],
+   "con_corta": "Tú solo · 20 minutos"
   },
   {
    "titulo": "Que no se pueda perder nada",
@@ -93,7 +97,8 @@
       "Pantalla «CerenGEST · Entidades» → «Crear una entidad nueva».",
       "Identificador: pruebas1 · Nombre: Pruebas · Tipo: comunidad de bienes → «Crear»."
      ],
-     "debe": "Se abre la entidad y enseña la clave de recuperación (grupos de 4 letras)."
+     "debe": "Se abre la entidad y enseña la clave de recuperación (grupos de 4 letras).",
+     "corta": true
     },
     {
      "titulo": "Imprimir la clave de recuperación",
@@ -135,7 +140,8 @@
       "Crea un cliente, un expediente con ese cliente y un presupuesto.",
       "Contabilidad → Operaciones → «Gasto con factura»: apunta uno cualquiera."
      ],
-     "debe": "Todo queda guardado y el gasto aparece en Movimientos."
+     "debe": "Todo queda guardado y el gasto aparece en Movimientos.",
+     "corta": true
     },
     {
      "titulo": "Hacer y probar una copia",
@@ -143,7 +149,8 @@
       "Configuración → Este equipo, copias y sincronización → pestaña «Copias y claves» → «Hacer copia ahora».",
       "En esa copia, pulsa «Probar»."
      ],
-     "debe": "La copia sale en la lista. «Probar» da un resumen con expedientes, clientes y asientos, sin errores."
+     "debe": "La copia sale en la lista. «Probar» da un resumen con expedientes, clientes y asientos, sin errores.",
+     "corta": true
     },
     {
      "titulo": "Restaurar la copia",
@@ -152,7 +159,8 @@
       "En la copia de antes: escribe «Pruebas» para confirmar → «Restaurar al volver a abrir».",
       "Cierra CerenGEST y vuelve a abrirlo."
      ],
-     "debe": "El cliente BORRAR ya no está. El expediente, el presupuesto y el gasto sí."
+     "debe": "El cliente BORRAR ya no está. El expediente, el presupuesto y el gasto sí.",
+     "corta": true
     },
     {
      "titulo": "Exportar la entidad",
@@ -162,7 +170,8 @@
      ],
      "debe": "Aparecen un archivo .cgexp y un Excel en la carpeta de exportaciones. El Excel se abre y se lee."
     }
-   ]
+   ],
+   "con_corta": "Tú solo, con la entidad de pruebas · 25 minutos"
   },
   {
    "titulo": "Dos equipos a la vez",
@@ -175,7 +184,8 @@
       "Configuración → Este equipo, copias y sincronización → pestaña «Este equipo»: pon la carpeta de sincronización dentro de tu Dropbox → «Guardar».",
       "Configuración → Este equipo, copias y sincronización → pestaña «Sincronización»: nombre de este equipo y tu usuario → «Vincular»."
      ],
-     "debe": "Sin avisos. En Dropbox aparece una carpeta «pruebas1» con archivos."
+     "debe": "Sin avisos. En Dropbox aparece una carpeta «pruebas1» con archivos.",
+     "corta": true
     },
     {
      "titulo": "Unirse desde el segundo equipo con una invitación (en A y en B)",
@@ -185,7 +195,8 @@
       "En A: Usuarios y permisos → Equipos: escribe las 8 cifras → «Aprobar este equipo».",
       "En B: vuelve a cargar la pantalla → «Entrar en la entidad» → elige tu contraseña."
      ],
-     "debe": "Nadie escribe la clave de recuperación. La solicitud sale «con invitación válida»; en B se abre la entidad con los mismos clientes, expediente y gasto que en A. En la ficha del usuario, la invitación queda «usada»."
+     "debe": "Nadie escribe la clave de recuperación. La solicitud sale «con invitación válida»; en B se abre la entidad con los mismos clientes, expediente y gasto que en A. En la ficha del usuario, la invitación queda «usada».",
+     "corta": true
     },
     {
      "titulo": "De A a B",
@@ -193,7 +204,8 @@
       "En A crea un expediente nuevo.",
       "«Sincronizar ahora» en A y luego en B (o espera 5 minutos)."
      ],
-     "debe": "El expediente aparece en B."
+     "debe": "El expediente aparece en B.",
+     "corta": true
     },
     {
      "titulo": "De B a A, con su autor",
@@ -202,7 +214,8 @@
       "Sincroniza los dos.",
       "En A: Configuración → Usuarios y permisos → pestaña «Actividad (historial)»."
      ],
-     "debe": "El gasto está en A y el historial dice que lo hizo el usuario de B."
+     "debe": "El gasto está en A y el historial dice que lo hizo el usuario de B.",
+     "corta": true
     },
     {
      "titulo": "Los dos cambian lo mismo",
@@ -239,7 +252,8 @@
      ],
      "debe": "Sale la versión de cada equipo y el aviso «Hay equipos sin actualizar». Al actualizar B, el aviso desaparece y le llegan los cambios que tenía parados."
     }
-   ]
+   ],
+   "con_corta": "Con Miguel, con la entidad de pruebas · 40 minutos"
   },
   {
    "titulo": "Un colaborador con acceso limitado",
@@ -578,7 +592,8 @@
       "En tu entidad: «Imputación de la comunidad» → «Traer».",
       "Cambia un gasto de ese trimestre en CEREN, publica otra vez y tráela de nuevo."
      ],
-     "debe": "Las cifras son las de la tabla «Datos para el 130 de cada socio». Tras el cambio, avisa de que los datos han cambiado y la imputación anterior pasa al historial."
+     "debe": "Las cifras son las de la tabla «Datos para el 130 de cada socio». Tras el cambio, avisa de que los datos han cambiado y la imputación anterior pasa al historial.",
+     "corta": true
     },
     {
      "titulo": "El informe para Miguel",
@@ -593,7 +608,8 @@
       "En tu entidad: Modelos de impuestos → 130 del mismo trimestre. Mira «De dónde sale».",
       "Compara las casillas 01, 02, 03, 04, 06 y 07 con el presentado."
      ],
-     "debe": "Coinciden, con un solo tope de difícil justificación para todo. Si no, anota la casilla y los dos importes."
+     "debe": "Coinciden, con un solo tope de difícil justificación para todo. Si no, anota la casilla y los dos importes.",
+     "corta": true
     },
     {
      "titulo": "El fichero del 130 en la sede",
@@ -635,7 +651,8 @@
      ],
      "debe": "Llega al otro equipo igual que en una comunidad. No se ha probado nunca: anota cualquier aviso."
     }
-   ]
+   ],
+   "con_corta": "Tú solo · 30 minutos"
   },
   {
    "titulo": "Pedirle cosas a Claude",
@@ -712,7 +729,8 @@
       "Importación de datos → Extractos del banco → impórtalos.",
       "Importa el mismo archivo otra vez."
      ],
-     "debe": "Reconoce el banco, los saldos encadenan y la segunda vez no duplica nada."
+     "debe": "Reconoce el banco, los saldos encadenan y la segunda vez no duplica nada.",
+     "corta": true
     },
     {
      "titulo": "Transferencias a proveedores",
@@ -766,7 +784,8 @@
      ],
      "debe": "Lee el QR del PDF, la serie y el número son los del PDF, el importe coincide y FACe lo valida. Si dice «no es la misma» o que el importe no coincide, anota los dos valores y guarda el PDF."
     }
-   ]
+   ],
+   "con_corta": "Tú solo · 15 minutos. No firmes ni presentes nada."
   },
   {
    "titulo": "Tus números",
@@ -778,7 +797,8 @@
      "pasos": [
       "Haz en la calculadora tres encargos recientes y distintos (un CEE, una reforma, un proyecto con dirección)."
      ],
-     "debe": "El precio se parece a lo que cobraste. Anota cada diferencia y a qué crees que se debe."
+     "debe": "El precio se parece a lo que cobraste. Anota cada diferencia y a qué crees que se debe.",
+     "corta": true
     },
     {
      "titulo": "El PEM de una obra conocida",
@@ -792,7 +812,8 @@
      "pasos": [
       "Calcula en Personal una nómina real y compárala con la de la gestoría."
      ],
-     "debe": "Coinciden bruto, Seguridad Social, retención y líquido. Anota cualquier céntimo de diferencia."
+     "debe": "Coinciden bruto, Seguridad Social, retención y líquido. Anota cualquier céntimo de diferencia.",
+     "corta": true
     },
     {
      "titulo": "La planificación con tus encargos",
@@ -814,7 +835,8 @@
       "En CEREN: Contabilidad → Modelos de impuestos → tabla «Datos para el 130 de cada socio».",
       "Compara un trimestre con el 130 que presentó la asesoría."
      ],
-     "debe": "La casilla [02] ya lleva el 5 % de difícil justificación (columna de al lado), con el tope de 2.000 € al año. Coincide con lo presentado, o anota en qué casilla se separa."
+     "debe": "La casilla [02] ya lleva el 5 % de difícil justificación (columna de al lado), con el tope de 2.000 € al año. Coincide con lo presentado, o anota en qué casilla se separa.",
+     "corta": true
     },
     {
      "titulo": "Una factura a nombre de un socio",
@@ -831,7 +853,8 @@
      ],
      "debe": "Cada límite (manutención, atenciones a clientes, difícil justificación, 347, suministros de la vivienda…) es el vigente. Las fuentes se escribieron de memoria: anota la que no cuadre."
     }
-   ]
+   ],
+   "con_corta": "Tú solo · 45 minutos: lo más valioso, porque solo tú sabes si salen bien"
   },
   {
    "titulo": "Tareas, equipo y producción",
@@ -1044,7 +1067,8 @@
       "Contabilidad → Facturas emitidas → «Expedir» en una proforma pendiente.",
       "Revisa la pantalla y pulsa «Expedir la factura …»."
      ],
-     "debe": "Número siguiente y fecha de hoy; la ficha de la factura y su PDF original en la carpeta `Facturas` del expediente, con «Total factura» y «Total a pagar» por separado, la huella abajo y **sin QR ni la palabra VERI*FACTU**."
+     "debe": "Número siguiente y fecha de hoy; la ficha de la factura y su PDF original en la carpeta `Facturas` del expediente, con «Total factura» y «Total a pagar» por separado, la huella abajo y **sin QR ni la palabra VERI*FACTU**.",
+     "corta": true
     },
     {
      "titulo": "Copia y correo",
@@ -1060,7 +1084,8 @@
       "En otra factura sin entregar, «Anular la factura» con un motivo.",
       "Vuelve a expedir su proforma."
      ],
-     "debe": "Queda «anulada»; la proforma vuelve a estar pendiente y la nueva factura sale con el número siguiente (el anulado no se reutiliza)."
+     "debe": "Queda «anulada»; la proforma vuelve a estar pendiente y la nueva factura sale con el número siguiente (el anulado no se reutiliza).",
+     "corta": true
     },
     {
      "titulo": "Rectificativas de las dos formas",
@@ -1095,7 +1120,8 @@
      ],
      "debe": "Una fila por factura y rectificativa, con su estado y la huella de su registro."
     }
-   ]
+   ],
+   "con_corta": "Tú solo, con la entidad de pruebas · 15 minutos"
   },
   {
    "titulo": "Nóminas por cantidades, ausencias en un solo sitio y arreglos",
@@ -1322,7 +1348,8 @@
       "Abre Gestión → Agenda → «Ausencias y vacaciones», Gestión → Horas → «Registro de jornada», Encargos → Obras → «Fotos de obra» y Contabilidad → Libros para el asesor → «Cierre del ejercicio».",
       "Entra con un usuario que no sea socio."
      ],
-     "debe": "Cada pantalla está en su sitio nuevo y hace lo mismo que antes. El usuario que no es socio ve las mismas pantallas que antes, solo que en otro sitio."
+     "debe": "Cada pantalla está en su sitio nuevo y hace lo mismo que antes. El usuario que no es socio ve las mismas pantallas que antes, solo que en otro sitio.",
+     "corta": true
     },
     {
      "titulo": "Operaciones habituales",
@@ -1331,7 +1358,8 @@
       "Abre «Más operaciones».",
       "Paneles → «Resumen de la contabilidad»."
      ],
-     "debe": "Arriba, las seis de siempre (factura emitida, gasto con factura, gasto sin factura, cobro, traspaso y reparto a los socios); el resto, dentro de «Más operaciones». El resumen (bolsas, IVA, pendiente, cobros esperados) está en Paneles."
+     "debe": "Arriba, las seis de siempre (factura emitida, gasto con factura, gasto sin factura, cobro, traspaso y reparto a los socios); el resto, dentro de «Más operaciones». El resumen (bolsas, IVA, pendiente, cobros esperados) está en Paneles.",
+     "corta": true
     },
     {
      "titulo": "Solo los correos de los conocidos",
@@ -1339,7 +1367,8 @@
       "Importación de datos → Correos, con 7 días.",
       "Compara con la bandeja de entrada de Outlook."
      ],
-     "debe": "Solo salen los de clientes, proveedores y contactos de los expedientes, y los que les has enviado. Arriba, una línea dice cuántos se han quedado fuera. Ningún boletín ni publicidad."
+     "debe": "Solo salen los de clientes, proveedores y contactos de los expedientes, y los que les has enviado. Arriba, una línea dice cuántos se han quedado fuera. Ningún boletín ni publicidad.",
+     "corta": true
     },
     {
      "titulo": "Un correo archivado solo en el cliente",
@@ -1347,7 +1376,8 @@
       "En un correo de un cliente: deja el cliente propuesto, elige «— sin expediente —» y pulsa «Archivar».",
       "Abre la ficha del cliente (Gestión → Clientes y proveedores)."
      ],
-     "debe": "El correo sale en su ficha, en «Correos», como «sin expediente», y sus archivos están en `_Clientes y proveedores\\(nombre)\\Correos` de la carpeta de expedientes."
+     "debe": "El correo sale en su ficha, en «Correos», como «sin expediente», y sus archivos están en `_Clientes y proveedores\\(nombre)\\Correos` de la carpeta de expedientes.",
+     "corta": true
     },
     {
      "titulo": "Un correo en el cliente y en el expediente",
@@ -1365,7 +1395,8 @@
      ],
      "debe": "El chat sale en «Chats de WhatsApp» de su ficha, con sus fotos junto al chat en `_Clientes y proveedores\\(nombre)\\Correos\\WhatsApp`."
     }
-   ]
+   ],
+   "con_corta": "Tú solo, con Outlook clásico abierto · 30 minutos"
   }
  ]
 }

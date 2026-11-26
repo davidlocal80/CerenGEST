@@ -1,4 +1,4 @@
-"""Hace `hoja_de_pruebas.html` (para imprimir y marcar) a partir de `pruebas.json`.
+"""Hace `hoja_de_pruebas.html` y `hoja_corta.html` (para imprimir y marcar) a partir de `pruebas.json`.
 
 Uso, desde la carpeta del proyecto:
 
@@ -7,6 +7,9 @@ Uso, desde la carpeta del proyecto:
 `pruebas.json` es lo único que se edita a mano. Tiene la versión, los avisos de «Antes de empezar» y los bloques;
 cada bloque, su título, con quién y cuánto se tarda, una nota opcional y sus pruebas (título, pasos y «debe salir»).
 Una fase que cierra añade su bloque al final de `bloques` y vuelve a hacer la hoja: los números salen solos.
+La hoja corta lleva solo las pruebas con `"corta": true`: las imprescindibles antes de meter datos reales, con el
+mismo número que en la larga. Un bloque con pruebas cortas puede llevar `con_corta` (con quién y cuánto, solo ellas).
+Una fase marca como corta, como mucho, una o dos de sus pruebas: la hoja corta tiene que seguir cabiendo en una tarde.
 En los textos, `**así**` va en negrita y entre acentos graves va el texto literal (rutas, órdenes).
 """
 from __future__ import annotations
@@ -48,6 +51,7 @@ ESTILO = """
   .obs { grid-column: 2 / 4; border-bottom: 1px solid var(--linea); height: 6mm; color: var(--gris); font-size: 8.5pt; }
   footer { margin-top: 6mm; color: var(--gris); font-size: 9pt; border-top: 1px solid var(--linea); padding-top: 2mm; }
   .salto { break-before: page; page-break-before: always; }
+  .junto { break-inside: avoid; page-break-inside: avoid; }
   @page { size: A4; margin: 12mm 10mm; }
   @media print { main { padding: 0; max-width: none; } .no-imprimir { display: none; } }
   @media (max-width: 700px) { .prueba { grid-template-columns: 8mm 1fr; } .marca, .obs { grid-column: 2; }
@@ -70,36 +74,45 @@ def t(texto: str) -> str:
     return "".join(salida)
 
 
-def hacer(hoja: dict) -> str:
-    bloques = hoja["bloques"]
-    total = sum(len(b["pruebas"]) for b in bloques)
+def hacer(hoja: dict, corta: bool = False) -> str:
+    # Cada bloque con su número de la hoja larga, y cada prueba con el suyo, para que en las dos se llamen igual.
+    bloques = []
+    for n, b in enumerate(hoja["bloques"], 1):
+        pruebas = [(m, p) for m, p in enumerate(b["pruebas"], 1) if not corta or p.get("corta")]
+        if pruebas:
+            bloques.append((n, b, pruebas, (b.get("con_corta") or b["con"]) if corta else b["con"]))
+    total = sum(len(pruebas) for _, _, pruebas, _ in bloques)
     s = ['<!doctype html>\n<html lang="es"><head><meta charset="utf-8">',
          '<meta name="viewport" content="width=device-width, initial-scale=1">',
          f"<title>CerenGEST · Hoja de pruebas</title>\n<style>{ESTILO}</style></head><body><main>",
          '<p class="no-imprimir sub">Para imprimir: Ctrl + P. Las casillas también se pueden marcar en pantalla, '
          "pero no se guardan al cerrar.</p>",
-         "<h1>CerenGEST · Hoja de pruebas reales</h1>",
+         f"<h1>CerenGEST · Hoja de pruebas{' imprescindibles' if corta else ' reales'}</h1>",
          f'<p class="sub">Versión del {t(hoja["version"])} · pruebas con programas y equipos de verdad</p>',
          '<div class="datos"><div>Fecha</div><div>Quién prueba</div><div>Equipo y versión de CerenGEST</div></div>',
          '<div class="nota"><b>Antes de empezar.</b>\n<ul class="reglas">']
+    if corta:
+        s.append("<li>Son las imprescindibles antes de meter datos reales. Cada una lleva su número de la hoja larga "
+                 "(<code>hoja_de_pruebas.html</code>); el resto se hace cuando toque usar esa parte.</li>")
     s += [f"<li>{t(a)}</li>" for a in hoja["antes"]]
     s.append("</ul></div>")
     s.append('<table class="resumen"><tr><th>Bloque</th><th>Con quién y cuánto</th><th>Pruebas</th><th>Bien</th>'
              "<th>Fallan</th></tr>")
-    for n, b in enumerate(bloques, 1):
-        s.append(f'<tr><td>{n}. {t(b["titulo"])}</td><td>{t(b["con"])}</td><td>{len(b["pruebas"])}</td>'
+    for n, b, pruebas, con in bloques:
+        s.append(f'<tr><td>{n}. {t(b["titulo"])}</td><td>{t(con)}</td><td>{len(pruebas)}</td>'
                  "<td></td><td></td></tr>")
     s.append("</table>")
-    for n, b in enumerate(bloques, 1):
-        s.append(f'<section class="{"salto" if n > 1 else ""}"><h2>{n}. {t(b["titulo"])}</h2>'
-                 f'<p class="sub">{t(b["con"])}</p>')
+    for i, (n, b, pruebas, con) in enumerate(bloques):
+        # El título del bloque va en la misma caja que su primera prueba, para que no se quede solo al pie de página.
+        s.append(f'<section class="{"salto" if i and not corta else ""}"><div class="junto"><h2>{n}. '
+                 f'{t(b["titulo"])}</h2><p class="sub">{t(con)}</p>')
         if b.get("nota"):
             s.append(f'<div class="nota">{t(b["nota"])}</div>')
-        for m, p in enumerate(b["pruebas"], 1):
+        for j, (m, p) in enumerate(pruebas):
             pasos = "".join(f"<li>{t(x)}</li>" for x in p["pasos"])
             s.append(f'<div class="prueba"><div class="num">{n}.{m}</div><div><div class="titulo">{t(p["titulo"])}'
                      f'</div><ol>{pasos}</ol><div class="debe"><b>Debe salir:</b> {t(p["debe"])}</div></div>{MARCAS}'
-                     "</div>")
+                     "</div>" + ("</div>" if j == 0 else ""))
         s.append("</section>")
     s.append(f"<footer>{total} pruebas en {len(bloques)} bloques. Lo que falle o no se pueda hacer, con su nota, es lo "
              "que hay que arreglar antes de meter datos reales.</footer></main></body></html>")
@@ -109,4 +122,7 @@ def hacer(hoja: dict) -> str:
 if __name__ == "__main__":
     hoja = json.loads((AQUI / "pruebas.json").read_text(encoding="utf-8"))
     (AQUI / "hoja_de_pruebas.html").write_text(hacer(hoja), encoding="utf-8", newline="\n")
-    print(f'{sum(len(b["pruebas"]) for b in hoja["bloques"])} pruebas en {len(hoja["bloques"])} bloques')
+    (AQUI / "hoja_corta.html").write_text(hacer(hoja, corta=True), encoding="utf-8", newline="\n")
+    cortas = [p for b in hoja["bloques"] for p in b["pruebas"] if p.get("corta")]
+    print(f'{sum(len(b["pruebas"]) for b in hoja["bloques"])} pruebas en {len(hoja["bloques"])} bloques; '
+          f'la hoja corta, {len(cortas)}')

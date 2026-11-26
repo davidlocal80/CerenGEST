@@ -137,9 +137,10 @@ Actualizado: 26/11/2026.
 
 ## 6. Pruebas
 
-El instalador nuevo ya está hecho (2026.11.5, 26/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (151 pruebas en 19 bloques,
-para imprimir y marcar). Desde el repaso de noviembre varias ventanas van como pestañas de una entrada del menú: la
-hoja ya dice el camino nuevo.
+El instalador nuevo ya está hecho (2026.11.5, 26/11/2026). **Empieza por la hoja corta,** `docs/pruebas/hoja_corta.html`
+(23 pruebas imprescindibles, unas tres horas y media en ratos; el bloque de dos equipos, con Miguel). Es lo que hay que
+probar antes de meter datos reales. La hoja entera es `docs/pruebas/hoja_de_pruebas.html` (151 pruebas en 19 bloques):
+el resto se hace cuando toque usar esa parte, y cada prueba lleva el mismo número en las dos.
 
 - [ ] 1. Instalar y actualizar (8) · con P24 ya no se entra sin contraseña
 - [ ] 2. Que no se pueda perder nada (9)
