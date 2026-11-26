@@ -2951,4 +2951,5 @@ contestó «Sí a todo, empieza» a las siete propuestas (en el archivo de la fa
   P8; correo solo en el cliente y en cliente y expediente; usuario limitado; chat en un proveedor; migración M86;
   sincronización; pantallas de correos, WhatsApp y ficha). Cambiadas: `test_correo`, `test_whatsapp`, `test_ayuda`,
   `test_pestanas`, `test_modulos`, `test_hitos`, `test_panel`, `test_claude_puente` y `test_web` (pantallas nuevas en
-  `test_todas_las_pantallas`).
+  `test_todas_las_pantallas`). Suite completa: **1597 en verde** (1556 al
+  empezar).

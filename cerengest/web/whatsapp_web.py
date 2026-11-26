@@ -52,8 +52,10 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None):
         return render_template("whatsapp.html", filas=filas, expedientes=visibles, entrada=whatsapp.entrada(recibidos),
                                hay_carpeta=bool(carpeta_documentos), preelegido=preelegido,
                                tercero_pre=request.args.get("tercero") or cliente_pre,
+                               # sin el módulo de clientes, solo los reconocidos y el del expediente elegido (nunca
+                               # uno cualquiera pedido en la dirección)
                                terceros=terceros_para_elegir(con, usuario, [f.get("tercero") for f in filas]
-                                                             + [request.args.get("tercero"), cliente_pre]),
+                                                             + [cliente_pre]),
                                limitado=us.solo_asignados(con, usuario))
 
     @app.post("/whatsapp/archivar")
