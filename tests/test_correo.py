@@ -62,8 +62,16 @@ def test_cliente_de_un_unico_expediente_abierto(base):
 def test_enviado_por_nosotros_se_propone_por_codigo(base):
     con, t = base
     a = correo.analizar(con, _m(carpeta="enviados", de_direccion="estudio@ceren-inventado.es",
+                                para="Lucía", para_direcciones=["lucia@ejemplo-cliente.es"], asunto="Entrega E26_040"))
+    assert a["propuesto"] == t["e2"] and a["enviado"] and a["conocido"] and not a["avisos"]
+    assert a["tercero"] == t["cli"]                                  # el cliente al que va
+
+
+def test_p27_enviado_a_un_desconocido_no_es_conocido(base):
+    con, _ = base
+    a = correo.analizar(con, _m(carpeta="enviados", de_direccion="estudio@ceren-inventado.es",
                                 para="otro@sitio.es", asunto="Entrega E26_031"))
-    assert a["propuesto"] == t["e1"] and a["enviado"] and not a["avisos"]
+    assert a["enviado"] and not a["conocido"] and a["propuesto"] is None
 
 
 def test_firma_del_servidor_que_falla(base):
@@ -128,7 +136,7 @@ def test_archivar_una_sola_vez(base, tmp_path):
     assert c["id"] == id_c and c["adjuntos"] == "plano.pdf" and c["de"] == "Lucía <lucia@ejemplo-cliente.es>"
     with pytest.raises(DatoInvalido, match="ya está archivado en E26_031"):
         correo.archivar(con, m, t["e2"], tmp_path, _guardar)
-    assert correo.analizar(con, m)["archivado"] == t["e1"]
+    assert correo.analizar(con, m)["archivado"] == {"tercero_id": t["cli"], "expediente_id": t["e1"]}
     # Otro correo con el mismo asunto y día va a otra carpeta.
     correo.archivar(con, _m(id_outlook="<2@x>", asunto="Planos: versión 2"), t["e1"], tmp_path, _guardar)
     assert (carpeta.parent / "20261119_Planos_versión_2_2").is_dir()
@@ -144,7 +152,7 @@ def test_archivar_que_falla_no_deja_nada(base, tmp_path):
     with pytest.raises(OSError):
         correo.archivar(con, _m(), t["e1"], tmp_path, falla)
     assert not correo.de_expediente(con, t["e1"]) and not list((tmp_path / "E26_031" / "Correos").iterdir())
-    with pytest.raises(DatoInvalido, match="Elige el expediente"):
+    with pytest.raises(DatoInvalido, match="Elige el cliente o proveedor"):
         correo.archivar(con, _m(), "", tmp_path, _guardar)
     with pytest.raises(DatoInvalido, match="carpeta de expedientes"):
         correo.archivar(con, _m(), t["e1"], None, _guardar)
@@ -246,9 +254,9 @@ def test_pantalla_y_archivar_con_outlook_falso(web, monkeypatch):
     monkeypatch.setattr(outlook, "disponible", lambda: (True, ""))
     monkeypatch.setattr(outlook, "mensajes", lambda dias: [m])
 
-    def archivar(con_, entry_id, carpeta_ol, id_e, carpeta_exp):
+    def archivar(con_, entry_id, carpeta_ol, id_e, carpeta_exp, id_t=None, usuario=None):
         assert (entry_id, carpeta_ol) == ("AAA", "entrada")
-        return correo.archivar(con_, m, id_e, carpeta_exp, _guardar)
+        return correo.archivar(con_, m, id_e, carpeta_exp, _guardar, id_t, usuario)
 
     monkeypatch.setattr(outlook, "archivar_desde_outlook", archivar)
     html = c.get("/correos?dias=7", headers=H).get_data(as_text=True)
@@ -257,7 +265,7 @@ def test_pantalla_y_archivar_con_outlook_falso(web, monkeypatch):
                                           "expediente": e["id"]}, headers=H)
     assert r.status_code == 302 and len(correo.de_expediente(con, e["id"])) == 1
     html = c.get("/correos", headers=H).get_data(as_text=True)
-    assert f"Ya archivado en {e['codigo']}" in html
+    assert f"Ya archivado en {e['codigo']} · " in html
     html = c.get(f"/expedientes/{e['id']}", headers=H).get_data(as_text=True)
     assert "Correos archivados (1)" in html and "Llevar a recibidos" in html
     (id_c,) = [x["id"] for x in correo.de_expediente(con, e["id"])]

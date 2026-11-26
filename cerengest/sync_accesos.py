@@ -42,7 +42,8 @@ def _modulos_por_expediente() -> set[str]:
 # P17: de la agenda solo recibe lo ligado a sus expedientes; las anotaciones generales del estudio, las notas del día y
 # los filtros de los demás van en `mod:agenda` y no le llegan (decisión del diseño de la agenda, 16/11/2026).
 # P18: igual con las tareas (módulo `obra`): las que no son de ningún expediente no llegan a un colaborador.
-SOLO_POR_EXPEDIENTE = {"agenda", "obra"}
+# P27: igual con los correos y los chats archivados solo en un cliente o un proveedor (módulo `documentos`).
+SOLO_POR_EXPEDIENTE = {"agenda", "obra", "documentos"}
 
 
 def _modulos_sin_expediente_opcional() -> set[str]:

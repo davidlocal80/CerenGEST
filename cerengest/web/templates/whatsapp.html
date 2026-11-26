@@ -4,8 +4,10 @@
 <h1>Chats de WhatsApp</h1>
 <p class="sub">WhatsApp no deja que otro programa lea los chats del móvil. En el chat del cliente, toca ⋮ → Más →
   <strong>Exportar chat</strong> (con o sin archivos) y guárdalo con la aplicación de Dropbox en la entrada de abajo, o
-  súbelo aquí. Se archiva en <code>Correos/WhatsApp/</code> del expediente; las fotos van a su carpeta de fotos. Si
-  vuelves a exportar el mismo chat más adelante, solo se añaden los mensajes nuevos.</p>
+  súbelo aquí. Se archiva en el cliente o el proveedor: si eliges uno de sus expedientes, en <code>Correos/WhatsApp/</code>
+  del expediente, con las fotos en su carpeta de fotos; si no, en <code>_Clientes y proveedores/(nombre)/Correos/WhatsApp/</code>
+  de la carpeta de expedientes, con todos sus archivos. Si vuelves a exportar el mismo chat más adelante, solo se añaden
+  los mensajes nuevos.</p>
 {% if not hay_carpeta %}<div class="aviso importante">Este equipo no tiene carpeta de expedientes: no se pueden archivar chats.</div>{% endif %}
 
 <h2>Esperando en la entrada</h2>
@@ -16,11 +18,14 @@
   {% if f.error %}<p class="aviso error">{{ f.error }}</p>{% else %}
   <p class="sub">{{ f.mensajes }} mensajes{% if f.desde %}, del {{ f.desde[:10] | fecha }} al {{ f.hasta[:10] | fecha }}{% endif %}.
     {% if f.contactos %}Reconocido: {% for c in f.contactos %}{{ c.nombre }}{{ ', ' if not loop.last }}{% endfor %}.
-    {% else %}No coincide con el teléfono ni el nombre de ningún cliente o contacto: elige tú el expediente.{% endif %}</p>
+    {% else %}No coincide con el teléfono ni el nombre de ningún cliente o contacto: elige tú dónde va.{% endif %}</p>
   {% if hay_carpeta %}
   <form method="post" action="{{ url_for('whatsapp_archivar') }}" class="fila">
     <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="archivo" value="{{ f.archivo }}">
-    <label>Expediente<select name="expediente" required><option value="">— elige —</option>
+    {% set tercero = f.tercero or tercero_pre %}
+    <label>Cliente o proveedor<select name="tercero"><option value="">— el cliente del expediente —</option>
+      {% for t in terceros %}<option value="{{ t.id }}" {{ 'selected' if t.id == tercero }}>{{ t.nombre }}</option>{% endfor %}</select></label>
+    <label>Expediente{{ '' if limitado else ' (si quieres)' }}<select name="expediente" {{ 'required' if limitado }}><option value="">{{ '— elige —' if limitado else '— sin expediente —' }}</option>
       {% for e in expedientes %}<option value="{{ e.id }}" {{ 'selected' if e.id == (f.propuesto or preelegido) }}>{{ e.codigo }} · {{ e.titulo }}</option>{% endfor %}</select></label>
     <button class="primario">Archivar</button>
   </form>
@@ -32,7 +37,9 @@
 <form method="post" action="{{ url_for('whatsapp_subir') }}" enctype="multipart/form-data" class="panel fila">
   <input type="hidden" name="_token" value="{{ token }}">
   <label>Chat exportado<input type="file" name="exportacion" accept=".zip,.txt"></label>
-  <label>Expediente<select name="expediente" required><option value="">— elige —</option>
+  <label>Cliente o proveedor<select name="tercero"><option value="">— el cliente del expediente —</option>
+    {% for t in terceros %}<option value="{{ t.id }}" {{ 'selected' if t.id == tercero_pre }}>{{ t.nombre }}</option>{% endfor %}</select></label>
+  <label>Expediente{{ '' if limitado else ' (si quieres)' }}<select name="expediente" {{ 'required' if limitado }}><option value="">{{ '— elige —' if limitado else '— sin expediente —' }}</option>
     {% for e in expedientes %}<option value="{{ e.id }}" {{ 'selected' if e.id == preelegido }}>{{ e.codigo }} · {{ e.titulo }}</option>{% endfor %}</select></label>
   <button class="primario">Subir y archivar</button>
 </form>

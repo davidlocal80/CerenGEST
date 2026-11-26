@@ -75,8 +75,10 @@ MAPA: dict[str, Sitio] = {
     # horas
     "partes_horas": Sitio("horas", _EXP, opcional=True),
     # documentos
-    "documentos": Sitio("documentos", _EXP), "correos": Sitio("documentos", _EXP),
-    "whatsapp_chats": Sitio("documentos", _EXP), "entregas": Sitio("documentos", _EXP),
+    "documentos": Sitio("documentos", _EXP), "entregas": Sitio("documentos", _EXP),
+    # P27: los correos y los chats van con el cliente o el proveedor; con expediente, en el de su expediente; sin él,
+    # en el del módulo, que no llega a los equipos con acceso limitado (`sync_accesos.SOLO_POR_EXPEDIENTE`)
+    "correos": Sitio("documentos", _EXP, opcional=True), "whatsapp_chats": Sitio("documentos", _EXP, opcional=True),
     # seguimiento de encargos (P9): módulo «obra», por expediente
     "expediente_pasos": Sitio("obra", _EXP), "plazos": Sitio("obra", _EXP), "tramites": Sitio("obra", _EXP),
     "obras": Sitio("obra", _EXP), "obra_diario": Sitio("obra", _EXP),

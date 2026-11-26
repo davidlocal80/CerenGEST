@@ -1,4 +1,5 @@
-"""Chats de WhatsApp exportados al expediente (P8, añadido por David el 19/11/2026).
+"""Chats de WhatsApp exportados al cliente o al proveedor y, si se elige, a su expediente (P8, añadido por David el
+19/11/2026; P27).
 
 WhatsApp no deja que otro programa lea los chats de un teléfono. Lo que sí funciona es «Exportar chat» en el móvil
 (⋮ → Más → Exportar chat, con o sin archivos), que da un `.zip` (o un `.txt`) con el texto y los archivos. Se deja en
@@ -8,6 +9,8 @@ WhatsApp no deja que otro programa lea los chats de un teléfono. Lo que sí fun
   comparándolos con clientes, proveedores y contactos de expedientes; se propone su expediente abierto si es uno.
 - Se guarda en `<expediente>/Correos/WhatsApp/<nombre del chat>/chat.txt`, ordenado por fecha. Las fotos van a la
   carpeta de fotos del expediente (con su fecha, como las demás) y el resto de archivos permitidos, junto al chat.
+- P27: sin expediente, en `<expedientes>/_Clientes y proveedores/<nombre>/Correos/WhatsApp/<nombre del chat>/`, con
+  todos sus archivos (también las fotos) junto al chat.
 - **Una nueva exportación del mismo chat solo añade los mensajes nuevos**: cada mensaje se reconoce por su fecha y
   hora, quien lo escribe y su texto.
 - El archivo exportado se mueve a `Entrada/WhatsApp/Importados` (no se borra).
@@ -194,12 +197,19 @@ def reconocer(con, exp: Exportacion, visibles: set[str] | None = None) -> dict:
             abiertos &= visibles
         if len(abiertos) == 1:
             propuesto = abiertos.pop()
-    previo = con.execute("SELECT expediente_id FROM whatsapp_chats WHERE nombre = ? ORDER BY importado DESC",
+    previo = con.execute("SELECT tercero_id, expediente_id FROM whatsapp_chats WHERE nombre = ? ORDER BY importado DESC",
                          (exp.nombre_chat,)).fetchone()
-    if propuesto is None and previo and (visibles is None or previo[0] in visibles):
-        propuesto = previo[0]
+    if propuesto is None and previo and previo["expediente_id"] and (visibles is None or previo["expediente_id"] in visibles):
+        propuesto = previo["expediente_id"]
+    # P27: el cliente o el proveedor reconocido; si no, el del chat de antes o el cliente del expediente propuesto
+    tercero = next((e["tercero_id"] for e in encontrados if e["tercero_id"]), None)
+    if tercero is None and previo and previo["tercero_id"]:
+        tercero = previo["tercero_id"]
+    if tercero is None and propuesto:
+        fila = con.execute("SELECT cliente_id FROM expedientes WHERE id = ?", (propuesto,)).fetchone()
+        tercero = fila[0] if fila else None
     fechas = [li.momento for li in exp.lineas]
-    return {"contactos": encontrados, "propuesto": propuesto, "mensajes": len(exp.lineas),
+    return {"contactos": encontrados, "propuesto": propuesto, "tercero": tercero, "mensajes": len(exp.lineas),
             "desde": min(fechas) if fechas else None, "hasta": max(fechas) if fechas else None}
 
 
@@ -228,17 +238,23 @@ def _ya_archivados(ruta_chat: Path) -> set[str]:
     return huellas
 
 
-def archivar(con, exp: Exportacion, id_expediente: str, carpeta_expedientes) -> dict:
-    """Añade al chat del expediente los mensajes nuevos (y sus archivos). Devuelve cuántos y dónde."""
+def archivar(con, exp: Exportacion, id_expediente: str | None, carpeta_expedientes, id_tercero: str | None = None,
+             usuario: str | None = None) -> dict:
+    """Añade al chat del cliente o del proveedor (y, si se elige, de su expediente) los mensajes nuevos y sus archivos.
+    Devuelve cuántos y dónde."""
     if not carpeta_expedientes:
         raise DatoInvalido("No hay carpeta de expedientes configurada en este equipo.")
-    if not con.execute("SELECT 1 FROM expedientes WHERE id = ?", (id_expediente,)).fetchone():
-        raise DatoInvalido("Elige el expediente.", campo="expediente")
+    id_tercero, id_expediente = correo.destino_de(con, id_tercero, id_expediente)
+    correo.exigir_expediente_si_limitado(con, usuario, id_expediente)
     if not exp.lineas:
         raise DatoInvalido("No se ha encontrado ningún mensaje en la exportación.")
     nombre = archivo.nombre_seguro(exp.nombre_chat, 60) or "chat"
-    relativa = f"{archivo.WHATSAPP}/{nombre}"
-    carpeta = rutas.dentro_de(archivo.carpeta_de(con, id_expediente, carpeta_expedientes), relativa)
+    if id_expediente:
+        relativa = f"{archivo.WHATSAPP}/{nombre}"
+        carpeta = rutas.dentro_de(archivo.carpeta_de(con, id_expediente, carpeta_expedientes), relativa)
+    else:                       # P27: solo en el cliente o el proveedor
+        relativa = f"{archivo.relativa_tercero(con, id_tercero, archivo.WHATSAPP)}/{nombre}"
+        carpeta = rutas.dentro_de(archivo.carpeta_terceros(carpeta_expedientes), relativa)
     carpeta.mkdir(parents=True, exist_ok=True)
     ruta_chat = carpeta / "chat.txt"
     vistos = _ya_archivados(ruta_chat)
@@ -253,7 +269,7 @@ def archivar(con, exp: Exportacion, id_expediente: str, carpeta_expedientes) -> 
     for li in unicas:
         final = None
         if li.adjunto and li.adjunto in exp.archivos:
-            if Path(li.adjunto).suffix.lower() in fotos.EXTENSIONES:
+            if id_expediente and Path(li.adjunto).suffix.lower() in fotos.EXTENSIONES:
                 ruta = fotos.guardar(con, id_expediente, carpeta_expedientes, li.adjunto, exp.archivos[li.adjunto],
                                      fecha=li.momento[:10])
                 final = f"{ruta.name} (en la carpeta de fotos)"
@@ -270,17 +286,22 @@ def archivar(con, exp: Exportacion, id_expediente: str, carpeta_expedientes) -> 
         ruta_chat.write_text(_ordenar(existentes, texto), encoding="utf-8", newline="\n")
     fechas = [li.momento for li in exp.lineas]
     with transaccion(con):
-        fila = con.execute("SELECT id, mensajes FROM whatsapp_chats WHERE expediente_id = ? AND carpeta = ?",
-                           (id_expediente, relativa)).fetchone()
+        if id_expediente:
+            fila = con.execute("SELECT id, mensajes FROM whatsapp_chats WHERE expediente_id = ? AND carpeta = ?",
+                               (id_expediente, relativa)).fetchone()
+        else:
+            fila = con.execute("SELECT id, mensajes FROM whatsapp_chats WHERE tercero_id = ? AND expediente_id IS NULL"
+                               " AND carpeta = ?", (id_tercero, relativa)).fetchone()
         if fila:
             con.execute("UPDATE whatsapp_chats SET mensajes = mensajes + ?, primero = MIN(COALESCE(primero, ?), ?),"
-                        " ultimo = MAX(COALESCE(ultimo, ''), ?), importado = ? WHERE id = ?",
-                        (len(unicas), min(fechas), min(fechas), max(fechas), ahora(), fila["id"]))
+                        " ultimo = MAX(COALESCE(ultimo, ''), ?), importado = ?, tercero_id = COALESCE(tercero_id, ?)"
+                        " WHERE id = ?",
+                        (len(unicas), min(fechas), min(fechas), max(fechas), ahora(), id_tercero, fila["id"]))
         else:
-            con.execute("INSERT INTO whatsapp_chats (id, expediente_id, nombre, carpeta, mensajes, primero, ultimo,"
-                        " importado) VALUES (?,?,?,?,?,?,?,?)",
-                        (nuevo_id(), id_expediente, exp.nombre_chat, relativa, len(unicas), min(fechas), max(fechas),
-                         ahora()))
+            con.execute("INSERT INTO whatsapp_chats (id, tercero_id, expediente_id, nombre, carpeta, mensajes, primero,"
+                        " ultimo, importado) VALUES (?,?,?,?,?,?,?,?,?)",
+                        (nuevo_id(), id_tercero, id_expediente, exp.nombre_chat, relativa, len(unicas), min(fechas),
+                         max(fechas), ahora()))
     return {"nuevos": len(unicas), "repetidos": len(exp.lineas) - len(unicas), "fotos": fotos_guardadas,
             "archivos": otros, "carpeta": carpeta, "no_guardados": exp.no_guardados}
 
@@ -303,6 +324,21 @@ def de_expediente(con, id_expediente: str):
                        (id_expediente,)).fetchall()
 
 
+def de_tercero(con, id_tercero: str, usuario: str | None = None):
+    """P27: los chats de un cliente o un proveedor (con su expediente, si lo tienen). Quien solo ve sus expedientes
+    asignados, solo los de esos expedientes."""
+    from . import usuarios as us
+
+    filtro, params = ("", [])
+    if usuario and us.solo_asignados(con, usuario):
+        visibles = sorted(us.expedientes_visibles(con, usuario) or ())
+        filtro = f" AND w.expediente_id IN ({', '.join('?' for _ in visibles)})" if visibles else " AND 0"
+        params = visibles
+    return con.execute(f"""SELECT w.*, e.codigo AS expediente FROM whatsapp_chats w
+                           LEFT JOIN expedientes e ON e.id = w.expediente_id
+                           WHERE w.tercero_id = ?{filtro} ORDER BY w.ultimo DESC""", [id_tercero, *params]).fetchall()
+
+
 # --- Entrada ------------------------------------------------------------------------------------------------------
 
 def entrada(carpeta_recibidos) -> Path | None:
@@ -316,14 +352,16 @@ def pendientes(carpeta_recibidos) -> list[Path]:
     return sorted(p for p in carpeta.iterdir() if p.is_file() and p.suffix.lower() in EXTENSIONES_EXPORTACION)
 
 
-def archivar_de_entrada(con, nombre: str, id_expediente: str, carpeta_expedientes, carpeta_recibidos) -> dict:
+def archivar_de_entrada(con, nombre: str, id_expediente: str | None, carpeta_expedientes, carpeta_recibidos,
+                        id_tercero: str | None = None, usuario: str | None = None) -> dict:
     origen = entrada(carpeta_recibidos)
     if origen is None:
         raise DatoInvalido("No hay carpeta de recibidos configurada en este equipo.")
     ruta = rutas.dentro_de(origen, rutas.nombre_simple(nombre, EXTENSIONES_EXPORTACION))
     if not ruta.is_file():
         raise DatoInvalido("Esa exportación ya no está en la entrada.")
-    resultado = archivar(con, leer(ruta.name, ruta.read_bytes()), id_expediente, carpeta_expedientes)
+    resultado = archivar(con, leer(ruta.name, ruta.read_bytes()), id_expediente, carpeta_expedientes, id_tercero,
+                         usuario)
     importados = origen / "Importados"
     importados.mkdir(exist_ok=True)
     destino, n = importados / ruta.name, 1

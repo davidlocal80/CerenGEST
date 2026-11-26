@@ -1,5 +1,5 @@
 {
- "version": "25/11/2026 · CerenGEST 2026.11.4 · esquema M85",
+ "version": "26/11/2026 · CerenGEST 2026.11.4 · esquema M86",
  "antes": [
   "Usa una **entidad de pruebas** o la demo. Nada de esto se hace con los datos reales del estudio, salvo donde se dice.",
   "No uses los identificadores «demo», «ceren» ni «ceren_prueba» para una entidad nueva.",
@@ -1307,6 +1307,63 @@
       "Modelos de impuestos → imputación de cada socio."
      ],
      "debe": "No hay «Vínculos con otras entidades», «Proyectos», «Inversiones» ni «Reparto entre los miembros»; la imputación de P15 funciona igual."
+    }
+   ]
+  },
+  {
+   "titulo": "Menús, importación de datos y correos con los clientes",
+   "con": "Tú solo, con Outlook clásico abierto y una entidad de prueba (o la tuya, solo para mirar los correos) · 40 minutos",
+   "nota": "Lo que ya estaba archivado en un expediente sigue en su carpeta y toma el cliente de ese expediente. Detalle en `docs/pruebas/menus_y_correos.md`.",
+   "pruebas": [
+    {
+     "titulo": "El menú nuevo",
+     "pasos": [
+      "Recorre las áreas: Gestión, Encargos, **Importación de datos**, Contabilidad, Paneles y Configuración.",
+      "Abre Gestión → Agenda → «Ausencias y vacaciones», Gestión → Horas → «Registro de jornada», Encargos → Obras → «Fotos de obra» y Contabilidad → Libros para el asesor → «Cierre del ejercicio».",
+      "Entra con un usuario que no sea socio."
+     ],
+     "debe": "Cada pantalla está en su sitio nuevo y hace lo mismo que antes. El usuario que no es socio ve las mismas pantallas que antes, solo que en otro sitio."
+    },
+    {
+     "titulo": "Operaciones habituales",
+     "pasos": [
+      "Contabilidad → Operaciones.",
+      "Abre «Más operaciones».",
+      "Paneles → «Resumen de la contabilidad»."
+     ],
+     "debe": "Arriba, las seis de siempre (factura emitida, gasto con factura, gasto sin factura, cobro, traspaso y reparto a los socios); el resto, dentro de «Más operaciones». El resumen (bolsas, IVA, pendiente, cobros esperados) está en Paneles."
+    },
+    {
+     "titulo": "Solo los correos de los conocidos",
+     "pasos": [
+      "Importación de datos → Correos, con 7 días.",
+      "Compara con la bandeja de entrada de Outlook."
+     ],
+     "debe": "Solo salen los de clientes, proveedores y contactos de los expedientes, y los que les has enviado. Arriba, una línea dice cuántos se han quedado fuera. Ningún boletín ni publicidad."
+    },
+    {
+     "titulo": "Un correo archivado solo en el cliente",
+     "pasos": [
+      "En un correo de un cliente: deja el cliente propuesto, elige «— sin expediente —» y pulsa «Archivar».",
+      "Abre la ficha del cliente (Gestión → Clientes y proveedores)."
+     ],
+     "debe": "El correo sale en su ficha, en «Correos», como «sin expediente», y sus archivos están en `_Clientes y proveedores\\(nombre)\\Correos` de la carpeta de expedientes."
+    },
+    {
+     "titulo": "Un correo en el cliente y en el expediente",
+     "pasos": [
+      "En otro correo: deja el expediente propuesto y pulsa «Archivar»."
+     ],
+     "debe": "Sale en la ficha del cliente y en la del expediente, y sus archivos están en la carpeta Correos del expediente, como siempre."
+    },
+    {
+     "titulo": "Un chat de WhatsApp en un proveedor",
+     "pasos": [
+      "Exporta un chat de un proveedor desde el móvil.",
+      "Importación de datos → Chats de WhatsApp: elige el proveedor, «— sin expediente —» y archívalo.",
+      "Abre la ficha del proveedor."
+     ],
+     "debe": "El chat sale en «Chats de WhatsApp» de su ficha, con sus fotos junto al chat en `_Clientes y proveedores\\(nombre)\\Correos\\WhatsApp`."
     }
    ]
   }

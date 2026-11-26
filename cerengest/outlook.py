@@ -90,6 +90,27 @@ def _direccion(item) -> str:
     return _texto(item, "SenderEmailAddress")
 
 
+def _destinatarios(item) -> list[str]:
+    """P27: direcciones SMTP de los destinatarios (para y copia). En cuentas Exchange, la del usuario de Exchange."""
+    direcciones = []
+    try:
+        for i in range(1, item.Recipients.Count + 1):
+            r = item.Recipients.Item(i)
+            d = ""
+            try:
+                usuario = r.AddressEntry.GetExchangeUser()
+                if usuario is not None:
+                    d = str(usuario.PrimarySmtpAddress)
+            except Exception:
+                pass
+            d = d or _propiedad(r, _SMTP) or _texto(r, "Address")
+            if "@" in d:
+                direcciones.append(d.strip().lower())
+    except Exception:
+        pass
+    return direcciones
+
+
 def _mensaje(item, carpeta: str) -> Mensaje:
     fecha = item.ReceivedTime if carpeta == "entrada" else item.SentOn
     fecha = datetime(fecha.year, fecha.month, fecha.day, fecha.hour, fecha.minute).isoformat(timespec="minutes")
@@ -105,7 +126,8 @@ def _mensaje(item, carpeta: str) -> Mensaje:
     return Mensaje(id_outlook=_propiedad(item, _MESSAGE_ID).strip() or entry, fecha=fecha,
                    de_nombre=_texto(item, "SenderName"), de_direccion=_direccion(item), para=_texto(item, "To"),
                    asunto=_texto(item, "Subject"), cuerpo=_texto(item, "Body")[:20000], adjuntos=adjuntos,
-                   cabeceras=_propiedad(item, _CABECERAS), carpeta=carpeta, entry_id=entry)
+                   cabeceras=_propiedad(item, _CABECERAS), carpeta=carpeta, entry_id=entry,
+                   para_direcciones=_destinatarios(item))
 
 
 def mensajes(dias: int = 7) -> list[Mensaje]:
@@ -130,8 +152,10 @@ def mensajes(dias: int = 7) -> list[Mensaje]:
     return sorted(resultado, key=lambda m: m.fecha, reverse=True)
 
 
-def archivar_desde_outlook(con, entry_id: str, carpeta: str, id_expediente: str, carpeta_expedientes) -> str:
-    """Vuelve a pedir el mensaje a Outlook y lo archiva con `correo.archivar` (.msg y adjuntos permitidos)."""
+def archivar_desde_outlook(con, entry_id: str, carpeta: str, id_expediente: str | None, carpeta_expedientes,
+                           id_tercero: str | None = None, usuario: str | None = None) -> str:
+    """Vuelve a pedir el mensaje a Outlook y lo archiva con `correo.archivar` (.msg y adjuntos permitidos), en el
+    cliente o el proveedor y, si se elige, en el expediente (P27)."""
     from . import correo
 
     if carpeta not in _CARPETAS:
@@ -154,7 +178,7 @@ def archivar_desde_outlook(con, entry_id: str, carpeta: str, id_expediente: str,
                     guardados.append(final)
             return guardados
 
-        return correo.archivar(con, m, id_expediente, carpeta_expedientes, guardar)
+        return correo.archivar(con, m, id_expediente, carpeta_expedientes, guardar, id_tercero, usuario)
 
 
 def correo_nombre_libre(nombre: str, usados: set[str]) -> str:

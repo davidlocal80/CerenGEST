@@ -115,7 +115,7 @@ def test_archivar_errores(base):
     con, e, _, carpeta = base
     with pytest.raises(DatoInvalido, match="ningún mensaje"):
         whatsapp.archivar(con, whatsapp.leer("x.txt", b"hola"), e, carpeta)
-    with pytest.raises(DatoInvalido, match="Elige el expediente"):
+    with pytest.raises(DatoInvalido, match="Elige el cliente o proveedor"):
         whatsapp.archivar(con, whatsapp.leer("x.txt", ANDROID.encode()), "", carpeta)
 
 

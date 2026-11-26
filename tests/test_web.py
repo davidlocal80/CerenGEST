@@ -969,13 +969,14 @@ def test_areas_del_menu_no_se_recortan(cliente):
     """Las cuatro áreas del menú lateral van enteras y en dos columnas iguales (ninguna salta sola a otra línea)."""
     c, _ = cliente
     html = _get(c, "/")
-    for area in ("Gestión", "Encargos", "Contabilidad", "Configuración"):
+    for area in ("Gestión", "Encargos", "Importación de datos", "Contabilidad", "Paneles", "Configuración"):
         assert re.search(rf'<a href="[^"]*" class="[^"]*">{area}</a>', html), area
     css = c.get("/static/estilo.css", headers={"Host": "127.0.0.1"}).get_data(as_text=True)
     caja = re.search(r"^\.areas \{[^}]*\}", css, re.M).group(0)
     enlace = re.search(r"^\.areas a \{[^}]*\}", css, re.M).group(0)
     assert "display: grid" in caja and "repeat(2, minmax(0, 1fr))" in caja
-    assert "white-space: nowrap" in enlace and "overflow" not in enlace
+    # P27: «Importación de datos» no cabe en una línea: pasa a dos, entero (nunca se corta ni se esconde)
+    assert "white-space: nowrap" not in enlace and "overflow" not in enlace
 
 
 def test_el_error_se_marca_en_el_formulario_enviado(cliente):

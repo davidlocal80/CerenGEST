@@ -1,0 +1,32 @@
+{# P27: los correos y los chats archivados, en la ficha del expediente y en la del cliente o el proveedor.
+   `donde`: «tercero» (en el expediente, con quién) o «expediente» (en el cliente, de qué expediente). #}
+{% macro tabla_correos(correos, donde) %}
+<div class="tabla"><table>
+  <tr><th>Fecha</th><th>De / para</th><th>Asunto</th><th>{{ 'Cliente o proveedor' if donde == 'tercero' else 'Expediente' }}</th><th>Adjuntos</th></tr>
+  {% for c in correos %}
+  <tr><td>{{ c.fecha | momento }}</td><td>{{ c.de if c.sentido == 'recibido' else '→ ' ~ (c.para or '') }}</td><td>{{ c.asunto }}</td>
+    <td>{% if donde == 'tercero' %}{{ c.tercero or '' }}{% elif c.expediente %}<a href="{{ url_for('expediente', id_expediente=c.expediente_id) }}">{{ c.expediente }}</a>{% else %}<span class="sub">sin expediente</span>{% endif %}</td>
+    <td>{% for a in (c.adjuntos or '').splitlines() %}{{ a }}
+      {% if puede('contabilidad') and a.lower().endswith(('.pdf', '.xml')) %}
+      <form method="post" action="{{ url_for('correo_a_recibidos', id_correo=c.id) }}" class="fila" style="margin:2px 0">
+        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="adjunto" value="{{ a }}">
+        <label class="sub"><input type="checkbox" name="confirmado" value="1"> Lo he comprobado</label>
+        <button>Llevar a recibidos</button></form>
+      {% endif %}<br>{% endfor %}
+      {% if puede('obra') %}<form method="post" action="{{ url_for('encargos_correo_tarea', id_correo=c.id) }}" style="margin:2px 0">
+        <input type="hidden" name="_token" value="{{ token }}"><button class="enlace">Crear una tarea</button></form>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+{% endmacro %}
+
+{% macro tabla_chats(chats, donde) %}
+<div class="tabla"><table>
+  <tr><th>Chat</th>{% if donde == 'expediente' %}<th>Expediente</th>{% endif %}<th class="num">Mensajes</th><th>Desde</th><th>Hasta</th><th>Carpeta</th></tr>
+  {% for w in chats %}
+  <tr><td>{{ w.nombre }}</td>
+    {% if donde == 'expediente' %}<td>{% if w.expediente %}<a href="{{ url_for('expediente', id_expediente=w.expediente_id) }}">{{ w.expediente }}</a>{% else %}<span class="sub">sin expediente</span>{% endif %}</td>{% endif %}
+    <td class="num">{{ w.mensajes }}</td><td>{{ (w.primero or '')[:10] | fecha }}</td>
+    <td>{{ (w.ultimo or '')[:10] | fecha }}</td><td><code>{{ w.carpeta }}</code></td></tr>
+  {% endfor %}
+</table></div>
+{% endmacro %}

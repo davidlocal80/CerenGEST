@@ -1,4 +1,5 @@
-"""Correos al expediente (P8, tarea 2): qué expediente proponer, qué avisos dar y cómo archivar.
+"""Correos al cliente o al proveedor y, si se elige, a uno de sus expedientes (P8, tarea 2; P27): qué se enseña, qué
+proponer, qué avisos dar y cómo archivar.
 
 Esta parte no depende de Outlook: trabaja con `Mensaje` (lo que se lee de Outlook, o de un .msg en una prueba). La
 lectura de Outlook clásico está en `outlook.py`.
@@ -7,9 +8,9 @@ Defensas contra el correo basura y la suplantación (petición de David, 19/11/2
 
 - Solo se leen la bandeja de entrada y los enviados (lo que Outlook manda a «correo no deseado» no aparece).
 - Nada se archiva solo: una persona pulsa «Archivar».
-- **Remitente conocido**: su dirección exacta es la de un cliente, proveedor o contacto de un expediente (o el correo
-  lo hemos enviado nosotros). Solo entonces se propone expediente; un desconocido con un código en el asunto sale
-  marcado y sin propuesta.
+- **Solo los conocidos (P27, David 26/11/2026)**: se enseñan y se archivan solo los correos de una dirección exacta de
+  un cliente, proveedor o contacto de un expediente, y los que hemos enviado a una de ellas. Los demás no salen (una
+  línea dice cuántos y cuántos parecen suplantar a un contacto) y `archivar` no los admite.
 - **Firma del servidor de origen** (SPF, DKIM y DMARC, en la cabecera `Authentication-Results` que pone el servidor
   que lo recibe): si falla, aviso «puede ser suplantado» y no se ofrece llevar adjuntos a la bandeja de recibidos.
 - **Dominios parecidos** a uno conocido sin ser el mismo (`ceren-arquitectura.com` frente a `cerenarquitectura.com`).
@@ -57,6 +58,7 @@ class Mensaje:
     cabeceras: str = ""
     carpeta: str = "entrada"         # entrada | enviados
     entry_id: str = ""               # para volver a pedirlo a Outlook al archivar
+    para_direcciones: list[str] = field(default_factory=list)   # P27: direcciones de los destinatarios (para y copia)
 
 
 # --- Análisis -----------------------------------------------------------------------------------------------------
@@ -123,17 +125,43 @@ def autenticacion(cabeceras: str) -> dict[str, str]:
     return resultados
 
 
-def analizar(con, m: Mensaje, usuario: str | None = None) -> dict:
-    """Propuesta y avisos de un mensaje. No escribe nada."""
+def destinatarios(m: Mensaje) -> list[str]:
+    """Direcciones a las que va el mensaje (las de Outlook y las que se lean en «Para»), en minúsculas y sin repetir."""
+    vistas: list[str] = []
+    for d in list(m.para_direcciones) + _DIRECCION.findall(m.para or ""):
+        d = d.lower().strip()
+        if d and d not in vistas:
+            vistas.append(d)
+    return vistas
+
+
+def contexto(con, usuario: str | None = None) -> dict:
+    """Lo que hace falta para analizar muchos mensajes seguidos sin repetir consultas."""
     from . import usuarios as us
 
-    conocidas = direcciones_conocidas(con)
-    propias = _propias(con)
+    filtro, params = us.filtro_expedientes(con, usuario) if usuario else ("", [])
+    return {"conocidas": direcciones_conocidas(con), "propias": _propias(con),
+            "visibles": {f["id"]: f for f in con.execute(
+                f"SELECT e.id, e.codigo, e.titulo, e.estado, e.cliente_id FROM expedientes e WHERE 1 = 1{filtro}",
+                params)}}
+
+
+def analizar(con, m: Mensaje, usuario: str | None = None, ctx: dict | None = None) -> dict:
+    """Propuesta y avisos de un mensaje. No escribe nada.
+
+    `conocido`: el remitente es un cliente, proveedor o contacto o, si lo hemos enviado nosotros, uno de los
+    destinatarios lo es (P27: solo esos se enseñan y se archivan). `contacto`: esa dirección conocida."""
+    ctx = ctx or contexto(con, usuario)
+    conocidas, propias, visibles = ctx["conocidas"], ctx["propias"], ctx["visibles"]
     direccion = (m.de_direccion or "").lower().strip()
     enviado = m.carpeta == "enviados" or direccion in propias
     remitente = conocidas.get(direccion)
+    contacto = remitente
+    if enviado:
+        contacto = next((conocidas[d] for d in destinatarios(m) if d in conocidas), None)
     avisos: list[str] = []
     peligro = False
+    parecido = False
 
     # Firma del servidor de origen.
     if not enviado:
@@ -157,39 +185,57 @@ def analizar(con, m: Mensaje, usuario: str | None = None) -> dict:
                                 or _sin_separadores(dom) == _sin_separadores(otro)):
                 avisos.append(f"El dominio «{dom}» se parece mucho a «{otro}», que es de un contacto conocido, pero no "
                               "es el mismo: puede ser una suplantación.")
-                peligro = True
+                peligro = parecido = True
                 break
     if not remitente and not enviado:
         avisos.append("Remitente desconocido: no es la dirección de ningún cliente, proveedor ni contacto.")
 
-    # Expedientes que el usuario puede ver.
-    filtro, params = us.filtro_expedientes(con, usuario) if usuario else ("", [])
-    visibles = {f["id"]: f for f in con.execute(
-        f"SELECT e.id, e.codigo, e.titulo, e.estado, e.cliente_id FROM expedientes e WHERE 1 = 1{filtro}", params)}
+    # Expediente propuesto, entre los que el usuario puede ver; solo si es de un conocido.
     por_codigo = {f["codigo"].upper(): i for i, f in visibles.items()}
     propuesto, motivo = None, None
-    if remitente or enviado:
+    if contacto:
         texto = f"{m.asunto}\n{m.cuerpo[:5000]}"
         for a, b in _CODIGO.findall(texto):
             codigo = f"E{a}_{b}".upper()
             if codigo in por_codigo:
                 propuesto, motivo = por_codigo[codigo], f"el código {codigo} va en el asunto o en el texto"
                 break
-        if propuesto is None and remitente:
-            if remitente["expediente_id"] in visibles:
-                propuesto, motivo = remitente["expediente_id"], "es un contacto de ese expediente"
-            elif remitente["tercero_id"]:
-                abiertos = [i for i, f in visibles.items() if f["cliente_id"] == remitente["tercero_id"]
+        if propuesto is None:
+            if contacto["expediente_id"] in visibles:
+                propuesto, motivo = contacto["expediente_id"], "es un contacto de ese expediente"
+            elif contacto["tercero_id"]:
+                abiertos = [i for i, f in visibles.items() if f["cliente_id"] == contacto["tercero_id"]
                             and f["estado"] in ("presupuesto", "encargo")]
                 if len(abiertos) == 1:
                     propuesto, motivo = abiertos[0], "es el cliente de un único expediente abierto"
-    archivado = con.execute("SELECT expediente_id FROM correos WHERE id_outlook = ?", (m.id_outlook,)).fetchone()
+    # Cliente o proveedor propuesto: el de la dirección conocida o, si es un contacto de un expediente, su cliente.
+    tercero = contacto["tercero_id"] if contacto else None
+    if tercero is None and propuesto:
+        tercero = visibles[propuesto]["cliente_id"]
+    archivado = con.execute("SELECT tercero_id, expediente_id FROM correos WHERE id_outlook = ?",
+                            (m.id_outlook,)).fetchone()
     adjuntos = [{"nombre": a, "se_guarda": Path(a).suffix.lower() in ADJUNTOS_PERMITIDOS} for a in m.adjuntos]
     if any(not a["se_guarda"] for a in adjuntos):
         avisos.append("Lleva adjuntos que no se guardan (programas, macros, comprimidos o páginas web): "
                       + ", ".join(a["nombre"] for a in adjuntos if not a["se_guarda"]) + ".")
-    return {"remitente": remitente, "enviado": enviado, "propuesto": propuesto, "motivo": motivo, "avisos": avisos,
-            "peligro": peligro, "archivado": archivado[0] if archivado else None, "adjuntos": adjuntos}
+    return {"remitente": remitente, "enviado": enviado, "conocido": contacto is not None, "contacto": contacto,
+            "tercero": tercero, "propuesto": propuesto, "motivo": motivo, "avisos": avisos, "peligro": peligro,
+            "parecido": parecido, "archivado": dict(archivado) if archivado else None, "adjuntos": adjuntos}
+
+
+def de_conocidos(con, mensajes, usuario: str | None = None) -> tuple[list, dict]:
+    """P27: los mensajes que se enseñan (de o para direcciones conocidas), con su análisis, y cuántos se quedan
+    fuera (y de ellos, cuántos tienen un dominio parecido al de un contacto: posible suplantación)."""
+    ctx = contexto(con, usuario)
+    filas, fuera, parecidos = [], 0, 0
+    for m in mensajes:
+        a = analizar(con, m, usuario, ctx)
+        if a["conocido"]:
+            filas.append((m, a))
+        else:
+            fuera += 1
+            parecidos += a["parecido"]
+    return filas, {"fuera": fuera, "parecidos": parecidos}
 
 
 # --- Archivar -------------------------------------------------------------------------------------------------------
@@ -199,26 +245,85 @@ def _asunto_corto(asunto: str) -> str:
     return re.sub(r"_+", "_", archivo.nombre_seguro(a, 50).replace(" ", "_")).strip("_") or "sin_asunto"
 
 
-def archivar(con, m: Mensaje, id_expediente: str, carpeta_expedientes: Path | str | None, guardar) -> str:
-    """Guarda el mensaje y sus adjuntos permitidos en `<expediente>/Correos/AAAAMMDD_<asunto>/` y lo anota.
+def destino_de(con, id_tercero: str | None, id_expediente: str | None) -> tuple[str | None, str | None]:
+    """P27: (tercero, expediente) donde se archiva un correo o un chat. Con expediente y sin cliente o proveedor
+    elegido, el cliente del expediente. Sin ninguno de los dos, error."""
+    id_tercero, id_expediente = id_tercero or None, id_expediente or None
+    if id_expediente:
+        e = con.execute("SELECT cliente_id FROM expedientes WHERE id = ?", (id_expediente,)).fetchone()
+        if e is None:
+            raise DatoInvalido("Ese expediente no existe.", campo="expediente")
+        id_tercero = id_tercero or e["cliente_id"]
+    if id_tercero and not con.execute("SELECT 1 FROM terceros WHERE id = ?", (id_tercero,)).fetchone():
+        raise DatoInvalido("Ese cliente o proveedor no existe.", campo="tercero")
+    if not id_tercero and not id_expediente:
+        raise DatoInvalido("Elige el cliente o proveedor (y, si quieres, uno de sus expedientes).", campo="tercero")
+    return id_tercero, id_expediente
+
+
+def exigir_expediente_si_limitado(con, usuario: str | None, id_expediente: str | None) -> None:
+    """Quien solo ve sus expedientes asignados archiva siempre en uno de ellos: lo que va solo al cliente o al
+    proveedor no llega a su equipo (`sync_accesos.SOLO_POR_EXPEDIENTE`)."""
+    from . import usuarios as us
+
+    if usuario and not id_expediente and us.solo_asignados(con, usuario):
+        raise DatoInvalido("Elige uno de tus expedientes.", campo="expediente")
+
+
+def donde_esta(con, archivado: dict | None) -> str:
+    """«E26_031 · Lucía» o «Lucía»: dónde está archivado un correo o un chat, para enseñarlo."""
+    if not archivado:
+        return ""
+    partes = []
+    if archivado.get("expediente_id"):
+        f = con.execute("SELECT codigo FROM expedientes WHERE id = ?", (archivado["expediente_id"],)).fetchone()
+        partes.append(f[0] if f else "?")
+    if archivado.get("tercero_id"):
+        f = con.execute("SELECT nombre FROM terceros WHERE id = ?", (archivado["tercero_id"],)).fetchone()
+        partes.append(f[0] if f else "?")
+    return " · ".join(partes)
+
+
+def _base(con, fila_o_expediente, carpeta_expedientes) -> Path:
+    """Carpeta de la que cuelga `correos.carpeta`: `<expediente>/Correos` o, sin expediente, `_Clientes y proveedores`."""
+    id_expediente = fila_o_expediente if isinstance(fila_o_expediente, (str, type(None))) else \
+        fila_o_expediente["expediente_id"]
+    if id_expediente:
+        return rutas.dentro_de(archivo.carpeta_de(con, id_expediente, carpeta_expedientes), archivo.CORREOS)
+    return archivo.carpeta_terceros(carpeta_expedientes)
+
+
+def archivar(con, m: Mensaje, id_expediente: str | None, carpeta_expedientes: Path | str | None, guardar,
+             id_tercero: str | None = None, usuario: str | None = None) -> str:
+    """Guarda el mensaje y sus adjuntos permitidos y lo anota en el cliente o el proveedor y, si se elige, en un
+    expediente (P27). Con expediente, en `<expediente>/Correos/AAAAMMDD_<asunto>/`; sin él, en
+    `<expedientes>/_Clientes y proveedores/<nombre>/Correos/AAAAMMDD_<asunto>/`.
 
     `guardar(carpeta, nombres_de_adjuntos)` escribe `mensaje.msg` y los adjuntos elegidos y devuelve los nombres con
-    que ha guardado los adjuntos (en Outlook, `outlook.archivar_desde_outlook`). No se archiva dos veces el mismo mensaje. Si algo falla, no queda nada a medias.
+    que ha guardado los adjuntos (en Outlook, `outlook.archivar_desde_outlook`). Un correo de una dirección
+    desconocida no se archiva (P27). No se archiva dos veces el mismo mensaje. Si algo falla, no queda nada a medias.
     """
     if not carpeta_expedientes:
         raise DatoInvalido("No hay carpeta de expedientes configurada en este equipo.")
-    if not con.execute("SELECT 1 FROM expedientes WHERE id = ?", (id_expediente,)).fetchone():
-        raise DatoInvalido("Elige el expediente.", campo="expediente")
-    previo = con.execute("SELECT e.codigo FROM correos c JOIN expedientes e ON e.id = c.expediente_id"
-                         " WHERE c.id_outlook = ?", (m.id_outlook,)).fetchone()
+    if not analizar(con, m, usuario)["conocido"]:
+        raise DatoInvalido("Ese correo es de una dirección desconocida (o va solo a direcciones desconocidas): no se "
+                           "archiva. Si es de un cliente o un proveedor, anota antes su correo en su ficha.")
+    id_tercero, id_expediente = destino_de(con, id_tercero, id_expediente)
+    exigir_expediente_si_limitado(con, usuario, id_expediente)
+    previo = con.execute("SELECT tercero_id, expediente_id FROM correos WHERE id_outlook = ?",
+                         (m.id_outlook,)).fetchone()
     if previo:
-        raise DatoInvalido(f"Ese correo ya está archivado en {previo[0]}.")
-    base = rutas.dentro_de(archivo.carpeta_de(con, id_expediente, carpeta_expedientes), archivo.CORREOS)
-    nombre = f"{m.fecha[:10].replace('-', '')}_{_asunto_corto(m.asunto)}"
-    destino, n = base / nombre, 1
+        raise DatoInvalido(f"Ese correo ya está archivado en {donde_esta(con, dict(previo))}.")
+    if id_expediente:
+        base, prefijo = _base(con, id_expediente, carpeta_expedientes), ""
+    else:
+        prefijo = archivo.relativa_tercero(con, id_tercero) + "/"
+        base = archivo.carpeta_terceros(carpeta_expedientes)
+    nombre = f"{prefijo}{m.fecha[:10].replace('-', '')}_{_asunto_corto(m.asunto)}"
+    destino, n = rutas.dentro_de(base, nombre), 1
     while destino.exists():
         n += 1
-        destino = base / f"{nombre}_{n}"
+        destino = rutas.dentro_de(base, f"{nombre}_{n}")
     permitidos = [a for a in m.adjuntos if Path(a).suffix.lower() in ADJUNTOS_PERMITIDOS]
     destino.mkdir(parents=True)
     try:
@@ -226,10 +331,10 @@ def archivar(con, m: Mensaje, id_expediente: str, carpeta_expedientes: Path | st
         id_c = nuevo_id()
         with transaccion(con):
             con.execute(
-                """INSERT INTO correos (id, expediente_id, fecha, de, para, asunto, carpeta, id_outlook, sentido,
-                       adjuntos, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
-                (id_c, id_expediente, m.fecha, f"{m.de_nombre} <{m.de_direccion}>".strip(), m.para, m.asunto,
-                 destino.relative_to(base).as_posix(), m.id_outlook,
+                """INSERT INTO correos (id, tercero_id, expediente_id, fecha, de, para, asunto, carpeta, id_outlook,
+                       sentido, adjuntos, creado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (id_c, id_tercero, id_expediente, m.fecha, f"{m.de_nombre} <{m.de_direccion}>".strip(), m.para,
+                 m.asunto, destino.relative_to(base).as_posix(), m.id_outlook,
                  "enviado" if m.carpeta == "enviados" else "recibido", "\n".join(guardados), ahora()))
     except Exception:
         for f in destino.glob("*"):
@@ -240,7 +345,23 @@ def archivar(con, m: Mensaje, id_expediente: str, carpeta_expedientes: Path | st
 
 
 def de_expediente(con, id_expediente: str):
-    return con.execute("SELECT * FROM correos WHERE expediente_id = ? ORDER BY fecha DESC", (id_expediente,)).fetchall()
+    return con.execute("""SELECT c.*, t.nombre AS tercero FROM correos c LEFT JOIN terceros t ON t.id = c.tercero_id
+                          WHERE c.expediente_id = ? ORDER BY c.fecha DESC""", (id_expediente,)).fetchall()
+
+
+def de_tercero(con, id_tercero: str, usuario: str | None = None):
+    """P27: los correos de un cliente o un proveedor (con su expediente, si lo tienen). Quien solo ve sus expedientes
+    asignados, solo los de esos expedientes."""
+    from . import usuarios as us
+
+    filtro, params = ("", [])
+    if usuario and us.solo_asignados(con, usuario):
+        visibles = sorted(us.expedientes_visibles(con, usuario) or ())
+        filtro = f" AND c.expediente_id IN ({', '.join('?' for _ in visibles)})" if visibles else " AND 0"
+        params = visibles
+    return con.execute(f"""SELECT c.*, e.codigo AS expediente FROM correos c
+                           LEFT JOIN expedientes e ON e.id = c.expediente_id
+                           WHERE c.tercero_id = ?{filtro} ORDER BY c.fecha DESC""", [id_tercero, *params]).fetchall()
 
 
 def ruta_adjunto(con, id_correo: str, nombre: str, carpeta_expedientes: Path | str) -> Path:
@@ -249,8 +370,7 @@ def ruta_adjunto(con, id_correo: str, nombre: str, carpeta_expedientes: Path | s
         raise DatoInvalido("No existe ese correo.")
     if nombre not in (c["adjuntos"] or "").splitlines():
         raise DatoInvalido("Ese adjunto no es de este correo.")
-    carpeta = rutas.dentro_de(rutas.dentro_de(archivo.carpeta_de(con, c["expediente_id"], carpeta_expedientes),
-                                              archivo.CORREOS), c["carpeta"])
+    carpeta = rutas.dentro_de(_base(con, c, carpeta_expedientes), c["carpeta"])
     return rutas.dentro_de(carpeta, rutas.nombre_simple(nombre, ADJUNTOS_PERMITIDOS))
 
 

@@ -112,36 +112,14 @@
   {% if puede('documentos') %}<a href="{{ url_for('fotos_pantalla', expediente=e.id) }}">Subir o recoger fotos de obra</a>{% endif %}
 </div>
 {% if puede('documentos', 1) %}
+{% from "_correos.html" import tabla_correos, tabla_chats with context %}
 {% set correos_e = CORREOS_EXPEDIENTE(e.id) %}
 <h3>Correos archivados ({{ correos_e | length }})</h3>
-{% if correos_e %}
-<div class="tabla"><table>
-  <tr><th>Fecha</th><th>De / para</th><th>Asunto</th><th>Adjuntos</th></tr>
-  {% for c in correos_e %}
-  <tr><td>{{ c.fecha | momento }}</td><td>{{ c.de if c.sentido == 'recibido' else '→ ' ~ (c.para or '') }}</td><td>{{ c.asunto }}</td>
-    <td>{% for a in (c.adjuntos or '').splitlines() %}{{ a }}
-      {% if puede('contabilidad') and a.lower().endswith(('.pdf', '.xml')) %}
-      <form method="post" action="{{ url_for('correo_a_recibidos', id_correo=c.id) }}" class="fila" style="margin:2px 0">
-        <input type="hidden" name="_token" value="{{ token }}"><input type="hidden" name="adjunto" value="{{ a }}">
-        <label class="sub"><input type="checkbox" name="confirmado" value="1"> Lo he comprobado</label>
-        <button>Llevar a recibidos</button></form>
-      {% endif %}<br>{% endfor %}
-      {% if puede('obra') %}<form method="post" action="{{ url_for('encargos_correo_tarea', id_correo=c.id) }}" style="margin:2px 0">
-        <input type="hidden" name="_token" value="{{ token }}"><button class="enlace">Crear una tarea</button></form>{% endif %}</td></tr>
-  {% endfor %}
-</table></div>
+{% if correos_e %}{{ tabla_correos(correos_e, 'tercero') }}
 {% else %}<p class="sub">Se archivan desde <a href="{{ url_for('correos_pantalla') }}">Importación de datos → Correos</a>.</p>{% endif %}
 {% set chats = WHATSAPP_EXPEDIENTE(e.id) %}
 <h3>Chats de WhatsApp ({{ chats | length }})</h3>
-{% if chats %}
-<div class="tabla"><table>
-  <tr><th>Chat</th><th class="num">Mensajes</th><th>Desde</th><th>Hasta</th><th>Carpeta</th></tr>
-  {% for w in chats %}
-  <tr><td>{{ w.nombre }}</td><td class="num">{{ w.mensajes }}</td><td>{{ (w.primero or '')[:10] | fecha }}</td>
-    <td>{{ (w.ultimo or '')[:10] | fecha }}</td><td><code>{{ w.carpeta }}</code></td></tr>
-  {% endfor %}
-</table></div>
-{% endif %}
+{% if chats %}{{ tabla_chats(chats, 'tercero') }}{% endif %}
 <p class="sub"><a href="{{ url_for('whatsapp_pantalla', expediente=e.id) }}">Archivar un chat de WhatsApp exportado</a></p>
 {% set ents = ENTREGAS_EXPEDIENTE(e.id) %}
 <h3>Entregas ({{ ents | length }})</h3>

@@ -29,6 +29,9 @@ NOTAS = "Notas"
 CORREOS = "Correos"
 ENTREGAS = "Entregas"
 WHATSAPP = "Correos/WhatsApp"
+# P27: los correos y los chats archivados solo en un cliente o un proveedor (sin expediente) van a
+# `<carpeta de expedientes>/_Clientes y proveedores/<nombre>/Correos`.
+CLIENTES_Y_PROVEEDORES = "_Clientes y proveedores"
 
 _PBE = """01_ESTUDIO PREVIO/01_DOCUMENTOS
 01_ESTUDIO PREVIO/02_FOTOS
@@ -163,6 +166,22 @@ def relativa(con, id_expediente: str) -> str:
 def carpeta_de(con, id_expediente: str, carpeta_expedientes: Path | str) -> Path:
     """Ruta absoluta de la carpeta del expediente en este equipo. Lo que viene de la base no sale de su sitio."""
     return rutas.dentro_de(carpeta_expedientes, relativa(con, id_expediente))
+
+
+# --- Carpeta de un cliente o un proveedor (P27) -------------------------------------------------------------------------
+
+def carpeta_terceros(carpeta_expedientes: Path | str) -> Path:
+    """`<carpeta de expedientes>/_Clientes y proveedores`: de ahí cuelgan los correos y los chats sin expediente. En la
+    base se guarda la ruta relativa a ella (así no cambia si el cliente cambia de nombre)."""
+    return rutas.dentro_de(carpeta_expedientes, CLIENTES_Y_PROVEEDORES)
+
+
+def relativa_tercero(con, id_tercero: str, subcarpeta: str = CORREOS) -> str:
+    """`<nombre del cliente o proveedor>/<subcarpeta>`, relativa a `carpeta_terceros`."""
+    t = con.execute("SELECT nombre FROM terceros WHERE id = ?", (id_tercero,)).fetchone()
+    if t is None:
+        raise DatoInvalido("No existe ese cliente o proveedor.")
+    return f"{nombre_seguro(t['nombre'], 60) or 'sin_nombre'}/{subcarpeta}"
 
 
 def carpeta_fotos(con, id_expediente: str) -> str:

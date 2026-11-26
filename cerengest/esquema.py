@@ -2916,6 +2916,60 @@ INSERT OR IGNORE INTO bolsas (codigo, nombre, clase, cuentas, orden)
 """
 
 
+# P27 (David, 26/11/2026): los correos y los chats de WhatsApp van con el cliente o el proveedor y, si se elige, con uno
+# de sus expedientes. `expediente_id` deja de ser obligatorio y entra `tercero_id`; al menos uno de los dos. Lo ya
+# archivado se queda con su expediente (y en su carpeta) y toma el cliente de ese expediente. DROP TABLE no dispara los
+# disparadores de borrado; `migrar` rehace los de la sincronización.
+_M86 = """
+CREATE TABLE correos_nueva (
+    id             TEXT PRIMARY KEY,
+    tercero_id     TEXT REFERENCES terceros(id),
+    expediente_id  TEXT REFERENCES expedientes(id),
+    fecha          TEXT NOT NULL,
+    de             TEXT,
+    para           TEXT,
+    asunto         TEXT,
+    carpeta        TEXT NOT NULL,              -- con expediente: relativa a <expediente>/Correos; sin él, relativa
+                                               -- a <expedientes>/_Clientes y proveedores
+    id_outlook     TEXT NOT NULL,              -- Message-ID de internet (o EntryID)
+    sentido        TEXT NOT NULL DEFAULT 'recibido' CHECK (sentido IN ('recibido', 'enviado')),
+    adjuntos       TEXT,                       -- nombres de los adjuntos guardados, uno por línea
+    creado         TEXT NOT NULL,
+    CHECK (tercero_id IS NOT NULL OR expediente_id IS NOT NULL)
+);
+INSERT INTO correos_nueva (id, tercero_id, expediente_id, fecha, de, para, asunto, carpeta, id_outlook, sentido,
+                           adjuntos, creado)
+    SELECT c.id, (SELECT e.cliente_id FROM expedientes e WHERE e.id = c.expediente_id), c.expediente_id, c.fecha,
+           c.de, c.para, c.asunto, c.carpeta, c.id_outlook, c.sentido, c.adjuntos, c.creado
+    FROM correos c;
+DROP TABLE correos;
+ALTER TABLE correos_nueva RENAME TO correos;
+CREATE INDEX correos_expediente ON correos(expediente_id);
+CREATE INDEX correos_tercero ON correos(tercero_id);
+CREATE INDEX correos_id_outlook ON correos(id_outlook);
+CREATE TABLE whatsapp_chats_nueva (
+    id             TEXT PRIMARY KEY,
+    tercero_id     TEXT REFERENCES terceros(id),
+    expediente_id  TEXT REFERENCES expedientes(id),
+    nombre         TEXT NOT NULL,              -- nombre del chat (contacto o número)
+    carpeta        TEXT NOT NULL,              -- con expediente: relativa a su carpeta; sin él, relativa a
+                                               -- <expedientes>/_Clientes y proveedores
+    mensajes       INTEGER NOT NULL DEFAULT 0,
+    primero        TEXT,
+    ultimo         TEXT,
+    importado      TEXT NOT NULL,
+    CHECK (tercero_id IS NOT NULL OR expediente_id IS NOT NULL)
+);
+INSERT INTO whatsapp_chats_nueva (id, tercero_id, expediente_id, nombre, carpeta, mensajes, primero, ultimo, importado)
+    SELECT w.id, (SELECT e.cliente_id FROM expedientes e WHERE e.id = w.expediente_id), w.expediente_id, w.nombre,
+           w.carpeta, w.mensajes, w.primero, w.ultimo, w.importado
+    FROM whatsapp_chats w;
+DROP TABLE whatsapp_chats;
+ALTER TABLE whatsapp_chats_nueva RENAME TO whatsapp_chats;
+CREATE INDEX whatsapp_chats_expediente ON whatsapp_chats(expediente_id);
+CREATE INDEX whatsapp_chats_tercero ON whatsapp_chats(tercero_id);
+"""
+
 def _semillas_m79(con) -> None:
     from .nominas_precios import cargar_referencia
 
@@ -3027,6 +3081,7 @@ MIGRACIONES = [
     (_M83, None),
     (_M84, None),
     (_M85, None),
+    (_M86, None),
 ]
 
 VERSION_ACTUAL = len(MIGRACIONES)

@@ -134,6 +134,18 @@
 </table></div>
 {% endif %}
 
+{% if puede('documentos', 1) %}
+{# P27: los correos y los chats archivados en este cliente o proveedor #}
+{% from "_correos.html" import tabla_correos, tabla_chats with context %}
+{% set correos_t = CORREOS_TERCERO(t.id) %}{% set chats_t = WHATSAPP_TERCERO(t.id) %}
+<h2>Correos ({{ correos_t | length }})</h2>
+{% if correos_t %}{{ tabla_correos(correos_t, 'expediente') }}
+{% else %}<p class="sub">Ninguno archivado. Se archivan desde <a href="{{ url_for('correos_pantalla') }}">Importación de datos → Correos</a>{% if not t.email %}: para que salgan los suyos, anota su correo en la ficha{% endif %}.</p>{% endif %}
+<h2>Chats de WhatsApp ({{ chats_t | length }})</h2>
+{% if chats_t %}{{ tabla_chats(chats_t, 'expediente') }}{% endif %}
+<p class="sub"><a href="{{ url_for('whatsapp_pantalla', tercero=t.id) }}">Archivar un chat de WhatsApp exportado</a></p>
+{% endif %}
+
 {% if puede('honorarios', 1) and presupuestos_t %}
 <h2>Presupuestos</h2>
 <div class="tabla"><table>

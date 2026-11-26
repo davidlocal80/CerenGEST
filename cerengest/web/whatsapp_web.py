@@ -1,4 +1,4 @@
-"""Chats de WhatsApp exportados al expediente (P8): rutas."""
+"""Chats de WhatsApp exportados al cliente o al proveedor y, si se elige, a su expediente (P8, P27): rutas."""
 
 from __future__ import annotations
 
@@ -28,8 +28,8 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None):
 
     def expedientes_visibles():
         filtro, params = us.filtro_expedientes(con, bd.usuario_actual.get())
-        return con.execute(f"SELECT e.id, e.codigo, e.titulo FROM expedientes e WHERE e.estado <> 'rechazado'{filtro}"
-                           " ORDER BY e.codigo DESC", params).fetchall()
+        return con.execute(f"SELECT e.id, e.codigo, e.titulo, e.cliente_id FROM expedientes e"
+                           f" WHERE e.estado <> 'rechazado'{filtro} ORDER BY e.codigo DESC", params).fetchall()
 
     @app.get("/whatsapp")
     def whatsapp_pantalla():
@@ -44,14 +44,24 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None):
                               "error": None})
             except (DatoInvalido, OSError) as ex:
                 filas.append({"archivo": ruta.name, "error": str(ex)})
+        from .correos_web import terceros_para_elegir
+
+        usuario = bd.usuario_actual.get()
+        preelegido = request.args.get("expediente")
+        cliente_pre = next((e["cliente_id"] for e in visibles if e["id"] == preelegido), None)
         return render_template("whatsapp.html", filas=filas, expedientes=visibles, entrada=whatsapp.entrada(recibidos),
-                               hay_carpeta=bool(carpeta_documentos), preelegido=request.args.get("expediente"))
+                               hay_carpeta=bool(carpeta_documentos), preelegido=preelegido,
+                               tercero_pre=request.args.get("tercero") or cliente_pre,
+                               terceros=terceros_para_elegir(con, usuario, [f.get("tercero") for f in filas]
+                                                             + [request.args.get("tercero"), cliente_pre]),
+                               limitado=us.solo_asignados(con, usuario))
 
     @app.post("/whatsapp/archivar")
     def whatsapp_archivar():
         res, ok = ejecutar(whatsapp.archivar_de_entrada, con, request.form.get("archivo", ""),
                            request.form.get("expediente", ""), carpeta_documentos,
-                           current_app.config.get("CARPETA_RECIBIDOS"))
+                           current_app.config.get("CARPETA_RECIBIDOS"), request.form.get("tercero", ""),
+                           bd.usuario_actual.get())
         if ok:
             _avisar(res)
         return volver()
@@ -64,7 +74,7 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None):
             if f is None or not f.filename:
                 raise DatoInvalido("Elige el archivo exportado (.zip o .txt).", campo="exportacion")
             return whatsapp.archivar(con, whatsapp.leer(f.filename, f.read()), request.form.get("expediente", ""),
-                                     carpeta_documentos)
+                                     carpeta_documentos, request.form.get("tercero", ""), bd.usuario_actual.get())
 
         res, ok = ejecutar(subir)
         if ok:
@@ -73,4 +83,6 @@ def registrar(app, con, ejecutar, volver, carpeta_documentos=None):
 
     @app.context_processor
     def whatsapp_ctx():
-        return {"WHATSAPP_EXPEDIENTE": lambda id_e: whatsapp.de_expediente(con, id_e)}
+        return {"WHATSAPP_EXPEDIENTE": lambda id_e: whatsapp.de_expediente(con, id_e),
+                # P27: los chats de un cliente o un proveedor, en su ficha
+                "WHATSAPP_TERCERO": lambda id_t: whatsapp.de_tercero(con, id_t, bd.usuario_actual.get())}
