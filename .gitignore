@@ -44,3 +44,6 @@ sincronizacion/
 # ya cita el boletín y la página). Solo se versiona el LEEME.
 convenios/*
 !convenios/LEEME.md
+
+# PDF de las hojas de pruebas (se rehacen desde el HTML)
+docs/pruebas/*.pdf
