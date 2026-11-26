@@ -68,6 +68,8 @@ Leer antes: `docs/decisiones.md` en «P8», «Repaso del código» (pestañas) y
    factura, traspaso entre cuentas y reparto de beneficios a los socios. El resto, debajo, en «Más operaciones»,
    desplegable. (Propuesta: sí.)
 
+**Respuesta de David (26/11/2026): «Sí a todo, empieza».**
+
 ## Tareas (alcance por defecto)
 
 1. **Menú.**
