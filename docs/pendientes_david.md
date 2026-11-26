@@ -3,7 +3,7 @@
 Lista única de lo que está en manos de David. La mantiene la conversación «Pendientes de David»; las fases, al
 cerrar, añaden aquí lo que dejen en su mano. Lo hecho no se borra: pasa a «Hecho», con su fecha.
 
-Actualizado: 25/11/2026.
+Actualizado: 26/11/2026.
 
 ## 1. Para que el trabajo siga (lo primero)
 
@@ -136,7 +136,7 @@ Actualizado: 25/11/2026.
 
 ## 6. Pruebas
 
-El instalador nuevo ya está hecho (2026.11.4, 25/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (145 pruebas en 18 bloques,
+El instalador nuevo ya está hecho (2026.11.4, 25/11/2026). La hoja es `docs/pruebas/hoja_de_pruebas.html` (151 pruebas en 19 bloques,
 para imprimir y marcar). Desde el repaso de noviembre varias ventanas van como pestañas de una entrada del menú: la
 hoja ya dice el camino nuevo.
 
@@ -164,6 +164,9 @@ hoja ya dice el camino nuevo.
 - [ ] 18. Parejas y familias, vínculos con varias entidades, proyectos e inversiones (8) · P25, con entidades de prueba
   o la demo `cerengest-p25`. Detalle en `docs/pruebas/parejas_y_proyectos.md` (va en el instalador que lleve P25, aún
   sin hacer)
+- [ ] 19. Menús, importación de datos y correos con los clientes (6) · P27, **con Outlook clásico abierto**. Detalle en
+  `docs/pruebas/menus_y_correos.md` (va en el instalador que lleve P27, aún sin hacer). Antes, **anota el correo de
+  tus clientes y proveedores en su ficha**: desde P27 solo salen los correos de direcciones conocidas.
 
 ## Hecho
 

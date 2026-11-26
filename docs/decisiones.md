@@ -2887,3 +2887,68 @@ Rama desde `main` (`ddcd893`, P24 fusionada), sin subir ni fusionar. Siguiente m
 - Pruebas: `test_grupo.py`, `test_vinculos.py`, `test_proyectos.py` y `test_inversiones.py` (40), y la fixture
   `con_grupo` en `conftest.py`. Las pruebas de antes pasan sin tocar ninguna. Suite completa: **1556 en verde** (1516 al
   empezar).
+
+## P27: menús reordenados, importación de datos y correos con los clientes (26/11/2026, rama `p27-menus`, esquema M86)
+
+Rama desde `main` (`d3a8060`), sin subir ni fusionar. Siguiente migración libre: **M87**. Ronda de definición: David
+contestó «Sí a todo, empieza» a las siete propuestas (en el archivo de la fase).
+
+- **Menú (`web.AREAS`, `web.PESTANAS`).** Gestión: Inicio · Agenda (Calendario, Hoja del día, Ausencias y vacaciones) ·
+  Expedientes · Presupuestos · Clientes y proveedores · Horas (Partes de horas, Registro de jornada) · Personal y
+  nóminas. Encargos: Control de encargos · Tareas · Planificación · Obras (Diario de obra, Obras para el seguro de RC,
+  Fotos de obra). **Área nueva «Importación de datos»** (ayuda `ayuda_importacion`): Desde el móvil · Correos · Chats
+  de WhatsApp · Extractos del banco (la pantalla entera de bancos) · Facturas y tickets recibidos · Propuestas de
+  Claude; la ayuda «Pedirle cosas a Claude» se enlaza desde aquí. Contabilidad: Operaciones primero y «Cierre del
+  ejercicio» como pestaña de Libros para el asesor. Paneles: Panel del estudio · **Resumen de la contabilidad** ·
+  Rentabilidad · Comercial · Currículum de proyectos · Preguntar a los datos · Informes en archivo. Configuración: sin
+  Personal y nóminas, con Calibración. **Ninguna pantalla cambia de dirección, módulo ni permisos** (prueba con 21
+  direcciones de antes: abren y marcan su sitio nuevo).
+- **Consecuencia de la regla anterior:** el área Paneles sale también a quien no tiene el módulo de paneles si ve una
+  de sus otras pantallas (la asesoría, por el resumen de la contabilidad; un colaborador, por el currículum, que es de
+  expedientes). El panel del estudio sigue exigiendo `paneles`.
+- **Resumen y operaciones, partido en dos.** `/contabilidad` (`contabilidad`) es «Operaciones»: las habituales a la
+  vista y las demás en «Más operaciones» (desplegable, `<details>`), más los últimos movimientos. El resumen (bolsas,
+  resultado y balance, IVA, pendiente, cobros esperados) pasa a `/contabilidad/resumen` (`contabilidad_resumen`,
+  módulo contabilidad), colgado de Paneles. Habituales (`persona.habituales`): en la comunidad, factura emitida, gasto
+  con factura, gasto sin factura, cobro, traspaso y reparto o retirada de un socio; en la persona y en la pareja o
+  familia, gasto personal, ingreso personal, traspaso y «es de la comunidad» (solo los que existan en la entidad).
+- **Correos solo de los conocidos (`correo.de_conocidos`).** Se enseñan los de una dirección exacta de un cliente,
+  proveedor o contacto de un expediente y los enviados a una de ellas (destinatarios leídos de Outlook,
+  `Mensaje.para_direcciones`, y los que vayan escritos en «Para»). Los demás no salen: una línea dice cuántos y cuántos
+  tienen un dominio parecido al de un contacto («posible suplantación»). `correo.archivar` rechaza un desconocido aunque
+  se fuerce el formulario. Siguen todas las defensas de P8 (firma del servidor, dominios parecidos, nombre engañoso,
+  adjuntos con lista cerrada, texto plano).
+- **Dónde se archiva (M86).** `correos` y `whatsapp_chats` llevan `tercero_id` y `expediente_id` opcional (al menos uno,
+  con `CHECK`). Se elige el cliente o proveedor (propuesto: el de la dirección conocida o, si es un contacto de un
+  expediente, el cliente de ese expediente) y, si se quiere, un expediente; con expediente y sin tercero elegido, el
+  cliente del expediente. Con expediente, todo como antes. Sin él, en
+  `<carpeta de expedientes>\_Clientes y proveedores\<nombre>\Correos\AAAAMMDD_asunto` (`archivo.carpeta_terceros`), y
+  los chats en `…\<nombre>\Correos\WhatsApp\<chat>` con las fotos al lado (no hay carpeta de fotos sin expediente).
+  `carpeta` se guarda relativa a `_Clientes y proveedores` (incluye el nombre): si el cliente cambia de nombre, lo
+  archivado no se pierde. M86 rehace las dos tablas: lo archivado toma el cliente de su expediente (o ninguno, si el
+  expediente no tiene) y no cambia de carpeta.
+- **Sincronización y alcance.** `correos` y `whatsapp_chats` pasan a `Sitio("documentos", expediente_id, opcional=True)`;
+  lo que no tiene expediente va a `mod:documentos`, que `sync_accesos.SOLO_POR_EXPEDIENTE` deja fuera de los equipos
+  limitados (como las tareas y la agenda). Por eso quien solo ve sus expedientes asignados archiva siempre en uno de
+  ellos (`correo.exigir_expediente_si_limitado`) y en la ficha de un cliente solo ve los de sus expedientes. Sin el
+  módulo de clientes, el desplegable de clientes solo trae los propuestos.
+- **Ficha del cliente o del proveedor:** bloques «Correos» y «Chats de WhatsApp» (con el módulo de documentos), con el
+  expediente de cada uno o «sin expediente»; la del expediente enseña además con qué cliente o proveedor está cada
+  correo (parcial `_correos.html`, el mismo en las dos).
+- **Menú lateral:** los nombres de área largos pasan a dos líneas en vez de cortarse (`.areas a`, sin `nowrap`).
+- **Ayuda y documentación:** `ayuda.AREAS` y `ayuda.PANTALLAS` al día; los caminos del menú escritos en las pantallas,
+  la guía del móvil, `docs/pruebas/*.md` y `pruebas.json` (bloques que pasan por pantallas movidas), y bloque 19 nuevo
+  de la hoja (`docs/pruebas/menus_y_correos.md`).
+- **No verificado:** Outlook clásico de verdad (sobre todo leer las direcciones de los destinatarios en cuentas
+  Exchange o Microsoft 365: sin ellas, un enviado solo cuenta si la dirección va escrita en «Para»); la migración M86
+  con los correos reales ya archivados de David; nada con dos equipos. Las pantallas se han mirado en el navegador con
+  la demo aislada `cerengest-p27` (puerto 8780, `.claude/pruebas/demo_p27.py`, Outlook falso con una bandeja de
+  demostración): solo salen los conocidos, un correo archivado sin expediente y un chat en un proveedor salen en su
+  ficha y sus archivos quedan en `_Clientes y proveedores`.
+- Pruebas: `test_p27_menu.py` (menú de un socio, un colaborador y una persona física; 21 direcciones de antes en su
+  sitio nuevo; pestañas nuevas; operaciones habituales y «Más operaciones» en la comunidad y en la persona; resumen en
+  Paneles) y `test_p27_correos.py` (bandeja de demostración sin desconocidos; un desconocido no se archiva; defensas de
+  P8; correo solo en el cliente y en cliente y expediente; usuario limitado; chat en un proveedor; migración M86;
+  sincronización; pantallas de correos, WhatsApp y ficha). Cambiadas: `test_correo`, `test_whatsapp`, `test_ayuda`,
+  `test_pestanas`, `test_modulos`, `test_hitos`, `test_panel`, `test_claude_puente` y `test_web` (pantallas nuevas en
+  `test_todas_las_pantallas`).

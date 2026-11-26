@@ -62,6 +62,9 @@ propia.
   usuario sin contraseña entra solo, como en la demo) y `cambiar_a(cliente, usuario)` deja dentro a otro usuario.
 - Demo aislada de P26: configuración «cerengest-p26» (puerto 8777, `.claude/pruebas/demo_p26.py`): la demo con la
   empleada y los precios del convenio inventados de `demo.completar_demo_p26` y un mes de fichajes con horas de más.
+- Demo aislada de P27: configuración «cerengest-p27» (puerto 8780, `.claude/pruebas/demo_p27.py`): la demo con un Outlook
+  falso (la bandeja de demostración de `tests/test_p27_correos.py`: clientes, un proveedor, un contacto, lo enviado,
+  publicidad y una suplantación) y un chat de WhatsApp en la entrada; ahí sí se archiva.
 - Demo de dos entidades vinculadas (P15): configuración «cerengest-p15» (puerto 8771, `.claude/pruebas/lanzador_p15.py`).
   Abre el lanzador con la demo (la comunidad) y la entidad de una socia, ya vinculadas, con su propio `equipo.json`
   y el almacén de claves en memoria: ahí sí se puede crear, cambiar de entidad, publicar y traer.
@@ -116,7 +119,7 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
 ## Migraciones del esquema
 
 - Una migración publicada no se edita. Lo nuevo va al final: `_Mnn = """..."""`, función `_semillas_mnn(con)` si
-  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M86**.
+  carga datos, y una entrada más en `MIGRACIONES`. La siguiente libre es **M87**.
 - Toda tabla nueva lleva clave primaria de texto y se sincroniza sola (cualquier tabla que no empiece por `sync_`).
   Lo que sea propio de un equipo va en `metadatos` con una clave que no esté en `METADATOS_SINCRONIZADOS`, o en
   `%APPDATA%\CerenGEST\equipo.json` (`equipo.guardar_seccion`).
@@ -204,6 +207,14 @@ crecen más. Lo nuevo va en un módulo aparte que los use. Partirlos es una tare
   mira y `base.html` pinta la barra con las que puede abrir; cada pestaña conserva su ruta, su módulo y su ayuda (en
   la ayuda sale como «Entrada › Pestaña»). Una pantalla nueva que pertenezca a una de esas entradas se añade como
   pestaña, no como entrada del menú.
+- **Menú por uso (P27):** Gestión (el día a día), Encargos, **Importación de datos** (lo que entra de fuera para
+  revisarlo: móvil, correos, chats, extractos, facturas recibidas, propuestas de Claude), Contabilidad (apuntar y lo
+  del asesor), Paneles (lo que solo se mira, cada pantalla con su módulo de siempre), Economía personal y
+  Configuración. Cambiar de sitio una pantalla nunca cambia su dirección, su módulo ni sus permisos.
+- **Correos y chats (P27):** van con el cliente o el proveedor (`tercero_id`) y, si se elige, con un expediente. Solo se
+  enseñan y se archivan los de direcciones conocidas (`correo.de_conocidos`, `correo.archivar`); no se quita esa
+  comprobación ni ninguna defensa de P8. Lo que no tiene expediente va a `_Clientes y proveedores` de la carpeta de
+  expedientes y no llega a un equipo limitado.
 - Una opción nueva del menú se añade en `AREAS` con sus prefijos de ruta (antes de «Ayuda», que cierra cada
   área) y con su línea en `ayuda.PANTALLAS` (P16: si falta, falla `test_cada_opcion_del_menu_tiene_su_ayuda`). Desde P2, **toda ruta nueva declara su
   módulo** en `web/permisos.py` (`MODULO_DE_PREFIJO`; si no, da 403 y falla `test_ninguna_ruta_sin_modulo`) y, si

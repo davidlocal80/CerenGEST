@@ -114,4 +114,4 @@ Leer otros buzones (Gmail, IMAP). Clasificar los correos con Claude. Mandar corr
 
 ## Ideas para después
 
-(vacío)
+- En Correos, junto a la línea de los que se quedan fuera, ver sus remitentes y anotar con un clic su dirección en un cliente o un proveedor (hoy se anota en su ficha).
