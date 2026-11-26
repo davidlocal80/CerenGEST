@@ -43,7 +43,7 @@ memoria). Nada de esto se hace con los datos reales hasta que lo de prueba haya 
 
 ## 6. Bancos sin contabilidad
 
-1. Entidad de persona con «Solo economía personal». Contabilidad → Bancos: importa un extracto (Norma 43 o Excel).
+1. Entidad de persona con «Solo economía personal». Importación de datos → Extractos del banco: importa un extracto (Norma 43 o Excel).
 2. «Apuntar como…»: solo gasto o ingreso personal, gasto compartido, traspaso y «Es de la comunidad».
 3. **Debe:** se apunta con la pantalla de la economía personal y el movimiento queda apuntado.
 

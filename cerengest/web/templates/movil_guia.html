@@ -23,7 +23,7 @@
   <ol>
     <li>En Dropbox, pulsa «+» y «Escanear documento» (o sube la foto o el PDF).</li>
     <li>Guárdalo en la carpeta de entrada{% if rutas.entrada %} (<code>{{ rutas.entrada }}</code>){% endif %}, sin subcarpeta.</li>
-    <li>En el PC: <a href="{{ url_for('recibidos') }}">Contabilidad → Facturas y tickets recibidos</a>, «Recoger», revisar y validar.</li>
+    <li>En el PC: <a href="{{ url_for('recibidos') }}">Importación de datos → Facturas y tickets recibidos</a>, «Recoger», revisar y validar.</li>
   </ol>
 </div>
 {% endif %}
@@ -33,14 +33,14 @@
   <h2>Fotos de obra al expediente</h2>
   <ol>
     <li>Sube las fotos a la subcarpeta <code>Fotos</code> de la entrada{% if rutas.fotos %} (<code>{{ rutas.fotos }}</code>){% endif %}.</li>
-    <li>En el PC: <a href="{{ url_for('fotos_pantalla') }}">Encargos → Fotos de obra</a>, elige el expediente y recógelas.
+    <li>En el PC: <a href="{{ url_for('fotos_pantalla') }}">Encargos → Obras → Fotos de obra</a>, elige el expediente y recógelas.
       Van a su carpeta de fotos, ordenadas por día.</li>
   </ol>
   <h2>Chats de WhatsApp de un cliente</h2>
   <ol>
     <li>En el chat: menú → Más → «Exportar chat» (con archivos si quieres las fotos) → Dropbox.</li>
     <li>Guárdalo en la subcarpeta <code>WhatsApp</code> de la entrada{% if rutas.whatsapp %} (<code>{{ rutas.whatsapp }}</code>){% endif %}.</li>
-    <li>En el PC: <a href="{{ url_for('whatsapp_pantalla') }}">Gestión → Chats de WhatsApp</a>.</li>
+    <li>En el PC: <a href="{{ url_for('whatsapp_pantalla') }}">Importación de datos → Chats de WhatsApp</a>.</li>
   </ol>
 </div>
 {% endif %}
@@ -51,7 +51,7 @@
   <ol>
     <li>Haz las fotos y graba las notas de voz con la grabadora del móvil.</li>
     <li>Súbelo todo a la subcarpeta <code>Visitas</code> de la entrada{% if rutas.visitas %} (<code>{{ rutas.visitas }}</code>){% endif %}.</li>
-    <li>En el PC: <a href="{{ url_for('encargos_visitas_movil') }}">Gestión → Desde el móvil → Visitas de obra</a>: eliges los archivos,
+    <li>En el PC: <a href="{{ url_for('encargos_visitas_movil') }}">Importación de datos → Desde el móvil → Visitas de obra</a>: eliges los archivos,
       el expediente y el día, escribes lo visto y queda como una visita del diario de obra con sus adjuntos.</li>
   </ol>
   <p class="sub">El audio se guarda tal cual: no se transcribe. Las entradas del diario no se cambian ni se borran.</p>
@@ -62,7 +62,7 @@
 <div class="panel">
   <h2>Partes de horas</h2>
   <ol>
-    <li>En el PC, una vez al mes: <a href="{{ url_for('horas_movil') }}">Gestión → Desde el móvil → Horas</a> → «Crear el archivo de este mes».
+    <li>En el PC, una vez al mes: <a href="{{ url_for('horas_movil') }}">Importación de datos → Desde el móvil → Horas</a> → «Crear el archivo de este mes».
       Lleva arriba tus expedientes abiertos.</li>
     <li>En el móvil, abre en Dropbox <code>Horas/{{ archivo_horas }}</code> y pulsa «Editar». Añade una línea por parte:<br>
       <code>fecha; expediente o actividad; horas; nota</code> · por ejemplo <code>3; GESTION; 1,5; Correo y llamadas</code></li>

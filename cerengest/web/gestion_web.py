@@ -1,4 +1,4 @@
-"""Gestión → Calibración (P3, C7b) y Gestión → Planificación (P3, C7c)."""
+"""Configuración → Calibración (P3, C7b) y Gestión → Planificación (P3, C7c)."""
 
 from __future__ import annotations
 

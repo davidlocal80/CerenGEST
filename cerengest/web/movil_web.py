@@ -5,7 +5,7 @@
   «encargos_…»); el expediente elegido va en el campo `expediente`, que la protección de peticiones comprueba.
 
 - Agenda → «Hoja del día»: un archivo HTML para consultar en el móvil. Módulo `agenda`.
-- Gestión → «Desde el móvil»: la guía con los pasos de cada cosa. Libre, como Inicio.
+- Importación de datos → «Desde el móvil»: la guía con los pasos de cada cosa. Libre, como Inicio.
 
 Cada uno ve y apunta solo su archivo; los socios, el de cualquiera. Los `GET` solo leen la carpeta de entrada.
 """

@@ -3,7 +3,7 @@
 {% block contenido %}
 <h1>Libro diario (vista del asesor)</h1>
 <p class="sub">Los asientos que generan las operaciones, en partida doble. No se pueden modificar ni borrar: se corrigen
-  anulándolos. Para el día a día usa <a href="{{ url_for('contabilidad') }}">Resumen y operaciones</a>.</p>
+  anulándolos. Para el día a día usa <a href="{{ url_for('contabilidad') }}">Operaciones</a>.</p>
 
 <datalist id="lista-cuentas">{% for c in cuentas %}<option value="{{ c.codigo }}">{{ c.codigo }} {{ c.nombre }}</option>{% endfor %}</datalist>
 <details class="panel" id="asiento-manual">

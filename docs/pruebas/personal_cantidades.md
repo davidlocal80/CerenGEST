@@ -6,7 +6,7 @@ del convenio **inventados** para 2026) o con una entidad de pruebas. Nada de est
 
 ## 1. Precios del convenio
 
-1. Configuración → Personal y nóminas → **Tablas de nóminas** → elige el convenio de oficinas de Salamanca, año 2026.
+1. Gestión → Personal y nóminas → **Tablas de nóminas** → elige el convenio de oficinas de Salamanca, año 2026.
    **Debe salir:** el bloque «Precios del convenio de 2026» con una fila por precio (hora extra, recargo, kilómetro,
    dietas y teletrabajo), cada uno con su estado y su fuente; en la demo, los inventados dicen «Inventado para la
    demostración». En el convenio, la casilla «Jornada anual».
@@ -43,7 +43,7 @@ del convenio **inventados** para 2026) o con una entidad de pruebas. Nada de est
 
 ## 3. Ausencias en un solo sitio
 
-1. Como empleado (no socio): Gestión → **Ausencias y vacaciones** → «Pedir vacaciones o una ausencia».
+1. Como empleado (no socio): Gestión → Agenda → **Ausencias y vacaciones** → «Pedir vacaciones o una ausencia».
    **Debe salir:** solo puede pedir las suyas; con el visto bueno encendido, quedan «Solicitada».
 2. Como socio, en la misma pantalla: «Aprobar»; apunta una ausencia de otra persona; cambia los días de vacaciones
    de alguien («Guardar» en «Le tocan»); elige una persona en «Persona».
@@ -53,7 +53,7 @@ del convenio **inventados** para 2026) o con una entidad de pruebas. Nada de est
 4. Configuración → **Personas del estudio**.
    **Debe salir:** ya no hay formulario ni lista de ausencias ni días de vacaciones; cada persona tiene «Ausencias de
    esta persona», que lleva a la pantalla de antes ya filtrada.
-5. Configuración → Personal y nóminas → una ficha.
+5. Gestión → Personal y nóminas → una ficha.
    **Debe salir:** «Vacaciones de 2026» con el saldo, para leer, y el enlace a Ausencias y vacaciones.
 
 ## 4. Calculadora, lector con Claude y tareas del año

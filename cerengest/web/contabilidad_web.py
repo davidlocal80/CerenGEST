@@ -45,16 +45,25 @@ def registrar(app, con, ejecutar, volver):
         # P15: los tipos de operación que se ofrecen dependen de si la entidad es la comunidad o una persona
         return {"TIPOS_OPERACION": persona.tipos_operacion(con)}
 
-    def grupos_de_tipos():
-        """Las operaciones del resumen; las internacionales tienen su propia pantalla."""
+    def grupos_de_tipos(fuera=()):
+        """Las operaciones que se ofrecen, por grupos; las internacionales tienen su propia pantalla."""
         grupos: dict[str, list] = {}
         for codigo, t in persona.tipos_operacion(con).items():     # P15: según sea la comunidad o una persona
-            if t.get("pantalla") != "internacional":
+            if t.get("pantalla") != "internacional" and codigo not in fuera:
                 grupos.setdefault(t["grupo"], []).append((codigo, t))
         return grupos
 
     @app.get("/contabilidad")
     def contabilidad():
+        # P27: «Operaciones». Las habituales a la vista y las demás en «Más operaciones»; el resumen de las cuentas
+        # está en Paneles (`contabilidad_resumen`).
+        tipos = persona.tipos_operacion(con)
+        habituales = persona.habituales(con)
+        return render_template("contabilidad.html", habituales=[(c, tipos[c]) for c in habituales],
+                               grupos=grupos_de_tipos(fuera=habituales), recientes=op.movimientos(con, limite=12))
+
+    @app.get("/contabilidad/resumen")
+    def contabilidad_resumen():
         hoy = date.today()
         try:
             anio = int(request.args.get("anio") or hoy.year)
@@ -62,8 +71,8 @@ def registrar(app, con, ejecutar, volver):
             abort(404)
         trimestres = op.trimestres_recientes(hoy, 2)
         return render_template(
-            "contabilidad.html", saldos=op.saldos(con, anio), anio=anio, anios=range(hoy.year, hoy.year - 6, -1),
-            grupos=grupos_de_tipos(),
+            "contabilidad_resumen.html", saldos=op.saldos(con, anio), anio=anio,
+            anios=range(hoy.year, hoy.year - 6, -1),
             iva=[op.iva_trimestre(con, t) for t in trimestres], recientes=op.movimientos(con, limite=12),
             por_cobrar=op.pendientes(con, "factura_emitida"), por_pagar=op.pendientes(con, "gasto_factura"),
             cobros_esperados=_cobros_esperados(hoy),

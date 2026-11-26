@@ -4,7 +4,7 @@ Con la demo o una entidad de pruebas, nunca con los datos reales. Lo que abre Ou
 Las pantallas están comprobadas en el navegador con la demo; lo que queda aquí es lo que no se ha podido probar sin
 Word, sin Outlook o sin Claude de verdad, y el repaso de los textos.
 
-## 1. Oportunidades (Gestión → Comercial)
+## 1. Oportunidades (Paneles → Comercial)
 
 1. Mira el tablero: una columna por etapa (contacto, visita, presupuesto enviado, en negociación) con el importe, la
    probabilidad y el ponderado de cada tarjeta, y arriba el total y el ponderado.
@@ -31,7 +31,7 @@ Word, sin Outlook o sin Claude de verdad, y el repaso de los textos.
 
 1. En un expediente terminado, pestaña Datos → «Para el currículum»: marca «Incluir», corrige el título, elige dos
    fotos y ponles orden. Guarda.
-2. Gestión → Currículum de proyectos: filtra por uso y años, deja marcados los que quieras, cambia el orden.
+2. Paneles → Currículum de proyectos: filtra por uso y años, deja marcados los que quieras, cambia el orden.
 3. «Generar el currículum» **con «También en PDF»** (abre Word en segundo plano: no verificado en el desarrollo).
    **Debe salir:** Word y PDF en `<exportaciones>\Curriculum\`, con una ficha por proyecto y sus fotos. Un cliente
    particular sin consentimiento de imágenes ni de publicación sale como «Promotor privado».

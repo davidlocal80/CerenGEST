@@ -1,6 +1,6 @@
 """Configuración → Personas del estudio (P3, C4): sustituye a «Técnicos» y a «Equipo y coste hora».
 
-P26: las ausencias y los días de vacaciones se llevan solo en Gestión → Ausencias y vacaciones (`ausencias_web`); aquí
+P26: las ausencias y los días de vacaciones se llevan solo en Gestión → Agenda → Ausencias y vacaciones (`ausencias_web`); aquí
 queda el enlace «Ausencias de esta persona»."""
 
 from __future__ import annotations

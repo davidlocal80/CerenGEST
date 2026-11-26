@@ -1,6 +1,6 @@
 """P18: ausencias con visto bueno y saldo de vacaciones (rutas).
 
-- «Gestión → Ausencias y vacaciones» (`agenda_ausencias`, módulo agenda): lo pendiente de visto bueno, las del año y
+- «Gestión → Agenda → Ausencias y vacaciones» (`agenda_ausencias`, módulo agenda): lo pendiente de visto bueno, las del año y
   el saldo de vacaciones. Quien no es socio ve las suyas. P26: es el único sitio de las ausencias (Personas del
   estudio solo enlaza): apuntar o pedir (cada uno las suyas; los socios, las de cualquiera; con la misma ruta que la
   agenda), quitar y los días de vacaciones de cada persona (los cambia un socio). Un socio puede ver solo las de una

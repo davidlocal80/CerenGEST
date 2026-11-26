@@ -12,7 +12,7 @@
 </form>
 
 {% if not informe %}
-<p class="sub">{{ 'Nadie ficha todavía: se marca en la ficha de cada empleado (Configuración → Personal).' if socio else 'No tienes que fichar.' }}</p>
+<p class="sub">{{ 'Nadie ficha todavía: se marca en la ficha de cada empleado (Gestión → Personal y nóminas).' if socio else 'No tienes que fichar.' }}</p>
 {% else %}
 {% if informe.aviso %}<p class="aviso error">Las horas apuntadas a expedientes este mes ({{ informe.partes_min // 60 }} h) superan las fichadas
   ({{ informe.minutos // 60 }} h {{ informe.minutos % 60 }} min).</p>{% endif %}

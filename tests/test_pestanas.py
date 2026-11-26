@@ -54,12 +54,12 @@ def test_solo_las_pestanas_que_puede_abrir(web):
     app, con, entrar = web
     us.crear(con, "colab", "Colaborador", "colaborador")
     menu = dict(menu_para(us.permisos(con, "colab"), con))
-    assert "Comercial" not in [o[0] for o in menu["Gestión"]]
+    assert "Comercial" not in [o[0] for o in menu.get("Paneles", [])]
     assert ("Tareas", "encargos_tareas_tablero") in [o[:2] for o in menu["Encargos"]]
     us.crear(con, "lectora", "Lectora", "empleado")
     us.cambiar(con, "lectora", niveles={"paneles": 1, "expedientes": 1}, quien="david")
     menu = dict(menu_para(us.permisos(con, "lectora"), con))
-    assert ("Comercial", "panel_comercial") in [o[:2] for o in menu["Gestión"]]
+    assert ("Comercial", "panel_comercial") in [o[:2] for o in menu["Paneles"]]
     c = como(app, entrar, "lectora")
     assert _pestanas(c.get("/panel/comercial").get_data(as_text=True)) == []
     assert c.get("/oportunidades").status_code == 403                        # cada pestaña, con su permiso
@@ -67,8 +67,9 @@ def test_solo_las_pestanas_que_puede_abrir(web):
 
 def test_la_ayuda_explica_cada_pestana(web):
     app, _, entrar = web
-    html = como(app, entrar, "david").get("/ayuda/gestion").get_data(as_text=True)
-    assert "Comercial › Pérdidas" in html and "Desde el móvil › Visitas de obra" in html
+    html = como(app, entrar, "david").get("/ayuda/paneles").get_data(as_text=True)
+    assert "Comercial › Pérdidas" in html
+    assert "Desde el móvil › Visitas de obra" in como(app, entrar, "david").get("/ayuda/importacion").get_data(as_text=True)
 
 
 def test_datos_del_estudio_por_apartados(web):

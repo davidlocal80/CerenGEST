@@ -101,7 +101,7 @@ def test_entidad_de_solo_economia_no_ensena_lo_del_estudio(con_persona, entrar, 
     assert "Economía personal" in areas and "Encargos" not in areas
     opciones = [o[0] for _, ops in menu_para(us.permisos(con, "david"), con) for o in ops]
     assert "Expedientes" not in opciones and "Modelos de impuestos" not in opciones
-    assert "Bancos: importar y apuntar" in opciones and "Facturas y tickets recibidos" in opciones
+    assert "Extractos del banco" in opciones and "Facturas y tickets recibidos" in opciones
     for url in ("/expedientes", "/encargos", "/modelos", "/personal", "/horas", "/ayuda/encargos"):
         assert c.get(url).status_code == 404, url
     for url in ("/contabilidad/bancos", "/recibidos", "/economia", "/agenda", "/estudio/modulos"):

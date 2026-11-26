@@ -36,7 +36,7 @@ datos de verdad, usa un expediente tuyo en encargo. Unos 45 minutos.
 2. Entra como un usuario que no sea socio y esté ligado a una persona; en la agenda (vista de día), apunta unas
    vacaciones.
    **Debe salir:** «Queda solicitada…»; en la agenda, con trazo discontinuo y «(solicitada)»; la planificación no cambia.
-3. Como socio: en Inicio, el aviso «ausencias esperando tu visto bueno» → Gestión → **Ausencias y vacaciones** →
+3. Como socio: en Inicio, el aviso «ausencias esperando tu visto bueno» → Gestión → Agenda → **Ausencias y vacaciones** →
    «Aprobar».
    **Debe salir:** la planificación ya las descuenta; al solicitante le sale en Inicio que está aprobada.
 4. Apunta un día de **teletrabajo**.
@@ -68,4 +68,4 @@ datos de verdad, usa un expediente tuyo en encargo. Unos 45 minutos.
 
 Con la entrada para Claude encendida (`docs/pruebas/entrada_claude.md`): «Ponme una tarea para el jueves: medir la
 planta baja de <expediente>, unas tres horas».
-**Debe salir:** una propuesta en Gestión → Propuestas de Claude; al confirmarla, la tarea en el tablero, tuya.
+**Debe salir:** una propuesta en Importación de datos → Propuestas de Claude; al confirmarla, la tarea en el tablero, tuya.

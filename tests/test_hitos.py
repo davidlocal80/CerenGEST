@@ -209,5 +209,5 @@ def test_cobros_esperados_en_el_resumen_de_contabilidad(tmp_path, copia_demo, en
 
     con, rec = copia_demo(tmp_path)
     c = entrar(crear_app(con, rec))
-    html = c.get("/contabilidad", headers={"Host": "127.0.0.1"}).get_data(as_text=True)
+    html = c.get("/contabilidad/resumen", headers={"Host": "127.0.0.1"}).get_data(as_text=True)
     assert "Cobros esperados" in html and "E26_004" in html

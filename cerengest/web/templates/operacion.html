@@ -3,7 +3,7 @@
 {% block titulo %}{{ t.nombre }}{% endblock %}
 {% block contenido %}
 {% if t.pantalla == 'internacional' %}<p class="sub"><a href="{{ url_for('internacional') }}">← Operaciones internacionales</a></p>
-{% else %}<p class="sub"><a href="{{ url_for('contabilidad') }}">← Contabilidad</a></p>{% endif %}
+{% else %}<p class="sub"><a href="{{ url_for('contabilidad') }}">← Operaciones</a></p>{% endif %}
 <h1>{{ t.nombre }}</h1>
 <p class="sub">{{ t.ayuda }}</p>
 

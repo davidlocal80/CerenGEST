@@ -130,7 +130,7 @@
         <input type="hidden" name="_token" value="{{ token }}"><button class="enlace">Crear una tarea</button></form>{% endif %}</td></tr>
   {% endfor %}
 </table></div>
-{% else %}<p class="sub">Se archivan desde <a href="{{ url_for('correos_pantalla') }}">Gestión → Correos</a>.</p>{% endif %}
+{% else %}<p class="sub">Se archivan desde <a href="{{ url_for('correos_pantalla') }}">Importación de datos → Correos</a>.</p>{% endif %}
 {% set chats = WHATSAPP_EXPEDIENTE(e.id) %}
 <h3>Chats de WhatsApp ({{ chats | length }})</h3>
 {% if chats %}

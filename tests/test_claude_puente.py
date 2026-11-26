@@ -270,8 +270,9 @@ def test_la_ayuda_explica_y_da_la_orden_de_este_equipo(estudio, entrar, monkeypa
     assert cp.orden(8799) == [sys.executable, "--claude", "--puerto", "8799"]
     html = c.get("/ayuda/claude").get_data(as_text=True)
     assert "--claude" in html and "cerengest.claude_puente" not in html
-    # Es una ayuda: la ve cualquiera con sesión, y se llega desde Gestión, la bandeja y «Este equipo».
-    for desde in ("/ayuda/gestion", "/claude", "/este-equipo"):
+    # Es una ayuda: la ve cualquiera con sesión, y se llega desde la ayuda de Importación de datos (P27), la bandeja y
+    # «Este equipo».
+    for desde in ("/ayuda/importacion", "/claude", "/este-equipo"):
         assert "/ayuda/claude" in c.get(desde).get_data(as_text=True), desde
     from cerengest import usuarios as us
 

@@ -28,7 +28,7 @@ def test_dice_lo_que_el_programa_no_hace():
     datos = ayuda.de_area("Contabilidad", dict(AREAS)["Contabilidad"])
     assert datos["no_hace"] == ayuda.NO_HACE and datos["no_hace_aqui"]
     etiquetas = [p["etiqueta"] for p in datos["pantallas"]]
-    assert etiquetas[0] == "Resumen y operaciones" and "Ayuda" not in etiquetas and "Modelos de impuestos" in etiquetas
+    assert etiquetas[0] == "Operaciones" and "Ayuda" not in etiquetas and "Modelos de impuestos" in etiquetas
 
 
 @pytest.fixture
@@ -49,8 +49,8 @@ def test_paginas_de_ayuda(web):
         html = c.get(f"/ayuda/{ayuda.slug_de(area)}").get_data(as_text=True)
         assert f"Ayuda · {area}" in html and "Qué hace cada pantalla" in html and "Lo que CerenGEST no hace" in html
         assert "No expide facturas por su cuenta" in html and "No presenta impuestos" in html and "No paga ni cobra" in html
-    html = c.get("/ayuda/contabilidad").get_data(as_text=True)
-    assert "Bancos: importar y apuntar" in html and "propone qué es cada movimiento" in html
+    html = c.get("/ayuda/importacion").get_data(as_text=True)
+    assert "Extractos del banco" in html and "propone qué es cada movimiento" in html
     assert 'class="activo">Ayuda</a>' in html.replace("\n", "")     # marcada en el menú, dentro de su área
     assert c.get("/ayuda/no-existe").status_code == 404
     assert con.total_changes == antes

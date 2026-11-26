@@ -158,7 +158,7 @@ def test_pantalla_del_socio_con_las_cifras_de_sus_pantallas(web, entrar):
     total = euros(cobros.deuda(con)["total"])
     assert total in html and total in c.get("/contabilidad/cobros").get_data(as_text=True)
     resultado = euros(inf.resultado_mensual(con, date.today().year)["resultado"])
-    assert resultado in html and resultado in c.get("/contabilidad").get_data(as_text=True)
+    assert resultado in html and resultado in c.get("/contabilidad/resumen").get_data(as_text=True)
     # Cada bloque lleva a su detalle; el menú tiene el área nueva e Inicio enlaza al panel.
     for destino in ("/contabilidad/prevision", "/contabilidad/cobros", "/planificacion", "/presupuestos",
                     "/encargos/obras", "/encargos/plazos"):
@@ -229,4 +229,6 @@ def test_sin_el_modulo_paneles_no_hay_panel(web, entrar):
         c = como(app, entrar, usuario)
         assert c.get("/panel").status_code == 403 and c.get("/panel/pantalla").status_code == 403
         inicio = c.get("/").get_data(as_text=True)
-        assert 'href="/panel"' not in inicio and ">Paneles</a>" not in inicio
+        # P27: el área Paneles puede salir por otras pantallas suyas de otros módulos (el resumen de la contabilidad, el
+        # currículum), pero no el panel del estudio
+        assert 'href="/panel"' not in inicio and "Panel del estudio" not in inicio

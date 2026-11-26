@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block titulo %}Resumen de la contabilidad{% endblock %}
+{% block contenido %}
+<h1>Resumen de la contabilidad</h1>
+<p class="sub">Las cuentas de un vistazo. Aquí no se apunta nada: lo que ha pasado se apunta en
+  <a href="{{ url_for('contabilidad') }}">Contabilidad → Operaciones</a>.</p>
+
+<form class="fila" method="get" style="margin-bottom:4px">
+  <h2 style="margin:0">Bolsas en</h2>
+  <select name="anio" data-enviar-al-cambiar>{% for a in anios %}<option {{ 'selected' if a == anio }}>{{ a }}</option>{% endfor %}</select>
+</form>
+{% if es_persona %}<p class="sub">Bancos, clientes, Hacienda y lo personal: lo acumulado a 31/12/{{ anio }}. Gastos e ingresos de la actividad: los de {{ anio }}. Pulsa una para ver sus movimientos.</p>
+{% else %}<p class="sub">Bancos, clientes, Hacienda y socios: lo acumulado a 31/12/{{ anio }}. Gastos e ingresos y lo cobrado por los socios: los de {{ anio }}. Pulsa una para ver sus movimientos.</p>{% endif %}
+{% for clase, nombre_clase in CLASES_BOLSA.items() %}
+{% set de_clase = saldos | selectattr('clase', 'equalto', clase) | list %}
+{% if de_clase %}
+<div class="rejilla" style="margin-bottom:12px">
+  {% for s in de_clase %}
+  <a class="cifra enlace-cifra" href="{{ url_for('contabilidad_movimientos', bolsa=s.codigo) }}">
+    <div class="et">{{ s.nombre }}</div>
+    <div class="val {{ 'negativo' if (s.clase == 'banco' and s.saldo < 0) }}">{{ s.importe | euros }}</div>
+    <div class="et">{{ s.frase if s.importe else 'sin movimientos' }}</div>
+    {% if s.cobrado is defined %}<div class="et">cobrado en {{ anio }}: <strong>{{ s.cobrado | euros }}</strong></div>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endfor %}
+
+{% include "_resultado_balance.html" %}
+
+<div class="dos">
+  <div class="panel">
+    <h2 style="margin-top:0">IVA por trimestre</h2>
+    <div class="tabla"><table>
+      <tr><th>Trimestre</th><th class="num">Cobrado a clientes</th><th class="num">Pagado a proveedores</th><th class="num">Resultado</th><th></th></tr>
+      {% for i in iva %}
+      <tr><td>{{ i.trimestre }}</td><td class="num">{{ i.repercutido | euros }}</td><td class="num">{{ i.soportado | euros }}</td>
+        <td class="num"><strong>{{ i.resultado | euros }}</strong> <span class="sub">{{ 'a pagar' if i.resultado >= 0 else 'a compensar' }}</span></td>
+        <td>{% if i.pagado %}<span class="etiqueta terminado">liquidado</span>
+          {% elif loop.index > 1 %}<a href="{{ url_for('contabilidad_operacion', tipo='impuesto_303', trimestre=i.trimestre) }}">Apuntar el 303</a>
+          {% else %}<span class="sub">en curso</span>{% endif %}</td></tr>
+      {% endfor %}
+    </table></div>
+  </div>
+  <div class="panel">
+    <h2 style="margin-top:0">Pendiente</h2>
+    <p class="sub" style="margin-top:0">Por cobrar</p>
+    {% for f, p in por_cobrar %}
+    <div class="fila-pend"><span>{{ f.referencia }} · {{ f.tercero or '' }}{% if f.expediente %} · {{ f.expediente }}{% endif %}</span>
+      <span>{{ p | euros }} <a href="{{ url_for('contabilidad_operacion', tipo='cobro', factura=f.id) }}">Cobrar</a></span></div>
+    {% else %}<p class="sub">Nada.</p>{% endfor %}
+    <p class="sub">Por pagar</p>
+    {% for g, p in por_pagar %}
+    <div class="fila-pend"><span>{{ g.concepto }}{% if g.tercero %} · {{ g.tercero }}{% endif %}</span>
+      <span>{{ p | euros }} <a href="{{ url_for('contabilidad_operacion', tipo='pago_proveedor', gasto=g.id) }}">Pagar</a></span></div>
+    {% else %}<p class="sub">Nada.</p>{% endfor %}
+  </div>
+</div>
+
+<h2 id="cobros-esperados">Cobros esperados</h2>
+<p class="sub" style="margin-top:-6px">Hitos de facturación pendientes de los encargos, por el mes en que se espera facturarlos: su fecha
+  prevista o, si no la tienen, el fin que da la planificación (en cursiva). Los atrasados cuentan en el mes actual.
+  Es una estimación: importes con el IVA del presupuesto aceptado, sin retenciones.</p>
+<div class="tabla"><table>
+  <tr><th>Mes</th><th>Expediente · hito</th><th>Fecha</th><th class="num">Base</th><th class="num">IVA</th><th class="num">Total</th></tr>
+  {% for m in cobros_esperados.meses %}
+  {% for l in m.lineas %}
+  <tr><td>{% if loop.first %}{{ m.mes[5:] }}/{{ m.mes[:4] }}{% endif %}</td>
+    <td><a href="{{ url_for('expediente', id_expediente=l.expediente_id, bloque='presupuestos') }}#hitos">{{ l.codigo }}</a> · {{ l.hito }}
+      {% if l.cliente %}<span class="sub">· {{ l.cliente }}</span>{% endif %}</td>
+    <td>{% if l.estimada %}<em>{{ l.fecha | fecha }}</em>{% else %}{{ l.fecha | fecha }}{% endif %}{% if l.atrasado %} <span class="etiqueta rechazado">atrasado</span>{% endif %}</td>
+    <td class="num">{{ l.base_cent | euros }}</td><td class="num">{{ l.iva_cent | euros }}</td><td class="num">{{ l.total_cent | euros }}</td></tr>
+  {% endfor %}
+  <tr><th>{% if not m.lineas %}{{ m.mes[5:] }}/{{ m.mes[:4] }}{% endif %}</th><th class="sub">{{ 'Total del mes' if m.lineas else 'Nada previsto' }}</th><th></th>
+    <th class="num">{{ m.base_cent | euros }}</th><th class="num">{{ m.iva_cent | euros }}</th><th class="num">{{ m.total_cent | euros }}</th></tr>
+  {% endfor %}
+  {% if cobros_esperados.sin_fecha.lineas %}
+  {% for l in cobros_esperados.sin_fecha.lineas %}
+  <tr><td>{% if loop.first %}Cuando avance la obra{% endif %}</td>
+    <td><a href="{{ url_for('expediente', id_expediente=l.expediente_id, bloque='presupuestos') }}#hitos">{{ l.codigo }}</a> · {{ l.hito }}</td><td></td>
+    <td class="num">{{ l.base_cent | euros }}</td><td class="num">{{ l.iva_cent | euros }}</td><td class="num">{{ l.total_cent | euros }}</td></tr>
+  {% endfor %}
+  {% endif %}
+</table></div>
+
+<h2>Últimos movimientos <a class="sub" href="{{ url_for('contabilidad_movimientos') }}">ver todos</a></h2>
+{% set filas = recientes %}{% set bolsa = none %}
+{% include "_movimientos.html" %}
+{% endblock %}

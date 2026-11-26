@@ -501,7 +501,7 @@ def _acciones() -> dict:
 ACCIONES: dict[str, Accion] = _acciones()
 
 AVISO_PROPUESTA = ("No está apuntado. Es una propuesta pendiente: la persona tiene que revisarla y confirmarla en "
-                   "CerenGEST (Gestión → Propuestas de Claude). Díselo.")
+                   "CerenGEST (Importación de datos → Propuestas de Claude). Díselo.")
 
 
 def pendientes(con) -> int:

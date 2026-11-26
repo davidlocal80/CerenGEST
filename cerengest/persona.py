@@ -48,6 +48,19 @@ TIPOS_DE_CASA = TIPOS_ECONOMIA + ("traspaso", "es_de_la_comunidad")
 # cuenta) y lo que mete o se lleva cada miembro.
 TIPOS_GRUPO = ("gasto_personal", "ingreso_personal", "traspaso", "socio_aporta", "socio_retira",
                "inversion_aporta", "inversion_retira")
+# P27 (David, 26/11/2026): las operaciones habituales, a la vista en Contabilidad → Operaciones; las demás, debajo, en
+# «Más operaciones». En la entidad de una persona (y en una pareja o familia), las de casa.
+HABITUALES_COMUNIDAD = ("factura_emitida", "gasto_factura", "gasto_sin_factura", "cobro", "traspaso", "socio_retira")
+HABITUALES_PERSONA = ("gasto_personal", "ingreso_personal", "traspaso", "es_de_la_comunidad")
+
+
+def habituales(con) -> tuple[str, ...]:
+    """Las operaciones habituales de esta entidad, solo las que se ofrecen en ella (`tipos_operacion`)."""
+    lista = HABITUALES_PERSONA if es_persona(con) or op.es_grupo(con) else HABITUALES_COMUNIDAD
+    tipos = tipos_operacion(con)
+    return tuple(t for t in lista if t in tipos)
+
+
 def tipos_de_casa(con) -> tuple[str, ...]:
     """Lo que se apunta sin contabilidad (P24). En una pareja o familia (P25), además, lo que mete o se lleva cada
     miembro."""

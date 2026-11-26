@@ -70,7 +70,7 @@ Con CerenGEST abierto y la entrada encendida, pídele a Claude, una a una:
 | Qué le dices | Qué tiene que pasar |
 |---|---|
 | «¿Qué expedientes tengo abiertos en CerenGEST?» | Te pide permiso para usar la herramienta y los lista (código, título, cliente). En «Este equipo» sale «Claude ha llamado… hoy a las…». |
-| «Apunta la visita de hoy a la obra de Ogíjares: se ha hormigonado el forjado.» | Dice que lo ha dejado **pendiente de confirmar**. En Gestión → Propuestas de Claude aparece la visita; en el diario de obra todavía **no**. |
+| «Apunta la visita de hoy a la obra de Ogíjares: se ha hormigonado el forjado.» | Dice que lo ha dejado **pendiente de confirmar**. En Importación de datos → Propuestas de Claude aparece la visita; en el diario de obra todavía **no**. |
 | (en CerenGEST) Revisar → «Confirmar y apuntar» | Ahora sí está en el diario de obra de E26_001. En «Confirmadas» consta quién la pidió, que la preparó Claude y quién la confirmó. |
 | «Dos horas de ayer al expediente E26_004.» | Propuesta de horas a tu nombre. (Si dice que no estás ligado a una persona: Configuración → Usuarios y permisos → tu usuario → persona del estudio.) |
 | «Prepara la proforma del proyecto básico de E26_004.» | Propuesta con el concepto y el importe puestos por CerenGEST. Claude no te dice el importe: no lo sabe. |

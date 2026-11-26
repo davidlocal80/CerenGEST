@@ -133,7 +133,7 @@
      "titulo": "Meter unos datos",
      "pasos": [
       "Crea un cliente, un expediente con ese cliente y un presupuesto.",
-      "Contabilidad → Resumen y operaciones → «Gasto con factura»: apunta uno cualquiera."
+      "Contabilidad → Operaciones → «Gasto con factura»: apunta uno cualquiera."
      ],
      "debe": "Todo queda guardado y el gasto aparece en Movimientos."
     },
@@ -285,7 +285,7 @@
     {
      "titulo": "El colaborador escribe (en C)",
      "pasos": [
-      "Encargos → Diario de obra → su expediente: añade una entrada.",
+      "Encargos → Obras → Diario de obra → su expediente: añade una entrada.",
       "Sincroniza C y luego A."
      ],
      "debe": "La entrada llega a A con el nombre del colaborador."
@@ -322,7 +322,7 @@
     {
      "titulo": "Acta de visita en PDF",
      "pasos": [
-      "Encargos → Diario de obra → un expediente → una visita → «Acta de esta visita».",
+      "Encargos → Obras → Diario de obra → un expediente → una visita → «Acta de esta visita».",
       "Marca «también en PDF» → «Generar el acta»."
      ],
      "debe": "Sale el acta con asistentes, texto y fotos."
@@ -330,7 +330,7 @@
     {
      "titulo": "Recibo de una nómina",
      "pasos": [
-      "Configuración → Personal y nóminas → una ficha → la nómina de un mes → «Recibo de salarios»."
+      "Gestión → Personal y nóminas → una ficha → la nómina de un mes → «Recibo de salarios»."
      ],
      "debe": "Se genera el recibo y las cifras coinciden con la pantalla."
     },
@@ -338,7 +338,7 @@
      "titulo": "Fichar y exportar la jornada",
      "pasos": [
       "En la cabecera: «Entrar (fichar)» y, más tarde, «Salir (fichar)».",
-      "Gestión → Registro de jornada → «Exportar el mes (Word para firmar y Excel)»."
+      "Gestión → Horas → Registro de jornada → «Exportar el mes (Word para firmar y Excel)»."
      ],
      "debe": "El día aparece con su entrada y salida, y se generan los dos archivos."
     },
@@ -346,7 +346,7 @@
      "titulo": "Archivar un correo de Outlook",
      "pasos": [
       "Con Outlook abierto, envíate un correo con el código de un expediente en el asunto y un PDF adjunto.",
-      "Gestión → Correos → «Archivar».",
+      "Importación de datos → Correos → «Archivar».",
       "Vuelve a entrar en Correos."
      ],
      "debe": "Queda en la carpeta Correos del expediente (mensaje y adjunto) y no se ofrece una segunda vez."
@@ -411,7 +411,7 @@
      "titulo": "Fotos de obra desde el móvil",
      "pasos": [
       "Desde el móvil, sube tres fotos por Dropbox a la carpeta Entrada/Fotos de recibidos.",
-      "Encargos → Fotos de obra → elige el expediente → «Recoger las marcadas»."
+      "Encargos → Obras → Fotos de obra → elige el expediente → «Recoger las marcadas»."
      ],
      "debe": "Pasan a la carpeta Fotos del expediente, por fecha y con su nombre nuevo."
     },
@@ -419,7 +419,7 @@
      "titulo": "Tique fotografiado",
      "pasos": [
       "Escanea un tique con la aplicación de Dropbox a la carpeta Entrada de recibidos.",
-      "Contabilidad → Facturas y tickets recibidos → «Recoger de la carpeta de entrada» → ábrelo."
+      "Importación de datos → Facturas y tickets recibidos → «Recoger de la carpeta de entrada» → ábrelo."
      ],
      "debe": "Aparece en la bandeja con el documento al lado y lo que haya podido leer."
     },
@@ -435,14 +435,14 @@
   {
    "titulo": "Desde el móvil",
    "con": "Tú, con tu móvil y Dropbox · 40 minutos",
-   "nota": "Las carpetas de recibidos y de exportaciones tienen que estar dentro de Dropbox (Configuración → Este equipo). Gestión → «Desde el móvil» dice los pasos y la carpeta de cada cosa en tu equipo.",
+   "nota": "Las carpetas de recibidos y de exportaciones tienen que estar dentro de Dropbox (Configuración → Este equipo). Importación de datos → «Desde el móvil» dice los pasos y la carpeta de cada cosa en tu equipo.",
    "pruebas": [
     {
      "titulo": "Horas apuntadas en un archivo",
      "pasos": [
-      "Gestión → Desde el móvil → pestaña «Horas» → «Crear el archivo de este mes».",
+      "Importación de datos → Desde el móvil → pestaña «Horas» → «Crear el archivo de este mes».",
       "En el móvil, abre con Dropbox `Entrada/Horas/horas_(usuario)_AAAA-MM.txt` y añade tres líneas; una, con un expediente que no exista.",
-      "En el PC: Gestión → Desde el móvil → pestaña «Horas» → revisa → «Apuntar».",
+      "En el PC: Importación de datos → Desde el móvil → pestaña «Horas» → revisa → «Apuntar».",
       "Vuelve a entrar en la pantalla."
      ],
      "debe": "Cada línea sale como «se apuntará» o con su error y su número de línea. Tras «Apuntar», los partes están en Horas. La segunda vez dice «ya apuntada» y no duplica nada."
@@ -451,7 +451,7 @@
      "titulo": "Fichaje en un archivo (si alguien ficha)",
      "pasos": [
       "Con el usuario de un empleado: rellena en el móvil `jornada_(usuario)_AAAA-MM.txt` con dos días.",
-      "Como socio: Gestión → Desde el móvil → pestaña «Horas», apartado de la jornada → pásalo al registro."
+      "Como socio: Importación de datos → Desde el móvil → pestaña «Horas», apartado de la jornada → pásalo al registro."
      ],
      "debe": "El empleado ve la propuesta pero no tiene el botón. El socio lo pasa y queda con el motivo «Archivo del móvil». Un día que ya tenía fichaje sale como corrección, sin borrar el anterior."
     },
@@ -459,7 +459,7 @@
      "titulo": "Una visita con fotos y una nota de voz",
      "pasos": [
       "Desde el móvil, sube dos fotos y una nota de voz a `Entrada/Visitas` de recibidos.",
-      "Gestión → Desde el móvil → pestaña «Visitas de obra»: elige el expediente, escribe el texto y recógelo."
+      "Importación de datos → Desde el móvil → pestaña «Visitas de obra»: elige el expediente, escribe el texto y recógelo."
      ],
      "debe": "Queda una entrada «visita» en el diario de obra con las fotos y el audio adjuntos, y los originales pasan a `Visitas/Importados`. Si no admite el audio de tu grabadora, anota el formato."
     },
@@ -505,7 +505,7 @@
     {
      "titulo": "Aceptación de presupuestos",
      "pasos": [
-      "Gestión → Comercial → pestaña «Aceptación de presupuestos»: mira el año en curso y cambia de año."
+      "Paneles → Comercial → pestaña «Aceptación de presupuestos»: mira el año en curso y cambia de año."
      ],
      "debe": "El % de aceptación del año es el mismo que enseña el panel, y los datos por procedencia y por tipo de encargo te parecen creíbles."
     },
@@ -640,7 +640,7 @@
   {
    "titulo": "Pedirle cosas a Claude",
    "con": "Tú solo · 20 minutos. La primera vez, con la demo",
-   "nota": "Lo que le dictas a Claude y lo que lee (código, título y cliente de los expedientes abiertos, tipos de trabajo, hitos por facturar sin importes) **sale del ordenador**. Los pasos largos están en `docs/pruebas/entrada_claude.md` y en Gestión → Ayuda → «Pedirle cosas a Claude».",
+   "nota": "Lo que le dictas a Claude y lo que lee (código, título y cliente de los expedientes abiertos, tipos de trabajo, hitos por facturar sin importes) **sale del ordenador**. Los pasos largos están en `docs/pruebas/entrada_claude.md` y en Importación de datos → Ayuda → «Pedirle cosas a Claude».",
    "pruebas": [
     {
      "titulo": "Conectar Claude con el programa instalado",
@@ -669,7 +669,7 @@
      "titulo": "Proponer una visita y confirmarla",
      "pasos": [
       "«Apunta la visita de hoy a la obra de (un expediente): se ha hormigonado el forjado.»",
-      "En CerenGEST: Gestión → Propuestas de Claude → Revisar → «Confirmar y apuntar»."
+      "En CerenGEST: Importación de datos → Propuestas de Claude → Revisar → «Confirmar y apuntar»."
      ],
      "debe": "Claude dice que queda pendiente de confirmar. Hasta que confirmas no está en el diario de obra; después sí, y consta quién la pidió, que la preparó Claude y quién la confirmó."
     },
@@ -709,7 +709,7 @@
      "titulo": "Extracto real del banco",
      "pasos": [
       "Descarga un extracto de BBVA y otro de Arquia (Norma 43 o Excel).",
-      "Contabilidad → Bancos: importar y apuntar → impórtalos.",
+      "Importación de datos → Extractos del banco → impórtalos.",
       "Importa el mismo archivo otra vez."
      ],
      "debe": "Reconoce el banco, los saldos encadenan y la segunda vez no duplica nada."
@@ -743,7 +743,7 @@
     {
      "titulo": "Fichero de cotización",
      "pasos": [
-      "Configuración → Personal y nóminas → «Preparar el fichero CRA».",
+      "Gestión → Personal y nóminas → «Preparar el fichero CRA».",
       "Valídalo en SILTRA, en prácticas."
      ],
      "debe": "SILTRA lo acepta, o da un error concreto que anotar."
@@ -865,7 +865,7 @@
      "titulo": "Vacaciones con visto bueno",
      "pasos": [
       "Datos del estudio → apartado «Listas y textos» → marca «Las ausencias necesitan el visto bueno de un socio».",
-      "Como alguien que no es socio, pide unas vacaciones en la agenda; como socio, apruébalas en Gestión → Ausencias y vacaciones."
+      "Como alguien que no es socio, pide unas vacaciones en la agenda; como socio, apruébalas en Gestión → Agenda → Ausencias y vacaciones."
      ],
      "debe": "Mientras está solicitada no cambia la planificación; aprobada, sí. Al que la pidió le sale en Inicio."
     },
@@ -910,7 +910,7 @@
     {
      "titulo": "Oportunidades por etapas",
      "pasos": [
-      "Gestión → Comercial → pestaña «Oportunidades»: mira el tablero y el ponderado de arriba.",
+      "Paneles → Comercial → pestaña «Oportunidades»: mira el tablero y el ponderado de arriba.",
       "En un expediente en presupuesto, bloque «Oportunidad»: pon una probabilidad, una fecha de decisión y fija la etapa."
      ],
      "debe": "La tarjeta cambia de columna y de ponderado; vaciando la probabilidad vuelve la de partida."
@@ -919,7 +919,7 @@
      "titulo": "Motivo de pérdida",
      "pasos": [
       "Rechaza un presupuesto enviado eligiendo el motivo.",
-      "Gestión → Comercial → pestaña «Pérdidas»."
+      "Paneles → Comercial → pestaña «Pérdidas»."
      ],
      "debe": "El expediente sale con su motivo, su procedencia y su tipo."
     },
@@ -942,7 +942,7 @@
      "titulo": "Currículum en Word y PDF",
      "pasos": [
       "Marca dos proyectos «Para el currículum» con fotos.",
-      "Gestión → Currículum de proyectos: filtra y genera con PDF."
+      "Paneles → Currículum de proyectos: filtra y genera con PDF."
      ],
      "debe": "Word y PDF en exportaciones\\Curriculum con las fotos; un particular sin consentimiento sale como «Promotor privado»."
     },
@@ -986,7 +986,7 @@
     {
      "titulo": "Salario del convenio en la ficha de personal",
      "pasos": [
-      "Configuración → Personal y nóminas → abre una ficha (o crea una).",
+      "Gestión → Personal y nóminas → abre una ficha (o crea una).",
       "Elige un convenio y un nivel; cambia las horas a la semana."
      ],
      "debe": "Debajo sale «Según el convenio (tabla de …): … € al año con … h a la semana»; la categoría y el grupo de cotización se rellenan solos; el salario del convenio sale en gris dentro de «Salario bruto anual pactado»."
@@ -1003,7 +1003,7 @@
     {
      "titulo": "Grupos y categorías de cada nivel",
      "pasos": [
-      "Configuración → Personal y nóminas → pestaña «Tablas de nóminas» → elige el convenio que vais a aplicar.",
+      "Gestión → Personal y nóminas → pestaña «Tablas de nóminas» → elige el convenio que vais a aplicar.",
       "Revisa la columna «Grupo de cotización» y, si hace falta, escribe las categorías de los niveles."
      ],
      "debe": "Los grupos que trae CerenGEST son una propuesta: corrígelos con el contrato y la gestoría. Los de Valladolid salen vacíos."
@@ -1011,7 +1011,7 @@
     {
      "titulo": "Menú con pestañas",
      "pasos": [
-      "Recorre Gestión → Comercial, Gestión → Desde el móvil, Encargos → Tareas, Contabilidad → Cobros, pagos y tesorería y Configuración → Este equipo, copias y sincronización.",
+      "Recorre Paneles → Comercial, Importación de datos → Desde el móvil, Encargos → Tareas, Contabilidad → Cobros, pagos y tesorería y Configuración → Este equipo, copias y sincronización.",
       "Entra con un usuario que no sea socio (por ejemplo, un empleado)."
      ],
      "debe": "Arriba de cada una, sus pestañas; el usuario limitado solo ve las pestañas que puede abrir y no ve «Comercial»."
@@ -1105,7 +1105,7 @@
     {
      "titulo": "Precios del convenio",
      "pasos": [
-      "Configuración → Personal y nóminas → «Tablas de nóminas» → oficinas de Salamanca, 2026.",
+      "Gestión → Personal y nóminas → «Tablas de nóminas» → oficinas de Salamanca, 2026.",
       "Escribe un precio sin fuente y guárdalo; luego con fuente."
      ],
      "debe": "El bloque «Precios del convenio de 2026» y la casilla «Jornada anual». Sin fuente no se guarda; con ella queda «A revisar»."
@@ -1144,7 +1144,7 @@
     {
      "titulo": "Ausencias en un solo sitio",
      "pasos": [
-      "Como empleado: Gestión → Ausencias y vacaciones → pide vacaciones.",
+      "Como empleado: Gestión → Agenda → Ausencias y vacaciones → pide vacaciones.",
       "Como socio, en la misma pantalla: apruébalas, apunta una de otra persona, cambia sus días de vacaciones y filtra por persona.",
       "Configuración → Personas del estudio."
      ],
@@ -1179,7 +1179,7 @@
      "pasos": [
       "Mira el menú.",
       "Escribe a mano en la dirección: /expedientes y /modelos.",
-      "Contabilidad → Bancos: importa un extracto y apunta un movimiento."
+      "Importación de datos → Extractos del banco: importa un extracto y apunta un movimiento."
      ],
      "debe": "No salen Expedientes, Encargos, Personal ni Modelos, y las direcciones dan «no encontrado». En el banco solo se ofrecen gasto o ingreso personal, gasto compartido, traspaso y «Es de la comunidad»."
     },

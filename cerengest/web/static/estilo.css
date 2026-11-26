@@ -275,3 +275,6 @@ tr.fila-vencida td:first-child { border-left: 4px solid var(--error); }
 .fotos-cv { display: flex; flex-wrap: wrap; gap: 10px; }
 .foto-cv { display: flex; flex-direction: column; gap: 2px; width: 150px; }
 .foto-cv img { max-width: 140px; max-height: 110px; object-fit: cover; border-radius: var(--radio); }
+/* P27: operaciones habituales a la vista y las demás en «Más operaciones» */
+.operaciones.habituales a.op { font-size: 14px; padding: 7px 12px; }
+details.mas-operaciones { margin-top: 10px; }

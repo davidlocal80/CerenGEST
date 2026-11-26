@@ -50,7 +50,7 @@ def _get_seguro(c, url):
 def test_todas_las_pantallas(cliente):
     c, con = cliente
     _get = _get_seguro
-    for url in ["/", "/terceros", "/personas", "/personas?anio=2027", "/expedientes", "/contabilidad", "/contabilidad?anio=2025", "/presupuestos",
+    for url in ["/", "/terceros", "/personas", "/personas?anio=2027", "/expedientes", "/contabilidad", "/contabilidad/resumen", "/contabilidad/resumen?anio=2025", "/ayuda/importacion", "/ayuda/paneles", "/presupuestos",
                 "/calculadora", "/calculadora?tipo=PROYECTO_DO", "/horas", "/encargos/tareas", "/encargos/tareas?vista=lista&mias=1", "/encargos/semana", "/encargos/semana?semana=2026-12-31", "/agenda/ausencias", "/agenda/ausencias?anio=2025", "/contabilidad/produccion", "/contabilidad/produccion?mes=2026-01", "/contabilidad/produccion/informe", "/contabilidad/produccion/informe?desde=2025-01&hasta=2026-12", "/calibracion", "/estudio", "/costes-obras", "/contabilidad/diario", "/contabilidad/libros", "/contabilidad/remesas", "/contabilidad/cobros", "/contabilidad/pagos", "/contabilidad/prevision", "/contabilidad/presupuesto", "/personal", "/configuracion/proteccion-datos", "/contabilidad/libros?cuenta=572",
                 "/contabilidad/internacional", "/contabilidad/bancos", "/contabilidad/bancos?estado=", "/contabilidad/facturas/extension",
                 "/contabilidad/iva?libro=recibidas", "/contabilidad/modelos", "/contabilidad/modelos/303/2026/2T",
@@ -424,8 +424,9 @@ def test_contabilidad_para_no_contables(cliente):
     for url in ["/contabilidad", "/contabilidad/movimientos", "/contabilidad/movimientos?bolsa=banco",
                 "/contabilidad/diario", "/contabilidad/libros", "/contabilidad/libros?cuenta=572", "/contabilidad/bolsas"] + [f"/contabilidad/operacion/{t}" for t in persona.tipos_operacion(con)]:   # (P15) los de esta entidad
         _get(c, url)
+    assert "Banco principal" in _get(c, "/contabilidad/resumen")
     html = _get(c, "/contabilidad")
-    assert "¿Qué ha pasado?" in html and "Banco principal" in html and "Socia A" not in html.split("Bolsas")[0]
+    assert "¿Qué ha pasado?" in html and "Más operaciones" in html
     id_e = con.execute("SELECT id FROM expedientes WHERE codigo = 'E26_001'").fetchone()[0]
     datos = {"_token": _token(html), "fecha": "2026-11-14", "numero": "F26_090", "expediente": id_e,
              "base": "1.000,00", "iva_pct": "21", "ret_pct": "15", "suplidos": "", "tercero": "", "concepto": ""}

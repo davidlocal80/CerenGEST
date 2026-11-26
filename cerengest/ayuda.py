@@ -38,16 +38,26 @@ NO_HACE = (
 AREAS = {
     "Gestión": Area(
         "gestion",
-        "El día a día del estudio: los expedientes con su cliente, sus presupuestos y sus documentos, las horas de "
-        "cada persona y la agenda.",
-        ("La calculadora propone los honorarios; el precio del presupuesto lo decides tú.",
-         "No lee por su cuenta el correo ni los chats: se archiva en el expediente lo que tú eliges.")),
+        "El día a día del estudio: la agenda, los expedientes con su cliente, sus presupuestos y sus documentos, "
+        "los clientes y proveedores con sus correos y chats, las horas de cada persona y el personal.",
+        ("La calculadora propone los honorarios; el precio del presupuesto lo decides tú.",)),
     "Encargos": Area(
         "encargos",
         "El seguimiento de los trabajos encargados: qué toca hacer en cada uno, sus plazos y trámites y, en las "
         "obras, el diario, las fotos y las visitas.",
         ("No transcribe las notas de voz de las visitas: guarda el audio tal cual.",
          "No manda nada al seguro, al colegio ni al ayuntamiento: prepara las listas y los documentos.")),
+    # P27: lo que entra de fuera, para revisarlo antes de apuntarlo o archivarlo
+    "Importación de datos": Area(
+        "importacion",
+        "Lo que llega de fuera para meterlo en CerenGEST: lo que se deja desde el móvil, los correos y los chats de "
+        "WhatsApp de los clientes y proveedores, los extractos del banco, las facturas y los tickets recibidos y lo "
+        "que prepara Claude. Nada entra solo: cada cosa la revisa una persona y la apunta o la archiva.",
+        ("No lee por su cuenta el correo ni los chats: se archiva lo que tú eliges, en el cliente o el proveedor y, "
+         "si quieres, en uno de sus expedientes.",
+         "No enseña los correos de direcciones desconocidas: solo los de clientes, proveedores y contactos de los "
+         "expedientes, y los que les has enviado tú.",
+         "No se conecta al banco: lee los extractos que tú descargas.")),
     "Contabilidad": Area(
         "contabilidad",
         "Las cuentas del estudio contadas en llano: eliges qué ha pasado (un gasto, un cobro, un impuesto…) y "
@@ -89,10 +99,13 @@ PANTALLAS = {
                          "revisas y lo confirmas aquí; también puedes corregirlo o descartarlo.",
     "expedientes": "Cada encargo es un expediente: su ficha, su cliente, sus presupuestos, sus documentos y su "
                    "seguimiento, por bloques. Quien tiene acceso limitado solo ve los expedientes que tiene asignados.",
-    "correos_pantalla": "Los mensajes recientes de Outlook, para archivar en la carpeta del expediente los que "
-                        "elijas, con sus adjuntos. No envía ni borra nada en Outlook.",
-    "whatsapp_pantalla": "Para archivar en el expediente un chat exportado desde el móvil, con sus fotos. WhatsApp "
-                         "no deja leer los chats a otro programa: hay que exportarlos.",
+    "correos_pantalla": "Los mensajes recientes de Outlook de los clientes, proveedores y contactos de los "
+                        "expedientes, y los que les has enviado; los de direcciones desconocidas no salen (una línea "
+                        "dice cuántos). Se archivan con sus adjuntos en el cliente o el proveedor y, si eliges uno, "
+                        "en la carpeta de su expediente. No envía ni borra nada en Outlook.",
+    "whatsapp_pantalla": "Para archivar un chat exportado desde el móvil en el cliente o el proveedor y, si eliges "
+                         "uno, en su expediente, con sus fotos. WhatsApp no deja leer los chats a otro programa: hay "
+                         "que exportarlos.",
     "presupuestos": "Todos los presupuestos y su estado. Se hacen dentro del expediente con la calculadora de "
                     "honorarios; el presupuesto enviado conserva su cálculo y el documento que se mandó.",
     "oportunidades_pantalla": "Los expedientes en presupuesto como posibles encargos, por etapas (contacto, visita, "
@@ -106,7 +119,7 @@ PANTALLAS = {
                            "PDF) con una ficha por proyecto y sus fotos o un listado en tabla. El nombre de un cliente "
                            "particular solo sale con su consentimiento; si no, «Promotor privado».",
     "terceros": "Clientes, proveedores y demás personas y empresas; avisa si el NIF está mal escrito. Una misma ficha puede "
-                "ser cliente y proveedor.",
+                "ser cliente y proveedor. Su ficha enseña sus correos y chats archivados.",
     "horas_pantalla": "Las horas trabajadas: una línea por persona, día y expediente o actividad de gestión. De "
                       "ellas salen la calibración y la planificación.",
     "horas_jornada": "El registro de jornada de los empleados: se ficha con «Entrar» y «Salir». No se borra nada; "
@@ -145,8 +158,9 @@ PANTALLAS = {
     "encargos_visitas_movil": "Recoge las fotos y las notas de voz que se dejan desde el móvil y las guarda como "
                               "una visita en el diario de la obra que elijas.",
     # Contabilidad
-    "contabilidad": "El resumen de las cuentas y el sitio donde se apunta todo: eliges qué ha pasado, rellenas el "
-                    "formulario y CerenGEST desglosa el IVA y las retenciones y hace el asiento.",
+    "contabilidad": "El sitio donde se apunta todo: eliges qué ha pasado (las operaciones habituales a la vista y "
+                    "las demás en «Más operaciones»), rellenas el formulario y CerenGEST desglosa el IVA y las "
+                    "retenciones y hace el asiento.",
     "contabilidad_movimientos": "Lo que entra y sale de cada banco, de la caja y de cada socio, como un extracto. "
                                 "Desde aquí se deshace una operación mal apuntada.",
     "contabilidad_iva": "El IVA cobrado y pagado, separado como lo piden el 303 y el 390, y los libros registro "
@@ -178,7 +192,7 @@ PANTALLAS = {
     "internacional": "Compras a proveedores de otros países: van aparte del gasto corriente, con sus casillas "
                      "en el 303 y el 390 y, las de la Unión Europea, en el modelo 349.",
     "bancos_pantalla": "Importa los extractos que descargas del banco y propone qué es cada movimiento. Tú "
-                       "revisas y apuntas; lo apuntado así lo recuerda para la próxima vez.",
+                       "revisas, apuntas y concilias; lo apuntado así lo recuerda para la próxima vez.",
     "contabilidad_remesas": "Prepara el archivo de recibos domiciliados (SEPA) de las facturas de clientes con "
                             "mandato firmado, para subirlo tú a la banca electrónica.",
     "contabilidad_pagos": "Los gastos pendientes de pagar, con su vencimiento. Prepara el archivo de "
@@ -196,6 +210,10 @@ PANTALLAS = {
     "modelos_pantalla": "Los modelos de impuestos (303, 111, 349, 390, 190, 184, 347) preparados con la "
                         "contabilidad: borrador, autorización y fichero para la sede de la AEAT. Lo presentas tú.",
     # Paneles
+    "contabilidad_resumen": "Las cuentas de un vistazo: lo que hay en cada bolsa (bancos, clientes, Hacienda, socios), "
+                            "el resultado y el balance, el IVA de cada trimestre, lo pendiente de cobrar y de pagar, "
+                            "los cobros esperados de los encargos y los últimos movimientos. Solo lee: se apunta en "
+                            "Contabilidad → Operaciones.",
     "panel_estudio": "Tesorería, cobros pendientes, carga de trabajo, IVA, resultado del año, socios, presupuestos "
                      "y obras, cada bloque con su gráfico y su tabla. Cada uno lleva a la pantalla de la que sale.",
     "panel_rentabilidad": "Lo facturado de cada expediente frente a lo que ha costado: horas apuntadas por el coste "
@@ -252,7 +270,7 @@ PANTALLAS = {
                         "simplificada y cómo cuentan sus gastos ligados a la comunidad. La economía de su casa es "
                         "el módulo «Economía personal», en Módulos de la entidad.",
     "personas_estudio": "Quién trabaja en el estudio y apunta horas, quién firma, los colaboradores externos y los "
-                        "festivos. Sus vacaciones y ausencias, en Gestión → Ausencias y vacaciones.",
+                        "festivos. Sus vacaciones y ausencias, en Gestión → Agenda › Ausencias y vacaciones.",
     "costes_obras": "Lo que han costado de verdad vuestras obras (ofertas, adjudicaciones, liquidaciones). Cada "
                     "una mejora la estimación del presupuesto de obra de los expedientes nuevos.",
     "este_equipo": "La versión del programa y las carpetas de este ordenador (datos, Dropbox, plantillas, "

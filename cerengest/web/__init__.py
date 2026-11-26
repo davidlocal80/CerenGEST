@@ -99,8 +99,13 @@ def opcion(texto) -> str:
 # grupo → [(etiqueta de la pestaña, endpoint, prefijos que la marcan)]. La entrada del menú lleva a la primera
 # pestaña que puede ver quien mira y la barra de pestañas solo enseña las que puede abrir.
 PESTANAS = {
+    # P27: las ausencias, como pestaña de la agenda
     "agenda": [("Calendario", "agenda_pantalla", ("agenda_pantalla", "agenda_anotacion", "agenda_dia")),
-               ("Hoja del día", "agenda_hoja", ("agenda_hoja",))],
+               ("Hoja del día", "agenda_hoja", ("agenda_hoja",)),
+               ("Ausencias y vacaciones", "agenda_ausencias", ("agenda_ausencia",))],
+    # P27: los partes de horas y el registro de jornada, en una entrada
+    "horas": [("Partes de horas", "horas_pantalla", ("horas_pantalla", "horas_registrar", "horas_borrar")),
+              ("Registro de jornada", "horas_jornada", ("horas_jornada", "horas_fichar"))],
     "comercial": [("Oportunidades", "oportunidades_pantalla", ("oportunidades_pantalla", "oportunidad_")),
                   ("Aceptación de presupuestos", "panel_comercial", ("panel_comercial",)),
                   ("Pérdidas", "oportunidades_perdidas", ("oportunidades_perdidas",))],
@@ -111,6 +116,10 @@ PESTANAS = {
                 ("Plazos y trámites", "encargos_plazos", ("encargos_plazos",))],
     "tareas": [("Tablero", "encargos_tareas_tablero", ("encargos_tarea",)),
                ("Plan de la semana", "encargos_semana", ("encargos_semana",))],
+    # P27: lo de las obras, junto
+    "obras": [("Diario de obra", "encargos_obras", ("encargos_obras", "encargos_diario", "encargos_libro")),
+              ("Obras para el seguro de RC", "encargos_rc", ("encargos_rc",)),
+              ("Fotos de obra", "fotos_pantalla", ("fotos",))],
     "tesoreria": [("Cobros pendientes", "contabilidad_cobros", ("contabilidad_cobros",)),
                   ("Remesas de cobro", "contabilidad_remesas", ("contabilidad_remesas",)),
                   ("Pagos pendientes", "contabilidad_pagos", ("contabilidad_pagos",)),
@@ -118,8 +127,10 @@ PESTANAS = {
     # P23: lo expedido por CerenGEST, junto a las facturas del año
     "facturas": [("Facturas del año", "contabilidad_facturas", ("contabilidad_facturas",)),
                  ("Registro de facturación", "contabilidad_facturas_registro", ("contabilidad_facturas_registro",))],
+    # P27: el cierre del ejercicio, con los libros
     "asesor": [("Libro diario", "contabilidad_diario", ("contabilidad_diario", "asiento")),
-               ("Mayor, sumas y saldos", "contabilidad_libros", ("contabilidad_libros",))],
+               ("Mayor, sumas y saldos", "contabilidad_libros", ("contabilidad_libros",)),
+               ("Cierre del ejercicio", "contabilidad_cierre", ("contabilidad_cierre",))],
     "equipo": [("Este equipo", "este_equipo", ("este_equipo",)),
                ("Copias y claves", "copias_pantalla", ("copia", "exportar", "clave_de")),
                ("Sincronización", "sincronizacion_pantalla", ("sincronizacion",))],
@@ -137,23 +148,17 @@ def _prefijos(grupo: str) -> tuple:
 # Menú lateral por áreas: (área, [(etiqueta, endpoint o None si aún no existe, prefijos que la marcan, nota)]).
 # El área activa se deduce de la pantalla en la que se está; solo se ven sus opciones. Una opción con pestañas
 # (`PESTANAS`) lleva como endpoint el de su primera pestaña y como prefijos los de todas.
+# P27 (David, 26/11/2026): el menú agrupa las pantallas como las usa el estudio. Cambiar de sitio una pantalla no
+# cambia su dirección, su módulo ni sus permisos: solo por dónde se llega.
 AREAS = [
     ("Gestión", [
         ("Inicio", "inicio", ("inicio",), ""),
         ("Agenda", "agenda_pantalla", ("agenda",) + _prefijos("agenda"), ""),
-        ("Ausencias y vacaciones", "agenda_ausencias", ("agenda_ausencia",), ""),
         ("Expedientes", "expedientes", ("expediente", "pem_", "proforma", "documento", "entregas"), ""),
-        ("Correos", "correos_pantalla", ("correo",), ""),
-        ("Chats de WhatsApp", "whatsapp_pantalla", ("whatsapp",), ""),
         ("Presupuestos", "presupuestos", ("presupuesto",), ""),
-        ("Comercial", "oportunidades_pantalla", ("oportunidad",) + _prefijos("comercial"), ""),
-        ("Currículum de proyectos", "curriculum_pantalla", ("curriculum",), ""),
         ("Clientes y proveedores", "terceros", ("tercero",), ""),
-        ("Horas", "horas_pantalla", ("horas",), ""),
-        ("Registro de jornada", "horas_jornada", ("horas_jornada", "horas_fichar"), ""),
-        ("Calibración", "calibracion_pantalla", ("calibracion",), ""),
-        ("Desde el móvil", "movil_guia", _prefijos("movil"), ""),
-        ("Propuestas de Claude", "claude_propuestas", ("claude_propuesta",), ""),
+        ("Horas", "horas_pantalla", ("horas",) + _prefijos("horas"), ""),
+        ("Personal y nóminas", "personal_pantalla", ("personal",) + _prefijos("personal"), ""),
         ("Ayuda", "ayuda_gestion", ("ayuda_gestion",), ""),
     ]),
     # P9 (David): el seguimiento es de todos los encargos, no solo de las obras: bloque propio.
@@ -162,23 +167,29 @@ AREAS = [
         ("Tareas", "encargos_tareas_tablero", _prefijos("tareas"), ""),
         # Repaso de noviembre: junto a las tareas (cuándo acabaría cada encargo con la gente que hay)
         ("Planificación", "planificacion_pantalla", ("planificacion",), ""),
-        ("Diario de obra", "encargos_obras", ("encargos_obras", "encargos_diario", "encargos_libro"), ""),
-        ("Obras para el seguro de RC", "encargos_rc", ("encargos_rc",), ""),
-        ("Fotos de obra", "fotos_pantalla", ("fotos",), ""),
+        ("Obras", "encargos_obras", _prefijos("obras"), ""),
         ("Ayuda", "ayuda_encargos", ("ayuda_encargos",), ""),
     ]),
+    # P27: lo que entra de fuera (el móvil, el correo, los chats, el banco, las facturas y lo que prepara Claude), para
+    # revisarlo y apuntarlo o archivarlo.
+    ("Importación de datos", [
+        ("Desde el móvil", "movil_guia", _prefijos("movil"), ""),
+        ("Correos", "correos_pantalla", ("correo",), ""),
+        ("Chats de WhatsApp", "whatsapp_pantalla", ("whatsapp",), ""),
+        ("Extractos del banco", "bancos_pantalla", ("bancos",), ""),
+        ("Facturas y tickets recibidos", "recibidos", ("recibido",), ""),
+        ("Propuestas de Claude", "claude_propuestas", ("claude_propuesta",), ""),
+        ("Ayuda", "ayuda_importacion", ("ayuda_importacion",), ""),
+    ]),
     ("Contabilidad", [
-        ("Resumen y operaciones", "contabilidad", ("contabilidad",), ""),
+        ("Operaciones", "contabilidad", ("contabilidad",), ""),
         ("Movimientos", "contabilidad_movimientos", ("contabilidad_movimientos",), ""),
         ("IVA por tipos y libros", "contabilidad_iva", ("contabilidad_iva",), ""),
         ("Bienes y amortizaciones", "contabilidad_bienes", ("contabilidad_bienes",), ""),
-        ("Cierre del ejercicio", "contabilidad_cierre", ("contabilidad_cierre",), ""),
         ("Libros para el asesor", "contabilidad_diario", _prefijos("asesor"), ""),
         ("Facturas emitidas", "contabilidad_facturas", _prefijos("facturas"), ""),
         ("Cobros, pagos y tesorería", "contabilidad_cobros", _prefijos("tesoreria"), ""),
-        ("Facturas y tickets recibidos", "recibidos", ("recibido",), ""),
         ("Operaciones internacionales", "internacional", ("internacional",), ""),
-        ("Bancos: importar y apuntar", "bancos_pantalla", ("bancos",), ""),
         ("Presupuesto anual", "contabilidad_presupuesto", ("contabilidad_presupuesto",), ""),
         # P18: información de gestión (módulo honorarios); no genera asientos
         ("Producción del mes", "contabilidad_produccion", ("contabilidad_produccion",), ""),
@@ -188,9 +199,14 @@ AREAS = [
         ("Ayuda", "ayuda_contabilidad", ("ayuda_contabilidad",), ""),
     ]),
     # P12: cómo va el estudio. El módulo `paneles` da la pantalla; cada bloque exige además el módulo de sus datos.
+    # P27: también lo que solo se mira (el resumen de la contabilidad, lo comercial y el currículum), cada pantalla con
+    # su módulo de siempre.
     ("Paneles", [
         ("Panel del estudio", "panel_estudio", ("panel_estudio",), ""),
+        ("Resumen de la contabilidad", "contabilidad_resumen", ("contabilidad_resumen",), ""),
         ("Rentabilidad", "panel_rentabilidad", ("panel_rentabilidad",), ""),
+        ("Comercial", "oportunidades_pantalla", ("oportunidad",) + _prefijos("comercial"), ""),
+        ("Currículum de proyectos", "curriculum_pantalla", ("curriculum",), ""),
         ("Preguntar a los datos", "panel_preguntar", ("panel_preguntar",), ""),
         ("Informes en archivo", "panel_informes", ("panel_informes",), ""),
         ("Ayuda", "ayuda_paneles", ("ayuda_paneles",), ""),
@@ -223,12 +239,13 @@ AREAS = [
         ("Vínculos con otras entidades", "vinculos_pantalla", ("vinculos",), ""),
         ("Personas del estudio", "personas_estudio", ("personas", "tecnico", "equipo"), ""),
         ("Costes de obras", "costes_obras", ("costes_obras",), ""),
+        # P27: compara las horas presupuestadas con las apuntadas, para ajustar la calculadora
+        ("Calibración", "calibracion_pantalla", ("calibracion",), ""),
         ("Este equipo, copias y sincronización", "este_equipo", _prefijos("equipo"), ""),
         ("Tareas del año", "tareas_anio_pantalla", ("tareas_anio",), ""),
         ("Usuarios y permisos", "usuarios_pantalla", _prefijos("usuarios"), ""),
         # P24: cualquier usuario puede quitarla de su equipo; eliminarla para todos, solo un socio
         ("Quitar o eliminar la entidad", "quitar_entidad_pantalla", ("quitar_entidad", "eliminar_entidad"), ""),
-        ("Personal y nóminas", "personal_pantalla", ("personal",) + _prefijos("personal"), ""),
         ("Protección de datos", "proteccion_datos", ("proteccion_datos",), ""),
         ("Ayuda", "ayuda_configuracion", ("ayuda_configuracion",), ""),
     ]),
