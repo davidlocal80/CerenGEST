@@ -3,17 +3,153 @@
   "configurations": [
     {
       "name": "cerengest",
-      "runtimeExecutable": "D:\\CerenGEST\\.venv\\Scripts\\python.exe",
-      "runtimeArgs": ["-m", "cerengest.web", "--sin-navegador"],
+      "runtimeExecutable": "C:\\CerenGEST1\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "-m",
+        "cerengest.web",
+        "--sin-navegador"
+      ],
       "port": 8765,
       "url": "http://127.0.0.1:8765"
     },
     {
       "name": "cerengest-migracion",
-      "runtimeExecutable": "D:\\CerenGEST\\.venv\\Scripts\\python.exe",
-      "runtimeArgs": ["-m", "cerengest.web", "--sin-navegador", "--entidad", "ceren_prueba", "--puerto", "8766"],
+      "runtimeExecutable": "C:\\CerenGEST1\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "-m",
+        "cerengest.web",
+        "--sin-navegador",
+        "--entidad",
+        "ceren_prueba",
+        "--puerto",
+        "8766"
+      ],
       "port": 8766,
       "url": "http://127.0.0.1:8766"
+    },
+    {
+      "name": "cerengest-pruebas",
+      "runtimeExecutable": "C:\\CerenGEST1\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "C:\\CerenGEST1\\.claude\\pruebas\\demo_pruebas.py"
+      ],
+      "port": 8768,
+      "url": "http://127.0.0.1:8768"
+    },
+    {
+      "name": "cerengest-lanzador",
+      "runtimeExecutable": "C:\\CerenGEST1\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        ".claude/pruebas/lanzador_pruebas.py",
+        "8769"
+      ],
+      "port": 8769,
+      "url": "http://127.0.0.1:8769"
+    },
+    {
+      "name": "cerengest-colaborador",
+      "runtimeExecutable": "C:\\CerenGEST1\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "C:\\CerenGEST1\\.claude\\pruebas\\demo_colaborador.py"
+      ],
+      "port": 8770,
+      "url": "http://127.0.0.1:8770"
+    },
+    {
+      "name": "cerengest-claude",
+      "runtimeExecutable": "C:\\CerenGEST1\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "C:\\CerenGEST1\\.claude\\pruebas\\demo_claude.py"
+      ],
+      "port": 8772,
+      "url": "http://127.0.0.1:8772"
+    },
+    {
+      "name": "cerengest-p15",
+      "runtimeExecutable": "C:\\CerenGEST1\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        ".claude/pruebas/lanzador_p15.py",
+        "8771"
+      ],
+      "port": 8771,
+      "url": "http://127.0.0.1:8771"
+    },
+    {
+      "name": "cerengest-p18",
+      "runtimeExecutable": "C:\\CerenGEST1\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "C:\\CerenGEST1\\.claude\\pruebas\\demo_p18.py",
+        "8773"
+      ],
+      "port": 8773,
+      "url": "http://127.0.0.1:8773"
+    },
+    {
+      "name": "cerengest-p19",
+      "runtimeExecutable": "C:\\CerenGEST1\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "C:\\CerenGEST1\\.claude\\pruebas\\demo_p19.py",
+        "8774"
+      ],
+      "port": 8774,
+      "url": "http://127.0.0.1:8774"
+    },
+    {
+      "name": "cerengest-repaso",
+      "runtimeExecutable": "C:\\CerenGEST1\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "C:\\CerenGEST1\\.claude\\pruebas\\demo_repaso.py",
+        "8775"
+      ],
+      "port": 8775,
+      "url": "http://127.0.0.1:8775"
+    },
+    {
+      "name": "cerengest-p23",
+      "runtimeExecutable": "C:\\CerenGEST1\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "C:\\CerenGEST1\\.claude\\pruebas\\demo_p23.py"
+      ],
+      "port": 8776,
+      "url": "http://127.0.0.1:8776"
+    },
+    {
+      "name": "cerengest-p26",
+      "runtimeExecutable": "C:\\CerenGEST1\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "C:\\CerenGEST1\\.claude\\pruebas\\demo_p26.py"
+      ],
+      "port": 8777,
+      "url": "http://127.0.0.1:8777"
+    },
+    {
+      "name": "cerengest-p24",
+      "runtimeExecutable": "C:\\CerenGEST1\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        ".claude/pruebas/lanzador_p24.py",
+        "8778"
+      ],
+      "port": 8778,
+      "url": "http://127.0.0.1:8778"
+    },
+    {
+      "name": "cerengest-p25",
+      "runtimeExecutable": "C:\\CerenGEST1\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        ".claude/pruebas/lanzador_p25.py",
+        "8779"
+      ],
+      "port": 8779,
+      "url": "http://127.0.0.1:8779"
+    },
+    {
+      "name": "cerengest-p27",
+      "runtimeExecutable": "C:\\CerenGEST1\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "C:\\CerenGEST1\\.claude\\pruebas\\demo_p27.py"
+      ],
+      "port": 8780,
+      "url": "http://127.0.0.1:8780"
     }
   ]
 }
